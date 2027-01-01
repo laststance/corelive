@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { AppPlace } from '@corelive/desktop-contract/app-place'
+import { withStage } from '@corelive/desktop-contract/release-stage'
 import { app, dialog, shell } from 'electron'
 import { z } from 'zod'
 
@@ -277,8 +278,8 @@ export function createApplicationsFolder({
           'Your Applications folder has a newer CoreLive, so that one opened.',
         )
       const moved =
-        difference < 0
-          ? `${MOVED}, in place of version ${installed?.version}.`
+        installed && difference < 0
+          ? `${MOVED}, in place of version ${withStage(installed.version)}.`
           : `${MOVED}.`
       await install()
       // The quit saves again. When it cannot, this CoreLive stays open with the writing.
@@ -347,7 +348,7 @@ export function createApplicationsFolder({
           )
       } else if (difference > 0)
         show(
-          `CoreLive was already open. Quit it, then open version ${other.data.version}.`,
+          `CoreLive was already open. Quit it, then open version ${withStage(other.data.version)}.`,
         )
       else if (isInApplications && !other.data.isInApplications)
         showForAMoment('CoreLive was already open.')

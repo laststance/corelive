@@ -99,7 +99,7 @@ describe('AppUpdateSettings', () => {
 
     // Assert
     expect(
-      await screen.findByText("You're running CoreLive 1.2.3."),
+      await screen.findByText("You're running CoreLive 1.2.3 Alpha."),
     ).toBeVisible()
   })
 
@@ -116,7 +116,7 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByText("You're running CoreLive 1.2.3.")
+    await screen.findByText("You're running CoreLive 1.2.3 Alpha.")
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Check for updates' }))
@@ -155,7 +155,7 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByText("You're running CoreLive 1.2.3.")
+    await screen.findByText("You're running CoreLive 1.2.3 Alpha.")
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Check for updates' }))
@@ -440,7 +440,7 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByText("You're running CoreLive 1.2.3.")
+    await screen.findByText("You're running CoreLive 1.2.3 Alpha.")
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Check for updates' }))
@@ -541,7 +541,7 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByText("You're running CoreLive 1.2.3.")
+    await screen.findByText("You're running CoreLive 1.2.3 Alpha.")
     await user.click(screen.getByRole('button', { name: 'Check for updates' }))
     await screen.findByText(
       'Could not check for updates. Try again in a moment.',

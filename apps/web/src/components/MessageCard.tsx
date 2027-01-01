@@ -1,3 +1,4 @@
+import { StageLabel } from '@corelive/live-editor/ui/StageLabel'
 import Image from 'next/image'
 import type { ReactNode } from 'react'
 
@@ -43,7 +44,9 @@ export function MessageCard({
             height={20}
             className="ring-foreground/10 rounded-[5px] ring-1"
           />
-          {product}
+          <span>
+            {product} <StageLabel />
+          </span>
         </p>
         <h1
           data-message-title

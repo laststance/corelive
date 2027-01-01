@@ -12,6 +12,7 @@
  */
 import { UPDATE_PROGRESS_PERCENT_MAX as UPDATE_DOWNLOAD_PROGRESS_MAX_PERCENT } from '@corelive/desktop-contract/constants'
 import type { UpdaterStatus } from '@corelive/desktop-contract/ipc'
+import { withStage } from '@corelive/desktop-contract/release-stage'
 import { cn } from '@corelive/live-editor/cn'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { useMounted } from '@corelive/live-editor/hooks/use-mounted'
@@ -235,7 +236,7 @@ export const AppUpdateSettings = function AppUpdateSettings({
     <div className={cn('flex flex-col gap-3', className)}>
       <p className="text-sm text-muted-foreground">
         {appVersion
-          ? `You're running CoreLive ${appVersion}.`
+          ? `You're running CoreLive ${withStage(appVersion)}.`
           : 'Check for the latest CoreLive release.'}
       </p>
       <div className="flex flex-wrap items-center gap-2">

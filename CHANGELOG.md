@@ -11,6 +11,7 @@
 
 ### Changed
 
+- CoreLive says that it is in alpha, beside its name and behind its version: it changes often, and a new version can work differently. Your notes stay in a file on your Mac. The About window and the help say what it means.
 - Times follow the clock of your Mac, with 12 or 24 hours.
 - **New Task** in the File menu is **New Line**, and **Hide app icon** is **Show in Dock**.
 

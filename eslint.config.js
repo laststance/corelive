@@ -8,6 +8,22 @@ import reactYouMightNotNeedAnEffect from 'eslint-plugin-react-you-might-not-need
 
 const rootDirectory = path.dirname(fileURLToPath(import.meta.url))
 
+/**
+ * A version inside a text or on a screen. People read it there, so it needs the stage of CoreLive.
+ * A place for programs, such as an address, says so in a comment that turns the rule off.
+ */
+const BARE_VERSION = [
+  'TemplateLiteral > Identifier[name=/version$/i]',
+  'TemplateLiteral > MemberExpression[property.name=/version$/i]',
+  'TemplateLiteral > ChainExpression > MemberExpression[property.name=/version$/i]',
+  ':not(JSXAttribute) > JSXExpressionContainer > Identifier[name=/version$/i]',
+  ':not(JSXAttribute) > JSXExpressionContainer > MemberExpression[property.name=/version$/i]',
+].map((selector) => ({
+  selector,
+  message:
+    'People read this version: write withStage(version) from @corelive/desktop-contract/release-stage.',
+}))
+
 const config = [
   reactHooks.configs.flat.recommended,
   reactYouMightNotNeedAnEffect.configs.recommended,
@@ -45,6 +61,15 @@ const config = [
       'no-console': ['error', { allow: ['warn', 'error'] }],
     },
   },
+  {
+    files: [
+      'apps/web/src/**/*.{ts,tsx}',
+      'apps/desktop/{chrome-extension,electron,renderer}/**/*.{ts,tsx}',
+      'packages/*/src/**/*.{ts,tsx}',
+    ],
+    ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**'],
+    rules: { 'no-restricted-syntax': ['error', ...BARE_VERSION] },
+  },
   // Enforce typed IPC wrappers: raw `ipcMain.handle(...)` is forbidden outside
   // the single `typedHandle` implementation. Same goes for raw
   // `webContents.send(...)` — use `typedSend` so the payload tracks `IPCEventChannels`.
@@ -81,6 +106,8 @@ const config = [
           message:
             'Use typedSend from electron/ipc/typedSend.ts instead of raw webContents.send — raw sends bypass IPCEventChannels contract.',
         },
+        // A later entry for the same rule replaces the earlier one, so it stands here again.
+        ...BARE_VERSION,
       ],
     },
   },

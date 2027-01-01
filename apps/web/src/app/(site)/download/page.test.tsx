@@ -46,7 +46,7 @@ test('a visitor reads the version, the size and the Mac it needs before the down
   )
   expect(needs).toHaveLength(4)
   expect(needs[0]).toBeVisible()
-  expect(screen.getAllByText('Version 0.33.0, 128 MB')[0]).toBeVisible()
+  expect(screen.getAllByText('Version 0.33.0 Alpha, 128 MB')[0]).toBeVisible()
   expect(
     screen
       .getAllByRole('link', { name: 'Which Mac do I need?' })
@@ -54,7 +54,7 @@ test('a visitor reads the version, the size and the Mac it needs before the down
   ).toEqual(Array(4).fill('/download#which-mac'))
   expect(screen.getByText('CoreLive-0.33.0-arm64.dmg')).toBeVisible()
   expect(
-    screen.getByText(/0\.33\.0, released on December 31, 2026\./),
+    screen.getByText(/0\.33\.0 Alpha, released on December 31, 2026\./),
   ).toBeVisible()
 })
 
@@ -124,7 +124,7 @@ test('the way back, the sign-in and the older versions are on every public page'
   await visitDownloadPage(new Response(UPDATE_FILE))
 
   // Assert
-  expect(screen.getByRole('link', { name: 'CoreLive' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'CoreLive Alpha' })).toHaveAttribute(
     'href',
     '/',
   )

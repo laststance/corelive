@@ -5,6 +5,7 @@ import {
   getLiveEditorSettingsAPI,
   isElectronEnvironment,
 } from '@corelive/desktop-contract/client'
+import { StageLabel } from '@corelive/live-editor/ui/StageLabel'
 import Link from 'next/link'
 import { useState, useTransition, type ReactNode } from 'react'
 
@@ -245,7 +246,9 @@ function WindowFrame({
         aria-hidden="true"
         className="h-10 shrink-0 [-webkit-app-region:drag]"
       />
-      <p className="text-xs font-semibold text-muted-foreground">CoreLive</p>
+      <p className="text-xs font-semibold text-muted-foreground">
+        CoreLive <StageLabel />
+      </p>
       <h1 className="mb-2 mt-3 text-balance text-2xl font-semibold leading-tight">
         {title}
       </h1>

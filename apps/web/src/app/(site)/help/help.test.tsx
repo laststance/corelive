@@ -107,7 +107,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(53)
+  expect(pages).toHaveLength(54)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -821,7 +821,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(47)
+  expect(listArticles()).toHaveLength(48)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -841,8 +841,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 47 questions, 6 lists, 281 names of screens and menus, 102 tools and 29 keys.
-  expect(entries).toHaveLength(465)
+  // 48 questions, 6 lists, 281 names of screens and menus, 102 tools and 29 keys.
+  expect(entries).toHaveLength(466)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -968,7 +968,9 @@ test('both articles about agents name every state that Settings can show', async
       '“CoreLive cannot read”',
     ])
       expect(text).toContain(state)
-    expect(text).toContain('These pages are for CoreLive 0.37.0 and later.')
+    expect(text).toContain(
+      'These pages are for CoreLive 0.37.0 Alpha and later.',
+    )
     cleanup()
   }
 })
