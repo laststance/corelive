@@ -1,94 +1,51 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  // These roots are launched by subprocesses, electron-builder, or separate Vitest configs.
-  // Wallaby reads wallaby.conf.js outside the app module graph.
+  // fallow cannot see who starts these files. Without an entry it takes some of them for files of a test.
   "entry": [
-    ".pnpmfile.cjs",
-    "apps/desktop/electron/dev-runner.ts",
     // The signed Mac launcher starts this separately bundled stdio entry.
     "apps/desktop/electron/mcp/stdio.ts",
     // The same launcher starts this one when Chrome names the extension.
     "apps/desktop/electron/mcp/chromeHost.ts",
-    // Bundled by scripts/build-chrome-extension.mjs and loaded by Chrome.
-    "apps/desktop/chrome-extension/main.ts",
-    "apps/desktop/scripts/build-chrome-extension.mjs",
-    // Run by .github/workflows/release-chrome-extension.yml with Node alone.
-    "apps/desktop/scripts/submit-chrome.mjs",
-    // Standalone sandbox entry bundled by scripts/build-offline-preloads.mjs.
+    // Bundled by scripts/build-offline-preloads.mjs and named only by their built files.
     "apps/desktop/electron/preload-offline-editor.ts",
     "apps/desktop/electron/preload-settings.ts",
     "apps/desktop/electron/preload-activity.ts",
-    // Second bundled renderer document (D5), loaded by corelive-editor://app/settings.html.
-    "apps/desktop/renderer/settings/main.tsx",
+    // electron-builder.json names it.
     "apps/desktop/scripts/after-build.js",
     // Invoked through the Apple-secret launcher in package scripts.
     "scripts/electron-builder.mjs",
     "apps/desktop/scripts/finalize-mac-release-artifacts.js",
     // Loaded by the isolated Vite harness through HTML and explicit aliases.
     "apps/web/scripts/qa-dashboard/*.{ts,tsx}",
-    // Run by .github/workflows/db-migrate.yml around `drizzle-kit migrate`, not by a package script.
-    "apps/web/scripts/baseline-drizzle-migrations.mjs",
+    // Wallaby reads it outside the module graph of the app.
     "apps/web/wallaby.conf.js",
   ],
-  "framework": [
-    {
-      "name": "corelive-electron-tests",
-      "enablers": ["vitest"],
-      "entryPoints": [
-        "apps/desktop/electron/**/*.{test,spec}.{ts,mjs}",
-        "apps/desktop/chrome-extension/**/*.test.ts",
-        "scripts/**/*.{test,spec}.{ts,mjs}",
-        "apps/web/scripts/**/*.{test,spec}.{ts,mjs}",
-      ],
-      "entryPointRole": "test",
-    },
-  ],
-  // Next.js generates route declarations; theme:generate owns the repeated theme CSS.
-  "ignorePatterns": [
-    "apps/web/next-env.d.ts",
-    "packages/live-editor/src/styles/generated.css",
-  ],
+  // theme:generate owns the repeated theme CSS.
+  "ignorePatterns": ["packages/live-editor/src/styles/generated.css"],
   "ignoreDependencies": [
     // Next.js loads the CSS optimizer by name.
     "critters",
     // Explicit packaged dependencies: electron-builder must retain these transitive runtime modules.
     "ms",
     "node-gyp-build",
-    "pino-pretty",
     "thread-stream",
     "wrappy",
   ],
-  // electron-vite emits these .ts entry points as .cjs; the output is absent in a fresh checkout.
-  "ignoreUnresolvedImports": [
-    "./SystemTrayManager.cjs",
-    "./NotificationManager.cjs",
-    "./ShortcutManager.cjs",
-    "./AutoUpdater.cjs",
-    "./MenuManager.cjs",
-    "./SystemIntegrationErrorHandler.cjs",
-    "./OAuthManager.cjs",
-    "./DeepLinkManager.cjs",
-  ],
-  "duplicates": {
+  "duplication": {
     // Test cases repeat setup and expected values so each scenario remains readable.
     // theme:generate owns the token module's 14 same-shaped theme maps (dead-code still scans it).
     "ignore": [
-      "**/*.{test,spec}.{ts,tsx,mjs}",
-      "**/__tests__/**",
+      "**/*.test.*",
       "packages/live-editor/src/themes/themeTokens.generated.ts",
     ],
+    // Without this, fallow also leaves out the helpers in apps/web/src/test.
+    "tests": { "ignore": false },
   },
   "health": {
     // Match the structural complexity budget used by Skills Desktop.
     "maxCyclomatic": 40,
     "maxCognitive": 40,
     "maxCrap": 120,
-    "ignore": [
-      "**/*.{test,spec}.{ts,tsx,mjs}",
-      "**/__tests__/**",
-      "scripts/**",
-      "apps/*/scripts/**",
-      "apps/web/src/db/seed/*.ts",
-    ],
+    "ignore": ["**/*.test.*", "scripts/**", "apps/*/scripts/**"],
   },
 }

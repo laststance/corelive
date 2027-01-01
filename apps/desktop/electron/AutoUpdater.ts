@@ -688,6 +688,14 @@ export class AutoUpdater {
     app.quit()
   }
 
+  /** Names the version that waits or loads. The menus show it, see `showUpdate` in main.ts.
+   * @returns Null while there is no newer version.
+   * @example updater.getNewerVersion() // => '0.38.0'
+   */
+  getNewerVersion(): string | null {
+    return this.update?.version ?? null
+  }
+
   /**
    * Get update status.
    *

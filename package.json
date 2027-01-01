@@ -22,7 +22,7 @@
     "eslint-import-resolver-node": "^0.4.0",
     "eslint-plugin-react-hooks": "catalog:",
     "eslint-plugin-react-you-might-not-need-an-effect": "catalog:",
-    "fallow": "3.59.1",
+    "fallow": "4.2.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
     "playwright-core": "1.67.0-alpha-2026-12-17",
@@ -88,10 +88,11 @@
     "sherif": "sherif",
     "help:pictures": "pnpm --filter @corelive/desktop exec tsx scripts/help-pictures.ts",
     "check:help": "pnpm --filter @corelive/desktop exec tsx scripts/check-help.ts",
-    "fallow:dead-code": "fallow dead-code --fail-on-issues --no-cache",
-    "fallow:dupes": "fallow dupes --fail-on-issues --no-cache",
-    "fallow:health": "fallow health --complexity --fail-on-issues --no-cache",
-    "validate": "pnpm build:assets && pnpm electron:build:ts && concurrently --kill-others-on-fail \"pnpm test\" \"pnpm test:tools\" \"pnpm test:packages\" \"pnpm test:electron\" \"pnpm lint\" \"pnpm build\" \"pnpm typecheck\" \"pnpm theme:check\" \"pnpm check:workspace\" \"pnpm sherif\" \"pnpm check:help\" \"pnpm fallow:dead-code\" \"pnpm fallow:dupes\" \"pnpm fallow:health\"",
+    "fallow:dead-code": "fallow dead-code --fail-on-findings --no-cache",
+    "fallow:architecture": "fallow architecture --fail-on-findings --no-cache",
+    "fallow:dupes": "fallow duplication --fail-on-findings --no-cache",
+    "fallow:health": "fallow health --complexity --fail-on-findings --no-cache",
+    "validate": "pnpm build:assets && pnpm electron:build:ts && concurrently --kill-others-on-fail \"pnpm test\" \"pnpm test:tools\" \"pnpm test:packages\" \"pnpm test:electron\" \"pnpm lint\" \"pnpm build\" \"pnpm typecheck\" \"pnpm theme:check\" \"pnpm check:workspace\" \"pnpm sherif\" \"pnpm check:help\" \"pnpm fallow:dead-code\" \"pnpm fallow:architecture\" \"pnpm fallow:dupes\" \"pnpm fallow:health\"",
     "clean": "rimraf apps/web/.next apps/desktop/dist-electron apps/desktop/dist"
   }
 }
