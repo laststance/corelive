@@ -27,9 +27,13 @@ export class Kinship {
     this.parents[this.root(one)] = this.root(other)
   }
 
-  /** The person deletes a category, or moves its writing, into another one. */
-  delete(from: number, into: number): void {
+  /** The person deletes a category, or moves its writing, into another one.
+   * @returns Whether they had deleted it somewhere before.
+   */
+  delete(from: number, into: number): boolean {
+    const isAgain = this.deletions.some(([each]) => this.isSame(each, from))
     this.deletions.push([from, into])
+    return isAgain
   }
 
   /** Whether the person's deletions lead from one of the places to another.

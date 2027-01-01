@@ -14,6 +14,7 @@ export type Promised =
   | 'a late deletion asks'
   /** After a sync without a question, the Mac and the website show the same. */
   | 'all agree'
+  | 'a question takes an answer'
   /** A sync ends, and nothing waits for ever. */
   | 'sync comes to rest'
   /** An act is done or refused with a reason. */

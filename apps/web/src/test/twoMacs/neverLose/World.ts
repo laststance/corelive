@@ -6,17 +6,18 @@
  *
  * @module test/twoMacs/neverLose/World
  */
-import { ORPCError } from '@orpc/client'
-
 import type { DeletedCategory } from '@/server/schemas/category'
 
-import { WorkspaceCommandError } from '../../../../../desktop/electron/offline/WorkspaceCommandError'
 import { Person, type WebsiteLook } from '../Person'
 import { TestMac, type ClockAndIds } from '../TestMac'
 
 import { type Act, type CategoryAct, type Device, type MacName } from './acts'
+import { answerQuestions, type Choice } from './answerQuestions'
+import { checkAgreement } from './checkAgreement'
+import { isRefusal } from './isRefusal'
 import { Kinship } from './Kinship'
-import { MacSide, pathOf, type ShownCategory, type Written } from './MacSide'
+import { LateChanges } from './LateChanges'
+import { MacSide, pathOf, type ShownCategory } from './MacSide'
 import { Violation } from './Violation'
 
 const SECOND = 1000
@@ -29,13 +30,6 @@ const ROUNDS_TO_SETTLE = 8
 /** Thrown when an act names something that is not there, because {@link shorten} has left out its maker. */
 class DoesNotFit extends Error {}
 
-/** Who has last changed a finished line on the website. */
-interface LastChange {
-  step: number
-  by: Device
-  what: string
-}
-
 /** What was there on the way to a fault, and tells a known one from a new one. */
 export type Sign =
   /** A category was made while the website still had an older one under that name. */
@@ -43,6 +37,7 @@ export type Sign =
   | 'the Undo of a deletion on the website'
   /** Two Macs hold it after a copy of the files, and a Mac does not ask about a line that it has settled. */
   | 'a line that another Mac has changed'
+  | 'a category that was deleted in two places'
   /** A category stands inside one that stands inside another. The list of the Mac does not show it. */
   | 'a third level'
   /** The website has refused a new category, and the Mac does not say so. */
@@ -58,24 +53,6 @@ function need<Thing>(thing: Thing | undefined | null): Thing {
   return thing
 }
 
-/** Whether a Mac showed the last change of a line when the person changed it there. */
-function hasSeen(
-  side: MacSide,
-  line: WebsiteLook['lines'][number],
-  last: LastChange,
-): boolean {
-  const shown = side.changedHere.get(line.id)
-  return last.step <= side.seenStep && shown?.completedAt === line.completedAt
-}
-
-/** Whether CoreLive has refused an act with a reason that the person reads. */
-function isRefusal(error: unknown): boolean {
-  return (
-    error instanceof WorkspaceCommandError ||
-    (error instanceof ORPCError && error.code !== 'INTERNAL_SERVER_ERROR')
-  )
-}
-
 export class World {
   readonly person = new Person()
   readonly macs = new Map<MacName, MacSide>()
@@ -86,7 +63,7 @@ export class World {
 
   private readonly kinship = new Kinship()
   private readonly websiteMarks = new Map<number, number>()
-  private readonly lineChanges = new Map<string, LastChange>()
+  private readonly lateChanges = new LateChanges()
   private step = 0
   private time = START
   private ids = 0
@@ -189,13 +166,15 @@ export class World {
         const from = need(side.find(act.category, true))
         const into = need(side.find(act.into))
         await side.mac.moveWriting(from.id, act.into)
-        return this.kinship.delete(side.markOf(from.id), side.markOf(into.id))
+        this.kinship.delete(side.markOf(from.id), side.markOf(into.id))
+        return
       }
       case 'quit and open':
         return side.mac.reopen()
       case 'sync':
         return this.sync(side, act.trouble, act.meanwhile)
       case 'answer':
+        if (!side.look.questions) throw new DoesNotFit()
         return this.answer(side, act.with)
       default:
         return this.changeLine(side, act)
@@ -357,7 +336,13 @@ export class World {
     }
     const into = need(side.find(act.into))
     await mac.deleteCategory(act.category, act.into)
-    this.kinship.delete(side.markOf(category.id), side.markOf(into.id))
+    this.noteDeletion(side.markOf(category.id), side.markOf(into.id))
+  }
+
+  /** Remembers where the writing of a deleted category belongs now. */
+  private noteDeletion(from: number, into: number): void {
+    if (this.kinship.delete(from, into))
+      this.met.add('a category that was deleted in two places')
   }
 
   private async doOnWebsite(
@@ -384,7 +369,7 @@ export class World {
       else {
         const into = this.onWebsite(act.into).id
         this.lastDeletion = await person.deleteCategory(id, into)
-        this.kinship.delete(this.websiteMark(id), this.websiteMark(into))
+        this.noteDeletion(this.websiteMark(id), this.websiteMark(into))
       }
     }
     await this.noteWebsite('website')
@@ -414,21 +399,17 @@ export class World {
     const before = side.look.categories
     this.noteSameNames(side)
     mac.connection = trouble ?? 'online'
+    // The sync loop takes every error for a lost connection, so this one has to wait until it is done.
+    let brokenMeanwhile: unknown
     if (meanwhile)
-      mac.whileAnswerIsOnItsWay = async (): Promise<void> => {
-        await this.noteWebsite(side.name)
-        for (const each of this.macs.values()) await each.refresh()
-        try {
-          await this.do(meanwhile)
-        } catch (error) {
-          if (!(error instanceof DoesNotFit) && !isRefusal(error)) throw error
-        }
-      }
+      mac.whileAnswerIsOnItsWay = async (): Promise<void> =>
+        this.doMeanwhile(side, meanwhile).catch((error: unknown) => {
+          brokenMeanwhile = error
+        })
     let ends: string[]
     try {
       ends = await mac.sync()
     } catch (error) {
-      if (error instanceof Violation) throw error
       throw new Violation(
         'sync comes to rest',
         `${side.name}: ${String(error)}`,
@@ -437,6 +418,7 @@ export class World {
       mac.connection = 'online'
       mac.whileAnswerIsOnItsWay = null
     }
+    if (brokenMeanwhile) throw brokenMeanwhile as Error
     if (trouble === 'offline') return
     await this.noteWebsite(side.name)
     side.seenStep = this.step
@@ -450,9 +432,24 @@ export class World {
     await side.refresh()
     this.linkNewCategories(side)
     this.joinSameNames(side, before)
+    // A lost word is worse than two lists that differ, so it is looked for first.
+    side.checkWriting()
     if (isComplete) {
       side.changedHere.clear()
-      this.checkAgreement(side)
+      checkAgreement(side, this.website, this.kinship, (id) =>
+        this.websiteMark(id),
+      )
+    }
+  }
+
+  /** Does an act when the website has answered a sync, and the Mac does not know it yet. */
+  private async doMeanwhile(side: MacSide, act: Act): Promise<void> {
+    await this.noteWebsite(side.name)
+    await side.refresh()
+    try {
+      await this.do(act)
+    } catch (error) {
+      if (!(error instanceof DoesNotFit) && !isRefusal(error)) throw error
     }
   }
 
@@ -475,12 +472,14 @@ export class World {
 
   /** Two categories that got the same name in two places become one, and that one has the name that the person gave. */
   private joinSameNames(side: MacSide, before: readonly ShownCategory[]): void {
-    const isGone = (categoryId: string): boolean =>
-      !side.look.categories.some(({ id }) => id === categoryId)
     for (const old of before) {
-      if (!isGone(old.id)) continue
+      if (side.look.categories.some(({ id }) => id === old.id)) continue
       // A subcategory becomes a main one when its main category is deleted, and can meet its name there.
-      const hasMovedUp = old.parentId !== null && isGone(old.parentId)
+      const hasMovedUp =
+        old.parentId !== null &&
+        !side.look.categories.some(
+          ({ id, isDeleted }) => id === old.parentId && !isDeleted,
+        )
       const namesake =
         side.find(old.path) ?? (hasMovedUp ? side.find(old.name) : undefined)
       if (namesake)
@@ -510,147 +509,32 @@ export class World {
     const after = await this.person.look()
     this.website = after
     const side = by === 'website' ? null : this.side(by)
-    this.noteLines(before, after, by, side)
-    if (side) this.checkDeletions(before, after, side)
-  }
-
-  private noteLines(
-    before: WebsiteLook,
-    after: WebsiteLook,
-    by: Device,
-    side: MacSide | null,
-  ): void {
-    for (const old of before.lines) {
-      const now = after.lines.find(({ id }) => id === old.id)
-      const hasMoved = now?.categoryId !== old.categoryId
-      // A line goes along when its category is deleted, and comes back with it. Nobody has chosen that.
-      const isChosen =
-        side?.changedHere.has(old.id) &&
-        after.categories.some(({ id }) => id === old.categoryId)
-      const isLeftAlone =
-        now?.completedAt === old.completedAt && (!hasMoved || !isChosen)
-      if (isLeftAlone) continue
-      const last = this.lineChanges.get(old.id)
-      if (side && last && last.by !== by && !hasSeen(side, old, last))
-        throw new Violation(
-          now ? 'a late change asks' : 'a late Undo asks',
-          `"${old.title}" was ${last.what} on the ${last.by}. The ${by} did not know that, and has ${now ? 'changed the line' : 'taken the line back'} without a question`,
+    this.lateChanges.note(before, after, this.step, side)
+    for (const { look, name } of this.macs.values())
+      if (
+        look.finished.some(({ id }) =>
+          this.lateChanges.isChangedElsewhere(id, name),
         )
-      for (const other of this.macs.values())
-        if (
-          other !== side &&
-          other.look.finished.some(({ id }) => id === old.id)
-        )
-          this.met.add('a line that another Mac has changed')
-      const what = now ? 'changed' : 'taken back'
-      this.lineChanges.set(old.id, { step: this.step, by, what })
-    }
-    for (const { id } of after.lines)
-      if (!before.lines.some((old) => old.id === id))
-        this.lineChanges.set(id, { step: this.step, by, what: 'finished' })
-  }
-
-  /** A category that somebody has changed elsewhere does not go away because a Mac deletes it late. */
-  private checkDeletions(
-    before: WebsiteLook,
-    after: WebsiteLook,
-    side: MacSide,
-  ): void {
-    for (const old of before.categories) {
-      if (after.categories.some(({ id }) => id === old.id)) continue
-      const news = this.newsOf(old, before, side)
-      if (news)
-        throw new Violation(
-          'a late deletion asks',
-          `the ${side.name} has deleted the category "${old.name}" without a question, and did not know that ${news}`,
-        )
-    }
-  }
-
-  /** What a Mac has not heard yet about a category of the website, or null. */
-  private newsOf(
-    category: WebsiteLook['categories'][number],
-    { lines }: WebsiteLook,
-    { name, seen }: MacSide,
-  ): string | null {
-    const known = seen.categories.find(({ id }) => id === category.id)
-    if (!known) return null
-    if (known.name !== category.name)
-      return `it had got this name in the place of "${known.name}"`
-    if (known.parentId !== category.parentId && category.parentId !== null)
-      return 'it had been moved into another category'
-    const line = lines.find(
-      ({ id, categoryId }) =>
-        categoryId === category.id &&
-        this.lineChanges.get(id)?.by !== name &&
-        !seen.lines.some((each) => each.id === id),
-    )
-    return line ? `"${line.title}" had been finished in it` : null
+      )
+        this.met.add('a line that another Mac has changed')
   }
 
   // Questions and agreement ---------------------------------------------------------------------
 
-  /** Answers everything that a Mac asks.
-   * @returns Whether there was a question.
-   */
-  private async answer(
-    side: MacSide,
-    answerWith: 'the website' | 'this Mac',
-  ): Promise<void> {
-    if (!side.look.questions) throw new DoesNotFit()
-    const { mac } = side
-    const isOurs = answerWith === 'this Mac'
-    for (const { id, type, actions } of (await mac.syncDetails()).rows) {
-      const wanted = isOurs
-        ? (['use-mac-value', 'choose-another-name', 'try-again'] as const)
-        : (['keep-dashboard-value', 'try-again'] as const)
-      const action = wanted.find((each) => actions.includes(each))
-      if (!action) continue
-      if (type === 'delete-blocked' && action === 'keep-dashboard-value')
-        this.met.add('a deletion that was given up')
-      await mac
-        .act({
-          type: 'syncDetailAction',
-          rowId: id,
-          action,
-          name: `New name ${++this.ids}`,
-        })
-        .catch((error: unknown) => {
-          // An answer before this one can have settled it, or the name is taken by now.
-          if (!isRefusal(error)) throw error
-        })
-    }
-    await this.answerLines(side, isOurs)
-  }
-
-  private async answerLines(side: MacSide, isOurs: boolean): Promise<void> {
-    const { mac } = side
-    const { outbox } = await mac.read()
-    for (const { state, failure, operation } of Object.values(outbox)) {
-      if (state !== 'blocked') continue
-      const completionId = operation.completionId
-      const { completions } = await mac.read()
-      const completion = completions[completionId]
-      if (!completion) continue
-      const { title, remote, revision } = completion
-      if (failure === 'conflict' && remote)
-        await mac.act({
-          type: 'resolveConflict',
-          completionId,
-          choice: isOurs ? 'local' : 'server',
-          expectedLocalRevision: revision,
-          expectedRemoteRevision: remote.revision,
-          expectedRemoteCategoryId: remote.categoryId,
-        })
-      else if (failure === 'dependency')
-        await mac.act({ type: 'retrySync', completionId })
-      else await mac.move(completionId, 'General')
-      await side.refresh()
-      const written: Written | undefined = side.written.get(title)
-      if (written && written.state !== 'deleted') {
-        side.adopt(title)
-        this.tellHolders(side, title)
-      }
+  /** Answers all questions of a Mac. What it shows then is what the person wanted. */
+  private async answer(side: MacSide, choice: Choice): Promise<void> {
+    const { answeredLines, isDeletionGivenUp } = await answerQuestions(
+      side.mac,
+      choice,
+      () => `New name ${++this.ids}`,
+    )
+    if (isDeletionGivenUp) this.met.add('a deletion that was given up')
+    await side.refresh()
+    for (const words of answeredLines) {
+      const state = side.written.get(words)?.state
+      if (!state || state === 'deleted') continue
+      side.adopt(words)
+      this.tellHolders(side, words)
     }
   }
 
@@ -673,7 +557,14 @@ export class World {
       const isAtRest =
         this.macs.size === 1 ||
         before === JSON.stringify([this.website, this.notesNow()])
-      if (!hasAsked && isAtRest) return this.checkNothingWaits()
+      if (!hasAsked && isAtRest) {
+        const waiting = [...this.macs.values()].find(({ look }) => look.unsent)
+        if (!waiting) return
+        throw new Violation(
+          'sync comes to rest',
+          `the ${waiting.name} has ${waiting.look.unsent} changes that it never sends, and it does not ask either`,
+        )
+      }
     }
     throw new Violation(
       'sync comes to rest',
@@ -699,70 +590,5 @@ export class World {
       this.kinship.delete(side.markOf(id), side.general)
     }
     return hasQuestions || deleted.length > 0
-  }
-
-  private checkNothingWaits(): void {
-    for (const { name, look } of this.macs.values())
-      if (look.unsent)
-        throw new Violation(
-          'sync comes to rest',
-          `the ${name} has ${look.unsent} changes that it never sends, and it does not ask either`,
-        )
-  }
-
-  /** Compares a Mac with the website right after a complete sync.
-   * While the Mac asks, or a note waits for "Move writing", they may differ.
-   */
-  private checkAgreement(side: MacSide): void {
-    const { categories, lines } = this.website
-    const { look, name } = side
-    if (look.questions || look.categories.some(({ isDeleted }) => isDeleted))
-      return
-    const there = categories.map((category) => pathOf(category, categories))
-    const here = look.categories.map(({ path }) => path)
-    if (here.toSorted().join('\n') !== there.toSorted().join('\n'))
-      throw new Violation(
-        'all agree',
-        `after a complete sync the ${name} has the categories ${here.join(', ')}, and the website has ${there.join(', ')}`,
-      )
-    for (const category of categories) {
-      const mine = side.find(pathOf(category, categories))!
-      this.kinship.join(side.markOf(mine.id), this.websiteMark(category.id))
-    }
-    const shown = (line: { title: string; path: string; time: number }) =>
-      `"${line.title}" in "${line.path}" at ${new Date(line.time).toISOString()}`
-    const pathHere = new Map(look.categories.map(({ id, path }) => [id, path]))
-    const pathThere = new Map(
-      categories.map((category) => [category.id, pathOf(category, categories)]),
-    )
-    const thereById = new Map(
-      lines.map((line) => [
-        line.id,
-        shown({
-          title: line.title,
-          path: pathThere.get(line.categoryId)!,
-          time: line.completedAt,
-        }),
-      ]),
-    )
-    for (const record of look.finished) {
-      const mine = shown({
-        title: record.words,
-        path: pathHere.get(record.categoryId) ?? 'no category',
-        time: record.completedAt,
-      })
-      const theirs = thereById.get(record.id) ?? 'no such finished line'
-      if (mine !== theirs)
-        throw new Violation(
-          'all agree',
-          `after a complete sync the ${name} has ${mine}, and the website has ${theirs}`,
-        )
-    }
-    for (const [words, { state, recordId }] of side.written)
-      if (state === 'open' && recordId && thereById.has(recordId))
-        throw new Violation(
-          'an undone line stays open',
-          `"${words}" is open on the ${name}, and the website still counts it after a complete sync`,
-        )
   }
 }

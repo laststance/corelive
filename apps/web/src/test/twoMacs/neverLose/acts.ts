@@ -7,8 +7,9 @@
  * @module test/twoMacs/neverLose/acts
  */
 
-export const MACS = ['MacBook', 'Mac mini'] as const
-export type MacName = (typeof MACS)[number]
+import type { Choice } from './answerQuestions'
+
+export type MacName = 'MacBook' | 'Mac mini'
 export type Device = MacName | 'website'
 
 /** A name like `Work`, or `Work / Books` for a subcategory. */
@@ -46,7 +47,7 @@ type MacAct =
   | { do: 'quit and open' }
   | { do: 'sync'; trouble?: Trouble; meanwhile?: Act }
   /** All questions that this Mac asks at the moment. */
-  | { do: 'answer'; with: 'the website' | 'this Mac' }
+  | { do: 'answer'; with: Choice }
 
 type WebsiteAct = CategoryAct | { do: 'take the deletion back' }
 

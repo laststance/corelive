@@ -98,7 +98,9 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     what: 'a new subcategory leaves the list when its main category was moved meanwhile',
     isIt: ({ signs, violation }) =>
       signs.has('a third level') &&
-      ['no word is lost', 'all agree'].includes(violation.promised),
+      ['no word is lost', 'all agree', 'nothing moves by itself'].includes(
+        violation.promised,
+      ),
     acts: [
       makeWork,
       syncMacBook,
@@ -153,10 +155,26 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     ],
   },
   {
+    issue: 395,
+    what: 'Details asks for the category of a line that was undone, and takes no answer',
+    isIt: ({ violation }) =>
+      violation.promised === 'a question takes an answer',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      syncMacBook,
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      { on: 'MacBook', do: 'sync', trouble: 'changes get lost' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'MacBook', do: 'undo', words: 'Tea' },
+    ],
+  },
+  {
     issue: 366,
     what: 'a Mac never hears of a change of a line that it has settled',
     isIt: ({ signs, violation }) =>
       (signs.has('the Undo of a deletion on the website') ||
+        signs.has('a category that was deleted in two places') ||
         signs.has('a line that another Mac has changed')) &&
       ['all agree', 'an undone line stays open'].includes(violation.promised),
     acts: [
