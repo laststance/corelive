@@ -26,7 +26,6 @@ import ts from '@typescript/typescript6'
  */
 const STILL_TO_REPAIR = [
   'apps/desktop/electron/MenuManager.ts',
-  'apps/desktop/electron/__tests__/packaged-runtime-deps.test.ts',
   'apps/desktop/electron/ipc/ipc-schemas.ts',
   'apps/desktop/electron/main.ts',
   'apps/desktop/electron/offline/OfflineEditorController.test.ts',

@@ -115,7 +115,7 @@ export class OfflineEditorIPC {
     private readonly windows: WindowManager,
     private readonly controller: OfflineEditorController,
     private readonly deps: {
-      /** Both ways to sign out, `account.signOut` and `auth-logout`, run through it. */
+      /** Every sign-out runs through it: `account.signOut`, `auth-logout` and the tool `sign_out`. */
       signOutDevice: (
         run: () => Promise<SignOutResult>,
       ) => Promise<SignOutResult>
