@@ -47,10 +47,12 @@ async function openFile(workspace: OfflineWorkspace) {
 
 /** Writes the files of a Mac and mends them as the storage thread does when it opens, without the thread.
  * @param later - What the last save before the end had made of the workspace.
+ * @param identity - From which Mac and which save the current file is, when not from the next one.
  */
 async function mend(
   workspace: OfflineWorkspace,
   later: (state: OfflineWorkspace) => OfflineWorkspace = (state) => state,
+  identity: Partial<Pick<OfflineWorkspace, 'deviceId' | 'revision'>> = {},
 ): Promise<OfflineWorkspace> {
   const directory = await mkdtemp(join(tmpdir(), 'corelive-mend-'))
   onTestFinished(async () => rm(directory, { recursive: true }))
@@ -61,7 +63,11 @@ async function mend(
     parse: OfflineWorkspaceSchema.parse,
   })
   await file.initialize(workspace)
-  await file.update(later)
+  await file.update((state) => ({
+    ...later(state),
+    revision: state.revision + 1,
+    ...identity,
+  }))
   await new WorkspaceService(file).mendFile()
   return file.read()
 }
@@ -205,6 +211,7 @@ describe('a file in which something is named that is not there', () => {
     const { client, file } = await openFile(workspace)
     await file.update(({ drafts, ...state }) => ({
       ...state,
+      revision: state.revision + 1,
       drafts: { [general]: drafts[general]! },
       categories: state.categories.filter(({ id }) => id !== work),
       // The new category went into the old one, which had gone into General before.
@@ -242,6 +249,7 @@ describe('a file in which something is named that is not there', () => {
     const { client, file } = await openFile(workspace)
     await file.update(({ drafts, ...state }) => ({
       ...state,
+      revision: state.revision + 1,
       drafts: { [general]: drafts[general]! },
       categories: state.categories.filter(({ id }) => id !== work),
       categoryMoves: { [work]: gone, [gone]: general },
@@ -272,6 +280,7 @@ describe('a file in which something is named that is not there', () => {
     const { client, file } = await openFile(workspace)
     await file.update(({ drafts, ...state }) => ({
       ...state,
+      revision: state.revision + 1,
       drafts: {
         [general]: {
           ...drafts[general]!,
@@ -410,11 +419,36 @@ describe('a file in which something is named that is not there', () => {
       categoryMoves: { [work]: gone, [gone]: general },
     }))
 
-    // Assert: the file before cannot prove that the entry was never sent, so its receipt is looked up first.
+    // Assert
     expect(mended.selectedCategoryId).toBe(work)
     expect(mended.drafts).toEqual(workspace.drafts)
     expect(mended.completions).toEqual(workspace.completions)
-    expect(mended.outbox[entryId]?.state).toBe('sent')
+    expect(mended.outbox).toEqual(withEntry.outbox)
+  })
+
+  test.for([
+    ['an older save', { revision: 5 }],
+    ['the file of another Mac', { deviceId: randomUUID(), revision: 1 }],
+  ] as const)('does not go back to %s', async ([, later]) => {
+    // Arrange
+    const workspace = usedWorkspace()
+
+    // Act
+    const mended = await mend(
+      workspace,
+      ({ drafts, ...state }) => ({
+        ...state,
+        drafts: { [general]: drafts[general]! },
+        categories: state.categories.filter(({ id }) => id !== work),
+        selectedCategoryId: gone,
+        categoryMoves: { [work]: gone, [gone]: general },
+      }),
+      later,
+    )
+
+    // Assert
+    expect(mended.selectedCategoryId).toBe(general)
+    expect(mended.categories.map(({ name }) => name)).toEqual(['General'])
   })
 
   test('a file that names nothing that is missing is not written', async () => {
@@ -428,7 +462,7 @@ describe('a file in which something is named that is not there', () => {
     const mended = await mend(workspace)
 
     // Assert
-    expect(mended).toEqual(workspace)
+    expect(mended).toEqual({ ...workspace, revision: 1 })
   })
 
   test('two deleted categories that name each other lead to General, and nothing is deleted on the dashboard', async () => {

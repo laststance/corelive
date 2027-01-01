@@ -122,6 +122,9 @@ export function mendReferences(state: OfflineWorkspace): OfflineWorkspace {
  * CoreLive was closed right after a category had gone away, that one is the last place with the words. A row
  * keeps its id when its category goes into another one, so a row that is in no note any more was thrown away.
  *
+ * Only the save right before counts, and only the one of this Mac. Then the sync was the one that has written
+ * since, so going back loses no word of the person.
+ *
  * @param state - A file in which a category is missing.
  * @param previous - The file before it.
  * @example hasLostNote(state, previous) // => true when "Call Ada" stands only in the file before
@@ -130,6 +133,11 @@ export function hasLostNote(
   state: OfflineWorkspace,
   previous: OfflineWorkspace,
 ): boolean {
+  if (
+    previous.deviceId !== state.deviceId ||
+    previous.revision !== state.revision - 1
+  )
+    return false
   const kept = new Set(
     Object.values(state.drafts).flatMap(({ rows }) => rows.map(({ id }) => id)),
   )

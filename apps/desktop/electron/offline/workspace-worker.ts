@@ -412,7 +412,22 @@ async function dispatchHistory(
       }
     }
     case 'recover':
-      return view(await service.restorePrevious())
+      return view(
+        await file.restoreRecovery((current) => ({
+          ...mendReferences(current),
+          revision: current.revision + 1,
+          // A previous file generation cannot prove that a retained queued operation was never sent later.
+          checkpoint: null,
+          outbox: Object.fromEntries(
+            Object.entries(current.outbox).map(([id, entry]) => [
+              id,
+              entry.state === 'queued'
+                ? { ...entry, state: 'sent' as const }
+                : entry,
+            ]),
+          ),
+        })),
+      )
   }
 }
 
