@@ -810,6 +810,32 @@ export class WorkspaceService {
     }
   }
 
+  /** Tells when a line was finished, while Undo can still open it.
+   * LiveEditor asks for the finished line with the caret, which can be one of years ago.
+   * @returns Null for a line that is open again, and for one that nobody can open any more.
+   * @example await service.finishedLine(completionId) // => { completedAt: 1798726800000 }
+   */
+  async finishedLine(
+    completionId: string,
+  ): Promise<{ completedAt: number } | null> {
+    await this.archiving
+    const hot = await this.file.update((current) => current, { shared: true })
+    const stored = async () => {
+      const archive = await this.readArchive().catch(ignoreDamage)
+      return (
+        archive?.retiredCompletions[completionId] ??
+        archive?.completions[completionId]
+      )
+    }
+    const record =
+      hot.retiredCompletions[completionId] ??
+      hot.completions[completionId] ??
+      (await stored())
+    return record && isUndoable(record)
+      ? { completedAt: record.completedAt }
+      : null
+  }
+
   /**
    * Reads the never-uploaded archived records once (see {@link archivedUnsent}).
    *

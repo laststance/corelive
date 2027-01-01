@@ -187,6 +187,7 @@ function mountEditor(
     })),
     retry: async () => undefined,
     details: async () => ({ total: 0, records: [] }),
+    finishedLine: async () => null,
     undoHistory: async () => ({
       total: 0,
       completions: [],

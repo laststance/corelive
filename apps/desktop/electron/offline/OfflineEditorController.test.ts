@@ -493,6 +493,8 @@ test.each(['after', 'before', 'queued'] as const)(
         controller.details(generation, offset, limit),
       undoHistory: async (generation, offset, limit) =>
         controller.undoHistory(generation, offset, limit),
+      finishedLine: async (generation, completionId) =>
+        controller.finishedLine(generation, completionId),
       recoveryCopies: async (generation, offset, limit) =>
         controller.recoveryCopies(generation, offset, limit),
       year: async (generation, query) => controller.year(generation, query),

@@ -19,6 +19,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 
+import { useCaretLine } from './caretLine'
 import { getDraftInputLimit } from './editor/draftInputLimit'
 import type {
   DurableEditorStore,
@@ -51,8 +52,8 @@ import { UpdateLine } from './UpdateLine'
 import { YourYear } from './year/YourYear'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
-/** How long the answer to a key that had nothing to do stays. */
-const KEY_ANSWER_MS = 3000
+/** How long an answer without a next step stays below the note. */
+const ANSWER_MS = 5_000
 /** An open dialog, menu or form over the editor. */
 const POPUP = '[role=dialog], [data-slot=popover-content]'
 
@@ -272,7 +273,6 @@ function PreparedEditor({
   const detailsButton = useRef<HTMLButtonElement>(null)
   const yearButton = useRef<HTMLButtonElement>(null)
   const [retrying, setRetrying] = useState(false)
-  const [hasSeenYear, setHasSeenYear] = useState(view === 'year')
   const [feedback, setFeedback] = useState<ActionFeedback | null>(
     isRecovered
       ? {
@@ -341,10 +341,8 @@ function PreparedEditor({
     textarea.current?.focus()
   }
   const toggleYear = (): void => {
-    if (view !== 'year') {
-      setHasSeenYear(true)
-      onView('year')
-    } else showNote()
+    if (view !== 'year') onView('year')
+    else showNote()
   }
   const onRevealed = useEffectEvent(() => {
     // Whoever asks for LiveEditor wants to write, so the year of the last visit must not be in the way.
@@ -389,6 +387,7 @@ function PreparedEditor({
   }, [state.exitPending])
   const { workspace } = main
   const { settings } = workspace.preferences
+  const caretLine = useCaretLine(textarea, store, main)
   const online =
     main.sync.state !== 'waiting' && main.sync.state !== 'sign-in-to-sync'
   const isNotesOnly = workspace.categories.some(
@@ -400,7 +399,7 @@ function PreparedEditor({
     setFeedback({
       text,
       origin: 'note',
-      expiresAt: Date.now() + KEY_ANSWER_MS,
+      expiresAt: Date.now() + ANSWER_MS,
       ...(onUndo ? { onUndo } : {}),
     })
   const input = useEditorInput({
@@ -411,8 +410,9 @@ function PreparedEditor({
     isFinishingAt: (caret) => store.isFinishingAt(caret),
     hasCheckMarks: !isNotesOnly && !settings.liveEditorClearOnComplete,
     onChange: (text, range) => {
-      // Whoever writes has read the answer to the last key.
-      if (feedback?.expiresAt !== undefined) setFeedback(null)
+      // Whoever writes on has read the answer, and Command+Z belongs to the new letters now.
+      if (feedback?.expiresAt !== undefined || feedback?.onUndo)
+        setFeedback(null)
       store.edit(text, range)
     },
     onKeep: (field, caret) => {
@@ -440,9 +440,8 @@ function PreparedEditor({
             }
             if (finished.length > 1)
               setFeedback({
-                text: `${finished.length} lines finished. They stay with today.`,
+                text: `${finished.length} lines finished.`,
                 origin: 'note',
-                expiresAt: Date.now() + settings.liveEditorToastDurationMs,
                 onUndo: () => void undoTogether(finished),
               })
           })
@@ -495,15 +494,6 @@ function PreparedEditor({
       field.focus()
     }
   }, [workspace.selectedCategoryId])
-  useEffect(() => {
-    if (!state.notice) return
-    const timer = setTimeout(
-      () => store.dismissNotice(),
-      Math.max(0, state.notice.undoUntil - Date.now() + 1),
-    )
-    return (): void => clearTimeout(timer)
-  }, [state.notice, store])
-
   const select = useCallback(
     async (categoryId: string): Promise<void> => {
       // Whoever chooses the note that is open stays in it.
@@ -551,7 +541,7 @@ function PreparedEditor({
           ? 'The line is open again.'
           : `${opened} lines are open again.`,
       origin: 'note',
-      expiresAt: Date.now() + settings.liveEditorToastDurationMs,
+      expiresAt: Date.now() + ANSWER_MS,
     })
     textarea.current?.focus()
   }
@@ -580,7 +570,7 @@ function PreparedEditor({
       ...(isHere ? {} : { categoryId: noteId }),
       // Beside the note, a message only stays for a moment: the save status has its place there.
       ...(isInNote
-        ? { expiresAt: Date.now() + settings.liveEditorToastDurationMs }
+        ? { expiresAt: Date.now() + ANSWER_MS }
         : note && !note.notesOnly
           ? { onFinishAgain: () => void finishAgain(completion, noteId) }
           : {}),
@@ -638,7 +628,7 @@ function PreparedEditor({
     isNotesOnly,
     shortcut: windowSettings.shortcut,
     field: textarea,
-    hasSeenYear,
+    caretLine,
     onFinishLine: input.handleKeepLineClick,
     detailsButton,
     onDetails: toggleDetails,

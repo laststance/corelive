@@ -1208,6 +1208,15 @@ export class OfflineEditorController {
     })
   }
 
+  /** Tells when the finished line with the caret was finished.
+   * @example await controller.finishedLine(generation, completionId) // => { completedAt: 1798726800000 }
+   */
+  async finishedLine(generation: number, completionId: string) {
+    return this.requireContext(generation).worker.call('finishedLine', {
+      completionId,
+    })
+  }
+
   /** Counts the finished lines of this Mac for each day of a year.
    * @example await controller.year(generation, { lastDay: '2026-12-31', timezone: 'Asia/Tokyo' })
    */

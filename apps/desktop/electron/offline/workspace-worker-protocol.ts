@@ -182,6 +182,10 @@ export interface WorkspaceWorkerCalls {
     input: { offset: number; limit: number; search?: string }
     output: OfflineUndoPage
   }
+  finishedLine: {
+    input: { completionId: string }
+    output: { completedAt: number } | null
+  }
   export: { input: null; output: string }
   previewRecovery: { input: null; output: OfflineRecoveryPreview }
   recover: { input: null; output: WorkspaceView }

@@ -135,6 +135,8 @@ async function openEditor({
       worker.call('details', { offset, limit }),
     undoHistory: async (_generation, offset, limit, search) =>
       worker.call('undoHistory', { offset, limit, search }),
+    finishedLine: async (_generation, completionId) =>
+      worker.call('finishedLine', { completionId }),
     recoveryCopies: async (_generation, offset, limit) =>
       worker.call('recoveryCopies', { offset, limit }),
     year: async (_generation, query) => worker.call('finishedYear', query),
@@ -231,16 +233,14 @@ async function openEditor({
   }
 }
 
-// Value: protects=a new person learns one key at a time, where it is needed; fails_when=the key is only in the empty note,
-// or a hint stays after its key was used; no_claim=the time between the steps.
-test('the line below the note teaches the key for the first line, then Undo, then the key of the window', async () => {
+// Value: protects=a new person learns one key at a time, where it is needed; fails_when=the key is only in the empty note, a hint
+// stays after its key was used, or somebody closes the window without having read how it comes back; no_claim=the look.
+test('the line below the note teaches the key for the first line, then where the line is, then the key of the window', async () => {
   // Arrange
-  const { user, line, note } = await openEditor({
-    settings: { liveEditorToastDurationMs: 2000 },
-  })
+  const { user, line, note, endUndoTime } = await openEditor()
   expect(note).toHaveAttribute(
     'placeholder',
-    'Write one thing, such as “Call the dentist”.\nWhen it is done, press ⌘ return. It stays with its day.',
+    'Write one thing, such as “Call the dentist”.\nWhen it is done, press ⌘ return. You find it in Your year.',
   )
   expect(line()).toHaveTextContent(
     /^Your writing stays on this Mac⌥ space shows and hides this window/,
@@ -256,47 +256,141 @@ test('the line below the note teaches the key for the first line, then Undo, the
   await user.keyboard('{Meta>}{Enter}{/Meta}')
 
   // Assert
-  await waitFor(() =>
-    expect(line()).toHaveTextContent(
-      'Finished. It stays with today.Type the next one.Undo',
-    ),
-  )
+  const first =
+    /^Finished\. It is in Your year, under today\.⌥ space brings this window backUndo⌘Z$/
+  await waitFor(() => expect(line()).toHaveTextContent(first))
   expect(note).toHaveValue('- [x] Water the plants')
-  await waitFor(
-    () => expect(line()).toHaveTextContent('See it in Your year⌘Y'),
-    { timeout: 5000 },
-  )
+
+  // Act: nothing leaves by itself.
+  endUndoTime()
+
+  // Assert
+  await waitFor(() => expect(line()).toHaveTextContent(first))
 
   // Act
-  await user.keyboard('{End}{Enter}One{Meta>}{Enter}{/Meta}')
+  await user.keyboard('{End}{Enter}')
+
+  // Assert
+  expect(line()).toHaveTextContent('⌥ space shows and hides this window')
+
+  // Act
+  await user.keyboard('One{Meta>}{Enter}{/Meta}')
 
   // Assert
   await waitFor(() =>
-    expect(note).toHaveValue('- [x] Water the plants\n- [x] One'),
+    expect(line()).toHaveTextContent(/^Finished \d\d:\d\dUndo⌘Z$/),
   )
-  await waitFor(
-    () =>
-      expect(line()).toHaveTextContent('⌥ space shows and hides this window'),
-    { timeout: 5000 },
+}, 20_000)
+
+// Value: protects=the way from the first finished line to the year, also for somebody who looked there before; fails_when=the sentence has no link, or an early look at the empty year takes it away; no_claim=what Your year shows.
+test('the first finished line leads to Your year, also after a look at the empty one', async () => {
+  // Arrange
+  const { user, line, note } = await openEditor()
+  await user.click(screen.getByRole('button', { name: 'Your year' }))
+  await user.click(await screen.findByRole('button', { name: 'Back to note' }))
+  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
+
+  // Act
+  await user.click(
+    await within(line()).findByRole('button', { name: 'Your year' }),
+  )
+
+  // Assert
+  const year = await screen.findByRole('region', { name: 'Your year' })
+  expect(await within(year).findByText('Water the plants')).toBeVisible()
+})
+
+/** Puts the caret at a place, and tells the page so, which the test DOM does not.
+ * @example moveCaret(note, 7)
+ */
+function moveCaret(note: HTMLTextAreaElement, place: number): void {
+  act(() => {
+    note.setSelectionRange(place, place)
+    document.dispatchEvent(new Event('selectionchange'))
+  })
+}
+
+// Value: protects=knowing what can be done with the line where the caret is; fails_when=an old line says nothing, its Undo opens another one, or Undo stays when the caret is elsewhere; no_claim=the clock of the Mac.
+test('the line below the note says when the line with the caret was finished, also days later, and Undo opens that line', async () => {
+  // Arrange: one line of December 29, and one of this moment.
+  const { user, note, line, host } = await openEditor({
+    notes: { 1: 'Pay the rent\nCall Ada\nRead' },
+  })
+  for (const [index, completedAt] of [
+    new Date(2026, 11, 29, 12).getTime(),
+    Date.now(),
+  ].entries()) {
+    const { workspace } = (await host.snapshot()) as Extract<
+      OfflineEditorSnapshot,
+      { phase: 'ready' }
+    >
+    await act(async () =>
+      host.command(0, {
+        type: 'complete',
+        commandId: crypto.randomUUID(),
+        completionId: crypto.randomUUID(),
+        categoryId: workspace.selectedCategoryId,
+        baseRevision: workspace.draft.revision,
+        rowId: workspace.draft.rows[index]!.id,
+        completedAt,
+        timezone: 'Asia/Tokyo',
+      }),
+    )
+  }
+  expect(note).toHaveValue('- [x] Pay the rent\n- [x] Call Ada\nRead')
+
+  // Act and assert: the open line, the one of today, and the old one
+  moveCaret(note, note.value.length)
+  expect(line()).toHaveTextContent(/Finish the line⌘ return$/)
+  moveCaret(note, 30)
+  await waitFor(() =>
+    expect(line()).toHaveTextContent(/^Finished \d\d:\d\dUndo$/),
+  )
+  moveCaret(note, 8)
+  await waitFor(() =>
+    expect(line()).toHaveTextContent(
+      /^Finished on Tuesday, December 29, 2026Undo$/,
+    ),
   )
 
   // Act
-  await user.keyboard('{End}{Enter}Two{Meta>}{Enter}{/Meta}')
-  await waitFor(() =>
-    expect(note).toHaveValue('- [x] Water the plants\n- [x] One\n- [x] Two'),
-  )
-  await user.click(
-    await within(line()).findByRole(
-      'button',
-      { name: /^See it in Your year/ },
-      { timeout: 5000 },
-    ),
-  )
-  await user.click(await screen.findByRole('button', { name: 'Back to note' }))
+  await user.click(within(line()).getByRole('button', { name: 'Undo' }))
 
-  // Assert: who has seen the year only needs the key of the window.
-  expect(line()).toHaveTextContent('⌥ space shows and hides this window')
-}, 20_000)
+  // Assert
+  await waitFor(() =>
+    expect(note).toHaveValue('Pay the rent\n- [x] Call Ada\nRead'),
+  )
+  expect(note).toHaveFocus()
+})
+
+// Value: protects=Undo for a line that leaves the note; fails_when=nothing says that it is finished, because no line in the note can; no_claim=how long it stays in the note before.
+test('with "Clear finished lines", Undo stands below the note until somebody goes on', async () => {
+  // Arrange
+  const { user, note, line, endUndoTime } = await openEditor({
+    notes: { 1: 'Pay the rent\nRead' },
+    settings: { liveEditorClearOnComplete: true, liveEditorClearDelayMs: 0 },
+  })
+  moveCaret(note, 3)
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('Read'))
+  endUndoTime()
+  expect(
+    await within(line()).findByRole('button', { name: /^Undo/ }),
+  ).toBeVisible()
+
+  // Act
+  moveCaret(note, 2)
+
+  // Assert
+  await waitFor(() =>
+    expect(line()).toHaveTextContent(/Finish the line⌘ return$/),
+  )
+})
 
 // Value: protects=the key that everybody presses after a mistake; fails_when=Command+Z does nothing after a finish, or
 // takes back the finish while the writer meant the letters typed since; no_claim=the undo of letters, which is the browser's own.
@@ -305,9 +399,7 @@ test('Command+Z takes back the line that was just finished, and leaves it alone 
   const { user, note, line, command } = await openEditor()
   await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
   await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
-  await within(line()).findByRole('button', {
-    name: 'Undo the last finished line',
-  })
+  await within(line()).findByRole('button', { name: /^Undo/ })
 
   // Act
   await user.keyboard('{Meta>}z{/Meta}')
@@ -320,9 +412,7 @@ test('Command+Z takes back the line that was just finished, and leaves it alone 
   // Act
   await user.keyboard('{Meta>}{Enter}{/Meta}')
   await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
-  await within(line()).findByRole('button', {
-    name: 'Undo the last finished line',
-  })
+  await within(line()).findByRole('button', { name: /^Undo/ })
   await user.keyboard('{End}!')
   await user.keyboard('{Meta>}z{/Meta}')
 
@@ -341,11 +431,7 @@ test('Undo below the note brings the line back and the writer goes on typing', a
   await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
 
   // Act
-  await user.click(
-    await within(line()).findByRole('button', {
-      name: 'Undo the last finished line',
-    }),
-  )
+  await user.click(await within(line()).findByRole('button', { name: /^Undo/ }))
 
   // Assert
   await waitFor(() => expect(note).toHaveValue('Water the plants'))
@@ -364,7 +450,7 @@ test('with the line below the note turned off, Undo stands in the row above', as
   // Act
   await user.click(
     await within(screen.getByRole('banner')).findByRole('button', {
-      name: 'Undo the last finished line',
+      name: 'Undo',
     }),
   )
 
@@ -377,7 +463,7 @@ test('a failed save comes before every other message, with Retry and Copy writin
   // Arrange
   const { user, line, command, host } = await openEditor()
   await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
-  await within(line()).findByText('Finished. It stays with today.')
+  await within(line()).findByRole('button', { name: /^Undo/ })
   command.mockResolvedValue({ ok: false, reason: 'storage-failed' })
 
   // Act
@@ -680,7 +766,7 @@ test('Shift+Command+Z finishes the line again that Command+Z took back', async (
   // Arrange
   const { user, line, note } = await openEditor()
   await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
-  await within(line()).findByText('Finished. It stays with today.')
+  await within(line()).findByRole('button', { name: /^Undo/ })
   await user.keyboard('{Meta>}z{/Meta}')
   await waitFor(() => expect(note).toHaveValue('Water the plants'))
   await within(line()).findByText('The line is open again.')
@@ -697,7 +783,7 @@ test('the second line has the key beside it at once', async () => {
   // Arrange
   const { user, line, note } = await openEditor()
   await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
-  await within(line()).findByText('Finished. It stays with today.')
+  await within(line()).findByRole('button', { name: /^Undo/ })
 
   // Act
   await user.keyboard('{End}{Enter}Call the dentist')
@@ -988,11 +1074,7 @@ test('after the Undo button, Command+Z takes back the finish before it', async (
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     await waitFor(() => expect(note).toHaveValue(text))
   }
-  await user.click(
-    await within(line()).findByRole('button', {
-      name: 'Undo the last finished line',
-    }),
-  )
+  await user.click(await within(line()).findByRole('button', { name: /^Undo/ }))
   await waitFor(() => expect(note).toHaveValue('- [x] A\nB'))
 
   // Act
@@ -1102,16 +1184,11 @@ test('"Finish the line" is only offered where the caret is at an open line', asy
   })
   const offer = (): HTMLElement | null =>
     within(line()).queryByRole('button', { name: /^Finish the line/ })
-  const moveCaret = (place: number): void =>
-    act(() => {
-      note.setSelectionRange(place, place)
-      document.dispatchEvent(new Event('selectionchange'))
-    })
-  moveCaret(note.value.length)
+  moveCaret(note, note.value.length)
   expect(offer()).toBeVisible()
 
   // Act
-  moveCaret(14)
+  moveCaret(note, 14)
 
   // Assert
   expect(offer()).toBeNull()
@@ -1123,7 +1200,7 @@ test('several lines that were finished together are counted, and Undo opens all 
   const { user, note, line } = await openEditor({ notes: { 1: 'A\nB\nC' } })
   act(() => note.setSelectionRange(0, 5))
   await user.keyboard('{Meta>}{Enter}{/Meta}')
-  await within(line()).findByText('3 lines finished. They stay with today.')
+  await within(line()).findByText('3 lines finished.')
 
   // Act
   await user.click(within(line()).getByRole('button', { name: 'Undo' }))
@@ -1160,7 +1237,7 @@ test('Undo for several lines opens exactly those, also after a look at another n
   })
   act(() => note.setSelectionRange(0, 3))
   await user.keyboard('{Meta>}{Enter}{/Meta}')
-  await within(line()).findByText('2 lines finished. They stay with today.')
+  await within(line()).findByText('2 lines finished.')
   const undo = within(line()).getByRole('button', { name: 'Undo' })
   await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
   await user.click(await screen.findByRole('option', { name: /Category 2/ }))
@@ -1194,9 +1271,7 @@ test('of several lines, only those that were saved are counted', async () => {
   await user.keyboard('{Meta>}{Enter}{/Meta}')
 
   // Assert
-  expect(
-    await within(line()).findByText('2 lines finished. They stay with today.'),
-  ).toBeVisible()
+  expect(await within(line()).findByText('2 lines finished.')).toBeVisible()
   expect(note).toHaveValue('- [x] A\nB\n- [x] C')
 })
 
@@ -1544,7 +1619,7 @@ test('after several lines were finished together, the caret stands behind them a
 
   // Act
   await user.keyboard('{Meta>}{Enter}{/Meta}')
-  await within(line()).findByText('2 lines finished. They stay with today.')
+  await within(line()).findByText('2 lines finished.')
 
   // Assert: at the end of the second line, also when the selection ended inside it.
   expect(note).toHaveValue('- [x] A\n- [x] Bread\nC')

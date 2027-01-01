@@ -27,6 +27,8 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
           limit,
           search,
         ),
+      finishedLine: async (generation, completionId) =>
+        typedInvoke('offline-editor-finished-line', generation, completionId),
       recoveryCopies: async (generation, offset, limit) =>
         typedInvoke(
           'offline-editor-recovery-copies',

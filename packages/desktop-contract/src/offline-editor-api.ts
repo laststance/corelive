@@ -147,6 +147,11 @@ export interface OfflineEditorAPI {
     limit: number,
     search: string,
   ) => Promise<OfflineUndoPage>
+  /** Tells when a line was finished, also years ago; null when Undo cannot open it any more. */
+  finishedLine: (
+    generation: number,
+    completionId: string,
+  ) => Promise<{ completedAt: number } | null>
   recoveryCopies: (
     generation: number,
     offset: number,
@@ -284,6 +289,10 @@ export interface OfflineIPCChannels {
     request: [number, number, number, string]
     response: OfflineUndoPage
   }
+  'offline-editor-finished-line': {
+    request: [number, string]
+    response: { completedAt: number } | null
+  }
   'offline-editor-recovery-copies': {
     request: [number, number, number]
     response: OfflineRecoveryPage
@@ -402,6 +411,7 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
     listLimit,
     z.string().max(255),
   ]),
+  'offline-editor-finished-line': z.tuple([generation, z.uuid()]),
   'offline-editor-recovery-copies': pagination,
   'offline-editor-year': z.tuple([generation, FinishedYearQuerySchema]),
   'offline-editor-year-day': z.tuple([generation, FinishedDayQuerySchema]),

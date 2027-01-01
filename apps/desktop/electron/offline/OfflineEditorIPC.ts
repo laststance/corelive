@@ -185,6 +185,18 @@ export class OfflineEditorIPC {
       },
     )
     typedHandle(
+      'offline-editor-finished-line',
+      async (event, generation, completionId) => {
+        this.assertEditor(event, generation)
+        const line = await this.controller.finishedLine(
+          generation,
+          completionId,
+        )
+        this.assertEditor(event, generation)
+        return line
+      },
+    )
+    typedHandle(
       'offline-editor-recovery-copies',
       async (event, generation, offset, limit) => {
         this.assertEditor(event, generation)

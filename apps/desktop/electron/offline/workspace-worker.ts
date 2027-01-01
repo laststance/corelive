@@ -179,6 +179,7 @@ type ReadType =
 type HistoryType =
   | 'recoveryCopies'
   | 'undoHistory'
+  | 'finishedLine'
   | 'export'
   | 'previewRecovery'
   | 'recover'
@@ -395,6 +396,8 @@ async function dispatchHistory(
       const page = await service.undoable(undoPageSchema.parse(request.input))
       return { ...page, ...(await readWaiting(page.completions)) }
     }
+    case 'finishedLine':
+      return service.finishedLine(z.uuid().parse(request.input.completionId))
     case 'export':
       return exportWriting()
     case 'previewRecovery': {

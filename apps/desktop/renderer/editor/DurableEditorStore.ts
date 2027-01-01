@@ -59,7 +59,7 @@ type PendingCommand = {
   /** Set when main refused the command for good, so it changed nothing. */
   isRefused?: boolean
 }
-type CompletionNotice = { id: string; title: string; undoUntil: number }
+type CompletionNotice = { id: string; title: string }
 export interface DurableEditorSnapshot {
   main: OfflineEditorSnapshot
   text: string
@@ -175,6 +175,13 @@ export class DurableEditorStore {
   private initializing = false
   private selectionRevision = 0
   private notice: CompletionNotice | null = null
+  /** The last finish with the place of the caret right after it, for {@link finishedAndGone}. */
+  private atFinish:
+    | (Pick<Buffer, 'version' | 'selectionInputVersion'> & {
+        id: string
+        buffer: Buffer
+      })
+    | null = null
   /** The lines that were finished since the writer last typed, the newest at the end; Command+Z takes them back one by one. */
   private finishedSinceTyping: FinishedHere[] = []
   /** The lines that were opened again since then, for Shift+Command+Z. */
@@ -588,6 +595,25 @@ export class DurableEditorStore {
     return rows[index]?.completionId ?? null
   }
 
+  /** Finds the line that was just finished and has left the note, until somebody types or moves the caret.
+   * With "Clear finished lines", no line in the note can say that it is finished, and Undo would have no place.
+   * @returns The id of its completion, or null.
+   * @example const id = store.finishedAndGone()
+   */
+  finishedAndGone(): string | null {
+    const last = this.atFinish
+    const isAtFinish =
+      last !== null &&
+      last.buffer === this.current &&
+      last.version === last.buffer.version &&
+      last.selectionInputVersion === last.buffer.selectionInputVersion
+    if (!isAtFinish) return null
+    const isInNote = last.buffer.rows.some(
+      ({ completionId }) => completionId === last.id,
+    )
+    return isInNote ? null : last.id
+  }
+
   /** Whether nothing was typed since the last finish in the open note, or since it opened.
    * @example if (store.isAfterFinish()) startNewLine()
    */
@@ -766,6 +792,7 @@ export class DurableEditorStore {
       )
       this.reopened.push(finish)
     }
+    if (this.atFinish?.id === completionId) this.atFinish = null
     const accepted = await this.command({
       type: 'undo',
       commandId: crypto.randomUUID(),
@@ -850,14 +877,6 @@ export class DurableEditorStore {
   dismissRefusal(): void {
     if (!this.current?.error || this.current.saveFailed) return
     this.current.error = null
-    this.publish()
-  }
-
-  /** Dismisses only presentation; Details can still undo the completion at any time.
-   * @example store.dismissNotice()
-   */
-  dismissNotice(): void {
-    this.notice = null
     this.publish()
   }
 
@@ -1139,16 +1158,8 @@ export class DurableEditorStore {
       pending.noticeTitle &&
       this.main.generation === generation &&
       this.main.phase === 'ready'
-    ) {
-      const record = this.main.workspace.recentUndo.find(
-        (record) => record.id === command.completionId,
-      )
-      this.notice = {
-        id: command.completionId,
-        title: pending.noticeTitle,
-        undoUntil: record?.undoUntil ?? Date.now(),
-      }
-    }
+    )
+      this.notice = { id: command.completionId, title: pending.noticeTitle }
     if (command.type === 'undo' && this.notice?.id === command.completionId)
       this.notice = null
   }
@@ -1165,6 +1176,12 @@ export class DurableEditorStore {
     )
       return
     buffer.finishedVersion = buffer.version
+    this.atFinish = {
+      id: command.completionId,
+      buffer,
+      version: buffer.version,
+      selectionInputVersion: buffer.selectionInputVersion,
+    }
     this.finishedSinceTyping.push({
       id: command.completionId,
       title: noticeTitle ?? null,

@@ -195,7 +195,7 @@ function getNotePlaceholder(
   if (isCoarsePointer) return "Write one thing. Tap Keep when it's done."
   // Who has never finished a line asks what belongs here, and why.
   return isFirstStart
-    ? `Write one thing, such as “Call the dentist”.\nWhen it is done, press ${finishKeys()}. It stays with its day.`
+    ? `Write one thing, such as “Call the dentist”.\nWhen it is done, press ${finishKeys()}. You find it in Your year.`
     : `Write one thing. ${finishKeys()} finishes it.`
 }
 
