@@ -56,8 +56,10 @@ try {
       await page.keyboard.press('Enter')
     }
     await page.keyboard.type(OPEN_LINE)
-    // The message of the last finished line goes away by itself.
-    await page.waitForTimeout(6500)
+    await page
+      .getByRole('contentinfo')
+      .getByText('Saved on this Mac', { exact: true })
+      .waitFor()
     await save(page, `live-editor-${colorScheme}.webp`)
     await context.close()
     process.off('exit', editor.stop)
