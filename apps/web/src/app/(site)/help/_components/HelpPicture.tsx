@@ -437,7 +437,7 @@ export const isWidePicture = (name: PictureName): boolean =>
  * files, with the numbers of the steps on them. Only the picture in use is loaded, because a hidden
  * one with `lazy` waits until it is visible.
  * @param name - Which picture.
- * @param isInFirstView - It stands at the top of the page, so the browser fetches it before the scripts.
+ * @param isInFirstView - On a wide screen people see it before they scroll, so the browser fetches it with a high priority.
  * @example <HelpPicture name="details" />
  */
 export function HelpPicture({
@@ -459,7 +459,7 @@ export function HelpPicture({
           light={light}
           dark={dark}
           alt={alt}
-          isFramed={name === 'menu-bar-icon'}
+          frame={name === 'menu-bar-icon' ? 'line' : 'none'}
           isInFirstView={isInFirstView}
           width={width}
           height={height}

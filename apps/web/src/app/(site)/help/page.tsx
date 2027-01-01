@@ -72,7 +72,7 @@ export default async function HelpPage() {
       </p>
       {/* It stays in view on a phone, as on every other page of the help. */}
       <div className="mt-8 max-w-3xl bg-background max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:max-w-none max-lg:px-4 max-lg:py-2">
-        {/* While it stays in view it has the height of the other pages, which the titles below it count on. */}
+        {/* While it stays in view it is 48px high, because the titles below it stop right under it. */}
         <HelpSearch className="h-12 text-base lg:h-16 lg:px-5 lg:text-lg lg:[&_svg:not([class*='size-'])]:size-5" />
       </div>
 
@@ -82,7 +82,7 @@ export default async function HelpPage() {
             <li key={title}>
               <a
                 href={`#${anchorFor(title)}`}
-                className="group/block flex h-full flex-col justify-between gap-1 rounded-xl border bg-card p-4 shadow-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+                className="group/block flex h-full flex-col justify-between gap-1 rounded-xl border bg-card p-4 shadow-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring max-lg:scroll-mt-20 sm:p-5"
               >
                 <span className="type-h3 leading-snug text-balance max-sm:text-base">
                   {title}
