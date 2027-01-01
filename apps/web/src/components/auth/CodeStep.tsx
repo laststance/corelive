@@ -229,7 +229,11 @@ export function CodeStep({
           const { target } = event
           if (!(target instanceof HTMLInputElement)) return
           // Who types on behind a refused code means the next one.
-          if (reasonFor('code') && /^\d{7}$/.test(target.value))
+          if (
+            reasonFor('code') &&
+            /^\d{7}$/.test(target.value) &&
+            target.selectionStart === target.value.length
+          )
             target.value = target.value.slice(DIGITS)
           const digits = readDigits(target.value)
           if (digits.length < DIGITS) return

@@ -2295,3 +2295,27 @@ test('a refused code that was deleted is not left out of the next paste', async 
   expect(field).toHaveValue('123456')
   expect(signIn.emailCode.verifyCode).toHaveBeenCalledTimes(2)
 })
+
+// Value: protects=a small mistake is corrected with one key; fails_when=a digit that is put before a refused code is taken for the next code, and the rest is deleted; no_claim=a digit behind it.
+test('a forgotten first digit can be put before a refused code', async () => {
+  // Arrange
+  signIn.emailCode.verifyCode.mockResolvedValue(
+    refuse('form_code_incorrect', 'code'),
+  )
+  show()
+  await askForCode()
+  const user = userEvent.setup()
+  const field = screen.getByLabelText('Code with 6 digits')
+  await user.type(field, '234566')
+
+  // Act
+  await user.type(field, '1', {
+    initialSelectionStart: 0,
+    initialSelectionEnd: 0,
+  })
+
+  // Assert
+  expect(signIn.emailCode.verifyCode).toHaveBeenLastCalledWith({
+    code: '123456',
+  })
+})
