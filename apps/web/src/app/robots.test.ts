@@ -28,11 +28,11 @@ test('search engines find the public pages and stay out of the pages with an acc
     disallow: [
       '/api/',
       '/desktop-auth',
+      '/exp',
       '/home',
       '/login-shell',
       '/oauth/',
       '/settings',
-      '/skill-tree',
     ],
   })
 })

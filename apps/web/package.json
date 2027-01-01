@@ -6,8 +6,6 @@
     "@clerk/nextjs": "^7.15.3",
     "@corelive/desktop-contract": "workspace:*",
     "@corelive/live-editor": "workspace:*",
-    "@dnd-kit/dom": "^0.5.4",
-    "@dnd-kit/react": "^0.5.4",
     "@orpc/client": "2.0.0-beta.55",
     "@orpc/server": "2.0.0-beta.55",
     "@orpc/tanstack-query": "2.0.0-beta.55",

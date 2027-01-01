@@ -27,7 +27,7 @@ const { heatmap, journal } = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/orpc/create-client', () => ({
   createClient: () => ({
-    completed: { heatmap, journal },
+    completed: { heatmap, journal, dayDetail: vi.fn() },
     category: { list: async () => ({ categories: [] }) },
   }),
 }))

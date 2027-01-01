@@ -5,13 +5,16 @@ import { createORPCClient } from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
 import type { RouterClient } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { db } from '@/db'
 import {
   categoryTable,
   completedTable,
+  nodeAssignmentTable,
+  skillNodeTable,
+  skillTreeTable,
   todoTable,
   userTable,
 } from '@/db/schema'
@@ -125,26 +128,6 @@ describeIfDb('v2 RPC transport with real PostgreSQL', () => {
       heatmap: { days: 365, timezone: 'UTC' },
       journal: { limit: 10, offset: 0 },
     })
-    const tree = await client.skillTree.getMyTree()
-    const [todo] = await db
-      .insert(todoTable)
-      .values({
-        userId: tree.userId,
-        categoryId: defaultCategory.id,
-        text: 'Completed skill task',
-        completed: true,
-        completedAt,
-      })
-      .returning()
-    const pool = await client.skillTree.getUnassignedPool()
-    const assignment = await client.skillTree.assignTask({
-      nodeId: tree.nodes[0]!.id,
-      todoId: todo!.id,
-    })
-    const removedAssignment = await client.skillTree.unassignTask({
-      nodeId: tree.nodes[0]!.id,
-      todoId: todo!.id,
-    })
     const removedCategory = await client.category.delete({
       id: createdCategory.id,
     })
@@ -173,10 +156,6 @@ describeIfDb('v2 RPC transport with real PostgreSQL', () => {
         (entry) => entry.completedAt instanceof Date,
       ),
     ).toBe(true)
-    expect(tree.createdAt).toBeInstanceOf(Date)
-    expect(pool.map((entry) => entry.text)).toEqual(['Completed skill task'])
-    expect(assignment.createdAt).toBeInstanceOf(Date)
-    expect(removedAssignment?.todoText).toBe('Completed skill task')
     expect(removedCategory).toEqual({
       success: true,
       movedToCategoryId: defaultCategory.id,
@@ -203,40 +182,68 @@ describeIfDb('v2 RPC transport with real PostgreSQL', () => {
     )
   })
 
-  test('the paged unassigned pool carries bounded pages over RPC for a large account', async () => {
+  test('CoreLive for Mac 0.36.0 is refused when an agent asks for skills, and the stored skills stay as they are', async () => {
     // Arrange
-    const clerkId = `test_transport_pool_${randomUUID()}`
+    const clerkId = `test_transport_skills_${randomUUID()}`
     createdClerkIds.add(clerkId)
     const client = transportClient(clerkId)
     const { categories } = await client.category.list()
-    const category = categories.find(({ isDefault }) => isDefault)!
-    await db.execute(sql`
-      INSERT INTO "Todo" ("text", "completed", "userId", "categoryId", "updatedAt")
-      SELECT repeat('界', 255), TRUE, ${category.userId}, ${category.id},
-        '2026-10-02T00:00:00.000'::timestamp
-      FROM generate_series(1, 7000)
-    `)
+    const general = categories.find(({ isDefault }) => isDefault)!
+    const [todo] = await db
+      .insert(todoTable)
+      .values({
+        userId: general.userId,
+        categoryId: general.id,
+        text: 'Read chapter 3',
+        completed: true,
+      })
+      .returning({ id: todoTable.id })
+    const [tree] = await db
+      .insert(skillTreeTable)
+      .values({ userId: general.userId, name: 'Earlier tree' })
+      .returning({ id: skillTreeTable.id })
+    const [node] = await db
+      .insert(skillNodeTable)
+      .values({ skillTreeId: tree!.id, name: 'Reading', x: 0, y: 0 })
+      .returning({ id: skillNodeTable.id })
+    const assignment = { nodeId: node!.id, todoId: todo!.id }
+    await db
+      .insert(nodeAssignmentTable)
+      .values({ ...assignment, todoText: 'Read chapter 3' })
+    const refusal = {
+      code: 'NOT_FOUND',
+      message:
+        'Skill Tree is gone. EXP+ counts each finished line in its category.',
+    }
 
     // Act
-    const first = await client.skillTree.getUnassignedPoolPage({})
-    if (!first.nextCursor) throw new Error('The first page should continue')
-    const second = await client.skillTree.getUnassignedPoolPage({
-      pageSize: 100,
-      cursor: first.nextCursor,
-    })
+    const answers = await Promise.allSettled([
+      client.skillTree.getMyTree(),
+      client.skillTree.getUnassignedPoolPage({ pageSize: 50 }),
+      client.skillTree.assignTask(assignment),
+      client.skillTree.unassignTask(assignment),
+    ])
 
     // Assert
-    expect(first.tasks).toHaveLength(50)
-    expect(second.tasks).toHaveLength(100)
-    expect(Buffer.byteLength(JSON.stringify(second))).toBeLessThan(100_000)
-    expect(second.tasks[0]?.text).toBe('界'.repeat(255))
-    expect(second.tasks[0]!.id).toBeGreaterThan(first.nextCursor.id)
-    expect(second.nextCursor).toMatchObject({
-      updatedAt: '2026-10-02T00:00:00.000Z',
-    })
-    await expect(
-      client.skillTree.getUnassignedPoolPage({ pageSize: 101 }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    expect(answers).toEqual([
+      { status: 'rejected', reason: expect.objectContaining(refusal) },
+      { status: 'rejected', reason: expect.objectContaining(refusal) },
+      { status: 'rejected', reason: expect.objectContaining(refusal) },
+      { status: 'rejected', reason: expect.objectContaining(refusal) },
+    ])
+    expect(
+      await db
+        .select({
+          nodeId: nodeAssignmentTable.nodeId,
+          todoId: nodeAssignmentTable.todoId,
+        })
+        .from(nodeAssignmentTable)
+        .innerJoin(
+          skillNodeTable,
+          eq(skillNodeTable.id, nodeAssignmentTable.nodeId),
+        )
+        .where(eq(skillNodeTable.skillTreeId, tree!.id)),
+    ).toEqual([assignment])
   })
 
   test('delivers the existing UNAUTHORIZED error over the v2 wire for missing authentication', async () => {

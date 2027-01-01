@@ -23,26 +23,7 @@ import {
   setDashboardAppearance,
 } from './procedures/dashboardAppearance'
 import { bootstrapHome } from './procedures/home'
-import {
-  addSkill,
-  assignTask,
-  getMyTree,
-  getUnassignedPool,
-  getUnassignedPoolPage,
-  removeSkill,
-  renameSkill,
-  restoreSkill,
-  startFromCategories,
-  clearStartedSkills,
-  unassignTask,
-} from './procedures/skillTree'
-import {
-  listUnsortedLines,
-  moveAssignments,
-  sortByCategory,
-  sortLines,
-  takeOut,
-} from './procedures/skillTreeLines'
+import { refuseSkillTree } from './procedures/refuseSkillTree'
 
 export const router = {
   account: {
@@ -76,23 +57,12 @@ export const router = {
     historyRange,
     journal: getJournal,
   },
+  /** What older versions of CoreLive for Mac still ask for. */
   skillTree: {
-    getMyTree,
-    getUnassignedPool,
-    getUnassignedPoolPage,
-    assignTask,
-    unassignTask,
-    addSkill,
-    renameSkill,
-    removeSkill,
-    restoreSkill,
-    startFromCategories,
-    clearStartedSkills,
-    listUnsortedLines,
-    sortLines,
-    sortByCategory,
-    takeOut,
-    moveAssignments,
+    getMyTree: refuseSkillTree,
+    getUnassignedPoolPage: refuseSkillTree,
+    assignTask: refuseSkillTree,
+    unassignTask: refuseSkillTree,
   },
 }
 

@@ -38,4 +38,23 @@ describe('next.config redirects', () => {
       'https://corelive.app/login-shell',
     )
   })
+
+  it.each([
+    ['/skill-tree', '/exp'],
+    ['/skill-tree?a=b', '/exp?a=b'],
+    ['/help/skill-tree', '/help/exp'],
+  ])('leads %s to %s for good', async (from, to) => {
+    // Arrange
+    const url = `https://corelive.app${from}`
+
+    // Act
+    const response = await unstable_getResponseFromNextConfig({
+      url,
+      nextConfig,
+    })
+
+    // Assert
+    expect(response.status).toBe(308)
+    expect(response.headers.get('location')).toBe(`https://corelive.app${to}`)
+  })
 })

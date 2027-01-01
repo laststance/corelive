@@ -38,7 +38,7 @@ const nextConfig = {
   transpilePackages: ['@corelive/desktop-contract', '@corelive/live-editor'],
   images: { unoptimized: true },
   /**
-   * Sends earlier Electron clients to the current sign-in window.
+   * Sends earlier Electron clients to the current sign-in window, and old addresses to their new ones.
    * @example (await nextConfig.redirects())[0].destination // '/login-shell'
    */
   async redirects() {
@@ -48,6 +48,9 @@ const nextConfig = {
         destination: '/login-shell',
         permanent: true,
       },
+      // EXP+ has taken the place of Skill Tree. CoreLive for Mac 0.36.0 and older opens the first one.
+      { source: '/skill-tree', destination: '/exp', permanent: true },
+      { source: '/help/skill-tree', destination: '/help/exp', permanent: true },
       {
         // The address above a reference page looks as if it had a page of its own.
         source: '/help/reference',

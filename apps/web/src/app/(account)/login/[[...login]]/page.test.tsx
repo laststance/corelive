@@ -1,6 +1,6 @@
 /**
- * @fileoverview Login redirect pin. A `/skill-tree` visitor who signs in must land back
- * on `/skill-tree`; with `fallbackRedirectUrl` the env-level force URL (`/home`) won,
+ * @fileoverview Login redirect pin. A `/exp` visitor who signs in must land back
+ * on `/exp`; with `fallbackRedirectUrl` the env-level force URL (`/home`) won,
  * so the round trip silently dropped them on the dashboard. `forceRedirectUrl`
  * makes the proxy's `redirect_url` deterministic — and still `/home` without it.
  */
@@ -32,7 +32,7 @@ vi.mock('@/components/auth/ElectronLoginForm', () => ({
  * @param search - Query string including the leading `?`, or `''`.
  * @returns Nothing.
  * @example
- * visitLogin('?redirect_url=/skill-tree')
+ * visitLogin('?redirect_url=/exp')
  */
 function visitLogin(search: string): void {
   window.history.replaceState(null, '', `/login${search}`)
@@ -43,16 +43,16 @@ beforeEach(() => {
 })
 
 describe('login page post-sign-in destination', () => {
-  test('sends a /skill-tree visitor back to /skill-tree after signing in', () => {
+  test('sends a /exp visitor back to /exp after signing in', () => {
     // Arrange
-    visitLogin('?redirect_url=/skill-tree')
+    visitLogin('?redirect_url=/exp')
 
     // Act
     render(<LoginPage />)
 
     // Assert: a FORCE redirect, so the env force URL cannot override it.
     expect(screen.getByTestId('sign-in')).toBeInTheDocument()
-    expect(signInProps.current).toEqual({ forceRedirectUrl: '/skill-tree' })
+    expect(signInProps.current).toEqual({ forceRedirectUrl: '/exp' })
   })
 
   test('preserves the journal destination for a signed-out visitor following an empty search link', () => {

@@ -299,7 +299,7 @@ const FORM_HEIGHT: Record<AuthFlow, string> = {
 }
 
 /** Finds the query with `redirect_url`. Clerk's link from one form to the other puts it behind the `#`.
- * @example readAuthQuery() // => '?redirect_url=%2Fskill-tree' for /sign-up#/?redirect_url=%2Fskill-tree
+ * @example readAuthQuery() // => '?redirect_url=%2Fexp' for /sign-up#/?redirect_url=%2Fexp
  */
 function readAuthQuery(): string {
   const { search, hash } = window.location
@@ -309,7 +309,7 @@ function readAuthQuery(): string {
 }
 
 /**
- * Clerk's form for a browser. `forceRedirectUrl` (not fallback) makes `?redirect_url=/skill-tree` beat
+ * Clerk's form for a browser. `forceRedirectUrl` (not fallback) makes `?redirect_url=/exp` beat
  * the env-level NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL (/home) deterministically.
  * @example <ClerkForm flow="sign-in" />
  */

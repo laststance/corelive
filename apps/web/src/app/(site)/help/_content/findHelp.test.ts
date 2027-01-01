@@ -64,7 +64,7 @@ test.each([
   ['not opening', 'What if CoreLive does not open?'],
   ['enter', 'How do I finish a line?'],
   ['how do i get my text back', 'Where did my line go?'],
-  ['skill', 'What is Skill Tree?'],
+  ['skill', 'What is EXP+?'],
   ['frozen', 'What if CoreLive does not open?'],
   ['quit app', 'Quit'],
   ['share a picture', 'What does CoreLive Dashboard show?'],

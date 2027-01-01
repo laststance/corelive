@@ -54,9 +54,9 @@ export const DashboardContent = function DashboardContent() {
               weeks, use the lists beside the search field. Copy as text takes
               all lines of the view along.
             </HelpTopic>
-            <HelpTopic question="What is Skill Tree?">
-              A page for the same finished lines, in groups that you name
-              yourself. One press sorts them by category.
+            <HelpTopic question="What is EXP+?">
+              A page that shows your categories as circles. Each finished line
+              counts in its category, and you see what today added.
             </HelpTopic>
             <HelpTopic question="What is Year in review?">
               The sums of your year, in December and January. You can save them

@@ -94,7 +94,7 @@ const PASSIVE_PARTS =
 
 /** Packages whose components draw no control with a name of its own. */
 const PASSIVE_PACKAGES =
-  /^(react|recharts|lucide-react|next\/image|next-themes|@clerk\/nextjs|@dnd-kit\/react|@uiw\/react-heat-map|@tanstack\/)/
+  /^(react|recharts|lucide-react|next\/image|next-themes|@clerk\/nextjs|@uiw\/react-heat-map|@tanstack\/)/
 
 /** Tags without an import that draw no control: they come from a hook, a property or React itself. */
 const PASSIVE_LOCAL_TAG = /(^|\.)(\w*Icon|\w*Provider|Fragment)$/

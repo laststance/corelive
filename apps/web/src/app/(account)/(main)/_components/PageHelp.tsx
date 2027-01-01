@@ -33,12 +33,12 @@ export const DAY_LEVELS = [
 const OPEN_HELP_EVENT = 'corelive-open-help'
 
 /** What the page shows that is open; `failure` is a page that did not open. */
-export type HelpSubject = 'days' | 'skills' | 'settings' | 'failure'
+export type HelpSubject = 'days' | 'exp' | 'settings' | 'failure'
 
 /** The article of the full help about each page. */
 const ARTICLES: Record<HelpSubject, { href: string; name: string }> = {
   days: { href: '/help/dashboard', name: 'More about the Dashboard' },
-  skills: { href: '/help/skill-tree', name: 'More about Skill Tree' },
+  exp: { href: '/help/exp', name: 'More about EXP+' },
   settings: { href: '/help/account', name: 'More about your account' },
   failure: {
     href: '/help/page-does-not-open',
@@ -83,21 +83,6 @@ const KEYS = [
     action: 'Search your finished lines, on the Dashboard',
     isSingle: true,
     isAboutDays: true,
-  },
-  {
-    keys: ['↑', '↓'],
-    action: 'Go from line to line in a list',
-    isAboutSkills: true,
-  },
-  {
-    keys: ['Shift'],
-    action: 'Hold it to check all lines in between',
-    isAboutSkills: true,
-  },
-  {
-    keys: ['⌘', 'Enter'],
-    action: 'Add the checked lines to the skill',
-    isAboutSkills: true,
   },
   { keys: ['?'], action: 'Open Help', isSingle: true },
   { keys: ['⌘', 'B'], action: 'Show or hide the sidebar' },
@@ -163,13 +148,9 @@ function KeyList({ about }: { about: HelpSubject }) {
     <dl className="divide-y">
       {KEYS.filter((entry) =>
         match(about)
-          .with('days', () => !('isAboutSkills' in entry))
-          .with('skills', () => !('isAboutDays' in entry))
-          .with('settings', () => true)
-          .with(
-            'failure',
-            () => !('isAboutDays' in entry) && !('isAboutSkills' in entry),
-          )
+          .with('days', 'settings', () => true)
+          // EXP+ and a page that did not open have no heatmap and no search.
+          .with('exp', 'failure', () => !('isAboutDays' in entry))
           .exhaustive(),
       ).map(({ keys, action, ...rest }) => (
         <div
@@ -178,9 +159,6 @@ function KeyList({ about }: { about: HelpSubject }) {
         >
           <dt>
             {action}
-            {about === 'settings' && 'isAboutSkills' in rest
-              ? ', in Skill Tree'
-              : null}
             {'isSingle' in rest && !areSingleKeysOn ? (
               <span className="text-muted-foreground"> (off)</span>
             ) : null}

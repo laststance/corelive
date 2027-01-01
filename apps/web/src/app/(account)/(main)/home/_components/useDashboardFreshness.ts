@@ -13,12 +13,12 @@ import { orpc } from '@/lib/orpc/client-query'
 export const DASHBOARD_REFRESH_INTERVAL_MS = 15_000
 
 /**
- * Keeps Home fresh while the desktop app writes elsewhere.
+ * Keeps the Dashboard and EXP+ fresh while the desktop app writes elsewhere.
  *
  * Completions are created in the desktop app and reach the web only through
- * sync, so an open Home tab runs {@link refreshDashboardViews} on a timer, when
+ * sync, so an open tab runs {@link refreshDashboardViews} on a timer, when
  * the window regains focus and when the tab becomes visible. Mounted once by
- * {@link Dashboard}.
+ * {@link Dashboard} and by {@link ExpView}.
  *
  * Overlapping dashboard refreshes and triggers from a hidden document are
  * skipped. Open day details refresh independently.
@@ -105,6 +105,10 @@ async function refreshDashboardViews(
 
   await refresh
   const queryKey = orpc.completed.journal.key()
+  // Somebody waits for lines right now. Reading all pages again would throw that away, and an answer that is on its
+  // way can be older than the change, so the next refresh looks again.
+  const isJournalBusy = queryClient.isFetching({ queryKey, type: 'active' }) > 0
+  if (isJournalBusy) return journalSignature
   const isJournalOutdated = (): boolean =>
     queryClient
       .getQueryCache()
