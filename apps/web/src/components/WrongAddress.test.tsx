@@ -117,6 +117,29 @@ test('a word typed in place of the offered ones stays for the next search', asyn
   expect(await screen.findByRole('combobox')).toHaveValue('undo')
 })
 
+// Value: protects=the words of the address are not lost by looking too early; fails_when=a search that was opened and closed before its data came takes the last word of another visit for good; no_claim=how long the data takes.
+test('a search that was closed again before its data came still gets the words', async () => {
+  // Arrange
+  address.pathname = '/export-notes'
+  window.sessionStorage.setItem('corelive-help-search', 'font')
+  onTestFinished(() => window.sessionStorage.clear())
+  const data = Promise.withResolvers<Response>()
+  website.mockReturnValueOnce(data.promise as never)
+  render(<WrongAddress />)
+  await userEvent.click(screen.getByRole('button', { name: 'Search the help' }))
+  await userEvent.type(await screen.findByRole('combobox'), '{Escape}')
+
+  // Act
+  data.resolve(getSearchData())
+
+  // Assert
+  expect(
+    await screen.findByRole('button', {
+      name: 'Search the help for “export notes”',
+    }),
+  ).toBeVisible()
+})
+
 // Value: protects=no button leads to an empty list; fails_when=the field offers words that the help does not have, or only some of them; no_claim=what else a person types there.
 test.each(['/2024/roadmap', '/blog', '/features', '/help/zzz', '/terms'])(
   '"%s" offers no search that finds nothing',

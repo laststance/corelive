@@ -2,7 +2,13 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { match } from 'ts-pattern'
 
 import { STANDALONE_LINK_CLASS } from '@/app/(site)/_components/textLink'
@@ -26,6 +32,7 @@ import { log } from '@/lib/logger'
 import {
   giveUpWaitingPress,
   readWaitingPress,
+  subscribeToGivenUpPress,
   subscribeToWaitingPress,
 } from '@/lib/waitingPress'
 
@@ -73,8 +80,6 @@ export function usePageFailure(
     () => readWaitingPress() !== null,
     () => false,
   )
-  /** "Try again" takes the place of a waiting link, and then the page is being opened already. */
-  const isTryInstead = useRef(false)
   const recovery = useRecovery({
     open: () => {
       // The website can answer long after the press, and somebody has chosen another page meanwhile.
@@ -108,11 +113,10 @@ export function usePageFailure(
     },
   })
 
-  // Somebody has given the link up. While it waited, the page let every answer of the website pass, so it asks anew.
-  useUpdateEffect(() => {
-    if (!isLinkWaiting && !isTryInstead.current) recovery.openWhenThere()
-    isTryInstead.current = false
-  }, [isLinkWaiting])
+  // While the link waited, the page let every answer of the website pass, so it asks anew. "Try again" gives the link
+  // up too, and its own question then takes the place of this one.
+  const openAfterLink = useEffectEvent(() => recovery.openWhenThere())
+  useEffect(() => subscribeToGivenUpPress(() => openAfterLink()), [])
   useCycleEffect(() => {
     log.error('Page boundary caught a client error:', error)
   }, [error])
@@ -140,7 +144,6 @@ export function usePageFailure(
         // A try that is under way would not begin anew, and the link would be lost for nothing.
         if (recovery.isTrying) return
         // The last press counts.
-        isTryInstead.current = isLinkWaiting
         giveUpWaitingPress()
         recovery.tryAgain()
       },

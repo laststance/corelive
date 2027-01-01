@@ -124,7 +124,7 @@ export function WrongAddress({ pages = [] }: { pages?: readonly HelpPage[] }) {
           </Button>
         ) : null}
       </div>
-      <div className="mt-8 space-y-2 border-t pt-6 type-body">
+      <div className="mt-8 flex flex-col gap-2 border-t pt-6 type-body">
         <p>Or look for it in the help:</p>
         {/* A page of its own says more than the mistyped name of it. */}
         <HelpSearch words={isMounted && !page ? readWords(pathname) : []} />

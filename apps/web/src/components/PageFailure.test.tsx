@@ -679,6 +679,28 @@ test.each([
   },
 )
 
+// Value: protects=a page that failed for the first time does not say that it was tried; fails_when=a link that has opened at last counts as given up, so its failed page loads once more without a press; no_claim=how Next.js opens the link.
+test('a page that a waiting link has opened is not loaded again when it fails', async () => {
+  // Arrange: the link waits until its page stands there.
+  const reload = vi
+    .spyOn(window.location, 'reload')
+    .mockImplementation(() => undefined)
+  const website = vi.fn().mockResolvedValue(new Response())
+  vi.stubGlobal('fetch', website)
+  setWaitingPress('“Help”')
+  render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
+
+  // Act: the page that was left takes the name of the link away.
+  act(() => setWaitingPress(null))
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0)
+  })
+
+  // Assert
+  expect(website).not.toHaveBeenCalled()
+  expect(reload).not.toHaveBeenCalled()
+})
+
 // Value: protects=no press ends on the error page of the browser; fails_when=Cancel loads the failed page at once, although the website is silent again, or says nothing about it; no_claim=how long it is silent.
 test('after Cancel a silent website is waited for, and the page says so', async () => {
   // Arrange

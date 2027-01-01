@@ -137,6 +137,7 @@ export function HelpSearch({
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [hasTyped, setHasTyped] = useState(false)
   const [index, setIndex] = useState<Index>({ state: 'none' })
   /** The result that Enter opens; a new query starts at the first one again. */
   const [chosen, setChosen] = useState('')
@@ -191,7 +192,7 @@ export function HelpSearch({
     return total > 0 && !isClose ? wantedQuery : ''
   }, [index, wantedQuery])
   /** What the field offers, until somebody has typed something better. */
-  const offered = query === '' || query === answered ? answered : ''
+  const offered = hasTyped ? '' : answered
   const open = (word = offered || readLastWord()): void => {
     const { activeElement } = document
     // Safari gives a button no focus when it is clicked.
@@ -382,6 +383,7 @@ export function HelpSearch({
                 value={query}
                 onValueChange={(next) => {
                   setQuery(next)
+                  setHasTyped(true)
                   setChosen('')
                 }}
                 placeholder="What are you looking for?"
