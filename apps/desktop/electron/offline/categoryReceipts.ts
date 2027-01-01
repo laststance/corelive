@@ -137,12 +137,12 @@ function wireOperation(
 }
 
 /**
- * Lists category work the loop may act on: uncertain entries to recover and queued ones whose
- * ids all have server ids and that do not depend on an uncertain operation (D4 dependency rule).
+ * Lists category work the loop may act on: uncertain entries to recover, and the queued ones up to the first
+ * that cannot go yet (D4 dependency rule). None overtakes another, because it can need its effect (#412).
  *
  * @param state - Workspace snapshot.
  * @param limit - Maximum sendable entries.
- * @returns Uncertain entries and sendable queued entries.
+ * @returns Uncertain entries and the sendable queued entries, in their order.
  * @example const { uncertain, sendable } = categoryWork(state, 16)
  */
 export function categoryWork(
