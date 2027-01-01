@@ -153,6 +153,23 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       { on: 'website', do: 'take the deletion back' },
     ],
   },
+  {
+    issue: 366,
+    what: 'a Mac never hears that a line went with a deletion, whose category came back',
+    promised: ['all have the same finished lines'],
+    signs: ['a line that went with a deletion which was taken back'],
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      syncMacBook,
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+      { on: 'Mac mini', do: 'set up', as: 'a copy of the MacBook' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'Mac mini', do: 'rename', category: 'Work', to: 'Home' },
+      { on: 'Mac mini', do: 'sync' },
+    ],
+  },
 ]
 
 /** Every promise is kept in these. Chance alone would bring them too seldom. */

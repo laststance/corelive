@@ -37,6 +37,7 @@ export type Sign =
   | 'the Undo of a deletion on the website'
   /** Two Macs hold it after a copy of the files, and a Mac does not ask about a line that it has settled. */
   | 'a line that another Mac has changed'
+  | 'a line that went with a deletion which was taken back'
   | 'a category that was deleted in two places'
   /** A category stands inside one that stands inside another. The list of the Mac does not show it. */
   | 'a third level'
@@ -588,6 +589,29 @@ export class World {
     }
   }
 
+  /** A line that was finished just now goes with the deletion of this Mac, also when its category comes back. Another
+   * Mac with the same line never hears of that (#366). */
+  private noteLinesOfReturned(
+    before: WebsiteLook,
+    after: WebsiteLook,
+    side: MacSide,
+  ): void {
+    for (const { id, categoryId } of before.lines) {
+      const now = after.lines.find((line) => line.id === id)
+      const hasMoved =
+        side.deletedHere.has(categoryId) &&
+        after.categories.some((category) => category.id === categoryId) &&
+        now !== undefined &&
+        now.categoryId !== categoryId
+      const isOnAnother = [...this.macs.values()].some(
+        (other) =>
+          other !== side && other.look.finished.some((line) => line.id === id),
+      )
+      if (hasMoved && isOnAnother)
+        this.met.add('a line that went with a deletion which was taken back')
+    }
+  }
+
   /** A category that the person has deleted on this Mac comes back only when somebody has changed it elsewhere. */
   private checkReturns(side: MacSide): void {
     for (const there of side.deletedHere) {
@@ -622,6 +646,7 @@ export class World {
     if (side) {
       await side.refresh()
       this.linkCategories(side)
+      this.noteLinesOfReturned(before, after, side)
       this.checkReturns(side)
       this.checkCategories(before, after, side)
     }
