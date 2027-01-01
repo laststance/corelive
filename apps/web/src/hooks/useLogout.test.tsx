@@ -65,7 +65,12 @@ test('after logging out the message about a category is gone', async () => {
   await act(async () => result.current.logOut())
 
   // Assert
-  expect(notice.current).toEqual({ text: null, steps: [] })
+  expect(notice.current).toEqual({
+    text: null,
+    steps: [],
+    undoing: null,
+    refusal: null,
+  })
 })
 
 test('an answer that comes after the sign-out says nothing to the next account', () => {
@@ -81,7 +86,12 @@ test('an answer that comes after the sign-out says nothing to the next account',
   act(() => setCategoryNotice(lastAccount, { text: 'Work is deleted.' }))
 
   // Assert
-  expect(notice.current).toEqual({ text: null, steps: [] })
+  expect(notice.current).toEqual({
+    text: null,
+    steps: [],
+    undoing: null,
+    refusal: null,
+  })
 })
 
 test('when logging out fails, the person still sees their lines and learns it', async () => {
