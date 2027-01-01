@@ -32,6 +32,7 @@ import {
 import { draftTextPage } from './draftTextPage'
 import { finishedDay, finishedYear } from './finishedLines'
 import { mendReferences } from './mendReferences'
+import { separateRows } from './separateRows'
 import { openRecoveryCopyCount } from './syncDetails'
 import {
   workspaceView,
@@ -70,7 +71,7 @@ const file = new AtomicWorkspaceFile({
     // The worker accepts only the device workspace (D1).
     if (state.ownerId !== DEVICE_OWNER_ID)
       throw new WorkspaceFileError('invalid')
-    return state
+    return separateRows(state)
   },
   // Commands change a few entries; only those are re-validated (#216 perf gate).
   validateChange: validateWorkspaceChange,

@@ -27,6 +27,7 @@
 - A click on the name of a setting near the upper edge no longer moves the page ([#383](https://github.com/laststance/corelive/issues/383)).
 - A screen reader says the value of a slider with its unit.
 - ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
+- When another app moves the lines of a file that a note is linked to, every line stays. Before, one of two lines with the same words could go away with the next letter that you typed, and then from the file with ⌘S.
 
 ## [0.37.1] - 2027-01-01
 
