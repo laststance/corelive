@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { describe, expect, test } from 'vitest'
@@ -83,6 +83,35 @@ describe('packaged Electron bundles the leaf deps electron-builder+pnpm would dr
   })
 })
 
+// GitHub gives us 5 Macs at a time. As long as each pull request took one, they waited in a queue.
+test('only a version tag, or somebody by hand, takes a Mac of GitHub', () => {
+  // Arrange
+  const read = (file: string): string =>
+    readFileSync(
+      new URL(`../../../../.github/workflows/${file}`, import.meta.url),
+      'utf8',
+    )
+  const folder = new URL('../../../../.github/workflows/', import.meta.url)
+
+  // Act
+  const withMac = readdirSync(folder).filter((file) =>
+    read(file).includes('runs-on: macos'),
+  )
+  const releaseTriggers = read('build-and-release.yml')
+    .split(/^on:\n/m)[1]
+    ?.split(/^\S/m)[0]
+    ?.trimEnd()
+  const macJob = read('e2e.yml').split('\n  mac-app:\n')[1]
+
+  // Assert
+  expect(withMac).toEqual(['build-and-release.yml', 'e2e.yml'])
+  expect(releaseTriggers).toBe("  push:\n    tags:\n      - 'v*'")
+  expect(read('e2e.yml').split('runs-on: macos')).toHaveLength(2)
+  expect(macJob).toContain(
+    "    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'\n    runs-on: macos-26\n",
+  )
+})
+
 test('a Mac build is verified through the bundled MCP launcher before its artifacts are uploaded', () => {
   // Arrange
   const workflow = readFileSync(
@@ -97,7 +126,7 @@ test('a Mac build is verified through the bundled MCP launcher before its artifa
   const steps = buildJob.split(/^      - name: /m)
   // Act
   const build = steps.findIndex((step) =>
-    step.includes('run: pnpm electron:build:dir'),
+    step.includes('pnpm electron:build:mac'),
   )
   const check = steps.findIndex((step) =>
     step.includes('run: pnpm --filter @corelive/desktop qa:mcp-package'),
@@ -126,9 +155,7 @@ test('tag publication waits for an Apple Silicon runner to open the signed archi
     ?.split('\n  release:\n')[0]
 
   // Act
-  const release = workflow
-    .split('\n  release:\n')[1]
-    ?.split('\n  security-scan:\n')[0]
+  const release = workflow.split('\n  release:\n')[1]
 
   // Assert
   expect(signedJob).toContain('needs: build')
@@ -136,5 +163,5 @@ test('tag publication waits for an Apple Silicon runner to open the signed archi
   expect(signedJob).toContain('name: electron-app-macos')
   expect(signedJob).toContain('CoreLive-${GITHUB_REF_NAME#v}-arm64-mac.zip')
   expect(signedJob).toContain('qa:mcp-package "$app" --hosted-cold-start')
-  expect(release).toContain('needs: [build, signed-mac-package]')
+  expect(release).toContain('needs: [build, signed-mac-package, e2e]')
 })
