@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.37.0] - Unreleased
+## [0.37.0] - 2027-01-01
 
 ### Added
 
@@ -28,6 +28,10 @@
 - On an account that may not change the Applications folder, macOS asked for a password at the end of the download, and the letters of somebody who was writing went into its field. It asks after the click on **Restart** now.
 - **Restart** comes only when macOS has unpacked the new version and checked it. Before, a restart a moment too early closed the note and waited.
 - A list in **Settings ▸ Daily lines** that waits for **Save** is still there after a restart.
+
+### Known fault
+
+- Right after ⌘Return, **Edit ▸ Undo** and **Edit ▸ Redo** do nothing for the finished line. ⌘Z and ⇧⌘Z work ([#341](https://github.com/laststance/corelive/issues/341)).
 
 ## [0.36.0] - 2027-01-01
 

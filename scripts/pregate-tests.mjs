@@ -12,6 +12,11 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const owners = [
   {
+    prefix: 'apps/desktop/e2e/',
+    directory: 'apps/desktop',
+    config: 'vitest.config.e2e.ts',
+  },
+  {
     prefix: 'apps/desktop/',
     directory: 'apps/desktop',
     config: 'vitest.config.electron.ts',
