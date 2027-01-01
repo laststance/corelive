@@ -32,6 +32,14 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
         { timeout: 5000 },
       )
       .toBe(await editor.text())
+  /** Waits until the note says exactly this. It ends with the time of the test and no earlier, because one answer can
+   * take long while others use the Mac. */
+  const waitForText = async (text: string): Promise<void> => {
+    await editor.page.waitForFunction(
+      (awaited) => document.querySelector('textarea')?.value === awaited,
+      text,
+    )
+  }
   /** Whether each row belongs to a record. */
   const tiedRows = async (): Promise<boolean[]> =>
     (await editor.rows()).map(({ completionId }) => Boolean(completionId))
@@ -548,7 +556,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await page.getByRole('option', { name: 'General' }).click()
 
     // Assert
-    await expect.poll(editor.text).toBe('Keep!')
+    await waitForText('Keep!')
   })
 
   // Value: protects=words that are selected in a note, while another category is being made; fails_when=Escape leads back to that note before the new one is open, and the next letter replaces them; no_claim=where that letter goes.
@@ -578,7 +586,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await page.getByRole('option', { name: 'General' }).click()
 
     // Assert
-    await expect.poll(editor.text).toBe('Keep!')
+    await waitForText('Keep!')
   })
 
   // Value: protects=words that are selected in a note, when another one does not open; fails_when=the next letters, which are meant for the other note, replace them; no_claim=letters that come before the answer.
@@ -597,7 +605,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await page.keyboard.type(' it')
 
     // Assert
-    await expect.poll(editor.text).toBe('Keep it')
+    await waitForText('Keep it')
 
     // Act: the disk works again, and CoreLive opens the note that was chosen.
     await editor.control({ fail: false })
@@ -606,7 +614,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await page.getByRole('option', { name: 'General' }).click()
 
     // Assert
-    await expect.poll(editor.text).toBe('Keep it')
+    await waitForText('Keep it')
   })
 
   // Value: protects=words that are selected in a note, while the note of another line is being opened; fails_when=the press leaves the focus in the old note, and the next letter replaces them; no_claim=where that letter goes.
@@ -625,7 +633,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       await editor.write(`Keep!\n${tea}`)
       await editor.select(`Keep!\n${tea}`.length)
       await editor.press('Meta+Enter')
-      await expect.poll(editor.text).toBe('Keep!')
+      await waitForText('Keep!')
       await editor.command(({ commandId, completions, categories }) => ({
         type: 'moveCompletion',
         commandId,
@@ -658,7 +666,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       await page.getByRole('option', { name: 'General' }).click()
 
       // Assert
-      await expect.poll(editor.text).toBe('Keep!')
+      await waitForText('Keep!')
     },
   )
 
@@ -677,7 +685,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await editor.page.getByRole('button', { name: /^Finish the line/ }).click()
 
     // Assert
-    await expect.poll(editor.text).toBe(`- [x] ${call} 田中`)
+    await waitForText(`- [x] ${call} 田中`)
     expect(await countRecords(`${call} 田中`)).toBe(1)
   })
 
@@ -736,7 +744,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await editor.control({ finishLine: true })
 
     // Assert
-    await expect.poll(editor.text).toBe(`- [x] ${tea}`)
+    await waitForText(`- [x] ${tea}`)
   })
 
   // Value: protects=a whole note after the page has died and was loaded again; fails_when=a selection from the last time that the window was hidden comes back, and the next letter replaces new words of the same length; no_claim=who loads the page.
@@ -758,7 +766,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await page.keyboard.type('X')
 
     // Assert
-    await expect.poll(editor.text).toBe('KeepX')
+    await waitForText('KeepX')
   })
 
   // Value: protects=the record of every line; fails_when=a line that was split, deleted or cut opens another record because its words look right; no_claim=that it gets its record back, which 0.34.0 did not do either.
@@ -899,7 +907,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       await editor.page.keyboard.type('Call the dentist')
 
       // Assert
-      await expect.poll(editor.text).toBe(`- [x] ${words}\nCall the dentist`)
+      await waitForText(`- [x] ${words}\nCall the dentist`)
       await editor.control({ delay: 0 })
       await waitForSave()
       expect(await tiedRows()).toEqual([true, false])
@@ -950,7 +958,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await session.send('Input.insertText', { text: '川' })
 
     // Assert
-    await expect.poll(editor.text).toBe(`- [x] ${words}\n川`)
+    await waitForText(`- [x] ${words}\n川`)
     await editor.control({ delay: 0 })
     await waitForSave()
     expect(await countRecords(words)).toBe(1)
@@ -1102,13 +1110,13 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       await editor.press('Meta+z', 'Meta+z')
 
       // Assert
-      await expect.poll(editor.text).toBe(words)
+      await waitForText(words)
 
       // Act
       await editor.press('Meta+Shift+z')
 
       // Assert
-      await expect.poll(editor.text).toBe(`- [x] ${words}`)
+      await waitForText(`- [x] ${words}`)
     })
 
     // Value: protects=one step for one thing that was typed; fails_when=something leaves the page after the first letter, which ends the step of the browser there, so that a letter stays behind; no_claim=the last row of a note, where Chromium itself ends the step.
@@ -1123,7 +1131,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       await editor.press('Meta+z')
 
       // Assert
-      await expect.poll(editor.text).toBe(`- [x] ${words}\nLast`)
+      await waitForText(`- [x] ${words}\nLast`)
     })
 
     test('takes back all letters that were typed into a finished line', async () => {
@@ -1138,7 +1146,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       await editor.press('Meta+z')
 
       // Assert
-      await expect.poll(editor.text).toBe(`- [x] ${words}`)
+      await waitForText(`- [x] ${words}`)
     })
 
     // Value: protects=the lines of a writer who presses Command+Z out of habit in Details; fails_when=the key finishes the line there and Shift+Command+Z finishes its neighbor too; no_claim=the buttons of Details.
@@ -1147,7 +1155,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       const tea = nextWords('Tea')
       await editor.write(`${tea}\n${tea}`)
       await editor.press('Meta+Enter')
-      await expect.poll(editor.text).toBe(`${tea}\n- [x] ${tea}`)
+      await waitForText(`${tea}\n- [x] ${tea}`)
 
       // Act
       await undoInDetails(0)
@@ -1157,7 +1165,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       await editor.press('Meta+Shift+z')
 
       // Assert
-      await expect.poll(editor.text).toBe(`${tea}\n- [x] ${tea}`)
+      await waitForText(`${tea}\n- [x] ${tea}`)
       expect(await countRecords(tea)).toBe(1)
     })
 
