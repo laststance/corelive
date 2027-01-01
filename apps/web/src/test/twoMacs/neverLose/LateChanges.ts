@@ -36,7 +36,10 @@ export class LateChanges {
       const now = after.lines.find(({ id }) => id === old.id)
       if (isLeftAlone(old, now, after, side)) continue
       const last = this.lines.get(old.id)
-      if (side && last && last.by !== by && !hasSeen(side, old, last))
+      // A Mac that has the line knows that it is finished, also when another Mac with the same files has sent it.
+      const isNews =
+        last !== undefined && last.by !== by && last.what !== 'finished'
+      if (side && isNews && !hasSeen(side, old, last))
         throw new Violation(
           now ? 'a late change asks' : 'a late Undo asks',
           `"${old.title}" was ${last.what} on the ${last.by}. The ${by} did not know that, and has ${now ? 'changed the line' : 'taken the line back'} without a question`,
