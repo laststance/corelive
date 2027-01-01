@@ -64,6 +64,7 @@ test.each(HISTORIES)(
     /** Each word with the category whose note was open. */
     const words = new Map<string, string>()
     const waiting: Promise<unknown>[] = []
+    let written = 0
     let open = 0
     let gate = Promise.resolve()
     let letIn = (): void => undefined
@@ -91,6 +92,15 @@ test.each(HISTORIES)(
         workspace,
       })
     }
+    /** The same for an agent that read the note before. It is refused when somebody has changed the note since. */
+    const tryMeanwhile = async (command: WorkspaceCommand): Promise<boolean> =>
+      meanwhile(command).then(
+        () => true,
+        (error: unknown) => {
+          did.push(`  refused: ${String(error)}`)
+          return false
+        },
+      )
     const openNote = (): string => {
       const { main } = store.getSnapshot()
       if (main.phase !== 'ready') throw new Error('No note is open')
@@ -99,7 +109,7 @@ test.each(HISTORIES)(
 
     /** Types a word letter by letter where the caret is, sometimes with a wrong letter that Backspace takes away. */
     const write = (): void => {
-      const word = `word${words.size}.`
+      const word = `word${written++}.`
       const typed = random(3) === 0 ? [...'q', '', ...word] : [...word]
       for (const letter of typed) {
         const { text } = store.getSnapshot()
@@ -174,10 +184,42 @@ test.each(HISTORIES)(
       else if (kind === 10)
         waiting.push(store.completeAt(store.getSelection().start))
       else if (kind === 11) {
-        // An agent adds a line, or chooses a note.
+        // An agent adds a line at the end or between others, finishes one, or chooses a note.
         const categoryId = pick()
-        if (random(2)) {
-          const title = `word${words.size}.`
+        const what = random(4)
+        const { draft } = await worker.call('draft', { categoryId })
+        const place = random(draft.rows.length)
+        const row = draft.rows[place]!
+        if (what === 1) {
+          const text = `word${written++}.`
+          did.push(`  an agent writes ${text} between lines of ${categoryId}`)
+          const isWritten = await tryMeanwhile({
+            type: 'save',
+            commandId: randomUUID(),
+            categoryId,
+            baseRevision: draft.revision,
+            rows: [
+              ...draft.rows.slice(0, place),
+              { id: randomUUID(), text },
+              ...draft.rows.slice(place),
+            ],
+          })
+          if (isWritten) words.set(text, categoryId)
+        } else if (what === 2) {
+          if (row.text === '' || row.completionId) return
+          did.push(`  an agent finishes ${row.text} in ${categoryId}`)
+          await tryMeanwhile({
+            type: 'complete',
+            commandId: randomUUID(),
+            completionId: randomUUID(),
+            categoryId,
+            baseRevision: draft.revision,
+            rowId: row.id,
+            completedAt: Date.now(),
+            timezone: 'Asia/Tokyo',
+          })
+        } else if (what === 0) {
+          const title = `word${written++}.`
           words.set(title, categoryId)
           did.push(`  an agent writes ${title} into ${categoryId}`)
           const { view } = await worker.call('appendTask', {

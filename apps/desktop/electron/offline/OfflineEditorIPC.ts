@@ -45,6 +45,15 @@ import { SignInCoordinator } from './SignInCoordinator'
 const FLUSH_TIMEOUT_MS = 15_000
 /** A file save also waits for the end of a composition, and nothing else waits for the file save. */
 const FILE_FLUSH_TIMEOUT_MS = 120_000
+/** Who asks the page to save, and what the writer may do meanwhile. Only an exit stops the typing. */
+const FLUSHES = {
+  exit: { timeout: FLUSH_TIMEOUT_MS, request: {} },
+  agent: { timeout: FLUSH_TIMEOUT_MS, request: { keepsWriting: true } },
+  file: {
+    timeout: FILE_FLUSH_TIMEOUT_MS,
+    request: { keepsWriting: true, waitsForWord: true },
+  },
+} as const
 
 /** What the page says to a flush. */
 export interface FlushAnswer {
@@ -109,8 +118,8 @@ export function isTrustedAuthSender(
  */
 export class OfflineEditorIPC {
   private pending: PendingFlush | null = null
-  /** The file saves that are still running, by the id of their request. Each means the note of its own moment. */
-  private readonly pendingFiles = new Map<string, PendingFlush>()
+  /** The saves during which the writer goes on, by the id of their request. Each means the note of its own moment. */
+  private readonly pendingSaves = new Map<string, PendingFlush>()
   private snapshotReaders = 0
   readonly signIn: SignInCoordinator
 
@@ -309,7 +318,7 @@ export class OfflineEditorIPC {
       (event, request, saved, openNoteId) => {
         this.assertEditor(event)
         // By its id: the answer passes a schema that keeps only the known fields.
-        const pending = this.pendingFiles.get(request.requestId) ?? this.pending
+        const pending = this.pendingSaves.get(request.requestId) ?? this.pending
         if (
           !pending ||
           pending.sender !== event.sender ||
@@ -350,7 +359,7 @@ export class OfflineEditorIPC {
   ): Promise<OfflineEditorSnapshot> {
     this.assertEditor(event)
     // A page that starts anew cannot answer the file save of the one before.
-    this.failFileFlushes()
+    this.failSaves()
     this.snapshotReaders++
     let snapshot: OfflineEditorSnapshot
     try {
@@ -391,7 +400,7 @@ export class OfflineEditorIPC {
   }
 
   /** Tells the editor that someone asked for its window, with its key, the Dock or the menu bar, so the note is open.
-   * {@link shown} cannot say this: it also ends each action of an agent.
+   * {@link shown} cannot say this: it also ends a sign-out, during which the window stays open.
    * @example ipc.revealed()
    */
   revealed(): void {
@@ -490,18 +499,10 @@ export class OfflineEditorIPC {
    * @example const saved = await ipc.flush(generation)
    */
   async flush(generation: number): Promise<boolean> {
-    return (await this.flushOpenNote(generation)).saved
-  }
-
-  /** Does the same for an AI agent, which can mean the open note without its name.
-   * @example const { saved, openNoteId } = await ipc.flushOpenNote(generation)
-   */
-  async flushOpenNote(generation: number): Promise<FlushAnswer> {
-    const attempt = this.requestFlush(generation)
-    if (typeof attempt === 'boolean')
-      return { saved: attempt, openNoteId: null }
+    const attempt = this.requestFlush(generation, 'exit')
+    if (typeof attempt === 'boolean') return attempt
     attempt.shared = true
-    return attempt.promise
+    return (await attempt.promise).saved
   }
 
   /** Gives a failed reload authority to release its own renderer challenge.
@@ -509,7 +510,7 @@ export class OfflineEditorIPC {
    * @example const { saved, release } = await ipc.flushForReload(generation)
    */
   async flushForReload(generation: number) {
-    const attempt = this.requestFlush(generation)
+    const attempt = this.requestFlush(generation, 'exit')
     if (typeof attempt === 'boolean')
       return { saved: attempt, release: (): void => {} }
     const { saved } = await attempt.promise
@@ -521,24 +522,28 @@ export class OfflineEditorIPC {
     }
   }
 
-  /** Saves the live buffer for {@link NoteFiles} without stopping the writer.
+  /** Saves the live buffer for a file or an AI agent without stopping the writer.
+   * @param who - A file waits for the end of a word that is being composed. An agent gets a no at once.
    * @returns Whether everything typed before the request is on disk, and the note that was open then.
-   * @example const { saved, openNoteId } = await ipc.flushForFile(generation)
+   * @example const { saved, openNoteId } = await ipc.saveTyped(generation, 'file')
    */
-  async flushForFile(generation: number): Promise<FlushAnswer> {
-    const attempt = this.requestFlush(generation, true)
+  async saveTyped(
+    generation: number,
+    who: 'file' | 'agent',
+  ): Promise<FlushAnswer> {
+    const attempt = this.requestFlush(generation, who)
     return typeof attempt === 'boolean'
       ? { saved: attempt, openNoteId: null }
       : attempt.promise
   }
 
   /** Reuses the current renderer challenge or starts one for the requested generation.
-   * @param keepsWriting - A file save. Each has a request of its own, so a hide or quit can stop input at once meanwhile.
-   * @example const attempt = this.requestFlush(generation)
+   * @param who - Each save for a file or an agent has a request of its own, so a hide or quit can stop input at once meanwhile.
+   * @example const attempt = this.requestFlush(generation, 'exit')
    */
   private requestFlush(
     generation: number,
-    keepsWriting = false,
+    who: keyof typeof FLUSHES,
   ): PendingFlush | boolean {
     // An opening replacement cannot acknowledge writing still owned by main.
     if (this.snapshotReaders > 0) return false
@@ -552,10 +557,10 @@ export class OfflineEditorIPC {
     ) {
       // A dead renderer cannot reply, but main may still hold recoverable writing.
       this.finishFlush(this.pending)
-      this.failFileFlushes()
+      this.failSaves()
       return this.controller.canLeaveWithoutRenderer(generation)
     }
-    if (!keepsWriting) {
+    if (who === 'exit') {
       const running = this.pending
       if (
         running?.request.generation === generation &&
@@ -571,11 +576,11 @@ export class OfflineEditorIPC {
     const request: OfflineFlushRequest = {
       requestId: randomUUID(),
       generation,
-      ...(keepsWriting ? { keepsWriting } : {}),
+      ...FLUSHES[who].request,
     }
     const timer = setTimeout(
       () => this.finishFlush(attempt),
-      keepsWriting ? FILE_FLUSH_TIMEOUT_MS : FLUSH_TIMEOUT_MS,
+      FLUSHES[who].timeout,
     )
     timer.unref?.()
     const attempt: PendingFlush = {
@@ -586,8 +591,8 @@ export class OfflineEditorIPC {
       resolve,
       timer,
     }
-    if (keepsWriting) this.pendingFiles.set(request.requestId, attempt)
-    else this.pending = attempt
+    if (who === 'exit') this.pending = attempt
+    else this.pendingSaves.set(request.requestId, attempt)
     typedSend(editor.webContents, 'offline-editor-flush', request)
     return attempt
   }
@@ -755,15 +760,15 @@ export class OfflineEditorIPC {
   ): void {
     if (!pending) return
     if (this.pending === pending) this.pending = null
-    this.pendingFiles.delete(pending.request.requestId)
+    this.pendingSaves.delete(pending.request.requestId)
     clearTimeout(pending.timer)
     pending.resolve(answer)
   }
 
-  /** Ends all file saves that the page cannot answer any more.
-   * @example this.failFileFlushes()
+  /** Ends all saves that the page cannot answer any more.
+   * @example this.failSaves()
    */
-  private failFileFlushes(): void {
-    for (const pending of this.pendingFiles.values()) this.finishFlush(pending)
+  private failSaves(): void {
+    for (const pending of this.pendingSaves.values()) this.finishFlush(pending)
   }
 }

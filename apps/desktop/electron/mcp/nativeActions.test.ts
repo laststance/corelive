@@ -256,14 +256,13 @@ test('an MCP reload waits until another session finishes its task addition save 
     .fn<() => Promise<FlushAnswer>>()
     .mockResolvedValueOnce({ saved: false, openNoteId: null })
     .mockReturnValueOnce(retrySaving)
-  const shown = vi.fn()
   const releaseReload = vi.fn()
   const flushForReload = vi.fn(async () => ({
     saved: false,
     release: releaseReload,
   }))
   const runtime = {
-    ipc: { flushOpenNote: flush, flushForReload, shown },
+    ipc: { saveTyped: flush, flushForReload },
     controller: {
       mcpAccountBinding: () => null,
       getSnapshot: () => ready,
@@ -295,7 +294,6 @@ test('an MCP reload waits until another session finishes its task addition save 
 
   // Assert
   expect(flushForReload).not.toHaveBeenCalled()
-  expect(shown).not.toHaveBeenCalled()
   expect(releaseReload).not.toHaveBeenCalled()
   acknowledge()
   await expect(adding).resolves.toMatchObject({
@@ -306,7 +304,6 @@ test('an MCP reload waits until another session finishes its task addition save 
     isError: true,
     structuredContent: { code: 'flush-failed', effect: 'none' },
   })
-  expect(shown).toHaveBeenCalledOnce()
   expect(flushForReload).toHaveBeenCalledOnce()
   expect(releaseReload).toHaveBeenCalledOnce()
 })

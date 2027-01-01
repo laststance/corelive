@@ -121,8 +121,10 @@ export type OfflineSettingsResult =
 export interface OfflineFlushRequest {
   requestId: string
   generation: number
-  /** A file save: the field stays enabled. Every other request stops input until the window is gone. */
+  /** For a file or an AI agent: the field stays on. Every other request stops input until the window is gone. */
   keepsWriting?: boolean
+  /** For a file: a word that is still being composed belongs to it, so the save waits for its end. */
+  waitsForWord?: boolean
 }
 
 /** What LiveEditor asks about a finished line in the note. */
@@ -199,7 +201,7 @@ export interface OfflineEditorAPI {
   onShown: (listener: (requestId?: string) => void) => () => void
   /** The writer opened a file, and its note is selected now. */
   onFileOpened: (listener: () => void) => () => void
-  /** Someone asked for LiveEditor: its key, the Dock or the menu bar. {@link onShown} also fires after each action of an agent. */
+  /** Someone asked for LiveEditor: its key, the Dock or the menu bar. {@link onShown} also fires after a sign-out. */
   onRevealed: (listener: () => void) => () => void
   /** The writer chose View ▸ Your Year. `canClose` is true when LiveEditor is in front, so the key also closes the year. */
   onOpenYear: (listener: (canClose: boolean) => void) => () => void

@@ -242,7 +242,7 @@ export class DurableEditorStore {
         this.receive(snapshot)
       }),
       this.host.onFlush((request) => {
-        // A file save lets the writer go on typing, and what is typed meanwhile is saved as usual.
+        // A file save and an agent let the writer go on typing, and what is typed meanwhile is saved as usual.
         if (!request.keepsWriting) {
           this.exitRequestId = request.requestId
           this.rememberCaret()
@@ -251,7 +251,7 @@ export class DurableEditorStore {
         const openNoteId = this.current?.categoryId ?? null
         const release = (): void => this.releaseFlush(request.requestId)
         const saving = request.keepsWriting
-          ? this.saveForFile(request.generation)
+          ? this.saveTyped(request.generation, request.waitsForWord === true)
           : this.flush(request.generation)
         void saving
           .then(async (saved) => {
@@ -381,13 +381,17 @@ export class DurableEditorStore {
     }
   }
 
-  /** Saves what is typed up to now for a file, and leaves later typing to the next save.
-   * A word that is being composed belongs to it, so the save waits until that word is in the text.
-   * @returns Whether that text is on disk.
-   * @example const saved = await this.saveForFile(request.generation)
+  /** Saves what is typed up to now for a file or an agent, and leaves later typing to the next save.
+   * @param waitsForWord - A word that is being composed belongs to it, so the save waits until it is in the text.
+   * @returns Whether that text is on disk. With such a word and nobody who waits, it is not.
+   * @example const saved = await this.saveTyped(request.generation, true)
    */
-  private async saveForFile(generation: number): Promise<boolean> {
+  private async saveTyped(
+    generation: number,
+    waitsForWord: boolean,
+  ): Promise<boolean> {
     if (this.initializing) return false
+    if (this.current?.composing && !waitsForWord) return false
     if (this.current?.composing)
       await new Promise<void>((resolve) =>
         this.compositionWaiters.push(resolve),

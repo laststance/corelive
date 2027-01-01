@@ -361,7 +361,7 @@ async function runEditorAction(
   return result
 }
 
-/** Serializes the MCP operations that borrow LiveEditor's input barrier.
+/** Serializes the MCP operations that read or change what LiveEditor shows.
  * The app dispatcher shares this queue between editor commands and reloads.
  * @example const enqueue = createEditorOperationQueue()
  */
@@ -378,11 +378,12 @@ export function createEditorOperationQueue() {
 }
 
 /** Coordinates each agent's draft read or mutation with the live renderer and other MCP clients.
+ * The writer goes on typing meanwhile: LiveEditor puts letters that are not saved yet over what the agent has changed.
  * @example const dispatch = createEditorDispatcher(controller, ipc)
  */
 export function createEditorDispatcher(
   controller: OfflineEditorController,
-  ipc: Pick<OfflineEditorIPC, 'flushOpenNote' | 'shown'>,
+  ipc: Pick<OfflineEditorIPC, 'saveTyped'>,
   enqueue = createEditorOperationQueue(),
 ) {
   return async (call: McpCall): Promise<Record<string, unknown>> =>
@@ -396,38 +397,34 @@ export function createEditorDispatcher(
       if (call.name === 'get_task_addition_result')
         return runEditorAction(controller, snapshot, call)
       const binding = controller.mcpAccountBinding()
-      try {
-        let flushed = await ipc.flushOpenNote(snapshot.generation)
-        // An unacknowledged pre-write challenge cannot have dispatched the addition. Only this safe retry is automatic.
-        if (
-          !flushed.saved &&
-          call.name === 'append_unfinished_task' &&
-          !binding?.signal.aborted
+      let flushed = await ipc.saveTyped(snapshot.generation, 'agent')
+      // An unacknowledged pre-write challenge cannot have dispatched the addition. Only this safe retry is automatic.
+      if (
+        !flushed.saved &&
+        call.name === 'append_unfinished_task' &&
+        !binding?.signal.aborted
+      )
+        flushed = await ipc.saveTyped(snapshot.generation, 'agent')
+      if (!flushed.saved)
+        throw new McpActionError(
+          'flush-failed',
+          'Finish typing or composing in LiveEditor and retry.',
         )
-          flushed = await ipc.flushOpenNote(snapshot.generation)
-        if (!flushed.saved)
-          throw new McpActionError(
-            'flush-failed',
-            'Finish typing or composing in LiveEditor and retry.',
-          )
-        const current = await controller.readSnapshot()
-        if (
-          current.phase !== 'ready' ||
-          current.generation !== snapshot.generation ||
-          binding?.signal.aborted ||
-          (binding?.epoch ?? null) !==
-            (controller.mcpAccountBinding()?.epoch ?? null)
-        )
-          throw workspaceRefusal('account-changed')
-        return await runEditorAction(
-          controller,
-          current,
-          call,
-          // The writer can have chosen a note that the workspace does not know of yet.
-          flushed.openNoteId ?? snapshot.workspace.selectedCategoryId,
-        )
-      } finally {
-        ipc.shown()
-      }
+      const current = await controller.readSnapshot()
+      if (
+        current.phase !== 'ready' ||
+        current.generation !== snapshot.generation ||
+        binding?.signal.aborted ||
+        (binding?.epoch ?? null) !==
+          (controller.mcpAccountBinding()?.epoch ?? null)
+      )
+        throw workspaceRefusal('account-changed')
+      return await runEditorAction(
+        controller,
+        current,
+        call,
+        // The writer can have chosen a note that the workspace does not know of yet.
+        flushed.openNoteId ?? snapshot.workspace.selectedCategoryId,
+      )
     })
 }

@@ -259,6 +259,15 @@ export async function createFixture(
           requestId: randomUUID(),
           generation: snapshot.generation,
           keepsWriting: true,
+          waitsForWord: true,
+        })
+    },
+    requestAgentFlush: (): void => {
+      for (const listener of flushListeners)
+        listener({
+          requestId: randomUUID(),
+          generation: snapshot.generation,
+          keepsWriting: true,
         })
     },
     shown: (requestId?: string): void => {

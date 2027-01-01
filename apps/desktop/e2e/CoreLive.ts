@@ -197,12 +197,14 @@ export class CoreLive {
    * @param at - What is clicked, or null for Return where the focus is.
    * @param letters - What is typed. `\n` is Return, and `\u001B` is Escape.
    * @param milliseconds - How long after the press the first letter comes.
+   * @param between - How long each letter after that waits for the one before.
    * @example await app.pressAndType(app.findCategory('Work'), 'Pay the rent', 20)
    */
   async pressAndType(
     at: Locator | null,
     letters: string,
     milliseconds: number,
+    between = 0,
   ): Promise<void> {
     await at?.scrollIntoViewIfNeeded()
     const box = at && (await at.boundingBox())
@@ -212,7 +214,7 @@ export class CoreLive {
     }
     const window = await this.electron.browserWindow(this.liveEditor)
     await window.evaluate(
-      async ({ webContents }, { place, letters, milliseconds }) => {
+      async ({ webContents }, { place, letters, milliseconds, between }) => {
         const pressKey = (letter: string): void => {
           const named = { ' ': 'Space', '\n': 'Return', '\u001B': 'Escape' }
           const keyCode = named[letter as keyof typeof named] ?? letter
@@ -231,9 +233,12 @@ export class CoreLive {
             })
         else pressKey('\n')
         await new Promise((done) => setTimeout(done, milliseconds))
-        for (const letter of letters) pressKey(letter)
+        for (const letter of letters) {
+          pressKey(letter)
+          if (between) await new Promise((done) => setTimeout(done, between))
+        }
       },
-      { place, letters, milliseconds },
+      { place, letters, milliseconds, between },
     )
   }
 
@@ -312,7 +317,10 @@ export class CoreLive {
   /** Lets an AI agent on this Mac use one tool, and reads what CoreLive answers it.
    * @example await app.askAgent('open_settings') // => { status: 'opening', place: 'behind', … }
    */
-  async askAgent(tool: string): Promise<unknown> {
+  async askAgent(
+    tool: string,
+    input: Record<string, unknown> = {},
+  ): Promise<unknown> {
     const agent = new Client({ name: 'e2e', version: '1' })
     await agent.connect(
       new StdioClientTransport({
@@ -322,7 +330,7 @@ export class CoreLive {
       }),
     )
     try {
-      return (await agent.callTool({ name: tool, arguments: {} }))
+      return (await agent.callTool({ name: tool, arguments: input }))
         .structuredContent
     } finally {
       await agent.close()

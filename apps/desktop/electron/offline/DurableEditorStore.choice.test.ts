@@ -366,6 +366,38 @@ test('a file save names the note that was open at its key', async () => {
   expect(await fixture.saved(CATEGORY_TWO)).toBe('Destination writing Pay')
 })
 
+// Value: protects=letters typed while an AI agent reads or changes a note; fails_when=its question turns the field off, as up to 0.40.0, or waits for the end of a word; no_claim=the keys of the real page, see agents.test.ts.
+test('a question of an agent saves what is typed and lets the writer go on', async () => {
+  // Arrange
+  const fixture = await createFixture('First')
+  const { store } = fixture
+  type(store, ' and')
+
+  // Act
+  fixture.requestAgentFlush()
+  const isFieldOff = store.getSnapshot().exitPending
+  type(store, ' more')
+  await vi.waitFor(() => expect(fixture.replyFlush).toHaveBeenCalledOnce())
+
+  // Assert
+  expect(isFieldOff).toBe(false)
+  expect(fixture.replyFlush).toHaveBeenCalledWith(
+    expect.anything(),
+    true,
+    CATEGORY_ONE,
+  )
+  expect(await fixture.saved(CATEGORY_ONE)).toContain('First and')
+  expect(seen(store)).toEqual([CATEGORY_ONE, 'First and more'])
+
+  // Act: with an open word of an input method, the agent has to ask again later
+  store.setComposing(true)
+  fixture.requestAgentFlush()
+  await vi.waitFor(() => expect(fixture.replyFlush).toHaveBeenCalledTimes(2))
+
+  // Assert
+  expect(fixture.replyFlush.mock.calls[1]?.[1]).toBe(false)
+})
+
 // Value: protects=the note under the fingers; fails_when=news from main that do not know the choice yet, or come late, bring back the note before or its name; no_claim=what the news say besides.
 test('news from main that do not know the choice yet change nothing in the chosen note', async () => {
   // Arrange: the sync and an older view of the workspace arrive while the choice waits

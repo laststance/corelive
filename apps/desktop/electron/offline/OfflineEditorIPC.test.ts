@@ -802,7 +802,7 @@ test('hiding during a file save stops input at once with a request of its own, a
   // Arrange
   const { ipc, event, editor, handler } = createFixture()
   const send = editor.webContents.send
-  const saving = ipc.flushForFile(1)
+  const saving = ipc.saveTyped(1, 'file')
 
   // Act
   const hiding = ipc.flush(1)
@@ -815,6 +815,7 @@ test('hiding during a file save stops input at once with a request of its own, a
     requestId: expect.any(String),
     generation: 1,
     keepsWriting: true,
+    waitsForWord: true,
   })
   expect(hideRequest).toEqual({ requestId: expect.any(String), generation: 1 })
 
@@ -831,8 +832,8 @@ test('hiding during a file save stops input at once with a request of its own, a
 test('each file save gets the note that was open at its own request', async () => {
   // Arrange
   const { ipc, event, editor, handler } = createFixture()
-  const first = ipc.flushForFile(1)
-  const second = ipc.flushForFile(1)
+  const first = ipc.saveTyped(1, 'file')
+  const second = ipc.saveTyped(1, 'file')
   const [firstRequest, secondRequest] = editor.webContents.send.mock.calls.map(
     ([, request]: unknown[]) => request,
   )
@@ -851,7 +852,7 @@ test('each file save gets the note that was open at its own request', async () =
 test('a file save ends when the editor page starts anew', async () => {
   // Arrange
   const { ipc, event, handler } = createFixture()
-  const saving = ipc.flushForFile(1)
+  const saving = ipc.saveTyped(1, 'file')
 
   // Act
   await handler('offline-editor-snapshot')(event)
