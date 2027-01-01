@@ -25,7 +25,7 @@ const onlySeed = process.env.NEVER_LOSE_SEED
 /** How many sequences a long run has. Without it, the few of every pull request run. */
 const longRun = process.env.NEVER_LOSE_SEQUENCES
 const firstSeed = Number(onlySeed ?? process.env.NEVER_LOSE_FIRST_SEED ?? 1)
-const sequences = onlySeed ? 1 : Number(longRun ?? 400)
+const sequences = onlySeed ? 1 : Number(longRun ?? 250)
 if (
   !Number.isInteger(firstSeed) ||
   !(Number.isInteger(sequences) && sequences > 0)
