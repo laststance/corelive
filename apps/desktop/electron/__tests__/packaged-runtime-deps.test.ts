@@ -83,6 +83,27 @@ describe('packaged Electron bundles the leaf deps electron-builder+pnpm would dr
   })
 })
 
+// GitHub gives us 5 Macs at a time. As long as this workflow ran for each pull request, they waited in a queue.
+test('the workflow that signs and publishes the Mac app starts only for a version tag', () => {
+  // Arrange
+  const workflow = readFileSync(
+    new URL(
+      '../../../../.github/workflows/build-and-release.yml',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+
+  // Act
+  const triggers = workflow
+    .split(/^on:\n/m)[1]
+    ?.split(/^\S/m)[0]
+    ?.trimEnd()
+
+  // Assert
+  expect(triggers).toBe("  push:\n    tags:\n      - 'v*'")
+})
+
 test('a Mac build is verified through the bundled MCP launcher before its artifacts are uploaded', () => {
   // Arrange
   const workflow = readFileSync(
@@ -97,7 +118,7 @@ test('a Mac build is verified through the bundled MCP launcher before its artifa
   const steps = buildJob.split(/^      - name: /m)
   // Act
   const build = steps.findIndex((step) =>
-    step.includes('run: pnpm electron:build:dir'),
+    step.includes('pnpm electron:build:mac'),
   )
   const check = steps.findIndex((step) =>
     step.includes('run: pnpm --filter @corelive/desktop qa:mcp-package'),
@@ -126,9 +147,7 @@ test('tag publication waits for an Apple Silicon runner to open the signed archi
     ?.split('\n  release:\n')[0]
 
   // Act
-  const release = workflow
-    .split('\n  release:\n')[1]
-    ?.split('\n  security-scan:\n')[0]
+  const release = workflow.split('\n  release:\n')[1]
 
   // Assert
   expect(signedJob).toContain('needs: build')
