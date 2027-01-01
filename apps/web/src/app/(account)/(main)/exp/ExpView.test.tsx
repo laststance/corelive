@@ -393,7 +393,9 @@ test('when today cannot load, the totals stay, and Retry today brings it', async
   const user = userEvent.setup()
   await openPage()
   const retry = await screen.findByRole('button', { name: 'Retry today' })
-  expect(screen.getByText('What today added could not load.')).toBeVisible()
+  expect(
+    screen.getByText('What today added could not load. The totals are right.'),
+  ).toBeVisible()
   expect(readCircles()).toContain('Work, 4 finished lines')
 
   // Act
@@ -406,6 +408,25 @@ test('when today cannot load, the totals stay, and Retry today brings it', async
   expect(readCircles()).toContain('Work, 4 finished lines, 3 today')
   // The button is gone, and the keyboard goes on at what took its place.
   await vi.waitFor(() => expect(today.closest('p')).toHaveFocus())
+})
+
+test('when the totals cannot refresh either, the page does not say that they are right', async () => {
+  // Arrange
+  server.isTodayFailing = true
+  const { client } = await openPage()
+  await screen.findByText(
+    'What today added could not load. The totals are right.',
+  )
+
+  // Act
+  server.isListFailing = true
+  await act(async () => client.invalidateQueries())
+
+  // Assert
+  expect(
+    await screen.findByText('What today added could not load.'),
+  ).toBeVisible()
+  expect(screen.queryByText(/The totals are right/)).not.toBeInTheDocument()
 })
 
 test('while today is asked for again, the page still says what is missing', async () => {
@@ -421,12 +442,16 @@ test('while today is asked for again, the page still says what is missing', asyn
 
   // Assert
   expect(await screen.findByRole('button', { name: 'Retrying…' })).toHaveFocus()
-  expect(screen.getByText('What today added could not load.')).toBeVisible()
+  expect(
+    screen.getByText('What today added could not load. The totals are right.'),
+  ).toBeVisible()
 
   // Act: the next answer is no better, and the page asks again by itself.
   answer()
   expect(
-    await screen.findByText(/^What today added could not load\. Last try: /),
+    await screen.findByText(
+      /^What today added could not load\. The totals are right\. Last try: /,
+    ),
   ).toBeVisible()
   void client.invalidateQueries()
 
