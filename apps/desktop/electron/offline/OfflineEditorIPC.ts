@@ -115,11 +115,11 @@ export class OfflineEditorIPC {
     private readonly windows: WindowManager,
     private readonly controller: OfflineEditorController,
     private readonly deps: {
-      /** Every sign-out runs through it: `account.signOut`, `auth-logout` and the tool `sign_out`. */
+      /** Every sign-out runs through it: `account.signOut`, `account.notNow`, `auth-logout` and the tools for AI agents. */
       signOutDevice: (
         run: () => Promise<SignOutResult>,
       ) => Promise<SignOutResult>
-      /** `net.isOnline()`; gates the Settings sign-in. */
+      /** `net.isOnline()`; without it no sign-in begins. */
       isOnline: () => boolean
     },
   ) {

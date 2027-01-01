@@ -68,7 +68,7 @@ const file = new AtomicWorkspaceFile({
   fileName: DEVICE_WORKSPACE_FILE_NAME,
   parse: (value) => {
     const state = OfflineWorkspaceSchema.parse(value)
-    // The worker accepts only the device workspace (D1).
+    // The worker accepts only the device workspace.
     if (state.ownerId !== DEVICE_OWNER_ID)
       throw new WorkspaceFileError('invalid')
     return separateRows(state)
@@ -127,7 +127,7 @@ function view(state: OfflineWorkspace): WorkspaceView {
  * @example const opened = await finishDueWork()
  */
 async function finishDueWork(): Promise<WorkspaceView> {
-  // Files written before uploads were derived may hold never-sent entries (#216 D1).
+  // Files written before uploads were derived may hold never-sent entries (#216).
   await service.dropDerivableEntries()
   await service.clearDue()
   return view(await service.addDailyLines())
@@ -256,7 +256,7 @@ async function dispatch(request: WorkspaceWorkerRequest): Promise<unknown> {
   }
 }
 
-/** Category reconcile and outbox requests used by the sync loop (EA4, C19).
+/** Runs the category work of the sync loop, forgets a deleted account, and passes the reads on.
  * @example const result = await dispatchCategorySync(request)
  */
 async function dispatchCategorySync(
@@ -673,7 +673,7 @@ async function readDetails(
     if (!previous || previous.operation.revision < entry.operation.revision)
       latest.set(entry.operation.completionId, entry)
   }
-  // Keeps that wait for the dashboard have no outbox entry (uploads are derived, #216 D1); they
+  // Keeps that wait for the dashboard have no outbox entry (uploads are derived, #216); they
   // are listed as queued rows keyed by the completion id, which is not a real operation id.
   const grouped = outboxByCompletion(state)
   for (const completion of Object.values(state.completions)) {

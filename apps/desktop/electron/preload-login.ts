@@ -21,17 +21,15 @@ import { exposeTrustedBridge } from './preload-shared/expose-trusted-bridge'
  * Expose the auth + OAuth slice of `electronAPI` so the signed-out login window
  * is a self-contained native-OAuth front door.
  *
- * {@link ElectronAuthProvider} (root layout, runs in every panel) gates on
+ * {@link ElectronAuthProvider} (around every page with an account) gates on
  * `window.electronAPI` via {@link isElectronEnvironment}, so exposing it HERE is
  * what activates the provider in this window — and the full `oauth` surface lets
  * the window both START a browser flow and RECEIVE its sign-in ticket. The
  * provider's `auth-set-user` is what triggers the main-process handoff that
  * closes this window and shows LiveEditor.
  *
- * Deliberately scoped to auth, oauth and additive LiveEditor reveal: omitting `settings`/`menu`/etc. keeps
- * {@link ElectronStartupSync}'s method guards a clean no-op here (it only touches
- * `electronAPI.settings`), so activating the provider has zero native side
- * effects in the login window.
+ * Deliberately scoped to auth, oauth and additive LiveEditor reveal: the window loads a remote page before
+ * anybody is signed in, and every namespace here is native reach for that page.
  */
 exposeTrustedBridge('electronAPI', {
   auth: createAuthBridge(),

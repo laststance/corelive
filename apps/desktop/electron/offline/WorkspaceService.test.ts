@@ -248,7 +248,7 @@ describe('offline writing and completion transactions', () => {
     },
   )
 
-  // Regression: /ship CodeRabbit review on PR #222 2026-11-03 — Move writing and Restore writing accepted a hidden migration placeholder, so the writing vanished from the editor again
+  // Regression: Move writing and Restore writing accepted a hidden migration placeholder, so the writing vanished from the editor again
   test.each(['moveCategory', 'restoreRecovery'] as const)(
     '%s into a migration placeholder is refused and leaves the writing where it was',
     async (type) => {
@@ -703,7 +703,7 @@ describe('offline writing and completion transactions', () => {
     expect(workspaceToday(state, firstTime, 'Asia/Tokyo').total).toBe(2)
     expect(workspaceToday(state, thirdTime, 'Asia/Tokyo').total).toBe(1)
 
-    // Act: eligible C1 Undo queues durably, survives another restart, then replays its cancellation.
+    // Act: an Undo in time queues durably, survives another restart, then replays its cancellation.
     await service.execute({
       type: 'undo',
       commandId: randomUUID(),
@@ -1991,7 +1991,7 @@ describe('outgoing delivery uses frozen server-id payloads', () => {
     expect(JSON.stringify(await file.read())).toContain('Distinct export title')
   })
 
-  // Regression: /ship Step 11 rerun (Codex adversarial) 2026-11-03 — a checkpoint retired a keep
+  // Regression: a checkpoint retired a keep
   // whose Undo had not reached the dashboard and recorded the dashboard's uncancelled state.
   test('a count checkpoint keeps an Undo the dashboard has not received yet', async () => {
     // Arrange
@@ -2039,7 +2039,7 @@ describe('outgoing delivery uses frozen server-id payloads', () => {
     })
   })
 
-  // Regression: /ship exception review (Claude adversarial) 2026-11-03 — a keep cancelled here and
+  // Regression: a keep cancelled here and
   // already cancelled on the dashboard was never retired once checkpoints kept unsent changes.
   test('a count checkpoint retires an Undo the dashboard already holds as cancelled', async () => {
     // Arrange

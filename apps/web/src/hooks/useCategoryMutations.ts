@@ -97,7 +97,7 @@ export function getCategoryDeleteNotFoundReason(
 /**
  * Serializes category writes per QueryClient and keeps every retrospective in sync.
  *
- * Follows the same optimistic update pattern as useTodoMutations:
+ * Create and update show the change before the server has it:
  * 1. onMutate: Cancel queries -> Snapshot -> Apply optimistic update
  * 2. onError: Restore only the failed row, then explain it via {@link notifyCategoryWriteFailed}
  * 3. onSettled: Always invalidate to sync with server + broadcast

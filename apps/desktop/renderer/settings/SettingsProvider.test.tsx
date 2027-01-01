@@ -140,7 +140,7 @@ test('picks up a main-side change notification by re-reading the snapshot', asyn
   )
 })
 
-// Regression: /ship CodeRabbit review on PR #222 2026-11-03 — a rejected first read left Settings blank with no message or retry
+// Regression: a rejected first read left Settings blank with no message or retry
 test('shows a calm notice with Try again when the first read fails, then opens Settings once the retry succeeds', async () => {
   // Arrange
   const user = userEvent.setup()

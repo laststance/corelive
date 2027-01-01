@@ -396,7 +396,7 @@ test('a failed action shows "Couldn\'t apply. Try again." on the row and keeps i
   expect(screen.getByRole('button', { name: 'Use "red"' })).toBeEnabled()
 })
 
-// Regression: /ship CodeRabbit review on PR #222 2026-11-03 — a rejected action left the row on "Applying…" with its buttons disabled forever
+// Regression: a rejected action left the row on "Applying…" with its buttons disabled forever
 test('a rejected action returns the row to "Couldn\'t apply. Try again." with its actions enabled', async () => {
   // Arrange
   const user = userEvent.setup()
@@ -528,7 +528,6 @@ test('a fresh install shows "Nothing here yet" in History instead of an empty im
   ).toBeNull()
 })
 
-// Added by /ship Step 7 coverage pass on 2026-11-03
 // Value: protects=a Mac whose Sync details carry no migration summary shows
 // "Nothing here yet." and no import block; fails_when=hasImportedWriting stops
 // guarding a null summary or the empty condition stops treating a missing
@@ -587,7 +586,7 @@ test('an import with no recovery copies waiting keeps its summary but offers no 
   ).toBeNull()
 })
 
-// Regression: /ship adversarial review (Codex) on 2026-11-03 — the button followed the migration's newly created copies, so copies carried over from the earlier version lost it
+// Regression: the button followed the migration's newly created copies, so copies carried over from the earlier version lost it
 test('History offers Open recovery copies for copies carried over from the earlier version', async () => {
   // Arrange
   const user = userEvent.setup()
@@ -622,7 +621,7 @@ test('History offers Open recovery copies for copies carried over from the earli
   expect(fake.api.liveEditor.show).toHaveBeenCalledOnce()
 })
 
-// Regression: /ship adversarial review (Codex) on 2026-11-03 — copies an older build added after a fresh install were hidden behind "Nothing here yet."
+// Regression: copies an older build added after a fresh install were hidden behind "Nothing here yet."
 test('a fresh install that later gets recovery copies offers them instead of "Nothing here yet"', async () => {
   // Arrange
   const syncDetails = withRows([], {
@@ -653,7 +652,6 @@ test('a fresh install that later gets recovery copies offers them instead of "No
   expect(history).not.toHaveTextContent('Brought your earlier writing')
 })
 
-// Added by /ship Step 7 coverage pass on 2026-11-03
 // Value: protects=History lists preserved backups and hides "Nothing here yet."
 // when the fresh-install summary is all-zero; fails_when=the empty condition
 // ignores backups or the zero-summary gate also hides backups;
@@ -691,7 +689,7 @@ test('a fresh install with preserved backups lists them in History without "Noth
   ).toBeNull()
 })
 
-// Regression: /ship pre-landing review on 2026-11-03 — after the zero-count summary was hidden, History said "Nothing here yet." right under "Kept on CoreLive Dashboard only"
+// Regression: after the zero-count summary was hidden, History said "Nothing here yet." right under "Kept on CoreLive Dashboard only"
 test('History with dashboard-only writing does not also say "Nothing here yet"', async () => {
   // Arrange
   const syncDetails = withRows([], {

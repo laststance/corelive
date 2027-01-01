@@ -12,12 +12,12 @@ const UNLIT_CELL_TOKEN = HEATMAP_LEVEL_TOKENS[0]
 /**
  * Lit cell — the year heatmap's brightest token. The 1–3 ramp is skipped on
  * purpose: the ember is a lamp, not a grade, and the dark themes' `--hm-1` is
- * nearly invisible (design review DR6).
+ * nearly invisible.
  */
 const LIT_CELL_TOKEN = HEATMAP_LEVEL_TOKENS[4]
 
 type TodayEmberProps = {
-  /** Today's count from {@link useTodayKeeps}: `undefined` resolving, `null` unreachable. */
+  /** Today's count: `undefined` resolving, `null` unreachable. */
   count: TodayKeepsCount
   /** Electron panel variant: 16px cell, headline only, no sub-line. */
   compact?: boolean
@@ -33,7 +33,7 @@ type EmberCopy = {
 }
 
 /**
- * Picks the ember's words for a count — every variant the design review approved, plus the resolving word shown before the source can answer. Called on every render of {@link TodayEmber}.
+ * Picks the ember's words for a count, and the resolving word shown before the source can answer. Called on every render of {@link TodayEmber}.
  * @param count - Today's count, `undefined` while resolving, `null` when unreachable.
  * @returns
  * - resolving: "Today", unlit, no sub-line
@@ -74,7 +74,7 @@ function resolveEmberCopy(count: TodayKeepsCount): EmberCopy {
 }
 
 /**
- * Shows today's finished lines for {@link LiveEditorTodayEmber}, sweeping on increments and snapping back on Undo.
+ * Shows today's finished lines above the note for {@link NativeEditor}, sweeping on increments and snapping back on Undo.
  * @param props - {@link TodayEmberProps}
  * @returns A polite live region: the cell (decorative) and the headline / sub-line.
  * @example

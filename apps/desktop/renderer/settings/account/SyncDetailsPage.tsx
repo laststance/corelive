@@ -20,10 +20,10 @@ import { fieldLabel } from './accountCopy'
 import { MiddleTruncate } from './MiddleTruncate'
 import { SyncDetailRowItem } from './SyncDetailRowItem'
 
-/** DA7: History lists the latest 50 entries. */
+/** History lists the latest 50 entries. */
 const HISTORY_LIMIT = 50
 
-/** The calm History sentence of one entry (DA7). */
+/** The calm History sentence of one entry. */
 function historyMessage(item: SyncHistoryItem): string {
   switch (item.kind) {
     case 'resolved':
@@ -67,7 +67,7 @@ function hasImportedWriting(
 }
 
 /**
- * The Sync details page inside the Settings window (#216 DA7, DA9, DA13, DA14, C31, C34).
+ * The Sync details page inside the Settings window (#216).
  *
  * Reached from Account and always headed by a sticky "Back to Account". "Needs a look" lists
  * actionable rows (or "No sync issues. Everything on this Mac is saved."); "History" lists the
@@ -102,7 +102,7 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
     }
   }, [api, snapshot])
 
-  // DA14: after a row resolves, focus its successor, or the "Needs a look" heading.
+  // After a row resolves, focus its successor, or the "Needs a look" heading.
   useCycleEffect(() => {
     const pending = pendingFocus.current
     if (!pending || !details) return
@@ -162,7 +162,7 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
         onBack()
       }}
     >
-      {/* DA13: stays visible while the page scrolls. */}
+      {/* Stays visible while the page scrolls. */}
       <div
         className="sticky top-0 z-10 -mx-4 border-b bg-background px-4 py-2 max-[519px]:pl-[84px] min-[520px]:-mx-6"
         style={DRAG_REGION_STYLE}

@@ -20,7 +20,7 @@ const WEEKLY_WINDOW_DAYS = 7
 const WOW_PRIOR_WINDOW_DAYS = 7
 
 /**
- * Maximum number of categories surfaced in the WeeklySummaryCard's chip row.
+ * Maximum number of categories that {@link SundayDigestCard} shows.
  * Three keeps the card scannable; ties beyond rank 3 are broken alphabetically.
  */
 const TOP_CATEGORIES_COUNT = 3
@@ -33,9 +33,8 @@ const TOP_CATEGORIES_COUNT = 3
 type TopCategory = RootCategoryTotal
 
 /**
- * Discriminated trend state surfaced to the WeeklySummaryCard. Renderer
- * picks the right copy and visual treatment off the `kind` field; numeric
- * `value` is only present in the `'percent'` arm.
+ * How the week compares with the one before. No page shows it at the moment.
+ * The numeric `value` is only present in the `'percent'` arm.
  *
  * @example
  * { kind: 'firstWeek' }   // user has no activity in the last 14 days at all

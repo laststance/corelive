@@ -2009,7 +2009,7 @@ test('the bound account signing in again re-attaches and resumes sync', async ()
   expect((await fixture.registry.read()).attachedAccountId).toBe('account-a')
 })
 
-// Regression: /ship pre-landing review 2026-11-03 — a sign-out that started during the sign-in
+// Regression: a sign-out that started during the sign-in
 // identity round trip was undone when that round trip resumed (re-attach + loop restart).
 test('a sign-out that starts while the sign-in identity check is in flight is never undone by that check', async () => {
   // Arrange
@@ -2040,7 +2040,7 @@ test('a sign-out that starts while the sign-in identity check is in flight is ne
   expect(fixture.transport.bootstrap).not.toHaveBeenCalled()
 })
 
-// Regression: /ship Step 11 (Codex adversarial) 2026-11-03 — a sign-in notification queued before
+// Regression: a sign-in notification queued before
 // a sign-out was evaluated after it with the new epoch and re-attached the account.
 test('a sign-in notification queued before a sign-out is dropped after that sign-out', async () => {
   // Arrange
@@ -2071,7 +2071,7 @@ test('a sign-in notification queued before a sign-out is dropped after that sign
   expect(fixture.transport.bootstrap).not.toHaveBeenCalled()
 })
 
-// Regression: /ship Step 11 (Codex adversarial) 2026-11-03 — the attached fast path skipped the
+// Regression: the attached fast path skipped the
 // verified sign-in that clears a journaled sign-out, so sync never resumed.
 test('signing in again after a sign-out whose detach and sweep both failed re-attaches and clears the journal', async () => {
   // Arrange
@@ -2102,7 +2102,7 @@ test('signing in again after a sign-out whose detach and sweep both failed re-at
   expect(fixture.controller.accountStatus().state).toBe('attached')
 })
 
-// Regression: /ship Step 11 (Codex adversarial) 2026-11-03 — Clear again detached a sign-in that
+// Regression: Clear again detached a sign-in that
 // had completed after the residual result.
 test('Clear again after a later successful sign-in leaves that sign-in attached and sweeps nothing', async () => {
   // Arrange
@@ -2130,7 +2130,7 @@ test('Clear again after a later successful sign-in leaves that sign-in attached 
   })
 })
 
-// Regression: /ship Step 11 rerun (Codex adversarial) 2026-11-03 — a login that reported in while
+// Regression: a login that reported in while
 // Clear again was sweeping re-attached the Mac and cleared the journal behind a residual result.
 test('a sign-in that reports in while Clear again is sweeping cannot attach the Mac', async () => {
   // Arrange
@@ -2172,7 +2172,7 @@ test('a sign-in that reports in while Clear again is sweeping cannot attach the 
   expect(fixture.controller.accountStatus().state).not.toBe('attached')
 })
 
-// Regression: /ship exception review (Codex adversarial) 2026-11-03 — an attach already being saved
+// Regression: an attach already being saved
 // when Clear again started landed during the sweep, leaving a residual result on an attached Mac.
 test('a sign-in already saving its attach when Clear again starts wins, and Clear again sweeps nothing', async () => {
   // Arrange
@@ -2214,7 +2214,7 @@ test('a sign-in already saving its attach when Clear again starts wins, and Clea
   })
 })
 
-// Regression: /ship exception review (Codex adversarial) 2026-11-03 — a sign-in reported during the
+// Regression: a sign-in reported during the
 // sweep waited behind an older identity check and attached once the sweep had finished.
 test('a sign-in reported while Clear again sweeps is dropped even when an older sign-in check is still waiting', async () => {
   // Arrange
@@ -2259,7 +2259,7 @@ test('a sign-in reported while Clear again sweeps is dropped even when an older 
   })
 })
 
-// Regression: /ship exception review round 2 (Codex + Claude adversarial) 2026-11-03 — an explicit
+// Regression: an explicit
 // sign-out during a Clear again that found a racing sign-in attached shared its no-op result.
 test('an explicit sign-out during a Clear again that finds the Mac signed in again still signs out', async () => {
   // Arrange
@@ -2305,7 +2305,7 @@ test('an explicit sign-out during a Clear again that finds the Mac signed in aga
   })
 })
 
-// Regression: /ship exception review round 2 (Codex adversarial) 2026-11-03 — a sign-in reported
+// Regression: a sign-in reported
 // during a sign-out that was then cancelled by a failed save was dropped, so sync never resumed.
 test('a sign-in reported during a sign-out that fails to save is kept and attaches', async () => {
   // Arrange
@@ -2331,7 +2331,7 @@ test('a sign-in reported during a sign-out that fails to save is kept and attach
   })
 })
 
-// Regression: /ship exception review round 2 (Claude adversarial) 2026-11-03 — Clear again waited on
+// Regression: Clear again waited on
 // the whole sign-in queue, so a hung identity check left "Clearing…" forever.
 test('Clear again does not wait forever on a sign-in whose identity check hangs', async () => {
   // Arrange
@@ -2367,7 +2367,7 @@ test('Clear again does not wait forever on a sign-in whose identity check hangs'
   })
 })
 
-// Regression: /ship exception review round 3 (Codex adversarial) 2026-11-03 — on an unbound Mac a
+// Regression: on an unbound Mac a
 // sign-out shared a Clear again that a Connect prompt had made a no-op, leaving the session alive.
 test('an explicit sign-out during a Clear again on an unbound Mac ends the session that reached Connect', async () => {
   // Arrange
@@ -2409,7 +2409,7 @@ test('an explicit sign-out during a Clear again on an unbound Mac ends the sessi
   })
 })
 
-// Regression: /ship exception review round 3 (Codex + Claude adversarial) 2026-11-03 — a sign-out
+// Regression: a sign-out
 // cancelled by a failed save still invalidated a sign-in that had arrived before it.
 test('a sign-in that arrived before a sign-out cancelled by a failed save still attaches', async () => {
   // Arrange
@@ -2439,7 +2439,7 @@ test('a sign-in that arrived before a sign-out cancelled by a failed save still 
   })
 })
 
-// Regression: /ship exception review round 3 (Codex adversarial) 2026-11-03 — a Clear again that
+// Regression: a Clear again that
 // found nothing to clear still dropped the sign-in of the session that stayed alive.
 test('a sign-in reported during a Clear again that clears nothing is still handled', async () => {
   // Arrange
@@ -2495,7 +2495,7 @@ test('a sign-in reported during a Clear again that clears nothing is still handl
   expect((await fixture.registry.read()).attachedAccountId).toBeNull()
 })
 
-// Regression: /ship exception review round 3 (Claude adversarial) 2026-11-03 — a failing final detach
+// Regression: a failing final detach
 // write rejected the sign-out after the session had already been swept.
 test('a sign-out whose final detach write fails still finishes and keeps the journal for next launch', async () => {
   // Arrange
@@ -3485,7 +3485,7 @@ describe('MCP additions in the device workspace', () => {
   })
 })
 
-// Regression: /ship exception review round 3 (Claude adversarial) 2026-11-03 — after a deferred detach
+// Regression: after a deferred detach
 // the editor kept showing a synced state while Settings said signed out.
 test('after a sign-out whose detach was deferred the editor shows local-only sync', async () => {
   // Arrange
@@ -3513,7 +3513,7 @@ test('after a sign-out whose detach was deferred the editor shows local-only syn
   expect(snapshot.sync.state).toBe('local-only')
 })
 
-// Regression: /ship exception review round 3 (Claude adversarial) 2026-11-03 — Connect used the prompt
+// Regression: Connect used the prompt
 // it read before its worker calls and attached that account after a newer sign-in replaced it.
 test('Connect attaches nothing when a newer sign-in replaced the prompt while it was preparing', async () => {
   // Arrange
@@ -3572,7 +3572,7 @@ test('Connect attaches nothing when a newer sign-in replaced the prompt while it
   })
 })
 
-// Regression: /ship exception review round 4 (Codex adversarial) 2026-11-03 — a sign-in made after
+// Regression: a sign-in made after
 // the sweep, while the final detach was being saved, was dropped as part of the ended session.
 test('a sign-in made after the sign-out sweep is kept while the final detach is being saved', async () => {
   // Arrange
@@ -3604,7 +3604,7 @@ test('a sign-in made after the sign-out sweep is kept while the final detach is 
   })
 })
 
-// Regression: /ship exception review round 4 (Codex adversarial) 2026-11-03 — quitting did not wait for
+// Regression: quitting did not wait for
 // a sign-out in flight, so the app could exit before its journal reached disk.
 test('quitting during a sign-out waits until that sign-out has finished', async () => {
   // Arrange
@@ -3640,7 +3640,7 @@ test('quitting during a sign-out waits until that sign-out has finished', async 
   })
 })
 
-// Regression: /ship exception review round 4 (Codex + Claude adversarial) 2026-11-03 — a sign-out
+// Regression: a sign-out
 // cancelled by a failed journal write still invalidated a sign-in that had arrived before it.
 test('a sign-in queued before a sign-out whose journal write fails still attaches', async () => {
   // Arrange
@@ -3674,7 +3674,7 @@ test('a sign-in queued before a sign-out whose journal write fails still attache
   })
 })
 
-// Regression: /ship exception review round 4 (Claude adversarial) 2026-11-03 — a sign-in for another
+// Regression: a sign-in for another
 // account right after Connect, before the binding existed, left one account attached and the other
 // account's Connect prompt showing.
 test('another account signing in right after Connect, before the binding exists, detaches and offers it Connect', async () => {
@@ -3718,7 +3718,7 @@ test('another account signing in right after Connect, before the binding exists,
   })
 })
 
-// Regression: /ship exception review round 4 (Claude adversarial) 2026-11-03 — Clear again during a
+// Regression: Clear again during a
 // sign-out cancelled by a failed save returned that flush-failed and swept nothing.
 test('Clear again during a sign-out that fails to save still clears the leftover sign-in data', async () => {
   // Arrange
@@ -3749,7 +3749,7 @@ test('Clear again during a sign-out that fails to save still clears the leftover
   expect((await fixture.registry.read()).signOutPending).toBe(false)
 })
 
-// Regression: /ship Step 11 (Codex adversarial) 2026-11-03 — a sweep that threw rejected the
+// Regression: a sweep that threw rejected the
 // sign-out, so Settings showed neither the cleanup note nor Clear again.
 test('a session sweep that throws ends in the residual result with the journal kept for Clear again', async () => {
   // Arrange
@@ -3773,7 +3773,7 @@ test('a session sweep that throws ends in the residual result with the journal k
   expect(fixture.log).toHaveBeenCalledWith('SIGNOUT_SWEEP_FAILED')
 })
 
-// Regression: /ship Step 11 (Codex structured review) 2026-11-03 — the sign-out flush left the
+// Regression: the sign-out flush left the
 // open editor's exit barrier set, so writing stayed disabled after a Settings sign-out.
 test('signing out releases the open editor once its writing is saved, so editing continues', async () => {
   // Arrange
@@ -3898,7 +3898,7 @@ test('a residual cookie keeps the journal set and Clear again finishes it', asyn
   expect((await fixture.registry.read()).signOutPending).toBe(false)
 })
 
-// Regression: /ship pre-landing review 2026-11-03 (pass 2) — a deferred detach plus a residual sweep
+// Regression: a deferred detach plus a residual sweep
 // left the signed-out Mac reported as attached.
 test('a sign-out whose detach write fails and whose sweep is residual never reports the Mac as attached', async () => {
   // Arrange

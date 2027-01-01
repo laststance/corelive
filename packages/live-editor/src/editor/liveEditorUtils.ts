@@ -33,8 +33,7 @@ const CHECKBOX_LINE_REGEX = /^([ \t]*)- \[([ x])\] (.+)$/s
 export const COMPLETED_TITLE_MAX_LENGTH = 255
 
 /**
- * Zero-based line index inside the LiveEditor textarea. Reused as the key for
- * `checkedRowsRef` so a line and its persisted Completed row stay associated.
+ * Zero-based line index inside the LiveEditor textarea.
  *
  * @example
  * const lineIndex: LiveEditorLineIndex = 3 // 4th line of the textarea

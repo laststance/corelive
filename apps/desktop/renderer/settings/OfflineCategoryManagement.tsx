@@ -59,7 +59,7 @@ function describeDeletion(
 }
 
 /**
- * Category management inside Settings, working fully offline (D4, DA8).
+ * Category management inside Settings, working fully offline.
  *
  * Lists the device workspace's live categories, with children indented under their parent, and
  * reuses the editor's {@link CategoryManagementPanel} so create / rename / recolor / move / delete

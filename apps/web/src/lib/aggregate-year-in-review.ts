@@ -56,7 +56,7 @@ export type YearInReview = {
 /**
  * Maximum categories surfaced in the modal's "top categories" block.
  * Three keeps the modal scannable on a phone without scrolling and
- * mirrors the WeeklySummaryCard's chip cap.
+ * is the same number as in {@link SundayDigestCard}.
  */
 const TOP_CATEGORIES_COUNT = 3
 

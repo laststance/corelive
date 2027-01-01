@@ -17,8 +17,8 @@ function subscribeToSystemScheme(onChange: () => void): () => void {
  * Adapts the preload-backed preferences to the shared {@link ThemePersistence} contract.
  *
  * The web passes next-themes to the same picker; the bundled Settings window passes this, so a
- * theme change is saved to the device workspace and broadcast to the editor window (DA10, DA11).
- * Called by {@link ElectronSettingsPage}.
+ * theme change is saved to the device workspace and broadcast to the editor window.
+ * {@link ThemeSettings} and {@link LiveEditorAppearance} call it.
  *
  * @returns A persistence adapter bound to the workspace theme preference.
  * @example <ThemeSelector persistence={useThemePersistence()} />

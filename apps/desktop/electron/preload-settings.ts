@@ -1,5 +1,5 @@
 /**
- * @fileoverview Sandboxed preload of the bundled Settings window (#216 D5).
+ * @fileoverview Sandboxed preload of the bundled Settings window (#216).
  *
  * Exposes `window.settingsAPI`: only named capabilities, no generic IPC, no token, no remote
  * URL and no filesystem path. Loaded exclusively by the Settings window at
@@ -170,6 +170,6 @@ export function createSettingsBridge(): SettingsWindowAPI {
   }
 }
 
-// Only the exact bundled Settings document receives the bridge (D5, EA16).
+// Only the exact bundled Settings document receives the bridge.
 if (process.isMainFrame && isLocalSettingsDocument(window.location.href))
   contextBridge.exposeInMainWorld('settingsAPI', createSettingsBridge())

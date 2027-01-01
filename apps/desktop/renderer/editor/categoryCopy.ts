@@ -1,5 +1,5 @@
 /**
- * Inline copy for local category refusals (DA8, C5).
+ * Inline copy for local category refusals.
  *
  * A refused category command is a state of the form, never the storage failure
  * "Could not save writing on this Mac", so the picker shows these strings under the field.
@@ -12,7 +12,7 @@ export type CategoryCommandOutcome =
   // `isUnread`: saved, but the window still shows the state before it.
   { ok: true; isUnread?: true } | { ok: false; reason: string; detail?: string }
 
-/** Description shown instead of the hidden rename/move/delete actions of the default category (DA8). */
+/** Description shown instead of the hidden rename/move/delete actions of the default category. */
 export const DEFAULT_CATEGORY_DESCRIPTION =
   'General is your default category. Its name and place stay as they are.'
 
@@ -29,11 +29,11 @@ export const nameTakenCopy = (name: string, parentId: string | null): string =>
     : `There is a category called ${name} in there already.`
 
 /**
- * Maps a refusal to its DA8 inline message.
+ * Maps a refusal to its inline message.
  *
  * @param reason - The stable refusal reason from main.
  * @param name - The name the user typed, for the duplicate message.
- * @param detail - Extra input, e.g. the child name of an EA8 promotion clash.
+ * @param detail - Extra input, e.g. the name of a child that would meet its own name at the top level after a delete.
  * @returns The exact inline copy.
  * @example
  * ```ts

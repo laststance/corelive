@@ -55,9 +55,8 @@ interface WindowConfig {
 /**
  * LiveEditor window/feature configuration.
  *
- * Persisted in config.json of this Mac. `notes` is a
- * `Record<categoryId-as-string, text>` because JSON object keys must be
- * strings — the renderer stringifies the numeric categoryId before reading.
+ * Persisted in config.json of this Mac. `notes` holds what older versions kept there, and only
+ * {@link migrateWorkspaceV1} reads it. Its keys are the ids of the categories.
  */
 interface LiveEditorConfig {
   width: number
@@ -128,9 +127,8 @@ interface BehaviorConfig {
   shortcutOpenSoundSelection: ShortcutOpenSoundSelection
   /**
    * macOS: hide the Dock icon + Cmd+Tab entry (`setActivationPolicy('accessory')`).
-   * Persisted here (not just renderer localStorage) so the main process can apply
-   * it at boot BEFORE any window shows — surviving a cold Start-at-Login restart
-   * when the remote renderer (and its ElectronStartupSync) may never load (#112).
+   * Persisted here so the main process can apply it at boot BEFORE any window
+   * shows, also after a cold Start-at-Login restart (#112).
    */
   hideAppIcon: boolean
   /**

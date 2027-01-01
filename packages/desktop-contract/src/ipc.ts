@@ -147,9 +147,7 @@ export interface UpdaterDownloadProgress {
  * @example
  * ```typescript
  * // Main process handler
- * handleIPC('auth-get-user', async () => {
- *   return authManager.getCurrentUser()
- * })
+ * typedHandle('auth-get-user', () => activeUser)
  *
  * // Renderer process call
  * const user = await window.electronAPI.auth.getUser()

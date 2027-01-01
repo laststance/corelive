@@ -13,7 +13,7 @@ import type { ArgsOf } from './types'
  * in `IPC_ARG_SCHEMAS` for the channel).
  *
  * Triggered when: main process receives an `ipcRenderer.invoke(channel, ...args)` call.
- * Called by: each domain's `registerIpcHandlers()` method (e.g. `ConfigManager.registerIpcHandlers`).
+ * Called by: `setupIPCHandlers` in main.ts and the modules that answer channels of their own, such as {@link OfflineEditorIPC}.
  *
  * Why this exists:
  *   Raw `ipcMain.handle` accepts any string channel and returns `unknown`. This wrapper

@@ -1,5 +1,5 @@
 /**
- * Category outbox sending, freezing and receipt dispositions (#216 D4, C8, EA3-EA5, EA8, EA16, E3).
+ * Sends the category operations, freezes what was sent, and applies the receipts (#216).
  *
  * The worker calls these inside disk transactions on a cloned workspace. The merge
  * ({@link mergeCategories}) is the only producer of operations; this module only moves an
@@ -44,11 +44,11 @@ import { selectUploads } from './completionUpload'
 
 type CategoryReceipt = Extract<SyncOutcome, { kind: 'category' }>
 
-/** Unanswered receipt lookups after which an operation shows as "Waiting for the Dashboard" (EA4). */
+/** Unanswered receipt lookups after which Sync details says that an operation waits for CoreLive Dashboard. */
 export const UNCERTAIN_QUERY_LIMIT = 3
 
 /**
- * Maps an operation's local ids to server ids through the binding (C11/C24).
+ * Maps an operation's local ids to server ids through the binding.
  *
  * @param binding - The attached account's binding.
  * @param operation - Local operation.
@@ -145,7 +145,7 @@ function wireOperation(
 
 /**
  * Lists category work the loop may act on: uncertain entries to recover, and the queued ones up to the first
- * that cannot go yet (D4 dependency rule). None overtakes another, because it can need its effect (#412).
+ * that cannot go yet. None overtakes another, because it can need its effect (#412).
  *
  * @param state - Workspace snapshot.
  * @param limit - Maximum sendable entries.
@@ -166,7 +166,7 @@ export function categoryWork(
   for (const entry of binding ? entries : []) {
     if (entry.state !== 'queued' || sendable.length === limit) continue
     // It needs the id of a new category, or the answer to an uncertain operation. The ones after it can need
-    // its effect, so they wait with it (EA4, #412).
+    // its effect, so they wait with it (#412).
     if (
       !wireOperation(binding!, entry.operation) ||
       operationLocalIds(entry.operation).some((id) => blockedIds.has(id))
@@ -178,7 +178,7 @@ export function categoryWork(
 }
 
 /**
- * Freezes the mapped wire payload and marks the operations in flight in one transaction (EA3).
+ * Freezes the mapped wire payload and marks the operations in flight in one transaction.
  * Called with candidates from {@link categoryWork}; every retry sends these stored bytes.
  *
  * @param state - Cloned workspace, mutated.
@@ -205,7 +205,7 @@ export function freezeCategoryBatch(
     if (!wire) continue
     // The person has changed it again since the last merge. The next merge makes the right one (#412).
     if (isOutdated(state, entry.operation)) break
-    // A dependent never shares a batch with what it waits on (D4).
+    // Nothing goes out for a category that an uncertain operation touches, until that one has its answer.
     const ids = operationLocalIds(entry.operation)
     if (ids.some((localId) => blockedIds.has(localId))) continue
     entry.wire = wire
@@ -255,7 +255,7 @@ function isOutdated(
   }
 }
 
-/** Local revision of each touched field at freeze time (EA5). */
+/** Local revision of each touched field at freeze time. */
 function frozenRevisions(
   state: OfflineWorkspace,
   operation: CategoryOperation,
@@ -287,7 +287,7 @@ function frozenRevisions(
 }
 
 /**
- * Records that a receipt lookup found nothing for uncertain operations (EA4).
+ * Records that a receipt lookup found nothing for uncertain operations.
  *
  * @example noteReceiptQuery(state, ['op-1'])
  */
@@ -302,8 +302,8 @@ export function noteReceiptQuery(
 }
 
 /**
- * Parks operations a non-401 4xx rejected on their own (E3, `CATEGORY_SYNC_REJECTED`).
- * They stay in the outbox with a `parked` marker so the merge never regenerates them (EA8).
+ * Parks operations that the server refused on their own, with a 4xx other than 401 (`CATEGORY_SYNC_REJECTED`).
+ * They stay in the outbox with a `parked` marker so the merge never regenerates them.
  *
  * @example parkOperations(state, ['op-1'])
  */
@@ -372,11 +372,11 @@ function markerServerValue(
 }
 
 /**
- * Applies category receipts by `operationId` only (EA16); a receipt for an operation the outbox
+ * Applies category receipts by `operationId` only; a receipt for an operation the outbox
  * no longer holds is ignored. Writes `lastSyncedAt` in the same transaction once nothing
- * sendable is left (C22).
+ * sendable is left.
  *
- * Dispositions (C8, EA5, EA8): every outcome retires its operation; a refusal records a declined
+ * Every outcome retires its operation. A refusal records a declined
  * marker, reverts the local field only when its revision is unchanged since freeze, and adds a
  * Sync details row or History item.
  *
@@ -403,7 +403,7 @@ export function applyCategoryReceipts(
 }
 
 /**
- * Whether any completion or category operation could still be sent (C22).
+ * Whether a completion or category operation could still be sent, or has no answer yet.
  *
  * Completion work is derived: an uncertain entry, or a hot or archived completion that needs
  * an upload and whose category already has a dashboard id.
@@ -437,7 +437,7 @@ function frozenRevision(
   )?.revision
 }
 
-/** True when the field is unchanged locally since freeze, so a receipt may overwrite it (EA5). */
+/** True when nobody changed the field here since freeze, so a receipt may overwrite it. */
 function mayRevert(
   state: OfflineWorkspace,
   entry: CategoryOutboxEntry,
@@ -616,7 +616,7 @@ function isChangedElsewhere(
 
 /**
  * `conflict`: advance the merge base to the server value and, when the field is unchanged since
- * freeze, adopt the server value locally with a `conflict` marker (EA5).
+ * freeze, adopt the server value locally with a `conflict` marker.
  *
  * @example applyConflict(state, binding, entry, receipt, 'local-a', 'name')
  */
@@ -663,7 +663,7 @@ function applyConflict(
 }
 
 /**
- * `name-taken`: the local value is kept and the server keeps the old one (C8, EA5); every
+ * `name-taken`: the local value is kept and the server keeps the old one; every
  * affected category gets a `name-taken` marker.
  *
  * @example applyNameTaken(state, binding, operation, 'local-a')
@@ -746,7 +746,7 @@ function applyApplied(
   }
 }
 
-/** `invalid-parent` / `forbidden`: revert to the Dashboard's value if unchanged since freeze (EA5). */
+/** `invalid-parent` / `forbidden`: revert to the Dashboard's value if unchanged since freeze. */
 function revertRefused(
   state: OfflineWorkspace,
   binding: AccountBinding,
@@ -780,7 +780,7 @@ function revertRefused(
     }
     return
   }
-  // create/delete refusals stay declined so the merge does not retry them (C18).
+  // create/delete refusals stay declined so the merge does not retry them.
   setMarker(binding, localId, operationField(operation), {
     kind,
     localValue: markerLocalValue(state, operation),

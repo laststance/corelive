@@ -36,7 +36,7 @@ const DISMISS_KEY_PREFIX = 'corelive.sunday-digest-dismissed.'
 
 interface SundayDigestCardProps {
   /** Per-day heatmap entries from `useHeatmapData()` — same Map the
-   * WeeklySummaryCard reads, so no extra fetch. */
+   * heatmap reads, so no extra fetch. */
   dataByDate: Map<string, HeatmapDay>
   /** Hide the recap until activity is available, retaining this Sunday’s dismissal. */
   hidden?: boolean

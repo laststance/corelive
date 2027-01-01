@@ -284,11 +284,11 @@ export const THEME_REGISTRY = {
     preserve: true,
   },
 
-  // ── Colored families (design doc 2026-06-10, lines 501-506) ──────────────────
-  // Accent L/C/H + heatmapHues are the approved seed. neutralHue = accentHue (each
+  // ── Colored families ─────────────────────────────────────────────────────────
+  // Accent L/C/H + heatmapHues are the seed. neutralHue = accentHue (each
   // family tints its neutral surfaces toward its own signature); neutralChroma is a
-  // low, mode-scoped tint (~0.012 light / 0.014 dark). `preview` = the accent hex
-  // (current picker swatch; T8 replaces it with a token composite). primary-foreground
+  // low, mode-scoped tint (~0.012 light / 0.014 dark). `preview` = the accent hex,
+  // kept as metadata, because the picker draws getThemePreview. primary-foreground
   // is contrast-computed by the generator, never stored here.
 
   // Harbor — calm blue. light accentL is 0.545: `--primary` is also the color of headings
@@ -326,8 +326,8 @@ export const THEME_REGISTRY = {
 
   // Grove — forest green. light accentL is 0.535, for the same reason as Harbor's
   // (0.54 has 4.49:1 on this theme's background, #264). Accent hue 145 sits by the fixed
-  // `--chart-2` (145) and `--color-success` (149 light / 162 dark). Design-review
-  // (2026-06-11) cleared this: there is no persistent success-colored UI to collide
+  // `--chart-2` (145) and `--color-success` (149 light / 162 dark). That is no
+  // problem: there is no persistent success-colored UI to collide
   // with, and the accent stays separable by chroma/lightness.
   'grove-light': {
     family: 'grove',
@@ -361,7 +361,7 @@ export const THEME_REGISTRY = {
   },
 
   // Rose Tea — dusty rose. Accent hue 18 sits near the fixed `--destructive` (25);
-  // they stay separable by chroma/lightness, flagged for design-review.
+  // they stay separable by chroma/lightness.
   'rose-tea-light': {
     family: 'rose-tea',
     mode: 'light',
@@ -428,7 +428,7 @@ export const THEME_REGISTRY = {
 
   // Graphite — near-neutral slate. The accent itself is nearly desaturated
   // (chroma ~0.02): the only real chroma on screen is the heatmap bloom — the
-  // purest expression of the temperature=pride invariant (design doc lines 506-510).
+  // purest expression of the temperature=pride invariant.
   'graphite-light': {
     family: 'graphite',
     mode: 'light',
@@ -563,7 +563,7 @@ export function getThemeMode(id: string | undefined): ThemeMode {
 }
 
 /**
- * Human-readable family names for the two-axis theme picker (T8). The brand
+ * Human-readable family names for the two-axis theme picker. The brand
  * family carries the name "Warm Cathedral" — its theme names are
  * "Warm Cathedral Light/Dark", so the label is spelled out rather than derived.
  * Insertion order IS the picker order: the stock shadcn "Default" first (what a

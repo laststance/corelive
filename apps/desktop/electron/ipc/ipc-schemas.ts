@@ -78,7 +78,7 @@ const rendererReadableConfigPathSchema = z
  * Each entry validates the arguments tuple (`ArgsOf<C>`) of a given channel.
  * The type is `Record<IPCChannel, z.ZodTypeAny>` — TypeScript rejects the file
  * if any channel defined in `IPCChannels` lacks a schema here. Adding a new
- * channel to `types/ipc.ts` without a schema is a compile error.
+ * channel to `IPCChannels` without a schema is a compile error.
  *
  * Why validate at the main boundary:
  *   Renderer processes can be compromised (e.g., via XSS on the Dashboard shell).

@@ -73,7 +73,7 @@ export const LoginShell = function LoginShell() {
   const [hasRequestedOpen, setHasRequestedOpen] = useState(false)
   // Clerk auth gate: drives the signed-out front door vs the signed-in placeholder.
   const { isLoaded: isAuthLoaded, isSignedIn, user } = useUser()
-  // Render-time skew guard (DT3/F4): decide the affordance by CAPABILITY, not a
+  // Render-time skew guard: decide the affordance by CAPABILITY, not a
   // call-time `?.` — a frozen preload from an older install may not expose the
   // oauth bridge at all, in which case the buttons would be dead.
   const canStartOAuth = useShowElectronOAuth()

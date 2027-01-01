@@ -18,7 +18,7 @@ import { vi } from 'vitest'
 
 import { SettingsProvider } from './SettingsProvider'
 
-/** A signed-out, never-attached account, the default first-run state (DA3 state A). */
+/** A signed-out, never-attached account, the default first-run state. */
 const NEVER_ATTACHED_ACCOUNT: AccountStatus = {
   state: 'never-attached',
   boundEmail: null,
@@ -65,7 +65,7 @@ export interface FakeSettingsOptions {
   phase?: 'ready' | 'opening'
   /** The saved daily lines (default: none). */
   dailyLines?: Extract<SettingsSnapshot, { phase: 'ready' }>['dailyLines']
-  /** Overrides of the account status (DA3 states A-D, pending connect, ...). */
+  /** Overrides of the account status (its state, the pending connect, ...). */
   account?: Partial<AccountStatus>
   /** The Sync details payload main would return. */
   syncDetails?: OfflineSyncDetails

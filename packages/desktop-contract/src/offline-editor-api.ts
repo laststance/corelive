@@ -105,7 +105,7 @@ export interface OfflineRecoveryPreview {
     newest: string | null
   }
 }
-/** Everything the Sync details page renders (DA7, C34). */
+/** Everything the Sync details page renders. */
 export interface OfflineSyncDetails {
   rows: SyncDetailRow[]
   history: SyncHistoryItem[]
@@ -173,7 +173,7 @@ export interface OfflineEditorAPI {
   openDocumentation: () => Promise<void>
   /** Shows files in Finder: the ones with the writing of this Mac, or the one that was exported last. */
   showFiles: (which?: 'export') => Promise<void>
-  /** Sync details page data (rows, History, C34 summary); read-only. */
+  /** Sync details page data (rows, History, migration summary); read-only. */
   syncDetails: (generation: number) => Promise<OfflineSyncDetails>
   copyWriting: (generation: number, text: string) => Promise<boolean>
   export: (generation: number) => Promise<boolean>
@@ -213,9 +213,9 @@ export type SettingsSnapshot =
     }
 
 /**
- * Named capabilities of the bundled Settings window (#216 D5), exposed as `window.settingsAPI`
+ * Named capabilities of the bundled Settings window (#216), exposed as `window.settingsAPI`
  * by the sandboxed `preload-settings`. It carries no token, no filesystem path and no remote
- * URL; main owns every network call and the dashboard address (EA16).
+ * URL; main owns every network call and the dashboard address.
  */
 export interface SettingsWindowAPI {
   version: 1
@@ -224,7 +224,7 @@ export interface SettingsWindowAPI {
   snapshot: () => Promise<SettingsSnapshot>
   /** Fires after any workspace, preference or account change; re-read with {@link snapshot}. */
   onChanged: (listener: () => void) => () => void
-  /** Fires when the native Settings window is hidden and its next presentation should start at Application. */
+  /** Fires when the native Settings window is hidden, so that the page can end what belongs to one visit. */
   onHidden: (listener: () => void) => () => void
   /** Main shows a section by its name, for example Updates from the menu. */
   onOpenSection: (listener: (section: string) => void) => () => void
@@ -236,7 +236,7 @@ export interface SettingsWindowAPI {
     ) => Promise<OfflineSettingsResult>
   }
   categories: {
-    /** Sends one category command (step-4b worker commands); works offline. */
+    /** Sends one category command; works offline. */
     command: (
       generation: number,
       command: WorkspaceCommand,
@@ -246,19 +246,19 @@ export interface SettingsWindowAPI {
     status: () => Promise<AccountStatus>
     connect: (promptId: string) => Promise<boolean>
     notNow: (promptId: string) => Promise<SignOutResult>
-    /** Opens the login window unless the Mac is offline (DA6). */
+    /** Opens the login window unless the Mac is offline. */
     signIn: () => Promise<SignInStartResult>
-    /** Closes the login window opened by {@link signIn} (DA6 Cancel). */
+    /** Closes the login window opened by {@link signIn}. */
     cancelSignIn: () => Promise<void>
     signOut: () => Promise<SignOutResult>
-    /** Reruns only the local session end and its read-back after a residual result (DX6). */
+    /** Reruns only the local session end and its read-back after a residual result. */
     clearAgain: () => Promise<SignOutResult>
-    /** Tells main the "keeps are on your dashboard" line was shown, so it appears once (DA4). */
+    /** Tells main that Settings has shown what the first upload brought to CoreLive Dashboard, so it says it once. */
     acknowledgeFirstUpload: () => Promise<void>
     /** Opens the dashboard at the configured server URL; the renderer supplies no address. */
     openDashboard: () => Promise<boolean>
   }
-  /** Sync details page data (rows, History, C34 summary); read-only. */
+  /** Sync details page data (rows, History, migration summary); read-only. */
   syncDetails: (generation: number) => Promise<OfflineSyncDetails>
   config: ElectronConfigAPI
   app: { getVersion: () => Promise<string> }
@@ -377,7 +377,7 @@ export interface OfflineIPCChannels {
   }
 }
 
-/** Command types the Settings window may send through its category capability (D4, step 4b). */
+/** Command types the Settings window may send through its category capability. */
 const SETTINGS_CATEGORY_COMMAND_TYPES: ReadonlySet<string> = new Set([
   'categoryCreate',
   'categoryRename',

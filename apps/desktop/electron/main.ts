@@ -132,7 +132,7 @@ if (remoteDebuggingPort) {
   app.commandLine.appendSwitch('remote-debugging-port', remoteDebuggingPort)
 }
 
-// EA10: a dev or QA run uses its own userData folder. Must stay before `ready`.
+// A dev or QA run uses its own userData folder. Must stay before `ready`.
 applyDevUserData(app)
 
 // ============================================================================
@@ -400,7 +400,7 @@ async function setActiveUser(
     emailAddresses: userPayload.emailAddresses || [],
     firstName: userPayload.firstName || null,
   }
-  // The payload is only a trigger; the controller verifies the account itself (EA2).
+  // The payload is only a trigger; the controller verifies the account itself.
   void offlineEditor?.controller.authenticated(activeUser.clerkId)
   return activeUser
 }
@@ -695,7 +695,7 @@ async function loadSystemIntegrationStack(): Promise<void> {
   )
   await systemIntegrationErrorHandler.initializeSystemIntegration()
   log.info('✅ [DEFERRED] System integration initialized')
-  // Boot always builds the tray; a persisted "off" choice hides it right after (#216 D5).
+  // Boot always builds the tray; a persisted "off" choice hides it right after (#216).
   if (configManager && !resolveShowInMenuBar(configManager))
     await systemTrayManager?.setMenuBarVisible(false)
 }
@@ -763,9 +763,9 @@ async function openMcpOwner(
 }
 
 /**
- * The one sign-out implementation (C23): `auth-logout` (login window) and the Settings
- * `account.signOut` / `account.notNow` capabilities all run D3 steps 1-4 through here.
- * A failed disk flush cancels the sign-out and keeps the editor up for Retry/Copy (step 1).
+ * The one sign-out implementation: `auth-logout` (login window), the Settings
+ * `account.signOut` / `account.notNow` capabilities and the tools for AI agents run through here.
+ * A failed disk flush cancels the sign-out and keeps the editor up for Retry/Copy.
  * @param run - The controller operation to run (`signOut` or `notNow`).
  * @param showEditor - How the editor comes up. For an agent it stays behind.
  * @returns The controller's result; `flush-failed` leaves the active user untouched.
@@ -806,9 +806,7 @@ async function createWindow(background = false): Promise<void> {
 
     // Apply the persisted dock-icon policy BEFORE any window shows (the first one
     // is openStartupPanel below), so a hidden icon stays hidden across a cold
-    // Start-at-Login restart without waiting on the renderer's ElectronStartupSync
-    // round-trip — a REMOTE load that can be slow or never complete at login,
-    // leaving the icon visible. Setting 'accessory' before the app activates a
+    // Start-at-Login restart. Setting 'accessory' before the app activates a
     // window also avoids the stale Cmd+Tab entry a later regular→accessory flip
     // leaves. macOS-only; the default 'regular' needs no action when false. (#112)
     if (process.platform === 'darwin' && resolveHideAppIcon(configManager)) {
@@ -884,10 +882,8 @@ async function createWindow(background = false): Promise<void> {
         () => offlineEditor?.ipc.finishLine(),
       )
 
-      // The menu bar is companion chrome after main-window retirement (T18):
-      // View/Window roles target whatever window is focused; New Task opens
-      // the browser. MenuManager.initialize takes no main-window reference —
-      // there has been none to pass since T18.
+      // The menu bar works without a main window: View/Window roles target
+      // whatever window is focused, and File ▸ New Line shows LiveEditor.
       if (menuManager) {
         menuManager.initialize(windowManager, configManager)
       }
@@ -925,9 +921,6 @@ async function createWindow(background = false): Promise<void> {
       finishUpdaterStartup()
 
       await loadDeepLinkStack()
-
-      // No main-window close-to-tray wiring after T18 — the surviving panels own
-      // their own close behavior (LiveEditor via live-editor-window-* IPC).
     } catch (error) {
       // A failed tray startup must let waiting requests report the refusal.
       finishTrayStartup()
@@ -938,9 +931,8 @@ async function createWindow(background = false): Promise<void> {
     }
   }
 
-  // Run critical initialization directly. Its return value (dashboardUrl) is no
-  // longer consumed here now that the Electron main window is retired (T18);
-  // criticalInit still wires up the renderer origin internally.
+  // Run critical initialization directly. It also tells the WindowManager where
+  // the website is.
   await criticalInit()
 
   // Run deferred initialization
@@ -1136,8 +1128,7 @@ function setupIPCHandlers(): void {
     if (shortcutManager) {
       try {
         // Reject a hard failure OR a silently-substituted fallback as a
-        // conflict, so the renderer's boolean reflects the real binding
-        // (§6e Design B; handleShortcutConflict itself is left untouched).
+        // conflict, so the renderer's boolean reflects the real binding.
         if (
           !applyShortcutRebind(shortcutManager, slotId, accelerator, previous)
         ) {
@@ -1243,10 +1234,7 @@ function setupIPCHandlers(): void {
       }
 
       // Persist so the main process re-applies this at the NEXT boot, before any
-      // window shows — the renderer round-trip (ElectronStartupSync) that pushes
-      // this can be slow or never run on a cold Start-at-Login restart (#112).
-      // This write is also what SEEDS config for an existing user whose
-      // hideAppIcon only ever lived in renderer localStorage.
+      // window shows (#112).
       //
       // If the write fails (unwritable userData / full disk), the next cold restart
       // would read the OLD value and reintroduce #112, so the icon goes back too and
@@ -1570,8 +1558,7 @@ if (!gotTheLock) {
           // the full createWindow() here would build a SECOND ConfigManager /
           // WindowManager / tray / shortcut stack on top of it with no teardown —
           // leaking a duplicate tray icon and clashing global-shortcut
-          // registrations. Just surface LiveEditor (or the login window when
-          // signed out) through the existing WindowManager.
+          // registrations. Just surface LiveEditor through the existing WindowManager.
           if (windowManager) {
             windowManager.restoreFromTray()
             return
@@ -1586,10 +1573,8 @@ if (!gotTheLock) {
         }
         // Windows exist but no *real* one is visible — e.g. a panel-only startup
         // whose panel was later closed, or every panel hidden to the tray. A dock
-        // click must always surface something, so surface LiveEditor (or the
-        // login window when signed out) via restoreFromTray. The startup pill is
-        // retired with the main window (T18), so any visible window counts as real.
-        // The window with the progress of an update cannot be used, so it does not count either.
+        // click must always surface something, so restoreFromTray shows LiveEditor.
+        // The window with the progress of an update cannot be used, so it does not count.
         const isAnyRealWindowVisible = allWindows.some(
           (window) => window.isVisible() && window.isFocusable(),
         )
@@ -1615,11 +1600,10 @@ if (!gotTheLock) {
 /**
  * Window close behavior for macOS.
  *
- * macOS convention: closing all windows keeps the app alive. With the main
- * window retired, CoreLive is a tray-resident companion (LiveEditor / login /
+ * macOS convention: closing all windows keeps the app alive. CoreLive has no
+ * main window, it is a tray-resident companion (LiveEditor / login /
  * Settings) — closing every panel leaves it running in the menu bar; the user
- * quits explicitly via Cmd+Q, the app menu, or the tray's Quit. (T10 / design
- * Open Question #6: stay tray-resident, never quit on the last panel close.)
+ * quits explicitly via Cmd+Q, the app menu, or the tray's Quit.
  *
  * This handler is intentionally empty to follow that guideline.
  *

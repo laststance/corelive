@@ -50,7 +50,7 @@ const saveShowInDock = async (show: boolean): Promise<boolean> =>
   (await window.settingsAPI?.settings.setHideAppIcon(!show)) ?? false
 
 /**
- * Reads the confirmed "show in menu bar" value; the key defaults to visible (#216 D5).
+ * Reads the confirmed "show in menu bar" value; the key defaults to visible (#216).
  * @returns Whether the tray icon is shown.
  */
 const loadShowInMenuBar = async (): Promise<boolean> =>
@@ -77,7 +77,7 @@ const closeSettings = (): void =>
   void window.settingsAPI?.settings.close().catch(() => undefined)
 
 /**
- * The bundled Settings window's page (#216 D5, DA1).
+ * The bundled Settings window's page (#216).
  *
  * Opens with General so Dock, menu bar and startup preferences are immediately visible.
  * Closing only hides the window, so the open section and its place stay for the next time.

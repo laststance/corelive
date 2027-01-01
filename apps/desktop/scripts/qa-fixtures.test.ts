@@ -150,7 +150,7 @@ describe('qa:settings CLI contract', () => {
     expect(result.stderr).toContain('(ARGUMENT_UNKNOWN)')
   })
 
-  // Regression: /ship CodeRabbit review on PR #222 2026-11-03 — `--screenshots=` (empty inline value) resolved to the caller's directory instead of reporting a missing value
+  // Regression: `--screenshots=` (empty inline value) resolved to the caller's directory instead of reporting a missing value
   test('an empty inline --screenshots value exits 2 with ARGUMENT_UNKNOWN instead of writing into the current directory', () => {
     // Arrange + Act
     const result = runDesktopScript('scripts/qa-settings.ts', [
@@ -468,7 +468,7 @@ describe('benchmark:offline', () => {
     )
   }, 120_000)
 
-  // Regression: /ship CodeRabbit review on PR #222 2026-11-03 — invalid --completions elements were silently dropped (`10000,abc` ran as `[10000]`, `20,` added size 0)
+  // Regression: invalid --completions elements were silently dropped (`10000,abc` ran as `[10000]`, `20,` added size 0)
   test.each(['10000,abc', '20,', '0', '-5', '1.5'])(
     'rejects --completions %s with exit 2 and ARGUMENT_UNKNOWN',
     (value) => {

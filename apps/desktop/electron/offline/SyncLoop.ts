@@ -315,7 +315,7 @@ export class SyncLoop {
 
   /**
    * Looks up uncertain category receipts before any refresh or replay.
-   * A lookup that finds nothing is counted; three of them surface "Waiting for the Dashboard".
+   * A lookup that finds nothing is counted; after three of them, Sync details says that it waits for CoreLive Dashboard.
    * @returns True while some category operation is still uncertain after the lookup.
    * @example const uncertain = await this.recoverCategoryReceipts(context, transport, signal)
    */
@@ -367,8 +367,9 @@ export class SyncLoop {
 
   /**
    * Sends one category batch: frozen payloads of still-uncertain operations are replayed
-   * byte-identically together with newly frozen sendable ones; a dependent never shares a
-   * batch with what it waits on. A non-401 4xx resends a multi-op batch once as single ops and
+   * byte-identically together with newly frozen sendable ones. An operation that needs
+   * the id of a new category, or the answer to an uncertain operation, waits for a later batch, and so
+   * does everything behind it (#412). A non-401 4xx resends a multi-op batch once as single ops and
    * parks only those rejected alone.
    * @returns Whether another category batch may make progress.
    * @example const more = await this.sendCategoryBatch(context, transport, signal)

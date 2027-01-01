@@ -1,5 +1,5 @@
 /**
- * Copy and formatting helpers for the Account section and the Sync details page (#216 DA3-DA7).
+ * Copy and formatting helpers for the Account section and the Sync details page (#216).
  *
  * Kept as pure functions so the exact wording lives in one place and tests can assert it.
  *
@@ -9,7 +9,7 @@
 const RELATIVE = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 
 /**
- * Formats a past moment relative to now, for "checked <relative>" (DA3).
+ * Formats a past moment relative to now, for "checked <relative>".
  *
  * @param at - Epoch milliseconds of the last complete sync pass.
  * @param now - Epoch milliseconds to measure from.
@@ -39,7 +39,7 @@ export function keepsPhrase(count: number): string {
 }
 
 /**
- * The "changes need a look" link text of DA3.
+ * The text of the link to Sync details while changes need a look.
  *
  * @param count - Number of "Needs a look" rows (above 0).
  * @returns "1 change needs a look" or "<N> changes need a look".
@@ -50,7 +50,7 @@ export function needsALookLabel(count: number): string {
 }
 
 /**
- * Shortens a long email or category path in the middle, keeping both ends readable (DA13).
+ * Shortens a long email or category path in the middle, keeping both ends readable.
  *
  * @param text - Full text.
  * @param max - Longest result length before shortening.
@@ -64,7 +64,7 @@ export function middleTruncate(text: string, max = 32): string {
   return `${text.slice(0, head)}…${text.slice(text.length - (keep - head))}`
 }
 
-/** Display label of a Sync details field (DA7). */
+/** Display label of a Sync details field. */
 export function fieldLabel(field: string): string {
   switch (field) {
     case 'name':

@@ -5,7 +5,7 @@
  * a ring on these cells, so each month's "best day" reads at a glance
  * without crowding lighter days.
  *
- * Decisions (locked in eng review §1.5; tie policy ratified 2026-06-11):
+ * Decisions:
  * - **Tie policy:** earliest date wins — and this is the deliberate, final
  *   rule, not a placeholder. Two alternatives were weighed and rejected:
  *   *all-tied-marked* scatters rings across every active day in a low-uniform

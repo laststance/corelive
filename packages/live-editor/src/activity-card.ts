@@ -21,7 +21,7 @@ export {
  * Why hardcoded RGB instead of CSS variables: html-to-image walks
  * computed styles and serializes them into a canvas pipeline. While
  * modern browsers resolve OKLCH to sRGB before painting, the canvas
- * bridge in html-to-image is not guaranteed to preserve P3 / OKLCH
+ * bridge in html-to-image is not guaranteed to preserve Display P3 / OKLCH
  * fidelity on every Chromium build — share-image output drifting from
  * the live UI is a worse outcome than a slightly less saturated card,
  * so we lock the share-card colors at sRGB hex values that the user
@@ -214,7 +214,7 @@ export function buildShareCard(input: ExportDayInput): {
   // so the share card reads natural ("May 12, 2026" vs "12 May 2026")
   // — the share card is for the user, not a public feed.
   //
-  // `timeZone: 'UTC'` mirrors `DayDetailDialog`'s `formatDate` so the
+  // `timeZone: 'UTC'` is the one of {@link formatCalendarDay} too, so the
   // exported card shows the same calendar day as the dialog. Without it,
   // a user in UTC-8 sees "April 30, 2026" on the share card for an
   // `isoDate` of `2026-05-01` because `toLocaleDateString` defaults to
