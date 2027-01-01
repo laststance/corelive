@@ -10,6 +10,7 @@ import { AlertCircle, CalendarDays, Undo2, X } from 'lucide-react'
 import {
   useEffect,
   useRef,
+  useState,
   type ReactNode,
   type RefObject,
   useSyncExternalStore,
@@ -92,6 +93,27 @@ function justFinished({
     : undefined
 }
 
+/** How long lines may be on their way before the line below the note counts them. */
+const WAIT_COUNTS_AFTER_MS = 3_000
+
+/** Tells whether lines have waited for a while although there is a connection.
+ *
+ * Most are sent within a second. A count that comes and goes that fast would only move the words below the note.
+ * @example const isWaitLong = useLongWait(main.sync)
+ */
+function useLongWait({ state, waitingCount }: OfflineSyncStatus): boolean {
+  const isOnItsWay =
+    waitingCount > 0 && (state === 'syncing' || state === 'synced')
+  const [isLong, setIsLong] = useState(false)
+  if (!isOnItsWay && isLong) setIsLong(false)
+  useEffect(() => {
+    if (!isOnItsWay) return
+    const timer = setTimeout(() => setIsLong(true), WAIT_COUNTS_AFTER_MS)
+    return (): void => clearTimeout(timer)
+  }, [isOnItsWay])
+  return isLong
+}
+
 /**
  * The one line below the note: what happened to the writing, and at most one thing to do about it.
  *
@@ -108,9 +130,11 @@ export function NativeFooter(props: FooterProps) {
     )
   })
   const canFinish = props.view === 'note' && !props.isNotesOnly && isAtOpenLine
+  const isWaitLong = useLongWait(props.main.sync)
   const { text, detail, isStrong, isFailure, actions } = describeStatus({
     ...props,
     canFinish,
+    isWaitLong,
   })
   return (
     <footer className="flex h-10 shrink-0 items-center gap-2 border-t border-border pl-5 pr-2 font-sans text-xs">
@@ -156,6 +180,8 @@ const HINTS_UNTIL = 6
 type StatusProps = FooterProps & {
   /** The caret is at a line that is not finished yet. */
   canFinish: boolean
+  /** From {@link useLongWait}. */
+  isWaitLong: boolean
 }
 
 /** The message below the note, a quieter second line, and what stands at the right. */
@@ -242,7 +268,7 @@ function describeStatus(props: StatusProps): Status {
     }
   const finish = describeFinish(props)
   if (finish) return finish
-  const sync = syncCopy(main.sync)
+  const sync = syncCopy(main.sync, props.isWaitLong)
   return {
     text: saveCopy(state, main.workspace),
     // A device that was never attached (or deliberately signed out) shows only the save line.
@@ -585,13 +611,16 @@ function saveCopy(
     : `Saved on this Mac. ⌘S writes ${name}`
 }
 
-/** Keeps the state of CoreLive Dashboard apart from the safety of the writing on this Mac.
- * Returns an empty string for a local-only Mac so no sync line is rendered.
+/** Says what CoreLive Dashboard does not have yet, apart from the safety of the writing on this Mac.
+ *
+ * It is silent while nothing waits. Main looks at the Dashboard about once a minute, so words for "synced" and
+ * "syncing" would take turns below the note without any news in them.
  * @param sync - Attachment and sync state published by main.
+ * @param isWaitLong - From {@link useLongWait}.
  * @returns The sync line copy, or '' when nothing should be shown.
- * @example syncCopy({ state: 'synced', waitingCount: 0, lastSyncedAt: null, boundEmail: null })
+ * @example syncCopy({ state: 'synced', waitingCount: 0, lastSyncedAt: null, boundEmail: null }, false) // => ''
  */
-function syncCopy(sync: OfflineSyncStatus): string {
+function syncCopy(sync: OfflineSyncStatus, isWaitLong: boolean): string {
   const count = sync.waitingCount
   const pending =
     count === 0
@@ -599,12 +628,12 @@ function syncCopy(sync: OfflineSyncStatus): string {
       : `${count} ${count === 1 ? 'change waits' : 'changes wait'} to sync`
   return {
     'local-only': '',
-    waiting: pending ? `Offline. ${pending}` : 'Offline',
-    syncing: 'Syncing with CoreLive Dashboard…',
+    waiting: pending && `Offline. ${pending}`,
+    syncing: isWaitLong ? pending : '',
     'sign-in-to-sync': sync.boundEmail
       ? 'Your session ended. Sign in to sync.'
       : 'Sign in to sync your finished lines',
-    synced: pending || 'Synced with CoreLive Dashboard',
+    synced: isWaitLong ? pending : '',
   }[sync.state]
 }
 

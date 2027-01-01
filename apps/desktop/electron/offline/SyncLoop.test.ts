@@ -247,6 +247,71 @@ test('Undo while a create is in flight preserves the original request and follow
   expect(view.today.total).toBe(0)
 })
 
+// Value: protects=steady words about the connection; fails_when=each new try says that the Mac is connected, until it fails again; no_claim=how long the tries are apart.
+test('after a pass that did not reach the Dashboard, only an answer counts as a connection', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  const answer = fixture.transport.bootstrap.getMockImplementation()!
+  fixture.transport.bootstrap.mockRejectedValue(new Error('fetch failed'))
+  const offline = fixture.nextStatus('offline')
+  fixture.loop.wake()
+  await offline
+  fixture.onStatus.mockClear()
+
+  // Act
+  const offlineAgain = fixture.nextStatus('offline')
+  fixture.loop.wake()
+  await offlineAgain
+
+  // Assert
+  expect(fixture.onStatus.mock.calls).toEqual([['offline', 1]])
+
+  // Act
+  fixture.transport.bootstrap.mockImplementation(answer)
+  const idle = fixture.nextStatus('idle')
+  fixture.loop.wake()
+  await idle
+
+  // Assert
+  expect(fixture.onStatus.mock.calls).toEqual([
+    ['offline', 1],
+    ['syncing', 1],
+    ['idle', 1],
+  ])
+})
+
+// Value: protects=somebody who has just signed in again; fails_when="Your session ended" stays until a slow Dashboard answers; no_claim=the sign-in itself.
+test('after a new sign-in the loop says at once that it syncs', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  const answer = fixture.transport.bootstrap.getMockImplementation()!
+  fixture.transport.bootstrap.mockRejectedValue(
+    Object.assign(new Error('Unauthorized'), { status: 401 }),
+  )
+  const ended = fixture.nextStatus('sign-in-required')
+  fixture.loop.wake()
+  await ended
+  let respond!: () => void
+  const slow = new Promise<void>((resolve) => {
+    respond = resolve
+  })
+  fixture.transport.bootstrap.mockImplementation(async (signal) => {
+    await slow
+    return answer(signal)
+  })
+
+  // Act
+  const syncing = fixture.nextStatus('syncing')
+  fixture.loop.wake()
+  await syncing
+
+  // Assert
+  expect(fixture.onStatus).toHaveBeenLastCalledWith('syncing', 1)
+  const idle = fixture.nextStatus('idle')
+  respond()
+  await idle
+})
+
 test('authentication rejection pauses synchronization while the durable local writing remains openable', async () => {
   // Arrange
   const fixture = await createFixture()
