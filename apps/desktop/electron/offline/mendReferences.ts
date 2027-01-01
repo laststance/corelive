@@ -3,7 +3,6 @@ import type {
   OfflineWorkspace,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
-import type { CategoryContext } from './categoryState'
 import { effectiveCategory, settledCategory } from './effectiveCategory'
 
 /** Whether a category is there and has a note that can be opened. */
@@ -93,41 +92,26 @@ export function mendReferences(state: OfflineWorkspace): OfflineWorkspace {
 }
 
 /**
- * Keeps the writing that was thrown away with a category, when the file before this one still has it.
+ * Whether the file before has a note that was thrown away in the current one.
  *
- * {@link mendReferences} opens the file again, and the next save would replace the one before it. When CoreLive
- * was closed right after the category had gone away, that one is the last place with the words. Details shows
- * them under "Recovery copies". A row keeps its id when its category goes into another one, so a row that is
- * in no note any more was thrown away.
+ * {@link mendReferences} opens the current file again, and the next save would replace the one before it. When
+ * CoreLive was closed right after a category had gone away, that one is the last place with the words. A row
+ * keeps its id when its category goes into another one, so a row that is in no note any more was thrown away.
  *
  * @param state - A file in which a category is missing.
- * @param previous - The file before it, or null when it cannot be read.
- * @returns The recovery copies of the workspace, with one more for each note that was thrown away.
- * @example withLostNotes(state, previous, { now: Date.now(), nextId: randomUUID }).at(-1)?.text // => 'Call Ada'
+ * @param previous - The file before it.
+ * @example hasLostNote(state, previous) // => true when "Call Ada" stands only in the file before
  */
-export function withLostNotes(
+export function hasLostNote(
   state: OfflineWorkspace,
-  previous: OfflineWorkspace | null,
-  { now, nextId }: Pick<CategoryContext, 'now' | 'nextId'>,
-): OfflineWorkspace['recoveryCopies'] {
-  const categoryId = findFallback(state)
-  if (!previous || categoryId === undefined) return state.recoveryCopies
+  previous: OfflineWorkspace,
+): boolean {
   const kept = new Set(
     Object.values(state.drafts).flatMap(({ rows }) => rows.map(({ id }) => id)),
   )
-  const lost = Object.entries(previous.drafts).filter(
+  return Object.entries(previous.drafts).some(
     ([id, { rows }]) =>
       !hasNote(state, id) &&
       rows.some((row) => row.text.trim() !== '' && !kept.has(row.id)),
   )
-  return [
-    ...state.recoveryCopies,
-    ...lost.map(([, { rows }]) => ({
-      id: nextId(),
-      categoryId,
-      text: rows.map(({ text }) => text).join('\n'),
-      reason: 'Note of a category that went away',
-      createdAt: now,
-    })),
-  ]
 }

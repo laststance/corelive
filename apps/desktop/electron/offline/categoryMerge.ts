@@ -685,7 +685,11 @@ function deriveDeletes(
     if (destinationLocalId === null || destinationLocalId === localId) continue
     const marker = getMarker(binding, localId, 'delete')
     if (marker) {
-      if (marker.localValue === destinationLocalId) continue
+      // The dashboard had no such destination then. One that is bound is there now.
+      const isThereAgain =
+        marker.kind === 'invalid-parent' &&
+        binding.serverCategoryIds[destinationLocalId] !== undefined
+      if (marker.localValue === destinationLocalId && !isThereAgain) continue
       clearMarker(binding, localId, 'delete')
     }
     deletes.push({

@@ -1980,4 +1980,51 @@ describe('a category that is made again with the name of an old one (#370)', () 
     expect(noteOf(state, oldCalls)).toBe('Water the plants')
     expect(localPaths(state)).toEqual(dashboardPaths(fx.dashboard))
   })
+
+  test('a deletion that the website refused for its destination happens when the destination is there again', async () => {
+    // Arrange: Garden is gone when the deletion arrives, and comes back before the Mac asks again.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Garden'),
+    ])
+    const garden = (await fx.file.read()).categories.find(
+      (category) => category.name === 'Garden',
+    )!.id
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: garden,
+    })
+    await fx.file.update((state) => ({
+      ...state,
+      binding: {
+        ...state.binding!,
+        declined: {
+          [work]: {
+            delete: {
+              kind: 'invalid-parent',
+              localValue: garden,
+              serverValue: null,
+            },
+          },
+        },
+      },
+    }))
+    await write(fx, { id: again, name: 'Work', text: 'Call Ada' })
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(fx.dashboard.deletions()).toEqual([
+      { sourceId: 2, destinationId: 3 },
+    ])
+    expect(noteOf(await fx.file.read(), again)).toBe('Call Ada')
+    expect(dashboardPaths(fx.dashboard)).toEqual({
+      General: 'blue',
+      Garden: 'blue',
+      Work: 'green',
+    })
+  })
 })

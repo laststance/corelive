@@ -31,7 +31,7 @@ import {
 } from './completionUpload'
 import { draftTextPage } from './draftTextPage'
 import { finishedDay, finishedYear } from './finishedLines'
-import { mendReferences, withLostNotes } from './mendReferences'
+import { hasLostNote, mendReferences } from './mendReferences'
 import { openRecoveryCopyCount } from './syncDetails'
 import {
   workspaceView,
@@ -150,21 +150,38 @@ async function openWorkspace(): Promise<WorkspaceView> {
  * @example await mendFile()
  */
 async function mendFile(): Promise<void> {
-  const state = await file.update((current) => current, { shared: true })
+  const state = await file.read()
   if (mendReferences(state) === state) return
-  // Read before the write below, which replaces the file that can still have the lost notes.
   const previous = await file.previewRecoveryInfo().catch((error: unknown) => {
     // A file that is not there or is damaged has nothing to save. Any other error is worth another try.
     if (error instanceof WorkspaceFileError) return null
     throw error
   })
-  await file.update((current) => ({
+  // Only the sync has written since, and it asks for its answers again.
+  if (previous && hasLostNote(state, previous.workspace))
+    await restorePrevious()
+  else
+    await file.update((current) => ({
+      ...mendReferences(current),
+      revision: current.revision + 1,
+    }))
+}
+
+/** Goes back to the file before the current one, which stays beside it under another name.
+ * @example return view(await restorePrevious())
+ */
+async function restorePrevious(): Promise<OfflineWorkspace> {
+  return file.restoreRecovery((current) => ({
     ...mendReferences(current),
-    recoveryCopies: withLostNotes(current, previous?.workspace ?? null, {
-      now: Date.now(),
-      nextId: randomUUID,
-    }),
     revision: current.revision + 1,
+    // A previous file generation cannot prove that a retained queued operation was never sent later.
+    checkpoint: null,
+    outbox: Object.fromEntries(
+      Object.entries(current.outbox).map(([id, entry]) => [
+        id,
+        entry.state === 'queued' ? { ...entry, state: 'sent' as const } : entry,
+      ]),
+    ),
   }))
 }
 
@@ -434,22 +451,7 @@ async function dispatchHistory(
       }
     }
     case 'recover':
-      return view(
-        await file.restoreRecovery((current) => ({
-          ...mendReferences(current),
-          revision: current.revision + 1,
-          // A previous file generation cannot prove that a retained queued operation was never sent later.
-          checkpoint: null,
-          outbox: Object.fromEntries(
-            Object.entries(current.outbox).map(([id, entry]) => [
-              id,
-              entry.state === 'queued'
-                ? { ...entry, state: 'sent' as const }
-                : entry,
-            ]),
-          ),
-        })),
-      )
+      return view(await restorePrevious())
   }
 }
 

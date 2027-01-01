@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -40,7 +40,7 @@ async function openFile(workspace: OfflineWorkspace) {
     await client.close()
     await rm(directory, { recursive: true })
   })
-  return { client, file }
+  return { client, file, directory }
 }
 
 /** A Mac with an account, two notes, a finished line, a daily line and a category that was deleted before. */
@@ -176,7 +176,7 @@ describe('a file in which something is named that is not there', () => {
     })
   })
 
-  test('keeps the lost note under Recovery copies when the file before this one still has it', async () => {
+  test('brings a lost note back with its category when the file before this one still has it', async () => {
     // Arrange: CoreLive was closed right after the category had gone away.
     const workspace = usedWorkspace()
     const { client, file } = await openFile(workspace)
@@ -194,19 +194,26 @@ describe('a file in which something is named that is not there', () => {
     await client.call('command', {
       type: 'save',
       commandId: randomUUID(),
-      categoryId: general,
+      categoryId: work,
       baseRevision: view.draft.revision,
       rows: [...view.draft.rows, { id: randomUUID(), text: 'Feed the cat' }],
     })
-    await client.call('clearDue', null)
 
     // Assert
-    expect(view.recoveryCopyCount).toBe(1)
-    const copies = await client.call('recoveryCopies', { offset: 0, limit: 10 })
-    expect(copies.copies.map((copy) => copy.text)).toEqual(['Call Ada'])
+    expect(view.selectedCategoryId).toBe(work)
+    const saved = await file.read()
+    expect(saved.drafts[work]!.rows.map((row) => row.text)).toEqual([
+      'Call Ada',
+      'Stretch',
+      'Feed the cat',
+    ])
+    expect(saved.categories.map(({ name }) => name)).toEqual([
+      'General',
+      'Work',
+    ])
   })
 
-  test('keeps the lost note under Recovery copies also when General was open', async () => {
+  test('brings a lost note back also when General was open', async () => {
     // Arrange: a finished line of the lost category is what the file has to be repaired for.
     const workspace = { ...usedWorkspace(), selectedCategoryId: general }
     const { client, file } = await openFile(workspace)
@@ -224,17 +231,16 @@ describe('a file in which something is named that is not there', () => {
     }))
 
     // Act
-    await client.call('open', null)
+    const view = await client.call('open', null)
 
     // Assert
-    const { copies } = await client.call('recoveryCopies', {
-      offset: 0,
-      limit: 10,
-    })
-    expect(copies.map((copy) => copy.text)).toEqual(['Call Ada'])
+    expect(view.selectedCategoryId).toBe(general)
+    const saved = await file.read()
+    expect(saved.drafts[work]!.rows[0]!.text).toBe('Call Ada')
+    expect(saved.completions).toEqual(workspace.completions)
   })
 
-  test('makes no recovery copy of a note that stands in another note now', async () => {
+  test('does not go back for a note that stands in another note now', async () => {
     // Arrange
     const workspace: OfflineWorkspace = {
       ...usedWorkspace(),
@@ -258,7 +264,7 @@ describe('a file in which something is named that is not there', () => {
     const view = await client.call('open', null)
 
     // Assert
-    expect(view.recoveryCopyCount).toBe(0)
+    expect(view.selectedCategoryId).toBe(general)
     expect(view.draft.rows.map((row) => row.text)).toEqual([
       'Buy tea',
       'Call Ada',
@@ -342,6 +348,19 @@ describe('a file in which something is named that is not there', () => {
     expect(references.length).toBeGreaterThan(10)
     expect(closed).toEqual([])
   }, 120_000)
+
+  test('a sound file opens also when the disk lets nobody write beside it', async () => {
+    // Arrange
+    const { client, directory } = await openFile(usedWorkspace())
+    await chmod(directory, 0o100)
+
+    // Act
+    const view = await client.call('open', null)
+    await chmod(directory, 0o700)
+
+    // Assert
+    expect(view.draft.rows.map((row) => row.text)).toEqual(['Call Ada'])
+  })
 
   test('a file without a wrong reference is opened as it is', async () => {
     // Arrange
