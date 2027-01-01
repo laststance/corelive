@@ -138,7 +138,7 @@ export function usePageFailure(
 const ROOM = {
   connection: 'min-h-[2lh] max-sm:min-h-[3lh]',
   server: 'max-sm:min-h-[2lh]',
-  unknown: '',
+  unknown: 'max-[359px]:min-h-[2lh]',
 } as const
 
 /** What a failed page says; it promises nothing about a change that was on its way.
