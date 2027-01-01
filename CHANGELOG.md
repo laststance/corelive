@@ -6,6 +6,10 @@
 
 - When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
 
+### Fixed
+
+- When another app moves the lines of a file that a note is linked to, every line stays. Before, one of two lines with the same words could go away with the next letter that you typed, and then from the file with ⌘S.
+
 ## [0.37.0] - 2027-01-01
 
 ### Added
