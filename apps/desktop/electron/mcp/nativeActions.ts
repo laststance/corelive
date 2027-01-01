@@ -342,12 +342,9 @@ export async function runNativeAction(
       opened(
         await openDashboardInBrowser(windows.getDashboardOrigin(), '/home'),
       ),
-    open_skill_tree: async () =>
+    open_exp: async () =>
       opened(
-        await openDashboardInBrowser(
-          windows.getDashboardOrigin(),
-          '/skill-tree',
-        ),
+        await openDashboardInBrowser(windows.getDashboardOrigin(), '/exp'),
       ),
     read_update_status: async () => ({
       version: app.getVersion(),

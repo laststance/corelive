@@ -198,7 +198,6 @@ const owners = () =>
 const EXPECTED_TOOLS = [
   'acknowledge_first_upload',
   'append_unfinished_task',
-  'assign_task_to_skill',
   'bring_windows_to_front',
   'cancel_sign_in',
   'check_for_updates',
@@ -226,7 +225,6 @@ const EXPECTED_TOOLS = [
   'list_completions',
   'list_pending_records',
   'list_recovery_copies',
-  'list_unassigned_skill_tasks',
   'list_undoable_completions',
   'minimize_window',
   'move_category',
@@ -236,12 +234,12 @@ const EXPECTED_TOOLS = [
   'open_config_file',
   'open_dashboard',
   'open_documentation',
+  'open_exp',
   'open_issue_tracker',
   'open_live_editor',
   'open_project_page',
   'open_settings',
   'open_sign_in',
-  'open_skill_tree',
   'paste_text',
   'preview_recovery',
   'preview_shortcut_sound',
@@ -254,7 +252,6 @@ const EXPECTED_TOOLS = [
   'read_dashboard_overview',
   'read_draft',
   'read_settings',
-  'read_skill_tree',
   'read_sync_details',
   'read_update_status',
   'recolor_category',
@@ -262,7 +259,6 @@ const EXPECTED_TOOLS = [
   'recover_workspace',
   'redo_edit',
   'reload_window',
-  'remove_skill_assignment',
   'rename_category',
   'reset_settings_window_size',
   'reset_zoom',
@@ -1049,7 +1045,7 @@ try {
   // ── J. Browser and updater ────────────────────────────────────────────────
   for (const name of [
     'open_dashboard',
-    'open_skill_tree',
+    'open_exp',
     'open_documentation',
     'open_project_page',
     'open_issue_tracker',
@@ -1093,10 +1089,6 @@ try {
     ['export_activity_png', { day: yesterday, filename: 'qa-activity.png' }],
     ['read_dashboard_appearance', {}],
     ['set_dashboard_appearance', { theme: 'system' }],
-    ['read_skill_tree', {}],
-    ['list_unassigned_skill_tasks', {}],
-    ['assign_task_to_skill', { nodeId: 1, todoId: 1 }],
-    ['remove_skill_assignment', { nodeId: 1, todoId: 1 }],
   ])
     await refused(name, args, undefined, `requires a connected account`)
   await ok('open_sign_in', {}, 'opens the sign-in window')

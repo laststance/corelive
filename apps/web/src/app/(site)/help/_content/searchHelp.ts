@@ -109,7 +109,7 @@ export function listSearchEntries(): SearchEntry[] {
         title,
         detail: plainText(text),
         group: 'Tools for AI agents',
-        words: `${name} ${name.replaceAll('_', ' ')} ${groupTitle} ${ask ?? ''}`,
+        words: `${name} ${name.replaceAll('_', ' ')} ${groupTitle} ${ask}`,
       })),
     ),
     ...KEY_GROUPS.filter(({ isFromMenus }) => !isFromMenus).flatMap(
