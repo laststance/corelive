@@ -68,20 +68,6 @@ function mapExactRow(
   return null
 }
 
-/** Finds the place of each line that stands in a text only once.
- * @example findSingleLines(['Tea', 'Milk', 'Tea']) // => Map { 'Milk' => 1 }
- */
-function findSingleLines(lines: string[]): Map<string, number> {
-  const places = new Map<string, number>()
-  const repeated = new Set<string>()
-  for (const [index, line] of lines.entries()) {
-    if (places.has(line)) repeated.add(line)
-    places.set(line, index)
-  }
-  for (const line of repeated) places.delete(line)
-  return places
-}
-
 /** Builds a linear-time index for one textarea edit; each occurrence lookup is then constant time.
  * Both native draft identities and web Undo tracking use this exact splice/fallback policy.
  * @example const remap = createLineRemapper('a\nb', 'new\na\nb', { start: 0, end: 0 }); remap(1)
@@ -110,13 +96,15 @@ export function createLineRemapper(
         splice,
       )
     if (!splice.range.isHistory) return mapRow
-    // Equal lines could take the record of each other, so only a line without an equal one keeps its identity here.
-    const before = findSingleLines(previous)
-    const after = findSingleLines(next)
+    const compare = createLineRemapper(previousText, nextText)
+    const seen = new Set<string>()
+    const repeated = new Set<string>()
+    for (const line of previous) (seen.has(line) ? repeated : seen).add(line)
     return (index) => {
-      const line = previous[index] ?? ''
-      const place = before.get(line) === index ? after.get(line) : undefined
-      return mapRow(index) ?? place ?? null
+      const place = mapRow(index)
+      // Only the exact place tells equal lines apart. Without it, one could take the record of the other.
+      if (place !== null || repeated.has(previous[index] ?? '')) return place
+      return compare(index)
     }
   }
   const occurrences = new Map<string, number>()
