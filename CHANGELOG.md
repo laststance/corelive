@@ -6,9 +6,14 @@
 
 - When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
 
+### Changed
+
+- **Settings ▸ AI agents** says that a connected agent also reads the lines that you added from Chrome, and may send what it reads to the company that runs its model.
+
 ### Fixed
 
 - ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
+- When another app moves the lines of a file that a note is linked to, every line stays. Before, one of two lines with the same words could go away with the next letter that you typed, and then from the file with ⌘S.
 
 ## [0.37.1] - 2027-01-01
 

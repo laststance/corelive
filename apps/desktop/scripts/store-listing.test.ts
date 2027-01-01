@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { expect, test } from 'vitest'
 
-import { helpAddresses } from '../../web/src/app/(site)/help/_content'
+import { ARTICLES, helpAddresses } from '../../web/src/app/(site)/help/_content'
 import { CORELIVE_SENTENCE } from '../../web/src/app/(site)/sentence'
 
 const repository = join(__dirname, '../../..')
@@ -126,7 +126,7 @@ test('the listing and the privacy page make the same promise about who reads lin
 test('the listing and the privacy page name the same receivers of lines', () => {
   // Arrange
   const receivers =
-    'Apart from Vercel and Neon, the companies that run the website and the database, and an AI agent that you connect, nobody gets your lines.'
+    'CoreLive gives your lines only to Vercel and Neon, the companies that run the website and the database, and to an AI agent that you connect.'
 
   // Act
   const description = field('Description')
@@ -139,6 +139,46 @@ test('the listing and the privacy page name the same receivers of lines', () => 
   expect(page).toContain(receivers)
   expect(page).not.toMatch(/to nobody else/)
 })
+
+// Value: protects=knowing that AI agents read pages from Chrome, before the extension is added; fails_when=the description of the store or the privacy page leaves it out, or the two differ; no_claim=that the person reads it.
+test('the listing and the privacy page say the same about the Limited Use requirements and about AI agents', () => {
+  // Act
+  const description = field('Description')
+  const page = read(
+    join(repository, 'apps/web/src/app/(site)/privacy/page.tsx'),
+  )
+    .replace(/<[^>]*>/g, '')
+    .replaceAll("{' '}", ' ')
+    .replace(/\s+/g, ' ')
+
+  // Assert
+  for (const text of [description, page]) {
+    expect(text).toContain(
+      'What CoreLive does with the data that the extension takes follows the Limited Use requirements of the Chrome Web Store',
+    )
+    expect(text).toContain(
+      'An AI agent that you connect can read these lines too, and may send them to the company that runs its model. That company’s rules apply there.',
+    )
+  }
+  expect(field('nativeMessaging justification')).toContain(
+    'An AI agent that the user connects to the app can read the line too, and may send it to the company that runs its model.',
+  )
+})
+
+// Value: protects=the decision to connect an agent or Chrome; fails_when=one of these articles no longer says it before its steps; no_claim=the sentence in Settings, which AgentsSection.test.tsx covers.
+test.each(['ai-agents', 'cursor', 'chrome'])(
+  'the help article %s says before its steps that an agent reads lines from Chrome and may send them on',
+  (slug) => {
+    // Act
+    const before = ARTICLES.find((article) => article.slug === slug)?.before
+
+    // Assert
+    expect(before).toMatch(/Chrome|these lines/)
+    expect(before).toMatch(
+      /may send (?:what it reads|them) to the company that runs its model/,
+    )
+  },
+)
 
 // Value: protects=the way to help, from the store and from the extension; fails_when=a link leaves www.corelive.app or its page is gone; no_claim=that the website answers.
 test('every link of the listing and of the extension leads to a page of www.corelive.app', () => {

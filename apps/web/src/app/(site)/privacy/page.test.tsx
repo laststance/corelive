@@ -83,6 +83,34 @@ test('a visitor learns what the Chrome extension reads, and where the folder is'
   ).toHaveAttribute('href', '#folder')
 })
 
+// Value: protects=the place of the extension in the Chrome Web Store, which asks for this sentence; fails_when=the sentence is gone, says something else, or its link leads elsewhere; no_claim=that CoreLive keeps to the rules, which a person has to check.
+test('the answer about the Chrome extension says that it keeps to the Limited Use requirements, and leads to them', () => {
+  // Arrange / Act
+  render(<PrivacyPage />)
+
+  // Assert
+  const answer = screen.getByRole('heading', {
+    name: 'What does the Chrome extension take?',
+  }).nextElementSibling as HTMLElement
+  const policy = within(answer).getByRole('link', {
+    name: 'Limited Use requirements of the Chrome Web Store',
+  })
+  expect(policy).toBeVisible()
+  expect(policy).toHaveAttribute(
+    'href',
+    'https://developer.chrome.com/docs/webstore/program-policies/limited-use',
+  )
+  expect(policy.parentElement?.textContent).toBe(
+    'What CoreLive does with the data that the extension takes follows the Limited Use requirements of the Chrome Web Store. An AI agent that you connect can read these lines too, and may send them to the company that runs its model. That company’s rules apply there.',
+  )
+  expect(
+    screen.getByRole('heading', { name: 'What about AI agents?' })
+      .nextElementSibling,
+  ).toHaveTextContent(
+    'An agent that you connect can read and change your writing on your Mac, also the lines that you added from Chrome. Devin CLI also uses the connection of Claude Code. An agent may send what it reads to the company that runs its model. That company’s rules apply there.',
+  )
+})
+
 test('each question is a heading with an address of its own', () => {
   // Arrange / Act
   const { container } = render(<PrivacyPage />)
