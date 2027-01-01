@@ -105,21 +105,6 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     ],
   },
   {
-    issue: 390,
-    what: 'older lines stay in the other category after a refused deletion is given up',
-    promised: ['all have the same finished lines'],
-    signs: ['a deletion that was given up'],
-    acts: [
-      makeWork,
-      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
-      { on: 'MacBook', do: 'finish', words: 'Tea' },
-      syncMacBook,
-      { on: 'MacBook', do: 'make', name: 'Home', inside: null },
-      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
-      { on: 'website', do: 'make', name: 'Home', inside: 'Work' },
-    ],
-  },
-  {
     issue: 395,
     what: 'Details asks for the category of a line that was undone, and takes no answer',
     promised: ['a question takes an answer'],
@@ -318,6 +303,30 @@ export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
       { on: 'website', do: 'rename', category: 'Work', to: 'Home' },
       { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
       syncMacBook,
+    ],
+  },
+  {
+    what: 'a category that is deleted here and gets another name elsewhere comes back with its older lines (#390)',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'website', do: 'rename', category: 'Work', to: 'Garden' },
+      syncMacBook,
+    ],
+  },
+  {
+    what: 'the website cannot delete a category, because its new subcategory meets a new one here (#390)',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'MacBook', do: 'make', name: 'Home', inside: null },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'website', do: 'make', name: 'Home', inside: 'Work' },
     ],
   },
 ]
