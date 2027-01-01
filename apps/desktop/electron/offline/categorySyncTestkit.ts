@@ -1,6 +1,6 @@
 /**
  * Test support: runs sync passes straight against {@link WorkspaceService} and a fake dashboard
- * (no broker, no worker thread), and compares the two sides for convergence (#216 EA13b).
+ * (no broker, no worker thread), and compares the two sides for convergence (#216).
  *
  * @module categorySyncTestkit
  */

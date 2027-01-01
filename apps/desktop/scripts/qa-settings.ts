@@ -58,9 +58,9 @@ Example:
  * Builds the in-page script that installs `window.settingsAPI` and drives the chosen state.
  *
  * The script is plain JavaScript because it runs before the bundled module in the browser. It
- * receives the state list as JSON, so the names stay the single exported list (EA16).
+ * receives the state list as JSON, so the names stay the single exported list.
  *
- * @returns The `qa-bridge.js` source.
+ * @returns The source of the script that {@link startServer} serves as `/qa-bridge.js`.
  * @example const source = bridgeSource()
  */
 function bridgeSource(): string {
@@ -241,7 +241,7 @@ if (!spec) {
 }
 
 /**
- * Starts the loopback server for the built Settings document and the bridge (DX2).
+ * Starts the loopback server for the built Settings document and the bridge.
  *
  * The CSP is `connect-src 'none'`, so the page cannot make a network request even by mistake.
  *
@@ -300,7 +300,7 @@ async function startServer() {
 }
 
 /**
- * Entry point: parse, preflight, then serve the fixture or screenshot every state (DX2, DX3).
+ * Entry point: parse, preflight, then serve the fixture or screenshot every state.
  *
  * @throws {@link FixtureCliError} for every contract failure; `exitWithFixtureError` prints it.
  * @example await main()

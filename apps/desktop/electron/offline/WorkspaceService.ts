@@ -310,7 +310,7 @@ export class WorkspaceService {
 
   /**
    * Archived completions that were never uploaded, keyed by id; null until first needed.
-   * Local-only history is archivable after two days yet stays derivable for upload (#216 D1),
+   * Local-only history is archivable after two days yet stays derivable for upload (#216),
    * so the sync paths read the archive file once into this map instead of once per batch.
    */
   private archivedUnsent: Map<string, OfflineCompletion> | null = null
@@ -588,7 +588,7 @@ export class WorkspaceService {
         ) {
           delete completions[id]
           moved++
-          // Never-uploaded history stays derivable for the next attach (#216 D1).
+          // Never-uploaded history stays derivable for the next attach (#216).
           if (this.archivedUnsent && uploadKind(archived, []))
             this.archivedUnsent.set(id, archived)
         }
@@ -684,7 +684,7 @@ export class WorkspaceService {
    *
    * Uploads are derived from completion state now, so such an entry (written by an earlier build
    * of this workspace version) is re-derivable; `sent` (uncertain) and `blocked` entries stay
-   * for their receipts and for the user's decision (P3). Without such an entry it writes nothing.
+   * for their receipts and for the user's decision. Without such an entry it writes nothing.
    * @returns How many entries were dropped.
    * @example await service.dropDerivableEntries()
    */
@@ -945,8 +945,8 @@ export class WorkspaceService {
   }
 
   /**
-   * Counts every completion still waiting to be sent, archive included (D2/DA4 progress).
-   * Read when the user presses Connect so "Sending N keeps…" is the true total.
+   * Counts every completion still waiting to be sent, archive included.
+   * Read when the user presses Connect, so that Settings says the true number of lines it sends.
    * @returns Hot completions needing upload or holding an entry, plus archived unsent ones.
    * @example const total = await service.pendingTotal()
    */
@@ -958,7 +958,7 @@ export class WorkspaceService {
 
   /**
    * Lists the work the sync loop can do now: uncertain entries to recover plus how many
-   * completions could be frozen and sent (capped at `limit`). Nothing is written (EA3).
+   * completions could be frozen and sent (capped at `limit`). Nothing is written.
    * @param limit - Upper bound for both numbers.
    * @example const { uncertain, sendable } = await service.pendingWork(16)
    */
@@ -980,8 +980,8 @@ export class WorkspaceService {
   /**
    * Derives the next sendable operations from completion state and freezes each wire payload
    * into the outbox in the same transaction that marks it in flight, before any request leaves
-   * the process (D1, EA3). Only the bound account can send; a completion whose category has no
-   * server id yet is skipped (D4 last bullet). Uncertain entries are returned unchanged so the
+   * the process. Only the bound account can send; a completion whose category has no
+   * server id yet is skipped. Uncertain entries are returned unchanged so the
    * loop replays their stored bytes.
    * @param accountId - The attached account; anything but the binding's account sends nothing.
    * @param limit - Maximum number of operations in the batch, replays included.
@@ -1053,8 +1053,8 @@ export class WorkspaceService {
 
   /**
    * Stores all returned receipts with one durable acknowledgement before retiring their work.
-   * A late receipt after detach still applies, but only to its own `operationId` (EA16).
-   * @param accountId - Must equal the binding's account (C10, P3).
+   * A late receipt after detach still applies, but only to its own `operationId`.
+   * @param accountId - Must equal the binding's account.
    * @param inputs - Wire receipts with server category ids.
    * @example await service.acceptReceipts(accountId, response.receipts)
    */
@@ -1073,7 +1073,7 @@ export class WorkspaceService {
       // A fork is enough: applyReceipt replaces the entries it changes.
       const state = forkWorkspace(current)
       for (const receipt of receipts) this.applyReceipt(state, receipt)
-      // C22: written with the receipt that leaves nothing sendable.
+      // Written with the receipt that leaves nothing sendable.
       if (!this.hasSendableWork(state)) state.binding!.lastSyncedAt = this.now()
       state.revision++
       return state
@@ -1175,12 +1175,12 @@ export class WorkspaceService {
   }
 
   /**
-   * Runs the D4 three-way category merge against the attached account's server list.
+   * Runs the three-way category merge against the attached account's server list.
    * The first call binds the account (name-path match, local default pairs with the server
-   * default); every call re-derives the not-yet-sent operations (C19). It defers, changing
+   * default); every call re-derives the not-yet-sent operations. It defers, changing
    * nothing, while a category operation is still uncertain.
    * @param input - The verified account id/email and the server category list with deletions.
-   * @throws {@link WorkspaceCommandError} `command-conflict` when another account is bound (C10).
+   * @throws {@link WorkspaceCommandError} `command-conflict` when another account is bound.
    * @example await service.reconcileCategories({ accountId, displayEmail, categories, deletions })
    */
   async reconcileCategories(
@@ -1216,7 +1216,7 @@ export class WorkspaceService {
   }
 
   /**
-   * Freezes and marks category operations in flight in one transaction (EA3, D1).
+   * Freezes and marks category operations in flight in one transaction.
    * @param accountId - Must be the binding's account.
    * @param operationIds - Candidates from {@link categoryPending}.
    * @returns The entries now in flight, each with its frozen wire payload.
@@ -1238,7 +1238,7 @@ export class WorkspaceService {
   }
 
   /**
-   * Stores category receipts durably, applying each only to its own `operationId` (EA16).
+   * Stores category receipts durably, applying each only to its own `operationId`.
    * @example await service.acceptCategoryReceipts(accountId, response.receipts)
    */
   async acceptCategoryReceipts(
@@ -1280,7 +1280,7 @@ export class WorkspaceService {
     })
   }
 
-  /** Counts an unanswered receipt lookup for uncertain operations (EA4).
+  /** Counts an unanswered receipt lookup for uncertain operations.
    * @example await service.noteCategoryQuery(accountId, ids)
    */
   async noteCategoryQuery(
@@ -1292,7 +1292,7 @@ export class WorkspaceService {
     )
   }
 
-  /** Parks operations a 4xx rejected on their own (E3).
+  /** Parks operations that the server refused on their own.
    * @example await service.parkCategory(accountId, ids)
    */
   async parkCategory(
@@ -1304,7 +1304,7 @@ export class WorkspaceService {
     )
   }
 
-  /** Reads the Sync details page data (rows, History, C34 summary, v1 backups).
+  /** Reads the Sync details page data (rows, History, migration summary, v1 backups).
    * @example const details = await service.syncDetails()
    */
   async syncDetails() {
@@ -1314,7 +1314,7 @@ export class WorkspaceService {
   }
 
   /**
-   * Records the end of a sync pass with nothing sendable left (C22).
+   * Records the end of a sync pass with nothing sendable left.
    * @example await service.markSynced(accountId, Date.now())
    */
   async markSynced(accountId: string, at: number): Promise<OfflineWorkspace> {
@@ -1329,7 +1329,7 @@ export class WorkspaceService {
 
   /** Persists a coherent count checkpoint and retires only fully resolved payloads.
    * Undo, delayed clear and uncertain delivery keep their original recovery text alive.
-   * Retirement keeps each completion's text on the Mac (C28).
+   * Retirement keeps each completion's text on the Mac.
    * @example await service.checkpoint(accountId, expectedRevision, checkpoint)
    */
   async checkpoint(
@@ -2198,7 +2198,7 @@ export class WorkspaceService {
 
   /**
    * Moves a category's writing and records into its destination and removes it from the list.
-   * Shared by the confirmed move of a removed category and the local delete (D4).
+   * Shared by the confirmed move of a removed category and the local delete.
    * @example this.retireCategory(state, sourceId, destinationId)
    */
   private retireCategory(
@@ -2246,7 +2246,7 @@ export class WorkspaceService {
     return
   }
 
-  /** Judges a local category edit with the shared validator; refusals are definite, never storage errors (C5).
+  /** Judges a local category edit with the shared validator; refusals are definite, never storage errors.
    * @returns The normalized name for create/rename.
    * @example const name = this.judgeCategory(state, { type: 'create', name, parentId })
    */
@@ -2260,7 +2260,7 @@ export class WorkspaceService {
     return verdict.name
   }
 
-  /** Creates a local category offline and selects it, except in the background (D4, DA8).
+  /** Creates a local category offline and selects it, except in the background.
    * @example this.categoryCreate(state, command)
    */
   private categoryCreate(
@@ -2290,7 +2290,7 @@ export class WorkspaceService {
     if (!command.isInBackground) state.selectedCategoryId = command.categoryId
   }
 
-  /** Renames, recolors or reparents a local category; a new edit clears that field's declined marker (C18).
+  /** Renames, recolors or reparents a local category; a new edit clears that field's declined marker.
    * @example this.categoryEdit(state, id, 'name', command)
    */
   private categoryEdit(
@@ -2344,7 +2344,7 @@ export class WorkspaceService {
     this.liveCategory(state, command.categoryId).notesOnly = command.notesOnly
   }
 
-  /** Deletes a local category offline: children become roots, writing and records move to the destination (D4, EA8).
+  /** Deletes a local category offline: children become roots, writing and records move to the destination.
    * @example this.categoryDelete(state, command)
    */
   private categoryDelete(
@@ -2658,10 +2658,10 @@ export class WorkspaceService {
   /**
    * Drops proven-unsent or rejected entries that a newer revision of the completion supersedes.
    *
-   * It no longer creates an operation: upload work is derived from completion state and frozen
+   * It creates no operation: upload work is derived from completion state and frozen
    * only when first marked in flight ({@link markSentBatch}), so keeping or editing while
-   * detached leaves the outbox untouched (#216 D1 local-only gate). Sent bytes stay for
-   * receipt lookup and are never changed (EA3).
+   * detached leaves the outbox untouched (#216). Sent bytes stay for
+   * receipt lookup and are never changed.
    * @example this.supersedeUnsent(state, completion)
    */
   private supersedeUnsent(

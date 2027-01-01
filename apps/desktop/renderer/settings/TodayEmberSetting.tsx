@@ -4,8 +4,7 @@ import { SettingRow } from './SettingRow'
 import { useSettings } from './SettingsProvider'
 
 /**
- * Controls Today Ember, the opt-in cell above the note (moved from the web
- * `TaskSettings`, which only ever drove the desktop panel).
+ * Controls Today Ember, the opt-in cell above the note.
  *
  * Rendered in the LiveEditor section of {@link ElectronSettingsPage}.
  *

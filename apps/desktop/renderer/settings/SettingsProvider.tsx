@@ -63,7 +63,7 @@ export function useSettings(): SettingsContextValue {
 
 /**
  * Applies the workspace theme to `<html>` in a layout effect, so it lands before the first paint
- * of any Settings content (DA11). Mounted only once a snapshot exists, so the default theme never flashes.
+ * of any Settings content. Mounted only once a snapshot exists, so the default theme never flashes.
  */
 function ThemeApplier({ theme }: { theme: string }): null {
   useEditorTheme(theme)
@@ -73,10 +73,9 @@ function ThemeApplier({ theme }: { theme: string }): null {
 /**
  * Loads the device-workspace projection through the preload and keeps it fresh.
  *
- * Replaces the web's Redux store, next-themes and `OfflinePreferenceSync`: preferences are
- * main-owned, edits apply optimistically, travel as one revisioned `preferences` command at a
+ * Preferences are main-owned, edits apply optimistically, travel as one revisioned `preferences` command at a
  * time (latest wins), and a revision conflict re-reads and retries once. Children render only
- * after the first snapshot so `data-theme` is applied before the first painted frame (DA11).
+ * after the first snapshot so `data-theme` is applied before the first painted frame.
  * Mounted once by the Settings entry.
  *
  * @param api - The `window.settingsAPI` capability bridge.

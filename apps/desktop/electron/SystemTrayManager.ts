@@ -69,9 +69,8 @@ export class SystemTrayManager {
    * Creates the system tray, idempotent under both sequential and concurrent
    * calls. Reached from two paths that can interleave — boot
    * (SystemIntegrationErrorHandler.initializeTrayWithErrorHandling) and the live
-   * "Show in Menu Bar" toggle / ElectronStartupSync re-push (via
-   * setMenuBarVisible). The synchronous hasTray() guard alone does not cover the
-   * await inside createTrayInternal(), so a second caller could slip in before
+   * "Show in Menu Bar" switch (via setMenuBarVisible). The synchronous hasTray() guard alone does not
+   * cover the await inside createTrayInternal(), so a second caller could slip in before
    * this.tray is assigned and build a duplicate native Tray (orphaning a menu-bar
    * icon); memoizing the in-flight promise makes concurrent callers share one.
    *

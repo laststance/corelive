@@ -822,7 +822,7 @@ export class OfflineEditorController {
   }
 
   /**
-   * One implementation behind `account.signOut` and `auth-logout`. It runs these steps:
+   * One implementation behind `account.signOut`, `auth-logout` and the tool `sign_out`. It runs these steps:
    * 1. flush the editor to disk (a failure cancels with no side effect, SIGNOUT_FLUSH_FAILED);
    * 2. journal `signOutPending`, so the next start finishes what a crash cut off, stop the loop (<= 5 s) and persist the detach;
    * 3. best-effort remote revoke (<= 5 s; skipped offline, SIGNOUT_REMOTE_REVOKE_SKIPPED);

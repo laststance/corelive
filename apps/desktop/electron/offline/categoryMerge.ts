@@ -1,15 +1,16 @@
 /**
- * The pure three-way category merge (#216 D4, C19) — the single owner of category state.
+ * The pure three-way category merge (#216).
  *
  * It is the only producer of category operations. Run inside the storage worker's disk
  * transaction on a cloned workspace, it:
  *
  * 1. binds the server's categories to local ones (existing binding, else name path; the local
- *    default pairs with the server `isDefault`) and adds server-only categories (D4 table);
- * 2. mirrors server deletions with the recorded destination chain (EA11c guards);
- * 3. applies one-sided server changes and turns two-sided ones into declined rows (C18);
- * 4. validates the whole merged set with the shared validator (EA5);
- * 5. re-derives every not-yet-sent operation (create, rename/EA7 renameSet, recolor, reparent,
+ *    default pairs with the server `isDefault`) and adds server-only categories;
+ * 2. mirrors server deletions with the recorded destination chain;
+ * 3. takes back a deletion of this Mac when somebody has given the category another name or place since;
+ * 4. applies one-sided server changes and turns two-sided ones into declined rows;
+ * 5. validates the whole merged set with the shared validator;
+ * 6. re-derives every not-yet-sent operation (create, rename, renameSet, recolor, reparent,
  *    delete) and replaces the queued set, keeping unchanged operations' ids.
  *
  * @module categoryMerge
@@ -67,11 +68,11 @@ export interface CategoryMergeInput {
   deletions: { sourceId: number; destinationId: number }[]
 }
 
-/** Hop bound of the deletion chain walk (EA11c). */
+/** Hop bound of the deletion chain walk. */
 const MAX_CHAIN_HOPS = 1000
 
 /**
- * Whether any category operation is in flight or uncertain; the merge waits for receipts (C19).
+ * Whether any category operation is in flight or uncertain; the merge waits for receipts.
  *
  * @param state - Workspace to inspect.
  * @returns True when a `sent` category operation exists.
@@ -101,7 +102,7 @@ export function mergeCategories(
   input: CategoryMergeInput,
   context: CategoryContext,
 ): boolean {
-  // C19: in-flight / uncertain operations settle by receipts first.
+  // In-flight / uncertain operations settle by receipts first.
   if (hasUncertainCategoryOperation(state)) return false
   const binding = (state.binding ??= {
     accountId: input.accountId,
@@ -158,7 +159,7 @@ export function mergeCategories(
 }
 
 /**
- * Pairs unbound local categories with server ones and adds server-only categories (D4 table).
+ * Pairs unbound local categories with server ones and adds server-only categories.
  *
  * @example bindServerCategories(state, binding, serverLive, ctx)
  */
@@ -234,7 +235,7 @@ function bindServerCategories(
  *
  * Children become roots. A category with no draft text and no pending operation is removed and
  * `categoryMoves` records the destination; otherwise it stays as a `removed` recovery entry with
- * the server-recorded destination as the suggestion (10-21 flow). An unknown destination falls
+ * the server-recorded destination as the suggestion. An unknown destination falls
  * back to the default category with a History entry (never a silent drop).
  *
  * @example mirrorServerDeletions(state, binding, serverById, deletions, ctx)
@@ -336,7 +337,7 @@ function noteDeletedOnBothSides(
 }
 
 /**
- * Follows chained server deletions to a live, bound local category (EA11c visited-set + 1,000 hops).
+ * Follows chained server deletions to a live, bound local category, with at most 1,000 hops and never twice through one.
  *
  * @returns The local destination, or `undefined` with `cyclic` set when the chain loops or is cut.
  * @example walkDeletionChain(7, next, serverById, serverToLocal)
@@ -435,7 +436,7 @@ function keepChangedElsewhere(
 }
 
 /**
- * Three-way sync of each bound pair's fields (D4 merge table).
+ * Three-way sync of each bound pair's fields.
  *
  * Server-only change: apply it. Both changed and different: the server value wins locally and a
  * `conflict` row keeps the Mac's value (no clocks). Local-only change: untouched here, derived later.
@@ -491,7 +492,7 @@ function syncField(
   const baseValue = baseFieldValue(base, field)
   const marker = getMarker(binding, local.id, field)
   if (marker && SUPPRESSING_KINDS.has(marker.kind)) {
-    // C18: declined while both sides still hold the values it was recorded with. A marker that
+    // Declined while both sides still hold the values it was recorded with. A marker that
     // outlived a revert (local back on the server value) stays as a row; it goes stale only when
     // the dashboard's value moved on.
     if (serverValue !== marker.serverValue)
@@ -540,7 +541,7 @@ function bringToTop(state: OfflineWorkspace, binding: AccountBinding): void {
 }
 
 /**
- * EA5: after every merge the shared validator runs over the whole set. A desired local value
+ * Runs the shared validator over the whole set after every merge. A desired local value
  * that now collides with an applied server value is not applied locally: the category shows the
  * server (base) value and the desired value becomes a "Choose another name" row.
  *
@@ -756,7 +757,7 @@ function replaceQueuedOperations(
   for (const [id, entry] of existing) {
     if (entry.state === 'sent') next[id] = entry
     else if (entry.state === 'parked') {
-      // A parked operation lives while its declined marker still holds (EA8).
+      // A parked operation lives while its declined marker still holds.
       const marker = getMarker(
         binding,
         operationMarkerId(entry.operation),

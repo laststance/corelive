@@ -177,11 +177,11 @@ export function needsALookCount(state: OfflineWorkspace): number {
  *
  * - `use-mac-value` (conflict): restores the Mac's value as a new local edit; the merge derives
  *   the operation with `expected` = the current dashboard value.
- * - `keep-dashboard-value`: clears the marker and queues nothing (name-taken also resets the
- *   local name to the Dashboard's).
+ * - `keep-dashboard-value`: takes the Dashboard's value here and queues nothing. After a blocked delete
+ *   the category comes back here.
  * - `choose-another-name`: renames locally through the shared validator and retries.
  *   For a blocked delete it renames the blocking child so the delete can retry.
- * - `try-again`: digest-mismatch re-derives under a new operationId; parked re-sends once.
+ * - `try-again`: a parked operation goes back into the queue. For the others the merge derives a new one.
  *
  * @param state - Cloned workspace, mutated.
  * @param command - Row id, action and optional new name.

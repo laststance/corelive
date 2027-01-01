@@ -3,11 +3,9 @@
  *
  * Pins the exact `contextBridge` surface {@link preload-login} hands to the login
  * window. That window loads a REMOTE page while the user is still signed out, so
- * every namespace bridged here is native reach granted before authentication —
- * and the scoping to auth, oauth and additive LiveEditor recovery keeps
- * {@link ElectronStartupSync}'s method guards a no-op there (it only touches
- * `electronAPI.settings`). Asserted as a WHITELIST, not a subset, so spreading
- * the full main-window surface in fails instead of passing silently.
+ * every namespace bridged here is native reach granted before authentication.
+ * Asserted as a WHITELIST, not a subset, so another namespace fails instead of
+ * passing silently.
  *
  * Triggered when: `pnpm test:electron` (Vitest).
  *

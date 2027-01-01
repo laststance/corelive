@@ -248,8 +248,8 @@ export const AppUpdateSettings = function AppUpdateSettings({
   }
 
   return (
-    // The "App Updates" card title collapsed into the Updates section <h2>
-    // (design-review D1 flatten); the running-version line stays as a lead-in.
+    // The heading of the part says what it is about,
+    // so the running-version line stands here as a lead-in.
     <div className={cn('flex flex-col gap-3', className)}>
       <div className="settings-action-row flex items-center justify-between gap-4">
         <p>

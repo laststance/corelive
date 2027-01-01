@@ -245,7 +245,7 @@ describe('three-way merge of one field (D4 table, C8, C18)', () => {
       }),
     ])
 
-    // Act: Use "Mine" queues a rename whose expected is the Dashboard value just received (C24).
+    // Act: Use "Mine" queues a rename whose expected is the Dashboard value just received.
     await fx.command({
       type: 'syncDetailAction',
       rowId: rows[0]!.id,
@@ -329,7 +329,7 @@ describe('three-way merge of one field (D4 table, C8, C18)', () => {
       dashboardValue: 'Work',
       actions: ['choose-another-name', 'keep-dashboard-value'],
     })
-    // The local set stays valid (EA5): the colliding desired name is not applied locally.
+    // The local set stays valid: the colliding desired name is not applied locally.
     expect(localPaths(state)).toEqual({
       General: 'blue',
       Work: 'blue',

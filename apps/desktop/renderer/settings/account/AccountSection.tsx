@@ -24,7 +24,7 @@ type Ui =
   | { kind: 'offline' }
   | { kind: 'failed' }
 
-/** Where focus should land once the next render has the target mounted (DA14). */
+/** Where focus should land once the next render has the target mounted. */
 type FocusTarget = 'heading' | 'sign-in' | 'sign-out' | 'cancel'
 
 /** Refreshes the CHECKED line every half minute without a re-fetch. */
@@ -46,7 +46,7 @@ interface AccountSectionProps {
 }
 
 /**
- * Settings ▸ Account, the last section (#216 DA1, DA3-DA6, DX6, DX7).
+ * Settings ▸ Account, the last section (#216).
  *
  * Shows one of five states (never attached, attached, bound but signed out, a different account
  * signed in, bound to a deleted account) with exactly one primary action each, plus the first-connect prompt and progress,
@@ -117,7 +117,7 @@ export function AccountSection({
     }
   }, [api, showAccountStatus, uploadCount, uploadDone])
 
-  // Focus returns (DA14): after the login window closes -> heading; after sign-out -> Sign in.
+  // Focus returns: after the login window closes -> heading; after sign-out -> Sign in.
   useCycleEffect(() => {
     const was = previousSignIn.current
     previousSignIn.current = account.signIn
@@ -149,7 +149,7 @@ export function AccountSection({
     await refresh().catch(() => undefined)
   }
 
-  /** Folds a sign-out result into the notice and the focus target (DA5, DX6). */
+  /** Folds a sign-out result into the notice and the focus target. */
   const applySignOut = (result: SignOutResult): void => {
     if (result.status === 'flush-failed') {
       setUi({ kind: 'flush-failed' })
@@ -272,7 +272,7 @@ export function AccountSection({
     </Button>
   )
 
-  // The sign-out confirm and its running state replace the action row (DA5).
+  // The sign-out confirm and its running state replace the action row.
   const confirmRow =
     ui.kind === 'signing-out' ? (
       // Same row wrapper as the other actions, so the Sync details link stays on its own line.
@@ -301,7 +301,7 @@ export function AccountSection({
       </div>
     ) : null
 
-  /** B's status line: upload progress, the one-time completion, or the checked line (C22). */
+  /** The status line of an attached Mac: upload progress, the one-time completion, or the checked line. */
   const statusLine = ((): string => {
     const upload = account.firstUpload
     if (upload?.state === 'uploading' && upload.count > 0)
@@ -320,7 +320,7 @@ export function AccountSection({
   let body: React.ReactNode
   const pending = account.pendingConnect
   if (pending && account.signIn !== 'in-progress') {
-    // DA4: nothing is bound or sent until Connect this Mac.
+    // Nothing is bound or sent until Connect this Mac.
     body = (
       <>
         <p>
@@ -499,7 +499,7 @@ export function AccountSection({
 }
 
 /**
- * The notes a finished sign-out leaves above the account state (DA5, DX6).
+ * The notes a finished sign-out leaves above the account state.
  *
  * Rendered by {@link AccountSection}; it retires them (back to idle) once the Mac is attached again.
  *

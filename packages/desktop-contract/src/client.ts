@@ -3,17 +3,8 @@ import type { ElectronAPI, LiveEditorSettingsAPI } from './electron-api'
 /**
  * @fileoverview Electron Environment Detection
  *
- * In WebView architecture, the Electron app loads https://corelive.app/ directly,
- * so data operations use the same oRPC client as the web version.
- *
- * This module provides utility functions for detecting Electron environment,
- * which is still needed for:
- * - Auth sync between web and Electron main process
- * - Electron-specific UI features (window controls, notifications)
- * - Platform-specific behavior in components
- *
- * Note: The old ElectronIPCLink and createElectronClient have been removed
- * as data operations now use oRPC via HTTP.
+ * The login window of the Mac app loads a page of the website. That page asks here whether
+ * it runs in the login window or in a browser.
  */
 
 /**

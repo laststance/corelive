@@ -188,7 +188,7 @@ export const ContributionGraph = function ContributionGraph({
     // and dialog state coupled. Without this, navigating from `?date=valid`
     // → `?date=` (or `?date=garbage`) would leave a stale dialog open even
     // though the deep-link contract says invalid input keeps the dialog
-    // closed (CodeRabbit review on PR #38).
+    // closed (#38).
     if (!dateParam) {
       setSelectedDate(null)
       return

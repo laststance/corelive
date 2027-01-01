@@ -665,7 +665,7 @@ test('sign-in while offline shows the offline note and never claims the login wi
   ).toBeNull()
 })
 
-// Regression: /ship pre-landing review 2026-11-03 — a rejected account IPC call left the section stuck busy.
+// Regression: a rejected account IPC call left the section stuck busy.
 test('a sign-in request that fails in main re-enables Sign in instead of staying busy', async () => {
   // Arrange
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
@@ -681,7 +681,7 @@ test('a sign-in request that fails in main re-enables Sign in instead of staying
   )
 })
 
-// Regression: /ship fix-check 2026-11-03 — a sign-in that re-attached the Mac after a residual
+// Regression: a sign-in that re-attached the Mac after a residual
 // sign-out left the cleanup note and Clear again above the attached account.
 test('a sign-in that re-attaches the Mac after a residual sign-out removes the cleanup note and Clear again', async () => {
   // Arrange
@@ -720,7 +720,7 @@ test('a sign-in that re-attaches the Mac after a residual sign-out removes the c
   expect(screen.queryByRole('button', { name: 'Clear again' })).toBeNull()
 })
 
-// Regression: /ship exception review (Claude adversarial) 2026-11-03 — hiding the cleanup note while
+// Regression: hiding the cleanup note while
 // attached kept it pending, so it came back when the session later ended.
 test('a cleanup note retired by a re-attach does not come back when the session later ends', async () => {
   // Arrange
@@ -763,7 +763,7 @@ test('a cleanup note retired by a re-attach does not come back when the session 
   ).toBeNull()
 })
 
-// Regression: /ship fix-check 2026-11-03 — Clear again that found the Mac re-attached reported
+// Regression: Clear again that found the Mac re-attached reported
 // "Signed out" above the attached account.
 test('Clear again that finds the Mac signed in again never says it signed out', async () => {
   // Arrange
@@ -802,7 +802,7 @@ test('Clear again that finds the Mac signed in again never says it signed out', 
   ).toBeNull()
 })
 
-// Regression: /ship pre-landing review 2026-11-03 (pass 2) — a failed Clear again dropped its own retry.
+// Regression: a failed Clear again dropped its own retry.
 test('a Clear again request that fails in main keeps the cleanup note and the Clear again retry', async () => {
   // Arrange
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })

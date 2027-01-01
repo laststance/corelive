@@ -32,7 +32,7 @@ interface SharedCategoryPickerProps {
   isError?: boolean
   onRetry?: () => void
   /**
-   * Sends one category command to main (create/rename/recolor/reparent/delete, D4). When set,
+   * Sends one category command to main (create/rename/recolor/reparent/delete). When set,
    * the footer offers Create and Manage, which work offline.
    */
   onCategoryCommand?: (
@@ -93,7 +93,7 @@ export function SharedCategoryPicker({
   const activeParent = active?.parentId
     ? hierarchy.byId.get(active.parentId)
     : undefined
-  /** Shows a form in the menu, so that a refusal can keep what was typed (DA8). */
+  /** Shows a form in the menu, so that a refusal can keep what was typed. */
   const openPanel = (panel: typeof state.panel): void =>
     setState((current) => ({ ...current, panel }))
   // A finished create already selected the new category in main; closing returns to the list.

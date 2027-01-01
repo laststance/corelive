@@ -6,7 +6,7 @@ import type {
 import type { WindowForAgent } from '../behind'
 import type { WindowManager } from '../WindowManager'
 
-/** How long the login window may take to finish its first load before it counts as unreachable (DX7). */
+/** How long the login window may take to finish its first load before it counts as unreachable. */
 export const SIGNIN_LOAD_TIMEOUT_MS = 20_000
 
 /** What {@link SignInCoordinator} listens for on the login window (implemented by WindowManager). */
@@ -32,7 +32,7 @@ type SignInWindows = Pick<
 /** Constructor dependencies of {@link SignInCoordinator}. */
 interface SignInCoordinatorOptions {
   windows: SignInWindows
-  /** `net.isOnline()`; reports a network interface, not reachability (DX7). */
+  /** `net.isOnline()`; reports a network interface, not reachability. */
   isOnline: () => boolean
   /** Called after every state change so Settings re-reads its account status. */
   onChange: () => void
@@ -42,12 +42,12 @@ interface SignInCoordinatorOptions {
 }
 
 /**
- * Owns the Settings-initiated sign-in attempt (DA6, DX7): the offline pre-check, the login
+ * Owns a sign-in attempt that Settings or an AI agent started: the offline pre-check, the login
  * window's open/abandoned/cancelled life cycle and the `SIGNIN_PAGE_UNREACHABLE` outcome.
  *
  * Why it exists: the login window is a remote page, so the bundled Settings window can only
- * learn about it through main. Created once by {@link OfflineEditorIPC}; the Settings sign-in,
- * cancel and account-status handlers call it. It never touches credentials; the actual sign-in
+ * learn about it through main. Created once by {@link OfflineEditorIPC}. Its sign-in,
+ * cancel and account-status handlers and the tools for AI agents call it. It never touches credentials; the actual sign-in
  * still ends with `auth-set-user` from the login window.
  *
  * @example
@@ -145,7 +145,7 @@ export class SignInCoordinator {
     this.options.onChange()
   }
 
-  /** An abandoned or finished login window returns Account to its previous state (DA6). */
+  /** Closing the login window ends an attempt that was still running. */
   private handleClosed(): void {
     this.clearTimer()
     if (this.progress === 'in-progress') {

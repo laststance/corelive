@@ -17,7 +17,7 @@ import { MiddleTruncate } from './MiddleTruncate'
 /** Props of {@link SyncDetailRowItem}. */
 interface SyncDetailRowItemProps {
   row: SyncDetailRow
-  /** Sends one DA7 action; resolves with main's verdict (a refusal keeps the row). */
+  /** Sends one action; resolves with main's verdict (a refusal keeps the row). */
   onAction: (
     row: SyncDetailRow,
     action: SyncDetailAction,
@@ -25,7 +25,7 @@ interface SyncDetailRowItemProps {
   ) => Promise<CategoryCommandOutcome>
 }
 
-/** The calm sentence a row type carries (DA7), or null when only the values are shown. */
+/** The calm sentence a row type carries, or null when only the values are shown. */
 function rowMessage(row: SyncDetailRow): string | null {
   switch (row.type) {
     case 'invalid-parent':
@@ -43,7 +43,7 @@ function rowMessage(row: SyncDetailRow): string | null {
   }
 }
 
-/** The visible label of one action for this row (DA7, DX11). */
+/** The visible label of one action for this row. */
 function actionLabel(row: SyncDetailRow, action: SyncDetailAction): string {
   const blocked = row.type === 'delete-blocked'
   switch (action) {
@@ -61,12 +61,12 @@ function actionLabel(row: SyncDetailRow, action: SyncDetailAction): string {
 }
 
 /**
- * One "Needs a look" row of the Sync details page (#216 DA7, DA9, DA13).
+ * One "Needs a look" row of the Sync details page (#216).
  *
  * A hairline-separated list item, not a card: the category's full path, the field, "On this
  * Mac" and "On CoreLive Dashboard" values, then the row's actions. While an action runs the row shows
  * "Applying…" with its actions disabled; a failure shows "Could not apply. Try again." inline;
- * Choose another name opens an inline form whose refusals show the DA8 copy and keep the typed
+ * Choose another name opens an inline form whose refusals stand below the field and keep the typed
  * value. On success the page refetches and the row moves to History as "Resolved".
  * Rendered by {@link SyncDetailsPage}.
  *
@@ -103,7 +103,7 @@ export function SyncDetailRowItem({ row, onAction }: SyncDetailRowItemProps) {
       setRenaming(false)
       return
     }
-    // A name the validator refused is a form state, not a failed apply (DA8).
+    // A name the validator refused is a form state, not a failed apply.
     if (action === 'choose-another-name' && name !== undefined) {
       setStatus('idle')
       setError(categoryRefusalCopy(outcome.reason, name, outcome.detail))
@@ -141,7 +141,7 @@ export function SyncDetailRowItem({ row, onAction }: SyncDetailRowItemProps) {
         <p className="type-small leading-5 text-muted-foreground">{message}</p>
       )}
       {(row.macValue !== null || row.dashboardValue !== null) && (
-        // Below 360px the two values stack (DA13); colors and parents are already text.
+        // Below 360px the two values stack; colors and parents are already text.
         <dl className="grid grid-cols-1 gap-x-4 gap-y-1 type-small min-[360px]:grid-cols-2">
           {row.macValue !== null && (
             <div className="min-w-0">

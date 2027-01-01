@@ -87,7 +87,7 @@ const CATHEDRAL_PREVIEW: Record<ThemeMode, ThemePreview> = {
 
 /**
  * Builds the composite preview swatches for a theme id, so the two-axis picker
- * (T8) can render every family's identity without the runtime importing culori or
+ * can render every family's identity without the runtime importing culori or
  * reading the generated CSS. Cathedral is returned verbatim; a static theme (the
  * stock shadcn Default) reads its literal registry tokens; colored families are
  * reconstructed from their registry seed at the cathedral ladder — identical to

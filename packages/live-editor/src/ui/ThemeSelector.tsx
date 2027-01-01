@@ -95,7 +95,7 @@ export const ThemeSelector = function ThemeSelector({
 
   return (
     // The "Theme" CardTitle collapsed into the APPEARANCE section `<h2>`
-    // (design-review flatten); this renders bare under that header.
+    // so this renders bare under that header.
     <div className="@container space-y-8">
       {/* Reserve approximate space until next-themes hydrates, so the selected
            state never flashes from the default to the stored theme. The height

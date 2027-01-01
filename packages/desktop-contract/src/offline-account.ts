@@ -36,7 +36,7 @@ export type AccountState =
   | 'account-deleted'
 
 /**
- * Progress of a Settings-initiated sign-in: `in-progress` while the login window is
+ * Progress of a sign-in that Settings or an AI agent started: `in-progress` while the login window is
  * open, `unreachable` after `SIGNIN_PAGE_UNREACHABLE`, otherwise `idle`.
  */
 export type SignInProgress = 'idle' | 'in-progress' | 'unreachable'

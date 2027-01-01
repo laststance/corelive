@@ -42,7 +42,7 @@ export const SettingsSection = function SettingsSection({
   children: React.ReactNode
   /** The setting that the whole section is about, for the search. */
   setting?: SettingId
-  /** Lets a caller move focus to the heading (DA14: focus returns to the Account heading). */
+  /** Lets a caller move focus to the heading, as Account does after the login window closes. */
   headingRef?: React.Ref<HTMLHeadingElement>
 }): React.ReactNode {
   const selected = useSettingsSectionSelected(label)

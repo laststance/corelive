@@ -114,9 +114,8 @@ describe('HEATMAP_LEVEL_TOKENS', () => {
 
 describe('heatmap band thresholds', () => {
   test('locks the band boundaries so heatmap cells and the dialog never drift', () => {
-    // Arrange / Act / Assert — these feed both the dialog bands and
-    // ContributionGraph's panelColors; changing one without the other would
-    // desync a cell's color from its dialog level
+    // Arrange / Act / Assert — these feed the color of a cell in
+    // the year and the level that the dialog of the day names
     expect(HEATMAP_GOOD_DAY_MIN).toBe(2)
     expect(HEATMAP_FULL_DAY_MIN).toBe(4)
     expect(HEATMAP_CATHEDRAL_MIN).toBe(7)

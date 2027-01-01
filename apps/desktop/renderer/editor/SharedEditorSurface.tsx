@@ -153,7 +153,7 @@ export function SharedEditorSurface({
         highlightMarkdown={isNotesOnly}
       />
 
-      {/* Touch has no Cmd+Enter (design review DR9): a 44px button under the
+      {/* Touch has no Cmd+Enter: a 44px button under the
           editor keeps the caret line through the same handler. */}
       {isCoarsePointer && !isNotesOnly && details === undefined && (
         <Button
@@ -332,7 +332,7 @@ function EditorNoteField({
         // we keep the writing surface calm by disabling them. Only the correction
         // overlay is suppressed; typing / IME / save are unaffected (#128).
         spellCheck={false}
-        // Token slots only (design review DR8): the panel keeps its translucent look.
+        // No color of its own: the panel keeps its translucent look.
         className={cn(
           // No focus line on purpose (Raphtalia, 2026-09-05): the writing surface
           // is the whole panel, so the caret is the focus cue. `outline-none`

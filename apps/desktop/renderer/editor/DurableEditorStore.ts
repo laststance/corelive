@@ -74,7 +74,7 @@ export interface DurableEditorSnapshot {
   selectionRevision: number
   notice: CompletionNotice | null
 }
-/** Command types whose definite refusals are form state, not storage failures (C5). */
+/** Command types whose definite refusals are form state, not storage failures. */
 const CATEGORY_COMMAND_TYPES: ReadonlySet<WorkspaceCommand['type']> = new Set([
   'categoryCreate',
   'categoryRename',
@@ -851,7 +851,7 @@ export class DurableEditorStore {
   }
 
   /**
-   * Runs a category command and reports its definite outcome (C5).
+   * Runs a category command and reports its definite outcome.
    * A refusal (`name-taken-local`, `default-locked`, ...) is returned for inline copy and never
    * raises the storage error banner.
    * @example const outcome = await store.categoryCommand({ type: 'categoryRename', commandId, categoryId, name })
@@ -1087,7 +1087,7 @@ export class DurableEditorStore {
     detail?: string,
   ): Promise<boolean> {
     const { buffer, generation, command } = pending
-    // C5: a definite category refusal is the form's state, never the storage error.
+    // A definite category refusal is the form's state, never the storage error.
     if (
       CATEGORY_COMMAND_TYPES.has(command.type) &&
       ![

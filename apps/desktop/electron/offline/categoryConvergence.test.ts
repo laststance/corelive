@@ -33,7 +33,7 @@ afterEach(async () => {
   )
 })
 
-/** Deterministic PRNG (mulberry32) so a failing seed reproduces exactly (EA13b). */
+/** Deterministic PRNG (mulberry32) so a failing seed reproduces exactly. */
 function createRandom(seed: number): () => number {
   let state = seed
   return () => {

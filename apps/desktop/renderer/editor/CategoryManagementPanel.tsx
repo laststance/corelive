@@ -105,7 +105,7 @@ interface CategoryManagementPanelProps {
 }
 
 /**
- * Create / edit / delete form for one category, shown in the picker footer (D4, DA8).
+ * Create / edit / delete form for one category, shown in the picker footer.
  *
  * Works offline: each field becomes a main-process command. A refusal renders inline under the
  * form with `role="alert"`, keeps the form open and keeps the typed value. The default category
@@ -214,7 +214,7 @@ export function CategoryManagementPanel({
     )
   }
 
-  /** Shows why a command was refused; the form stays open and keeps what was typed (DA8).
+  /** Shows why a command was refused; the form stays open and keeps what was typed.
    * @example explain(command, outcome)
    */
   const explain = (

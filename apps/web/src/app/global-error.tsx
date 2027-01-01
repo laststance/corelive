@@ -4,10 +4,9 @@
  * @fileoverview Root-layout (global) error boundary for the App Router.
  *
  * `src/app/error.tsx` only catches throws inside the page subtree; it cannot
- * catch a throw from the root layout itself or its direct children (the Redux
- * provider, `<ElectronStartupSync />`, the toaster). Those escalate here. With
- * no `global-error.tsx`, they fall through to Next.js's stark built-in crash
- * screen — the exact outcome the Electron version-skew fix set out to prevent.
+ * catch a throw from the root layout itself or from {@link RootProviders}. Those
+ * escalate here. With no `global-error.tsx`, they fall through to Next.js's stark
+ * built-in crash screen.
  *
  * Because `global-error` REPLACES the root layout, it renders its own
  * `<html>`/`<body>` and is intentionally dependency-free: no shadcn UI, no

@@ -148,7 +148,7 @@ describe('SystemTrayManager.setMenuBarVisible (Show in Menu Bar toggle)', () => 
 
   test('createTray() keeps the existing tray instead of leaking a second one', async () => {
     // Arrange: a tray is already on screen. createTray() is reached from BOTH
-    // boot (SystemIntegrationErrorHandler) and the live toggle / startup sync,
+    // boot (SystemIntegrationErrorHandler) and the live switch,
     // and those paths can interleave — a second build would overwrite this.tray
     // and orphan the first native Tray (a leaked menu-bar icon).
     const { manager } = createManager()

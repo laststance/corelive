@@ -53,8 +53,8 @@ export type HelpArticle = (typeof HELP_ARTICLES)[number]
 
 /**
  * Chromium net error for an intentionally cancelled load (`net::ERR_ABORTED`).
- * It fires during the normal `/panel` → `/login` redirect chain, so the startup
- * nav-watch must NOT treat it as a real load failure.
+ * It fires when a redirect takes the place of a load, so the windows must NOT treat
+ * it as a real load failure.
  *
  * @see https://source.chromium.org/chromium/chromium/src/+/main:net/base/net_error_list.h
  */
@@ -64,13 +64,12 @@ export const ERR_ABORTED = -3
  * Lowest HTTP status that means the origin answered with an error page. A 4xx/5xx
  * is a SUCCESSFUL navigation, so `did-fail-load` never fires and the status code
  * on `did-navigate` is the only signal a panel got an error page instead of the app.
- * Consumed by {@link WindowManager.createLoginWindow} and
- * {@link WindowManager.watchLiveEditorNavigation}.
+ * {@link WindowManager} compares with it for the login window, LiveEditor and Settings.
  */
 export const HTTP_ERROR_STATUS_MIN = 400
 
 // ============================================================================
-// Panel load-failure recovery (DT7)
+// Panel load-failure recovery
 // ============================================================================
 
 /**

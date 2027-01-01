@@ -1,5 +1,5 @@
 /**
- * Small pure helpers shared by the category merge, receipt and Sync details modules (#216 D4).
+ * Small pure helpers shared by the category merge, receipt and Sync details modules (#216).
  *
  * Everything here mutates or reads an {@link OfflineWorkspace} the caller already cloned inside a
  * disk transaction; nothing touches I/O, time or randomness except through the passed context.
@@ -33,11 +33,11 @@ export type DeclinedMarker = AccountBinding['declined'][string][string]
 export interface CategoryContext {
   now: number
   nextId: () => string
-  /** Archived never-uploaded keeps; they count as sendable work for C22. */
+  /** Archived keeps that were never uploaded; they count as work that can still be sent. */
   archivedUnsent?: ReadonlyMap<string, OfflineCompletion>
 }
 
-/** Marker kinds that keep a locally-held value declined while both sides stay unchanged (C18, EA8). */
+/** Marker kinds that keep a locally-held value declined while both sides stay unchanged. */
 export const SUPPRESSING_KINDS = new Set([
   'name-taken',
   'digest-mismatch',
@@ -111,7 +111,7 @@ export function setBaseFieldValue(
 }
 
 /**
- * Follows `categoryMoves` to the surviving category (EA11c).
+ * Follows `categoryMoves` to the surviving category.
  *
  * @param moves - Local source id to local destination id.
  * @param id - The category to resolve.
@@ -220,7 +220,7 @@ export function getMarker(
   return binding.declined[localId]?.[field]
 }
 
-/** Records a declined marker (C18/EA8). */
+/** Records a declined marker. */
 export function setMarker(
   binding: AccountBinding,
   localId: string,
@@ -267,7 +267,7 @@ export function dropBinding(binding: AccountBinding, localId: string): void {
 }
 
 /**
- * Prepends a Sync details History item and keeps the latest 50 (DA7).
+ * Prepends a Sync details History item and keeps the latest 50.
  *
  * @example pushHistory(state, ctx, { kind: 'resolved', categoryPath: 'Work', field: 'name', macValue: 'A', dashboardValue: 'B' })
  */
@@ -362,7 +362,7 @@ export function createKey(
 }
 
 /**
- * Re-targets local completions from a retired category (D4); unsent uploads are derived from them.
+ * Re-targets local completions from a retired category; unsent uploads are derived from them.
  *
  * The server already moved its records, so a completion that is known there only changes its
  * local category (and its remembered projection). Sent operations are untouched: the server's `category-removed` answer repairs them.

@@ -88,9 +88,9 @@ export class MenuManager {
 
   /**
    * Initializes the menu manager with required dependencies. There is no main
-   * window to pass — it was retired in T18; View & Window menu items are
-   * Electron roles that target the focused window instead, and New Task opens
-   * the browser, so the menu needs no main-window reference to build correctly.
+   * window to pass: View & Window menu items are
+   * Electron roles that target the focused window instead, and File ▸ New Line shows
+   * LiveEditor, so the menu needs no main-window reference to build correctly.
    *
    * @param windowManager - For window-related menu actions
    * @param configManager - Provides configuration-backed menu actions

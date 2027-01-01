@@ -1,5 +1,5 @@
 /**
- * The single source of truth for fixture names and states (#216 DX1, DX2, EA16).
+ * The single source of truth for fixture names and states (#216).
  *
  * `qa-offline-editor.ts` and `qa-settings.ts` read these lists for `--help`, argument checks, the
  * in-page state picker and the `--screenshots` runs, so a name can never drift between them.
@@ -18,7 +18,7 @@ import type {
   SignOutResult,
 } from '@corelive/desktop-contract/offline-account'
 
-/** One editor fixture (DX1): the scene the headless editor starts in. */
+/** One editor fixture: the scene the headless editor starts in. */
 export interface EditorFixtureSpec {
   name:
     | 'local-only'
@@ -31,7 +31,7 @@ export interface EditorFixtureSpec {
     | 'recovery'
   /** One-line description printed by `--help`. */
   description: string
-  /** Text that must be visible before a screenshot counts as ready (DX3). */
+  /** Text that must be visible before a screenshot counts as ready. */
   readyText: string
 }
 
@@ -108,11 +108,11 @@ export const EDITOR_FIXTURE_NAMES = EDITOR_FIXTURES.map(
 /** What a stubbed `signOut` does in a Settings fixture state. */
 type StubbedSignOut = SignOutResult | 'pending'
 
-/** One Settings fixture state (DX2): data only, so the page can receive it as JSON. */
+/** One Settings fixture state: data only, so the page can receive it as JSON. */
 interface SettingsStateSpec {
   name: string
   description: string
-  /** Text that must be visible before a screenshot counts as ready (DX3). */
+  /** Text that must be visible before a screenshot counts as ready. */
   readyText: string
   /** Overrides of the account status shown by the stub. */
   account: Partial<AccountStatus>
@@ -496,7 +496,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   },
 ]
 
-/** Names of {@link SETTINGS_FIXTURE_STATES}, shared by the page and `--help` (EA16). */
+/** Names of {@link SETTINGS_FIXTURE_STATES}, shared by the page and `--help`. */
 export const SETTINGS_STATE_NAMES = SETTINGS_FIXTURE_STATES.map(
   (state) => state.name,
 )

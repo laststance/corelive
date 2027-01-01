@@ -1,5 +1,5 @@
 /**
- * The device workspace, registry and editor runtime contracts (#216 D1, D2, D7).
+ * The device workspace, registry and editor runtime contracts (#216).
  *
  * These are the canonical runtime schemas. The v1 per-account schemas stay in
  * `offline-workspace.ts` (`OfflineWorkspaceV1Schema`, ...) only for the v1 migration,
@@ -37,10 +37,10 @@ const revision = z.number().int().nonnegative()
 const timestamp = z.number().int().min(0).max(253402300799999)
 const sha256Hex = z.string().regex(/^[a-f0-9]{64}$/)
 
-/** The only owner id a v2 workspace accepts (D1). */
+/** The only owner id a v2 workspace accepts. */
 export const DEVICE_OWNER_ID = 'device'
 
-/** File names (without `.json`) of the v2 files, written through `AtomicWorkspaceFile` `fileName` (E1). */
+/** File names (without `.json`) of the v2 files, written through `AtomicWorkspaceFile` `fileName`. */
 export const DEVICE_WORKSPACE_FILE_NAME = 'device'
 export const DEVICE_REGISTRY_FILE_NAME = 'device-registry'
 /** The settled-history file next to the device workspace (`device-archive.json`, #216 perf gate). */
@@ -61,7 +61,7 @@ export const NoteFileSchema = z.object({
 })
 export type NoteFile = z.infer<typeof NoteFileSchema>
 
-/** A category with a local UUID. `historical` ones only keep old references alive (EA9). */
+/** A category with a local UUID. `historical` ones only keep old references alive. */
 export const LocalCategorySchema = z.object({
   id: identity,
   name: z.string().min(1).max(30),
@@ -148,7 +148,7 @@ export const OfflineCompletionSchema = OfflineCompletionV1Schema.extend({
 })
 export type OfflineCompletion = z.infer<typeof OfflineCompletionSchema>
 
-/** Retirement keeps the writing (C28). Entries migrated from v1 carry none (v1 never kept it). */
+/** Retirement keeps the writing. Entries migrated from v1 carry none (v1 never kept it). */
 export const RetiredCompletionSchema = z.object({
   completedAt: timestamp,
   originalCompletedAt: timestamp,
@@ -168,7 +168,7 @@ export type RetiredCompletion = z.infer<typeof RetiredCompletionSchema>
 
 export const OutboxEntrySchema = z.object({
   operation: LocalCompletionOperationSchema,
-  /** Frozen server-id payload, written when the entry is first marked in flight (EA3). */
+  /** Frozen server-id payload, written when the entry is first marked in flight. */
   wire: CompletionSyncOperationSchema.optional(),
   state: z.enum(['queued', 'sent', 'blocked']),
   failure: SyncFailureSchema.optional(),
@@ -180,9 +180,9 @@ export const CategoryOutboxEntrySchema = z.object({
   operation: CategoryOperationSchema,
   wire: CategoryWireOperationSchema.optional(),
   state: z.enum(['queued', 'sent', 'blocked', 'parked']),
-  /** Unanswered `category.syncReceipts` lookups; 3 shows "Waiting for the dashboard to confirm" (EA4). */
+  /** Unanswered `category.syncReceipts` lookups; from 3 on, Sync details says that it waits for CoreLive Dashboard. */
   receiptQueries: z.number().int().nonnegative().default(0),
-  /** Local revision of each touched field at freeze time (EA5). */
+  /** Local revision of each touched field at freeze time. */
   frozenRevisions: z
     .array(
       z.object({
@@ -195,7 +195,7 @@ export const CategoryOutboxEntrySchema = z.object({
 })
 export type CategoryOutboxEntry = z.infer<typeof CategoryOutboxEntrySchema>
 
-/** Why a field is declined (C18 + EA8 kinds). */
+/** Why a change of a field was declined. */
 export const DECLINED_KINDS = [
   'name-taken',
   'conflict',
@@ -206,7 +206,7 @@ export const DECLINED_KINDS = [
   'parked',
 ] as const
 
-/** One resolved or informational Sync details entry (DA7 History, latest 50). */
+/** One resolved or informational entry in the History of Sync details. */
 export const SyncHistoryItemSchema = z.object({
   id: identity,
   at: timestamp,
@@ -226,7 +226,7 @@ export const SyncHistoryItemSchema = z.object({
 })
 export type SyncHistoryItem = z.infer<typeof SyncHistoryItemSchema>
 
-/** Longest History the workspace keeps (DA7). */
+/** Longest History the workspace keeps. */
 export const SYNC_HISTORY_LIMIT = 50
 
 export const DeclinedFieldSchema = z.object({
@@ -235,13 +235,13 @@ export const DeclinedFieldSchema = z.object({
   serverValue: z.string().nullable(),
 })
 
-/** The single account this Mac syncs with (D1, C10). */
+/** The single account this Mac syncs with. */
 export const AccountBindingSchema = z.object({
   accountId: z.string().min(1),
-  /** From the verified identity (EA2); null when migrated from v1, which never stored it. */
+  /** From the verified identity; null when migrated from v1, which never stored it. */
   displayEmail: z.string().nullable(),
   serverCategoryIds: z.record(identity, z.number().int().positive()),
-  /** Last server state seen: the three-way merge base (D4). */
+  /** Last server state seen: the three-way merge base. */
   base: z.record(
     identity,
     z.object({
@@ -250,7 +250,7 @@ export const AccountBindingSchema = z.object({
       parentLocalId: identity.nullable(),
     }),
   ),
-  /** localId -> field ('delete' included) -> declined marker (C18). */
+  /** localId -> field ('delete' included) -> declined marker. */
   declined: z.record(identity, z.record(z.string(), DeclinedFieldSchema)),
   /** Server deletions already mirrored: local source id -> local destination id. */
   deletionReceipts: z.record(identity, identity),
@@ -265,7 +265,7 @@ export const RecoveryCopySchema = z.object({
   reason: z.string(),
   createdAt: timestamp,
   restoredTo: identity.optional(),
-  /** Where the text came from, for the "From an older CoreLive version" style labels (C7, DX8). */
+  /** Where the text came from: another account, an older version, or a note of the first versions. */
   origin: z
     .object({
       kind: z.enum(['other-account', 'older-version', 'legacy-note']),
@@ -275,7 +275,7 @@ export const RecoveryCopySchema = z.object({
 })
 export type RecoveryCopy = z.infer<typeof RecoveryCopySchema>
 
-/** D7.4 + DX8: what the migration did, keyed by v1 file checksum so each change imports once. */
+/** What the migration did, keyed by v1 file checksum so each change imports once. */
 export const MigrationReceiptSchema = z.object({
   version: z.literal(2),
   /** Checksum of the converted source file, or null when the workspace was created fresh. */
@@ -294,9 +294,9 @@ export const MigrationReceiptSchema = z.object({
       at: timestamp,
     }),
   ),
-  /** Last checksum seen per v1 file name (DX8). */
+  /** Last checksum seen per v1 file name. */
   v1Files: z.record(z.string(), sha256Hex),
-  /** Completions an older build retired without text: "Kept on the dashboard only" (EA13a). */
+  /** Completions an older build retired without text. Only CoreLive Dashboard has their words. */
   dashboardOnly: z.record(
     identity,
     z.object({
@@ -310,7 +310,7 @@ export const MigrationReceiptSchema = z.object({
       sourceServerCategoryId: z.number().int().optional(),
     }),
   ),
-  /** The C34 counts; null before the first migration summary. */
+  /** How much the migration brought over and kept. */
   summary: z
     .object({
       sourceAccountId: z.string().nullable(),
@@ -348,7 +348,7 @@ const TaskAdditionReceiptSchema = z.object({
   taskAddition: TaskAdditionSchema,
 })
 
-/** Version 2 of the workspace: one per device, `ownerId: "device"` (D1, C29). */
+/** Version 2 of the workspace: one per device, `ownerId: "device"`. */
 export const OfflineWorkspaceSchema = z.object({
   version: z.literal(2),
   ownerId: z.literal(DEVICE_OWNER_ID),
@@ -470,7 +470,7 @@ export const WorkspaceArchiveSchema = z.object({
 })
 export type WorkspaceArchive = z.infer<typeof WorkspaceArchiveSchema>
 
-/** Registry v2 = sync attachment (D2) with the sign-out journal (EA1) and pending Connect (EA2b). */
+/** Registry v2: the attached account, the sign-out journal and the pending Connect. */
 export const DeviceRegistrySchema = z.object({
   version: z.literal(2),
   deviceId: identity,
@@ -667,12 +667,12 @@ export interface OfflineWorkspaceView {
   today: OfflineTodayCount
   nextClearAt: number | null
   nextUndoAt: number | null
-  /** Local source id -> local destination id of every removed category (D4). */
+  /** Local source id -> local destination id of every removed category. */
   categoryMoves: Record<string, string>
   recoveryCopyCount: number
-  /** "Needs a look" rows on the Sync details page (DA3 link). */
+  /** "Needs a look" rows on the Sync details page. */
   needsALookCount: number
-  /** The bound account's display facts; null on a Mac that never attached (DA2, X1). */
+  /** The bound account's display facts; null on a Mac that never attached. */
   binding: {
     accountId: string
     displayEmail: string | null
@@ -681,8 +681,8 @@ export interface OfflineWorkspaceView {
 }
 
 /**
- * Editor sync health (D2/X1). `local-only` covers both a Mac that never attached and one
- * that signed out; the editor then shows only the save line (DA2).
+ * Sync health for the editor. `local-only` covers both a Mac that never attached and one
+ * that signed out; the editor then shows only the save line.
  */
 export type OfflineSyncStatus = SyncStatus
 
@@ -716,6 +716,6 @@ export type OfflineCommandResult =
   | {
       ok: false
       reason: string
-      /** Extra DA8 copy input, e.g. the child name of an EA8 promotion clash. */
+      /** Extra copy input, e.g. the name of a child that would meet its own name at the top level after a delete. */
       detail?: string
     }
