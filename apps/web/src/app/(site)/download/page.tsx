@@ -172,11 +172,11 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
 export default async function DownloadPage() {
   const release = await getReleaseForPage()
   return (
-    <div className={cn(SITE_WIDTH_CLASS, 'pt-16 pb-12 md:pt-24 md:pb-16')}>
-      <div className="grid items-center gap-x-8 gap-y-12 lg:grid-cols-[minmax(0,1fr)_480px]">
+    <div className={cn(SITE_WIDTH_CLASS, 'pt-10 pb-12 md:pb-16 lg:pt-14')}>
+      <div className="grid items-center gap-x-8 gap-y-12 lg:grid-cols-[minmax(0,1fr)_480px] xl:grid-cols-[minmax(0,1fr)_560px]">
         <div>
           <h1 className="type-hero text-balance">CoreLive for Mac</h1>
-          <p className="mt-4 max-w-[50ch] type-lead text-pretty text-muted-foreground">
+          <p className="mt-4 max-w-[50ch] type-lead text-pretty text-muted-foreground sm:text-xl">
             {CORELIVE_SENTENCE} It is free.{' '}
             <Link
               href="/#done-notepad"
@@ -210,8 +210,9 @@ export default async function DownloadPage() {
           <AppPicture
             light={yearLight}
             dark={yearDark}
-            width={480}
-            height={530}
+            isInFirstView
+            width={560}
+            height={618}
             alt="Your year in CoreLive for Mac: a square for each of the last 365 days, warmer with more finished lines, and below it today with its lines"
           />
           <figcaption className="mt-3 type-small text-muted-foreground">

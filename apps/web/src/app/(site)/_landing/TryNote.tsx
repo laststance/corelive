@@ -18,7 +18,7 @@ import {
   HEATMAP_LEVEL_TOKENS,
 } from '@corelive/live-editor/heatmap-intensity'
 import { isEditorComposing } from '@corelive/live-editor/keep-line'
-import { Redo2, Undo2 } from 'lucide-react'
+import { ChevronDown, Ellipsis, Redo2, Undo2, X } from 'lucide-react'
 import {
   useId,
   useRef,
@@ -33,7 +33,7 @@ import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useMounted } from '@/hooks/use-mounted'
 import { cn } from '@/lib/utils'
 
-import { Key } from '../_components/Key'
+import { WINDOW_CLASS } from '../_components/windowClass'
 
 import {
   DEMO_NOTE_MAX_LENGTH,
@@ -171,8 +171,29 @@ const goOnBelow = (
   }
 }
 
+/**
+ * Scrolls the list of today to the newest line, and nothing else. A line that is longer than the list
+ * shows its beginning, with its time.
+ *
+ * `scrollIntoView` scrolls the page too. On a phone the list stands below the note, so the button
+ * left the finger that had just pressed it.
+ * @example bringIntoList(listRef.current)
+ */
+function bringIntoList(list: HTMLUListElement | null): void {
+  const row = list?.querySelector('[data-newest]')
+  if (!list || !row) return
+  const room = list.getBoundingClientRect()
+  const { top, bottom } = row.getBoundingClientRect()
+  if (top < room.top || bottom - top > room.height)
+    list.scrollTop += top - room.top
+  else if (bottom > room.bottom) list.scrollTop += bottom - room.bottom
+}
+
 /** How long a second click counts as part of the first one and not as a new wish. */
 const DOUBLE_CLICK_MS = 500
+
+/** What a button of the note does. */
+type Press = 'finish' | 'write' | 'undo' | 'redo'
 
 /** Draws the note as text before the scripts run, when no field can follow it yet. */
 function StaticNote({ text }: { text: string }) {
@@ -206,20 +227,36 @@ function StaticNote({ text }: { text: string }) {
   )
 }
 
-/** The key that is held for the keys of the note: Command on a Mac, Control elsewhere. */
-function Modifier() {
-  return useIsApple() ? <Key sign="⌘">command</Key> : <Key>Ctrl</Key>
-}
-
-/** The key that finishes a line, with the word that is printed on it. */
-function EnterKey() {
-  return <Key>{useIsApple() ? 'return' : 'Enter'}</Key>
+/**
+ * The top row of the real window. It is a picture: the page has one note, and nothing here to open.
+ *
+ * It has the names and the order of LiveEditor, so that a visitor finds the same window after the
+ * download. All but the category stand in the quiet color, because nobody can press them here.
+ */
+function WindowRow() {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex h-12 cursor-default items-center justify-between border-b px-5 text-sm font-medium whitespace-nowrap select-none sm:px-6"
+    >
+      <span className="flex items-center gap-2 text-[15px]">
+        General
+        <ChevronDown className="size-4 text-muted-foreground" />
+      </span>
+      <span className="flex items-center gap-4 text-muted-foreground sm:gap-6">
+        <span className="max-[359px]:hidden">Details</span>
+        <span>Your year</span>
+        <Ellipsis className="size-4" />
+        <X className="size-4" />
+      </span>
+    </div>
+  )
 }
 
 /** Today in one look: its square, and how many things are done. */
 function TodaySummary({ count }: { count: number }) {
   return (
-    <div className="flex items-center gap-3 border-b px-5 py-4 sm:px-6 lg:border-b-0 lg:border-l lg:pt-6">
+    <div className="flex items-center gap-3">
       <span
         aria-hidden="true"
         className="size-8 rounded-[5px] [forced-color-adjust:none] motion-safe:transition-colors motion-safe:duration-[400ms] motion-safe:ease-out"
@@ -250,34 +287,32 @@ function TodayRows({
 }) {
   const newest = Math.max(...finished.map((line) => line.finishedAt ?? 0))
   return (
-    <div className="border-t px-5 pt-2 pb-5 sm:px-6 lg:border-t-0 lg:border-l">
-      <ul
-        ref={listRef}
-        aria-label="Finished today"
-        // A list that scrolls has to be reachable with the keyboard.
-        tabIndex={finished.length > 5 ? 0 : undefined}
-        className="max-h-[14.25rem] overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {finished.map((line, index) => (
-          <li
-            key={index}
-            data-newest={
-              line.finishedAt !== null && line.finishedAt === newest
-                ? ''
-                : undefined
-            }
-            className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 border-t py-2 type-body leading-6 first:border-t-0"
-          >
-            <span className="type-data leading-6 text-muted-foreground">
-              {line.finishedAt === null
-                ? 'earlier'
-                : CLOCK.format(line.finishedAt)}
-            </span>
-            <span className="break-words">{line.title}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul
+      ref={listRef}
+      aria-label="Finished today"
+      // A list that scrolls has to be reachable with the keyboard.
+      tabIndex={finished.length > 5 ? 0 : undefined}
+      className="mt-2 max-h-[14.25rem] overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {finished.map((line, index) => (
+        <li
+          key={index}
+          data-newest={
+            line.finishedAt !== null && line.finishedAt === newest
+              ? ''
+              : undefined
+          }
+          className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 border-t py-2 type-body leading-6 first:border-t-0"
+        >
+          <span className="type-data leading-6 text-muted-foreground">
+            {line.finishedAt === null
+              ? 'earlier'
+              : CLOCK.format(line.finishedAt)}
+          </span>
+          <span className="break-words">{line.title}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -308,6 +343,8 @@ export function TryNote() {
   const [labelCaret, setLabelCaret] = useState(history.present.caret)
   const finishedAtRef = useRef(0)
   const undoneAtRef = useRef(-DOUBLE_CLICK_MS)
+  /** What the last pressed button did, for {@link isStray}. */
+  const pressedRef = useRef<Press | null>(null)
   /** The kind of the letters that follow, while {@link leaveFinishedLine} inserts its line break. */
   const leavingKindRef = useRef<string | null>(null)
   /** A pointer chooses the place of the caret itself. */
@@ -356,9 +393,7 @@ export function TryNote() {
       moveCaret(caret)
     })
     fieldRef.current?.setSelectionRange(caret, caret)
-    listRef.current
-      ?.querySelector('[data-newest]')
-      ?.scrollIntoView({ block: 'nearest' })
+    bringIntoList(listRef.current)
   }
 
   /** Finishes the line with the caret. An empty or finished line changes nothing, as in the app. */
@@ -419,9 +454,23 @@ export function TryNote() {
     }
   }
 
+  /**
+   * Tells whether a click is the second one of a double click that began on another button.
+   *
+   * The buttons change and move with each press, so this click meant the button that stood there before.
+   * @param clicks - How many clicks the browser has counted at this place; 0 for a key.
+   * @param press - What the button would do now.
+   */
+  const isStray = (clicks: number, press: Press): boolean => {
+    if (clicks > 1 && pressedRef.current !== press) return true
+    pressedRef.current = press
+    return false
+  }
+
   /** Opens an empty line at the end and puts the caret there. */
   const writeAnother = (): void => {
-    // The button changes under the pointer, so the second click of a double click lands here.
+    // The button changes under the pointer, so the second click of a double click lands here. A finger has no
+    // count of clicks in every browser, so the time decides too.
     if (performance.now() - finishedAtRef.current < DOUBLE_CLICK_MS) return
     // An empty note has its empty line already.
     if (note.text !== '') {
@@ -478,346 +527,357 @@ export function TryNote() {
 
   return (
     <div>
-      {/* Without scripts there is nothing to try. It keeps its place. */}
-      <p
-        className={cn(
-          'mb-2 type-body text-muted-foreground',
-          !isScripted && 'invisible',
-        )}
-      >
-        <span className="font-medium text-foreground">Try it.</span>{' '}
-        <span className="pointer-coarse:hidden">
-          Press {isOnApple ? '⌘' : 'Ctrl'} Enter, or write a line of your own.
-        </span>
-        <span className="hidden pointer-coarse:inline">
-          Finish the line, or write one of your own.
-        </span>
-      </p>
-      <div
-        ref={noteRef}
-        className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-xl border lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr]"
-      >
-        <div className="lg:col-start-2 lg:row-start-1">
-          <TodaySummary count={note.finished.length} />
-        </div>
-        <div className="flex flex-col lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          {/* The space stands around the part that scrolls, so a long note is never cut at the frame. */}
-          <div className="pt-5 pb-4 sm:pt-6">
-            {isScripted ? (
-              // In forced colors the layers would cover the words, so the text stands there as it is saved.
-              <div className="relative forced-colors:[&>[aria-hidden]]:hidden">
-                <textarea
-                  ref={fieldRef}
-                  aria-label="Note to try"
-                  aria-describedby={hintId}
-                  rows={NOTE_ROWS}
-                  placeholder="Write one thing."
-                  spellCheck={false}
-                  value={note.text}
-                  onChange={(event) => {
-                    const lineEnd = nextLineAtRef.current
-                    // The caret can have left that place since. The text alone does not tell: "Call" with one
-                    // more "l" looks the same, whichever "l" is new.
-                    const place =
-                      lineEnd === lastCaretRef.current ? lineEnd : null
-                    nextLineAtRef.current = null
-                    const field = event.currentTarget
-                    const text = field.value
-                    const caret = field.selectionStart
-                    const added = text.length - note.text.length
-                    const at = Date.now()
-                    const { nativeEvent } = event
-                    const isInput = nativeEvent instanceof window.InputEvent
-                    const inputType = isInput ? nativeEvent.inputType : ''
-                    const kind = leavingKindRef.current ?? inputType
-                    const isComposing = isInput && nativeEvent.isComposing
-                    // Another text came in place of the word that the input method had announced.
-                    if (!isComposing && leavingKindRef.current === null)
-                      composedRef.current = null
-                    // Nobody may change the text under an input method, so its word moves when it is done.
-                    if (place !== null && isComposing) beginWord(place)
-                    else if (place !== null) {
-                      const below = goOnBelow(
-                        note.text,
-                        text,
-                        place,
-                        caret,
-                        kind === 'insertText',
-                      )
-                      if (below) {
-                        if (below.text.length > DEMO_NOTE_MAX_LENGTH)
-                          return refuse(field, added, lineEnd)
-                        const next = {
-                          note: followText(note, below.text, below.caret, at),
-                          caret: below.caret,
-                        }
-                        return show(change(history, next, place, { kind, at }))
-                      }
-                    }
-                    // A cut text would lose letters without a word, so the whole change is refused.
-                    // A text that gets shorter is always fine: finishing a line can go over the limit.
-                    if (text.length > DEMO_NOTE_MAX_LENGTH && added > 0)
-                      return refuse(field, added, lineEnd)
-                    // A letter in place of the mark can look like a deletion, when it is one of the mark's own.
-                    const opened = kind.startsWith('insert')
-                      ? null
-                      : deleteWholeMarks(note.text, text, caret)
-                    if (opened) {
-                      const next = {
-                        note: followText(note, opened.text, opened.caret, at),
-                        caret: opened.caret,
-                      }
-                      show(change(history, next, lastCaretRef.current, null))
-                      return
-                    }
-                    const next = {
-                      note: followText(note, text, caret, at),
-                      caret,
-                    }
-                    setHistory(
-                      change(history, next, lastCaretRef.current, { kind, at }),
-                    )
-                    setRefused(null)
-                    moveCaret(caret)
-                  }}
-                  onSelect={(event) => {
-                    const { value, selectionStart } = event.currentTarget
-                    // The words are about a finished line, so they go when the caret stands on another one.
-                    if (!splitFinishedLine(rowAt(value, selectionStart).row))
-                      setRefused((now) => (now === 'finished' ? null : now))
-                    moveCaret(selectionStart)
-                    lastSelectionEndRef.current =
-                      event.currentTarget.selectionEnd
-                  }}
-                  onCompositionEnd={(event) => {
-                    const composed = composedRef.current
-                    composedRef.current = null
-                    if (!composed) return
-                    const field = event.currentTarget
-                    const { history: before, place, isRefused } = composed
-                    const old = before.present.note.text
-                    // With a key before it, the word has its new line already.
-                    const below = goOnBelow(
-                      old,
-                      field.value,
-                      place,
-                      field.selectionStart,
-                    ) ?? { text: field.value, caret: field.selectionStart }
-                    const isTooLong =
-                      isRefused || below.text.length > DEMO_NOTE_MAX_LENGTH
-                    const isCanceled =
-                      below.text.length <= old.length + 1 &&
-                      below.text.trim() === old.trim()
-                    if (isTooLong || isCanceled) {
-                      show(before)
-                      if (isTooLong) setRefused('letter')
-                      return
-                    }
-                    // The whole word is one step from the note before it, however long the choice took.
-                    const at = Date.now()
-                    const next = {
-                      note: followText(
-                        before.present.note,
-                        below.text,
-                        below.caret,
-                        at,
-                      ),
-                      caret: below.caret,
-                    }
-                    const input = { kind: 'insertCompositionText', at }
-                    show(change(before, next, place, input))
-                  }}
-                  onClick={(event) => {
-                    const field = event.currentTarget
-                    const title = titleStartAt(
-                      field.value,
-                      field.selectionStart,
-                    )
-                    // The check mark covers "- [x] ", so a click on it means the line and not these letters.
-                    if (
-                      title !== null &&
-                      field.selectionStart === field.selectionEnd
-                    )
-                      field.setSelectionRange(title, title)
-                    const caret = field.selectionStart
-                    // Whoever clicks behind the last line goes on writing. Behind another finished line they correct it.
-                    nextLineAtRef.current =
-                      field.value.slice(caret).trim() === ''
-                        ? nextLineAt(field.value, caret)
-                        : null
-                  }}
-                  onPointerDown={() => {
-                    isPointerRef.current = true
-                  }}
-                  onBlur={() => {
-                    isPointerRef.current = false
-                  }}
-                  onFocus={(event) => {
-                    const field = event.currentTarget
-                    const kept = lastCaretRef.current
-                    // Safari puts the caret at the start when somebody comes with the Tab key, and does it after this event.
-                    if (!isPointerRef.current)
-                      requestAnimationFrame(() => {
-                        if (
-                          document.activeElement !== field ||
-                          field.selectionEnd > 0
+      <div className={cn(WINDOW_CLASS, 'overflow-hidden bg-background')}>
+        <WindowRow />
+        <div
+          ref={noteRef}
+          className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_25rem]"
+        >
+          <div className="flex flex-col">
+            {/* The space stands around the part that scrolls, so a long note is never cut at the frame. */}
+            <div className="pt-5 pb-4 sm:pt-6 lg:pb-6">
+              {isScripted ? (
+                // In forced colors the layers would cover the words, so the text stands there as it is saved.
+                <div className="relative forced-colors:[&>[aria-hidden]]:hidden">
+                  <textarea
+                    ref={fieldRef}
+                    aria-label="Note to try"
+                    aria-describedby={hintId}
+                    rows={NOTE_ROWS}
+                    placeholder="Write one thing."
+                    spellCheck={false}
+                    value={note.text}
+                    onChange={(event) => {
+                      const lineEnd = nextLineAtRef.current
+                      // The caret can have left that place since. The text alone does not tell: "Call" with one
+                      // more "l" looks the same, whichever "l" is new.
+                      const place =
+                        lineEnd === lastCaretRef.current ? lineEnd : null
+                      nextLineAtRef.current = null
+                      const field = event.currentTarget
+                      const text = field.value
+                      const caret = field.selectionStart
+                      const added = text.length - note.text.length
+                      const at = Date.now()
+                      const { nativeEvent } = event
+                      const isInput = nativeEvent instanceof window.InputEvent
+                      const inputType = isInput ? nativeEvent.inputType : ''
+                      const kind = leavingKindRef.current ?? inputType
+                      const isComposing = isInput && nativeEvent.isComposing
+                      // Another text came in place of the word that the input method had announced.
+                      if (!isComposing && leavingKindRef.current === null)
+                        composedRef.current = null
+                      // Nobody may change the text under an input method, so its word moves when it is done.
+                      if (place !== null && isComposing) beginWord(place)
+                      else if (place !== null) {
+                        const below = goOnBelow(
+                          note.text,
+                          text,
+                          place,
+                          caret,
+                          kind === 'insertText',
                         )
-                          return
-                        field.setSelectionRange(kept, kept)
-                        moveCaret(kept)
-                      })
-                  }}
-                  onKeyDown={(event) => {
-                    // An input method takes this key before any letter arrives, so its new line has to be there now.
-                    // Without room for a letter behind it, it would stay behind as an empty row.
-                    if (
-                      event.keyCode === 229 &&
-                      !event.nativeEvent.isComposing &&
-                      note.text.length + 1 < DEMO_NOTE_MAX_LENGTH
-                    )
-                      leaveFinishedLine(event.currentTarget)
-                    // The browser reports a moved caret later than the next key.
-                    lastCaretRef.current = event.currentTarget.selectionStart
-                    lastSelectionEndRef.current =
-                      event.currentTarget.selectionEnd
-                    runKeys(event.nativeEvent)
-                  }}
-                  className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block [field-sizing:content] max-h-[12.75em] min-h-[7.5em] w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground`}
-                  style={FIELD_FONT_STYLE}
-                />
-                {/* The layers look for the field beside them, so nothing may stand around them. */}
-                <FinishedLineStrikes
-                  {...LAYER}
-                  text={note.text}
-                  isMarkdown={false}
-                  strikeWidthPx={2}
-                />
-                <FinishedLineChecks {...LAYER} text={note.text} />
-              </div>
-            ) : (
-              <StaticNote text={note.text} />
-            )}
-          </div>
-          <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-5 sm:px-6 sm:pb-6">
-            {/* It keeps its place before the scripts run, but nobody can see or press it. */}
-            <Button
-              ref={mainButtonRef}
-              size="lg"
-              variant="outline"
-              className={cn('max-sm:px-3', !isScripted && 'invisible')}
-              onClick={({ detail }) => {
-                // After Undo it gets longer, so the second click of a double click on Undo lands here.
-                // A key has no such second click, and `detail` is 0 for it.
-                const sinceUndo = performance.now() - undoneAtRef.current
-                if (detail > 0 && sinceUndo < DOUBLE_CLICK_MS) return
-                if (!canFinish) return writeAnother()
-                finishedAtRef.current = performance.now()
-                finish()
-              }}
-            >
-              {!canFinish ? (
-                `Write ${note.text === '' ? 'a' : 'another'} line`
+                        if (below) {
+                          if (below.text.length > DEMO_NOTE_MAX_LENGTH)
+                            return refuse(field, added, lineEnd)
+                          const next = {
+                            note: followText(note, below.text, below.caret, at),
+                            caret: below.caret,
+                          }
+                          return show(
+                            change(history, next, place, { kind, at }),
+                          )
+                        }
+                      }
+                      // A cut text would lose letters without a word, so the whole change is refused.
+                      // A text that gets shorter is always fine: finishing a line can go over the limit.
+                      if (text.length > DEMO_NOTE_MAX_LENGTH && added > 0)
+                        return refuse(field, added, lineEnd)
+                      // A letter in place of the mark can look like a deletion, when it is one of the mark's own.
+                      const opened = kind.startsWith('insert')
+                        ? null
+                        : deleteWholeMarks(note.text, text, caret)
+                      if (opened) {
+                        const next = {
+                          note: followText(note, opened.text, opened.caret, at),
+                          caret: opened.caret,
+                        }
+                        show(change(history, next, lastCaretRef.current, null))
+                        return
+                      }
+                      const next = {
+                        note: followText(note, text, caret, at),
+                        caret,
+                      }
+                      setHistory(
+                        change(history, next, lastCaretRef.current, {
+                          kind,
+                          at,
+                        }),
+                      )
+                      setRefused(null)
+                      moveCaret(caret)
+                    }}
+                    onSelect={(event) => {
+                      const { value, selectionStart } = event.currentTarget
+                      // The words are about a finished line, so they go when the caret stands on another one.
+                      if (!splitFinishedLine(rowAt(value, selectionStart).row))
+                        setRefused((now) => (now === 'finished' ? null : now))
+                      moveCaret(selectionStart)
+                      lastSelectionEndRef.current =
+                        event.currentTarget.selectionEnd
+                    }}
+                    onCompositionEnd={(event) => {
+                      const composed = composedRef.current
+                      composedRef.current = null
+                      if (!composed) return
+                      const field = event.currentTarget
+                      const { history: before, place, isRefused } = composed
+                      const old = before.present.note.text
+                      // With a key before it, the word has its new line already.
+                      const below = goOnBelow(
+                        old,
+                        field.value,
+                        place,
+                        field.selectionStart,
+                      ) ?? { text: field.value, caret: field.selectionStart }
+                      const isTooLong =
+                        isRefused || below.text.length > DEMO_NOTE_MAX_LENGTH
+                      const isCanceled =
+                        below.text.length <= old.length + 1 &&
+                        below.text.trim() === old.trim()
+                      if (isTooLong || isCanceled) {
+                        show(before)
+                        if (isTooLong) setRefused('letter')
+                        return
+                      }
+                      // The whole word is one step from the note before it, however long the choice took.
+                      const at = Date.now()
+                      const next = {
+                        note: followText(
+                          before.present.note,
+                          below.text,
+                          below.caret,
+                          at,
+                        ),
+                        caret: below.caret,
+                      }
+                      const input = { kind: 'insertCompositionText', at }
+                      show(change(before, next, place, input))
+                    }}
+                    onClick={(event) => {
+                      const field = event.currentTarget
+                      const title = titleStartAt(
+                        field.value,
+                        field.selectionStart,
+                      )
+                      // The check mark covers "- [x] ", so a click on it means the line and not these letters.
+                      if (
+                        title !== null &&
+                        field.selectionStart === field.selectionEnd
+                      )
+                        field.setSelectionRange(title, title)
+                      const caret = field.selectionStart
+                      // Whoever clicks behind the last line goes on writing. Behind another finished line they correct it.
+                      nextLineAtRef.current =
+                        field.value.slice(caret).trim() === ''
+                          ? nextLineAt(field.value, caret)
+                          : null
+                    }}
+                    onPointerDown={() => {
+                      isPointerRef.current = true
+                    }}
+                    onBlur={() => {
+                      isPointerRef.current = false
+                    }}
+                    onFocus={(event) => {
+                      const field = event.currentTarget
+                      const kept = lastCaretRef.current
+                      // Safari puts the caret at the start when somebody comes with the Tab key, and does it after this event.
+                      if (!isPointerRef.current)
+                        requestAnimationFrame(() => {
+                          if (
+                            document.activeElement !== field ||
+                            field.selectionEnd > 0
+                          )
+                            return
+                          field.setSelectionRange(kept, kept)
+                          moveCaret(kept)
+                        })
+                    }}
+                    onKeyDown={(event) => {
+                      // An input method takes this key before any letter arrives, so its new line has to be there now.
+                      // Without room for a letter behind it, it would stay behind as an empty row.
+                      if (
+                        event.keyCode === 229 &&
+                        !event.nativeEvent.isComposing &&
+                        note.text.length + 1 < DEMO_NOTE_MAX_LENGTH
+                      )
+                        leaveFinishedLine(event.currentTarget)
+                      // The browser reports a moved caret later than the next key.
+                      lastCaretRef.current = event.currentTarget.selectionStart
+                      lastSelectionEndRef.current =
+                        event.currentTarget.selectionEnd
+                      runKeys(event.nativeEvent)
+                    }}
+                    className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block [field-sizing:content] max-h-[12.75em] min-h-[7.5em] w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground`}
+                    style={FIELD_FONT_STYLE}
+                  />
+                  {/* The layers look for the field beside them, so nothing may stand around them. */}
+                  <FinishedLineStrikes
+                    {...LAYER}
+                    text={note.text}
+                    isMarkdown={false}
+                    strikeWidthPx={2}
+                  />
+                  <FinishedLineChecks {...LAYER} text={note.text} />
+                </div>
               ) : (
-                <>
-                  Finish the line
-                  {/* A finger has no use for the keys. */}
-                  <span className="ml-1 inline-flex gap-1 pointer-coarse:hidden">
-                    <Modifier />
-                    <EnterKey />
-                  </span>
-                </>
+                <StaticNote text={note.text} />
               )}
-            </Button>
-            {history.past.length > 0 && (
-              <Button
-                size="lg"
-                variant="ghost"
-                className="max-sm:gap-1.5 max-sm:px-2"
-                onClick={() => {
-                  undoneAtRef.current = performance.now()
-                  show(undo(history))
-                  // The button goes away with the last step, and the focus must not get lost with it.
-                  if (history.past.length === 1) mainButtonRef.current?.focus()
-                }}
+            </div>
+            {/* The save line of the window: what to do at the left, and the button for it at the right edge, where it
+                stays when Undo and Redo appear. The Tab key comes from the note to this button first. */}
+            <div className="mt-auto flex flex-col gap-x-4 gap-y-2 border-t px-5 pt-3 pb-4 sm:px-6 md:min-h-14 md:flex-row-reverse md:items-center md:justify-between md:py-1">
+              <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:flex-row-reverse">
+                {/* It keeps its place before the scripts run, but nobody can see or press it. */}
+                <Button
+                  ref={mainButtonRef}
+                  variant="outline"
+                  className={cn('max-sm:px-3', !isScripted && 'invisible')}
+                  onClick={({ detail }) => {
+                    // After Undo it gets longer, so the second click of a double click on Undo lands here.
+                    // A key has no such second click, and `detail` is 0 for it.
+                    const sinceUndo = performance.now() - undoneAtRef.current
+                    if (detail > 0 && sinceUndo < DOUBLE_CLICK_MS) return
+                    if (isStray(detail, canFinish ? 'finish' : 'write')) return
+                    if (!canFinish) return writeAnother()
+                    finishedAtRef.current = performance.now()
+                    finish()
+                  }}
+                >
+                  {!canFinish ? (
+                    `Write ${note.text === '' ? 'a' : 'another'} line`
+                  ) : (
+                    <>
+                      Finish the line
+                      {/* A finger has no use for the keys. */}
+                      <kbd className="font-sans font-normal text-muted-foreground pointer-coarse:hidden">
+                        {isOnApple ? '⌘ return' : 'Ctrl Enter'}
+                      </kbd>
+                    </>
+                  )}
+                </Button>
+                {history.past.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    className="max-sm:gap-1.5 max-sm:has-[>svg]:px-2"
+                    onClick={({ detail }) => {
+                      if (isStray(detail, 'undo')) return
+                      undoneAtRef.current = performance.now()
+                      show(undo(history))
+                      // The button goes away with the last step, and the focus must not get lost with it.
+                      if (history.past.length === 1)
+                        mainButtonRef.current?.focus()
+                    }}
+                  >
+                    <Undo2 />
+                    Undo
+                  </Button>
+                )}
+                {history.future.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    className="max-sm:gap-1.5 max-sm:has-[>svg]:px-2"
+                    onClick={({ detail }) => {
+                      if (isStray(detail, 'redo')) return
+                      show(redo(history))
+                      if (history.future.length === 1)
+                        mainButtonRef.current?.focus()
+                    }}
+                  >
+                    <Redo2 />
+                    Redo
+                  </Button>
+                )}
+              </div>
+              <p
+                id={hintId}
+                role="status"
+                className={cn(
+                  // On a phone a message can need two lines, so their room is always there.
+                  'type-small leading-4 text-pretty max-md:min-h-8',
+                  refused ? 'text-foreground' : 'text-muted-foreground',
+                  // Without scripts there is nothing to try. It keeps its place.
+                  !isScripted && 'invisible',
+                )}
               >
-                <Undo2 />
-                Undo
-              </Button>
-            )}
-            {history.future.length > 0 && (
-              <Button
-                size="lg"
-                variant="ghost"
-                className="max-sm:gap-1.5 max-sm:px-2"
-                onClick={() => {
-                  show(redo(history))
-                  if (history.future.length === 1)
-                    mainButtonRef.current?.focus()
-                }}
-              >
-                <Redo2 />
-                Redo
-              </Button>
-            )}
-            <p
-              id={hintId}
-              role="status"
-              className={cn(
-                'basis-full type-small',
-                refused ? 'text-foreground' : 'text-muted-foreground',
-              )}
-            >
-              {refused === 'letter' &&
-                `This note is full at ${DEMO_NOTE_MAX_LENGTH} characters. Delete a line to go on.`}
-              {refused === 'text' &&
-                `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`}
-              {refused === 'finished' &&
-                'This line is finished already. Write the next one below it.'}
-              {refused === null && (
-                <>
-                  {/* Without a keyboard the first sentence explains nothing. */}
-                  <span className="pointer-coarse:hidden">
-                    Enter is the return key of a Mac.{' '}
-                  </span>
-                  A reload brings the example back. CoreLive keeps what you
-                  write.
-                </>
-              )}
-            </p>
+                {refused === 'letter' &&
+                  `This note is full at ${DEMO_NOTE_MAX_LENGTH} characters. Delete a line to go on.`}
+                {refused === 'text' &&
+                  `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`}
+                {refused === 'finished' &&
+                  'This line is finished already. Write the next one below it.'}
+                {refused === null && (
+                  <>
+                    <span className="font-medium text-foreground">Try it.</span>{' '}
+                    <span className="pointer-coarse:hidden">
+                      Press {isOnApple ? '⌘' : 'Ctrl'} Enter, or write a line of
+                      your own.
+                    </span>
+                    <span className="hidden pointer-coarse:inline">
+                      Finish the line, or write one of your own.
+                    </span>{' '}
+                    {/* Whoever writes here has to know it before, so it stands at the note. */}
+                    <span className="block">
+                      A reload brings the example back.
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="border-t px-5 py-4 sm:px-6 lg:border-t-0 lg:border-l">
+            <TodaySummary count={note.finished.length} />
+            <TodayRows finished={note.finished} listRef={listRef} />
           </div>
         </div>
-        <div className="lg:col-start-2 lg:row-start-2 lg:[&>div]:h-full">
-          <TodayRows finished={note.finished} listRef={listRef} />
-        </div>
-      </div>
-      <figure className="mt-8">
-        <YearPicture
-          todayLevel={getHeatmapIntensityFromCount(note.finished.length)}
-        />
-        <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 type-small text-muted-foreground">
-          <span>
-            {/* A phone has room for the end of it only. */}
-            <span className="md:hidden">
-              The last months of a made-up year.
-            </span>
-            <span className="max-md:hidden">A made-up year.</span> One square is
-            one day, and the last one is today.
-          </span>
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            Finished lines:
-            {HEATMAP_LEVEL_TOKENS.map((color, level) => (
-              <span key={color} className="flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="size-3 rounded-[2px] [forced-color-adjust:none]"
-                  style={{ backgroundColor: color }}
-                />
-                {HEATMAP_LEVEL_NUMBERS[level]}
+        <figure className="border-t px-5 py-5 sm:px-6 sm:py-6">
+          <YearPicture
+            todayLevel={getHeatmapIntensityFromCount(note.finished.length)}
+          />
+          <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 type-small text-muted-foreground">
+            <span>
+              {/* A phone has room for the end of it only. */}
+              <span className="md:hidden">
+                The last months of a made-up year.
               </span>
-            ))}
-          </span>
-        </figcaption>
-      </figure>
+              <span className="max-md:hidden">A made-up year.</span> One square
+              is one day, and the last one is today.
+            </span>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              Finished lines:
+              {HEATMAP_LEVEL_TOKENS.map((color, level) => (
+                <span key={color} className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="size-3 rounded-[2px] [forced-color-adjust:none]"
+                    style={{ backgroundColor: color }}
+                  />
+                  {HEATMAP_LEVEL_NUMBERS[level]}
+                </span>
+              ))}
+            </span>
+          </figcaption>
+        </figure>
+      </div>
+      <p className="mt-4 type-small text-muted-foreground">
+        {/* Without a keyboard the first sentence explains nothing. */}
+        <span className="pointer-coarse:hidden">
+          Enter is the return key of a Mac.{' '}
+        </span>
+        CoreLive keeps what you write.
+      </p>
     </div>
   )
 }

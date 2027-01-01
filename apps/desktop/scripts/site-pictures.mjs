@@ -69,7 +69,8 @@ try {
     process.once('exit', year.stop)
     const yearContext = await browser.newContext({
       viewport: { width: 480, height: 530 },
-      deviceScaleFactor: 2,
+      // The download page shows it 560 points wide, and that is still sharp on a Mac.
+      deviceScaleFactor: 2.5,
       colorScheme,
       timezoneId: afternoon,
     })

@@ -5,10 +5,10 @@
 /* DESIGN.md's nine typography tiers use the stock Tailwind font stacks. */
 @utility type-hero {
   font-family: var(--font-sans);
-  font-size: clamp(40px, 5vw, 64px);
-  line-height: 1.05;
+  font-size: clamp(44px, calc(24px + 6.25vw), 96px);
+  line-height: 1.02;
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
 }
 @utility type-h1 {
   font-family: var(--font-sans);
