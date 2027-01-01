@@ -25,6 +25,7 @@ import { SyncReceiptsInputSchema } from '@corelive/desktop-contract/offline-sync
 import { and, eq } from 'drizzle-orm'
 import type { z } from 'zod'
 
+import { db } from '@/db'
 import {
   categoryDeletionTable,
   categoryTable,
@@ -34,6 +35,7 @@ import { runTransaction } from '@/db/transaction'
 import { authMiddleware } from '@/server/middleware/auth'
 
 import { lockCategoryOwner, removeCategoryInTransaction } from './category'
+import { findFreeName } from './categoryRestore'
 import {
   digestOperation,
   findStoredReceipt,
@@ -43,6 +45,25 @@ import {
 type Transaction = Parameters<Parameters<typeof runTransaction>[0]>[0]
 type CategoryOutcome = z.infer<typeof CategorySyncOutcomeSchema>
 type CategoryRow = typeof categoryTable.$inferSelect
+
+/**
+ * How new a category of the same name has to be for a `create` to join it.
+ *
+ * A Mac reads the list before it sends and joins equal names itself. So it cannot know a category that another
+ * Mac or the website has just made, and it does know an older one: then the person wants a second one.
+ */
+const JUST_MADE_MS = 30_000
+
+/** Whether two categories have the same name and the same place. */
+function hasSamePath(
+  one: Pick<CategoryRow, 'name' | 'parentId'>,
+  other: Pick<CategoryRow, 'name' | 'parentId'>,
+): boolean {
+  return (
+    one.parentId === other.parentId &&
+    normalizeCategoryName(one.name) === normalizeCategoryName(other.name)
+  )
+}
 
 /** What a single-category mutation needs: the locked transaction and the owner's rows. */
 interface MutationScope {
@@ -219,7 +240,11 @@ async function writeValidatedEdit(
 }
 
 /**
- * Applies a `create`: validates the parent, adopts a same-path twin, or inserts the category.
+ * Applies a `create`: validates the parent, adopts a same-path twin that is new, or inserts the category.
+ *
+ * With an older twin the person has deleted or renamed that one on the Mac, and the server does not have this
+ * yet or has refused it. Adopted, the new category would go away with the old one and take its note along.
+ * So it gets the next free name, "Work 2", and the Mac asks for "Work" again as soon as the name is free.
  *
  * @param tx - Transaction that owns the account lock.
  * @param userId - Owner account.
@@ -244,38 +269,39 @@ async function mutateCreate(
   }
   const name = normalizeCategoryName(operation.name)
   // Adopt a same-path category instead of failing the unique index (D4 create).
-  const twin = rows.find(
-    (row) =>
-      row.parentId === operation.parentId &&
-      normalizeCategoryName(row.name) === name,
-  )
-  if (twin)
-    return outcome(id, {
+  const twin = rows.find((row) => hasSamePath(row, operation))
+  const adopted = (category: CategoryRow): CategoryOutcome =>
+    outcome(id, {
       result: 'adopted',
-      serverId: twin.id,
+      serverId: category.id,
       current: {
-        name: twin.name,
-        color: twin.color as CategoryOutcomeColor,
-        parentId: twin.parentId,
+        name: category.name,
+        color: category.color as CategoryOutcomeColor,
+        parentId: category.parentId,
       },
     })
+  if (twin && Date.now() - twin.createdAt.getTime() < JUST_MADE_MS)
+    return adopted(twin)
+  const freeName = twin ? findFreeName(rows, name, operation.parentId) : name
   const verdict = validateCategoryAction(rows, {
     type: 'create',
-    name,
+    name: freeName,
     parentId: operation.parentId,
   })
   if (!verdict.ok) return outcome(id, { result: 'forbidden' })
   const [created] = await tx
     .insert(categoryTable)
     .values({
-      name,
+      name: freeName,
       color: operation.color,
       parentId: operation.parentId,
       userId,
     })
-    .returning({ id: categoryTable.id })
+    .returning()
   if (!created) throw new Error('category.syncApply create returned no row')
-  return outcome(id, { result: 'applied', serverId: created.id })
+  return twin
+    ? adopted(created)
+    : outcome(id, { result: 'applied', serverId: created.id })
 }
 
 /**
@@ -489,7 +515,32 @@ async function mutateRenameSet(
 }
 
 /**
- * Applies a bounded batch in order, one transaction per operation (EA3).
+ * Puts each new category whose name is taken behind the other operations of a batch.
+ *
+ * Somebody can delete or rename "Work" and make a new "Work" while the Mac is offline, and the Mac sends the
+ * new one first. Nothing in the batch can need it: a Mac names a category by the id that the server gave it.
+ *
+ * @example await freeNamesFirst(user.id, [createWork, deleteWork]) // => [deleteWork, createWork]
+ */
+async function freeNamesFirst(
+  userId: number,
+  operations: CategoryWireOperation[],
+): Promise<CategoryWireOperation[]> {
+  const categories = await db
+    .select({ name: categoryTable.name, parentId: categoryTable.parentId })
+    .from(categoryTable)
+    .where(eq(categoryTable.userId, userId))
+  const waits = (operation: CategoryWireOperation): boolean =>
+    operation.type === 'create' &&
+    categories.some((category) => hasSamePath(category, operation))
+  return [
+    ...operations.filter((operation) => !waits(operation)),
+    ...operations.filter(waits),
+  ]
+}
+
+/**
+ * Applies a bounded batch, one transaction per operation (EA3), in the order of {@link freeNamesFirst}.
  *
  * Only committed operations return receipts. If a later operation throws (5xx), earlier
  * receipts stay committed and are recovered through {@link syncCategoryReceipts}; a missing
@@ -502,7 +553,10 @@ export const syncCategoryApply = authMiddleware
   .output(CategorySyncApplyOutputSchema)
   .handler(async ({ input, context }) => {
     const receipts: SyncOutcome[] = []
-    for (const operation of input.operations)
+    for (const operation of await freeNamesFirst(
+      context.user.id,
+      input.operations,
+    ))
       receipts.push(await applyCategoryOperation(context.user.id, operation))
     return { receipts }
   })
