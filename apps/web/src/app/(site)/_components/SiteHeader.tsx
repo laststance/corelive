@@ -40,7 +40,7 @@ export function SiteHeader({ isSignedIn = false }: { isSignedIn?: boolean }) {
             width={28}
             height={28}
             // The three links need the room on the narrowest phones.
-            className="ring-foreground/10 rounded-[6px] ring-1 max-[359px]:hidden"
+            className="rounded-[6px] ring-1 ring-foreground/10 max-[359px]:hidden"
           />
           <span className="whitespace-nowrap">
             CoreLive <StageLabel />
@@ -49,7 +49,7 @@ export function SiteHeader({ isSignedIn = false }: { isSignedIn?: boolean }) {
         {/* The text of the last link ends where the content ends. */}
         <nav
           aria-label="Main"
-          className="min-[24.375rem]:-mr-2.5 -mr-1.5 flex items-center sm:-mr-4"
+          className="-mr-1.5 flex items-center min-[24.375rem]:-mr-2.5 sm:-mr-4"
         >
           <NavLink
             href="/download"

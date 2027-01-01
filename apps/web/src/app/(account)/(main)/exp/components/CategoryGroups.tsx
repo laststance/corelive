@@ -24,7 +24,7 @@ export function CategoryGroups({
     <ul
       aria-label="Categories"
       // The rows have 8px around them for the pointer, and the circles stand below the heading.
-      className="-mx-2 grid items-start gap-x-6 gap-y-8 [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))]"
+      className="-mx-2 grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))] items-start gap-x-6 gap-y-8"
     >
       {categories.map((exp) => (
         // The rows inside it change with its width, and not with the one of the window.
@@ -35,7 +35,7 @@ export function CategoryGroups({
               // A long name makes the row higher; the line then still starts at the circle.
               <span
                 aria-hidden="true"
-                className="pointer-coarse:top-10 absolute bottom-0 left-6 top-[2.375rem] border-l border-muted-foreground"
+                className="absolute top-[2.375rem] bottom-0 left-6 border-l border-muted-foreground pointer-coarse:top-10"
               />
             ) : null}
           </div>
@@ -47,16 +47,16 @@ export function CategoryGroups({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'absolute left-0 top-0 border-l border-muted-foreground',
+                      'absolute top-0 left-0 border-l border-muted-foreground',
                       // The last line ends where its branch turns off.
                       index === exp.subcategories.length - 1
-                        ? 'pointer-coarse:h-[1.375rem] h-5'
+                        ? 'h-5 pointer-coarse:h-[1.375rem]'
                         : 'h-full',
                     )}
                   />
                   <span
                     aria-hidden="true"
-                    className="pointer-coarse:top-[1.375rem] absolute left-0 top-5 w-4 border-t border-muted-foreground"
+                    className="absolute top-5 left-0 w-4 border-t border-muted-foreground pointer-coarse:top-[1.375rem]"
                   />
                   {renderCategory(subcategory, false)}
                 </li>

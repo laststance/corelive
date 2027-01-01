@@ -58,7 +58,7 @@ export default function MainError(props: PageFailureProps) {
           <h2 data-message-title tabIndex={-1} className="type-h3 outline-none">
             {PAGE_FAILURE_TITLE}
           </h2>
-          <div className="type-body mb-6 mt-2 text-pretty text-muted-foreground">
+          <div className="mt-2 mb-6 type-body text-pretty text-muted-foreground">
             <PageFailureText failure={failure} />
           </div>
           <PageFailureActions
@@ -68,7 +68,7 @@ export default function MainError(props: PageFailureProps) {
               { href: '/exp', label: 'Go to EXP+' },
             ]}
           />
-          <div className="type-small mt-6 border-t pt-4 text-muted-foreground">
+          <div className="mt-6 border-t pt-4 type-small text-muted-foreground">
             <PageFailureNote
               digest={props.error.digest}
               isOffline={failure.recovery.state !== 'failed'}

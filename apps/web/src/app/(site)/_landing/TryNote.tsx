@@ -250,7 +250,7 @@ function TodayRows({
 }) {
   const newest = Math.max(...finished.map((line) => line.finishedAt ?? 0))
   return (
-    <div className="border-t px-5 pb-5 pt-2 sm:px-6 lg:border-l lg:border-t-0">
+    <div className="border-t px-5 pt-2 pb-5 sm:px-6 lg:border-t-0 lg:border-l">
       <ul
         ref={listRef}
         aria-label="Finished today"
@@ -266,7 +266,7 @@ function TodayRows({
                 ? ''
                 : undefined
             }
-            className="type-body grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 border-t py-2 leading-6 first:border-t-0"
+            className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 border-t py-2 type-body leading-6 first:border-t-0"
           >
             <span className="type-data leading-6 text-muted-foreground">
               {line.finishedAt === null
@@ -481,7 +481,7 @@ export function TryNote() {
       {/* Without scripts there is nothing to try. It keeps its place. */}
       <p
         className={cn(
-          'type-body mb-2 text-muted-foreground',
+          'mb-2 type-body text-muted-foreground',
           !isScripted && 'invisible',
         )}
       >
@@ -489,7 +489,7 @@ export function TryNote() {
         <span className="pointer-coarse:hidden">
           Press {isOnApple ? '⌘' : 'Ctrl'} Enter, or write a line of your own.
         </span>
-        <span className="pointer-coarse:inline hidden">
+        <span className="hidden pointer-coarse:inline">
           Finish the line, or write one of your own.
         </span>
       </p>
@@ -502,7 +502,7 @@ export function TryNote() {
         </div>
         <div className="flex flex-col lg:col-start-1 lg:row-span-2 lg:row-start-1">
           {/* The space stands around the part that scrolls, so a long note is never cut at the frame. */}
-          <div className="pb-4 pt-5 sm:pt-6">
+          <div className="pt-5 pb-4 sm:pt-6">
             {isScripted ? (
               // In forced colors the layers would cover the words, so the text stands there as it is saved.
               <div className="relative forced-colors:[&>[aria-hidden]]:hidden">
@@ -682,7 +682,7 @@ export function TryNote() {
                       event.currentTarget.selectionEnd
                     runKeys(event.nativeEvent)
                   }}
-                  className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block max-h-[12.75em] min-h-[7.5em] w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground`}
+                  className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block [field-sizing:content] max-h-[12.75em] min-h-[7.5em] w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground`}
                   style={FIELD_FONT_STYLE}
                 />
                 {/* The layers look for the field beside them, so nothing may stand around them. */}
@@ -721,7 +721,7 @@ export function TryNote() {
                 <>
                   Finish the line
                   {/* A finger has no use for the keys. */}
-                  <span className="pointer-coarse:hidden ml-1 inline-flex gap-1">
+                  <span className="ml-1 inline-flex gap-1 pointer-coarse:hidden">
                     <Modifier />
                     <EnterKey />
                   </span>
@@ -763,7 +763,7 @@ export function TryNote() {
               id={hintId}
               role="status"
               className={cn(
-                'type-small basis-full',
+                'basis-full type-small',
                 refused ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
@@ -794,7 +794,7 @@ export function TryNote() {
         <YearPicture
           todayLevel={getHeatmapIntensityFromCount(note.finished.length)}
         />
-        <figcaption className="type-small mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-muted-foreground">
+        <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 type-small text-muted-foreground">
           <span>
             {/* A phone has room for the end of it only. */}
             <span className="md:hidden">

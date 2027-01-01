@@ -45,7 +45,7 @@ export function ActivityDaySelector({
         <select
           id={selectId}
           name="day"
-          className="pointer-coarse:min-h-11 min-h-9 w-full cursor-pointer appearance-none rounded-md border bg-card pl-3 pr-9 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+          className="min-h-9 w-full cursor-pointer appearance-none rounded-md border bg-card pr-9 pl-3 text-sm focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
         >
           {[...days].reverse().map(({ date, count }) => (
             <option key={date} value={date}>
@@ -59,7 +59,7 @@ export function ActivityDaySelector({
         </select>
         <ChevronDown
           aria-hidden="true"
-          className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 opacity-50"
+          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 opacity-50"
         />
       </div>
       <Button variant="outline" type="submit">

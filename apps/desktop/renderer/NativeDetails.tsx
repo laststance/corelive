@@ -507,7 +507,7 @@ export function NativeDetails({
         <div
           ref={messageSlot}
           tabIndex={-1}
-          className="shrink-0 border-t border-border outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="shrink-0 border-t border-border outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           <ActionMessage
             error={error}
@@ -619,7 +619,7 @@ function FinishedLines({
         <div key={day}>
           <h4
             // The list has 16px above it, and the browser would stop this below them.
-            className="type-small sticky -top-4 z-10 -mx-6 bg-background px-6 py-1 font-medium text-muted-foreground"
+            className="sticky -top-4 z-10 -mx-6 bg-background px-6 py-1 type-small font-medium text-muted-foreground"
           >
             {day === today
               ? 'Today'
@@ -696,10 +696,10 @@ function DecisionLines({
               tabIndex={-1}
               className="space-y-1 border-t border-border py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <p className="wrap-anywhere whitespace-pre-wrap leading-5">
+              <p className="leading-5 wrap-anywhere whitespace-pre-wrap">
                 {completion.title}
               </p>
-              <p className="wrap-anywhere text-[13px] text-muted-foreground">
+              <p className="text-[13px] wrap-anywhere text-muted-foreground">
                 {nameCategory(categories, completion.categoryId)} ·{' '}
                 {completionTime(completion.completedAt, completion.timezone)}
               </p>
@@ -795,11 +795,11 @@ function RecoveryCopies({
             tabIndex={-1}
             className="space-y-2 border-t border-border py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <p className="wrap-anywhere text-[13px] text-muted-foreground">
+            <p className="text-[13px] wrap-anywhere text-muted-foreground">
               {nameCategory(main.workspace.categories, copy.categoryId)} ·{' '}
               {completionTime(copy.createdAt, timezone)}
             </p>
-            <pre className="wrap-anywhere max-h-40 overflow-auto whitespace-pre-wrap font-sans leading-5">
+            <pre className="max-h-40 overflow-auto font-sans leading-5 wrap-anywhere whitespace-pre-wrap">
               {copy.text}
             </pre>
             <div className="flex flex-wrap gap-2">
@@ -990,7 +990,7 @@ function RemovedCategories({
             key={category.id}
             className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2"
           >
-            <p className="wrap-anywhere min-w-0">
+            <p className="min-w-0 wrap-anywhere">
               {nameCategory(categories, category.id)}
             </p>
             <Button

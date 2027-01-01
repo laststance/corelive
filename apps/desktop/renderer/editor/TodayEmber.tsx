@@ -155,7 +155,7 @@ export function TodayEmber({
           <span
             key={sweepKey}
             data-ember-sweep={sweepKey}
-            className="motion-safe:animate-ember-sweep absolute inset-0"
+            className="absolute inset-0 motion-safe:animate-ember-sweep"
             style={{ backgroundColor: LIT_CELL_TOKEN }}
           />
         )}

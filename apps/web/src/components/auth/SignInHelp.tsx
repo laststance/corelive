@@ -214,7 +214,7 @@ export function SignInHelp({ topic }: { topic: HelpTopicName }) {
   return (
     <details className="group">
       <summary
-        className={`pointer-coarse:min-h-11 inline-flex cursor-pointer list-none items-center gap-1 ${LINK_CLASS} [&::-webkit-details-marker]:hidden`}
+        className={`inline-flex cursor-pointer list-none items-center gap-1 pointer-coarse:min-h-11 ${LINK_CLASS} [&::-webkit-details-marker]:hidden`}
       >
         <ChevronRight
           aria-hidden="true"

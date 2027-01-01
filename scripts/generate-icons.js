@@ -445,7 +445,7 @@ class IconGenerator {
     log.warn('\n🍎 Generating macOS .icns bundle...')
 
     // iconutil is bundled with macOS only — Linux CI runners (ubuntu-latest)
-    // don't have it. Skip cleanly; the macOS release job runs prebuild → build:icons
+    // don't have it. Skip cleanly; the macOS release job runs build:assets
     // and generates icon.icns before electron-builder packages the app.
     if (process.platform !== 'darwin') {
       log.warn(

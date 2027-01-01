@@ -133,7 +133,7 @@ export function SyncDetailRowItem({ row, onAction }: SyncDetailRowItemProps) {
     >
       <p className="font-medium">
         <MiddleTruncate text={row.categoryPath} max={40} />
-        <span className="type-small ml-2 text-muted-foreground">
+        <span className="ml-2 type-small text-muted-foreground">
           {fieldLabel(row.field)}
         </span>
       </p>
@@ -142,7 +142,7 @@ export function SyncDetailRowItem({ row, onAction }: SyncDetailRowItemProps) {
       )}
       {(row.macValue !== null || row.dashboardValue !== null) && (
         // Below 360px the two values stack (DA13); colors and parents are already text.
-        <dl className="type-small grid grid-cols-1 gap-x-4 gap-y-1 min-[360px]:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-1 type-small min-[360px]:grid-cols-2">
           {row.macValue !== null && (
             <div className="min-w-0">
               <dt className="inline text-muted-foreground">On this Mac: </dt>
@@ -183,7 +183,7 @@ export function SyncDetailRowItem({ row, onAction }: SyncDetailRowItemProps) {
             }
           }}
         >
-          <label className="type-small block text-muted-foreground">
+          <label className="block type-small text-muted-foreground">
             New name
             <input
               autoFocus

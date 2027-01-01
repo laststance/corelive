@@ -151,7 +151,7 @@ export function SharedCategoryPicker({
             aria-expanded={state.open}
             aria-label={`Writing category: ${activePath}`}
             title={activePath}
-            className="min-w-0 max-w-full shrink gap-2 px-3 text-[15px] aria-expanded:bg-accent"
+            className="max-w-full min-w-0 shrink gap-2 px-3 text-[15px] aria-expanded:bg-accent"
           >
             <span className="flex min-w-0 items-center gap-1">
               {activeParent && (
@@ -226,7 +226,7 @@ export function SharedCategoryPicker({
                   <Button
                     key={category.id}
                     variant="ghost"
-                    className="pointer-coarse:min-h-11 h-auto min-h-9 w-full justify-start whitespace-normal text-left font-normal"
+                    className="h-auto min-h-9 w-full justify-start text-left font-normal whitespace-normal pointer-coarse:min-h-11"
                     onClick={() =>
                       setState((current) => ({
                         ...current,
@@ -331,7 +331,7 @@ export function SharedCategoryPicker({
                           : undefined
                       }
                       className={cn(
-                        'pointer-coarse:min-h-11 min-h-9 break-words',
+                        'min-h-9 break-words pointer-coarse:min-h-11',
                         !state.query.trim() && category.parentId ? 'pl-6' : '',
                       )}
                       onSelect={() => {
@@ -358,7 +358,7 @@ export function SharedCategoryPicker({
                   ))}
                 </div>
                 {hierarchy.ordered.length === 1 && (
-                  <p className="type-small px-3 pb-2.5 text-muted-foreground">
+                  <p className="px-3 pb-2.5 type-small text-muted-foreground">
                     Each category has a note of its own, such as one for work
                     and one for home.
                   </p>
@@ -367,7 +367,7 @@ export function SharedCategoryPicker({
                   {onCategoryCommand && (
                     <CommandItem
                       value="action:create"
-                      className="pointer-coarse:min-h-11 min-h-9"
+                      className="min-h-9 pointer-coarse:min-h-11"
                       onSelect={() => openAction('create')}
                     >
                       <Plus className="size-4" />
@@ -377,7 +377,7 @@ export function SharedCategoryPicker({
                   {onCategoryCommand && (
                     <CommandItem
                       value="action:manage"
-                      className="pointer-coarse:min-h-11 min-h-9"
+                      className="min-h-9 pointer-coarse:min-h-11"
                       onSelect={() => openAction('manage')}
                     >
                       <Settings2 className="size-4" />

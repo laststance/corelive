@@ -75,11 +75,11 @@ export function FullSizePicture({
           }}
           className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] max-sm:grid-rows-[auto_auto_minmax(0,1fr)] sm:w-max sm:max-w-[calc(100%-2rem)] sm:grid-rows-[auto_minmax(0,1fr)]"
         >
-          <DialogTitle className="type-body pr-8 font-medium">
+          <DialogTitle className="pr-8 type-body font-medium">
             {title}
           </DialogTitle>
           <DialogDescription className="sr-only">{alt}</DialogDescription>
-          <p className="type-small -mt-2 text-muted-foreground sm:hidden">
+          <p className="-mt-2 type-small text-muted-foreground sm:hidden">
             Move the picture with a finger to see all of it.
           </p>
           {/* On a phone the picture is wider than the window, and a finger moves it. */}
