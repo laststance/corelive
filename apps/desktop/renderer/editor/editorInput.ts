@@ -83,10 +83,14 @@ export function useEditorInput(options: {
    * the line, so their letters stay in it. The browser inserts the line break itself, so that its
    * undo history and the store see it like a typed one.
    * @param field - The note, just before new letters arrive.
+   * @param text - Text that goes in together with the line break.
    * @returns Whether a new line was started.
    * @example leaveFinishedLine(textarea)
    */
-  const leaveFinishedLine = (field: HTMLTextAreaElement): boolean => {
+  const leaveFinishedLine = (
+    field: HTMLTextAreaElement,
+    text = '',
+  ): boolean => {
     const { value, selectionStart, selectionEnd } = field
     if (
       options.isNotesOnly ||
@@ -97,8 +101,33 @@ export function useEditorInput(options: {
     if (!isAtFinishedEnd(value, selectionStart)) return false
     // Without the place of the edit, rows with the same text would lose their finished mark.
     pendingEdit.current = { start: selectionStart, end: selectionEnd }
-    document.execCommand('insertText', false, '\n')
+    document.execCommand('insertText', false, `\n${text}`)
     return true
+  }
+  /**
+   * Takes a text that arrives at once and without a key, as dictation writes it.
+   *
+   * Behind a finished line it goes in together with its line break. Chromium then puts the caret where
+   * the text alone would end, one letter too early and inside its last word, so it is moved there.
+   */
+  const insertDictated = (
+    field: HTMLTextAreaElement,
+    text: string,
+    event: InputEvent<HTMLTextAreaElement>,
+  ): void => {
+    const end = field.selectionStart + 1 + text.length
+    if (!leaveFinishedLine(field, text)) {
+      capture(event)
+      return
+    }
+    event.preventDefault()
+    setTimeout(() => {
+      const isThere = field.value.slice(0, end).endsWith(`\n${text}`)
+      const { selectionStart, selectionEnd } = field
+      // Whoever selected something meanwhile keeps it.
+      if (isThere && selectionStart === end - 1 && selectionEnd === end - 1)
+        field.setSelectionRange(end, end)
+    })
   }
   const selection = (event: SyntheticEvent<HTMLTextAreaElement>): void => {
     options.onSelection?.({
@@ -136,6 +165,10 @@ export function useEditorInput(options: {
           typeof data === 'string' &&
           data !== '' &&
           !data.startsWith('\n')
+        if (isTyped && data.length > 1) {
+          insertDictated(event.currentTarget, data, event)
+          return
+        }
         const isLeft = isTyped && leaveFinishedLine(event.currentTarget)
         // The new line stands for the space that somebody types between two things.
         if (isLeft && data.trim() === '') event.preventDefault()
@@ -156,7 +189,13 @@ export function useEditorInput(options: {
         selection(event)
       },
       onSelect: selection,
-      onCompositionStart: (): void => options.onComposition?.(true),
+      onCompositionStart: (
+        event: CompositionEvent<HTMLTextAreaElement>,
+      ): void => {
+        // Dictation can start a word without a key. The browser puts its letters where the caret is after this.
+        leaveFinishedLine(event.currentTarget)
+        options.onComposition?.(true)
+      },
       onCompositionEnd: (_event: CompositionEvent<HTMLTextAreaElement>): void =>
         options.onComposition?.(false),
       onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>): void => {

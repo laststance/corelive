@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.35.0] - 2027-01-01
+
+### Added
+
+- When the account that this Mac is connected to was deleted on corelive.app, **Settings ▸ Account** says so, and the Mac can connect another account. Your notes and finished lines stay on the Mac. Nothing goes to the new account before you press **Connect this Mac**.
+
+### Fixed
+
+- Text that you dictate right after a finished line stands whole on the next line. Before, the next letters that you typed landed inside its last word, or the text became a part of the finished line.
+- **Retry** on the screen for a damaged file with your notes works.
+- When your login shell does not answer, **Settings ▸ AI agents** no longer writes to a settings folder that may not be the one of your agent, and says so. Before, it could say that an agent is connected when it was not.
+- The command for an agent that is not in the list has quotes when its path needs them.
+- The Chrome extension says "finished lines", like the rest of CoreLive.
+
 ## [0.34.0] - 2027-01-01
 
 ### Added
