@@ -1,3 +1,5 @@
+// fallow-ignore-file duplicate-export -- each kind of test has its own fixtures under this name
+// fallow-ignore-file unused-class-member -- the tests reach the methods through the fixture `mac`
 import { createHash, randomUUID } from 'node:crypto'
 import {
   copyFileSync,
@@ -11,14 +13,17 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { inject, test as base } from 'vitest'
+import { inject, test as base, type TestContext } from 'vitest'
 
-import { CoreLive } from './CoreLive'
+import { CoreLive, waitFor, type Network } from './CoreLive'
 
 /** The Mac of one test: an empty home folder, and the CoreLive that was opened last. */
-class Mac {
+export class Mac {
   /** A test can run out of time while CoreLive still starts, so this waits for it. */
   private opening: Promise<CoreLive> | null = null
+
+  /** The test has ended, and nobody would quit another CoreLive. */
+  private isPutAway = false
 
   constructor(private readonly home: string) {}
 
@@ -73,11 +78,26 @@ class Mac {
     }
   }
 
+  /** Puts everything of another Mac on this one, as Migration Assistant does. CoreLive must be closed on both.
+   * @example await newMac.copyFrom(mac)
+   */
+  async copyFrom(other: Mac): Promise<void> {
+    // Helpers of Chromium can still write for a moment, and then a file goes away during the copy.
+    await waitFor(async () =>
+      cpSync(join(other.home, 'data'), join(this.home, 'data'), {
+        recursive: true,
+      }),
+    )
+  }
+
   /** Opens CoreLive with the caret in the note. What was written on this Mac before is there again.
+   * @param network - The server for the E2E tests of the website. Without it, this Mac has no connection.
    * @example const app = await mac.openCoreLive()
    */
-  async openCoreLive(): Promise<CoreLive> {
-    this.opening = CoreLive.open(inject('program'), this.home)
+  async openCoreLive(network?: Network): Promise<CoreLive> {
+    // A test that ran out of time goes on by itself.
+    if (this.isPutAway) throw new Error('The test has ended.')
+    this.opening = CoreLive.open(inject('program'), this.home, network)
     const app = await this.opening
     await app.startWriting()
     return app
@@ -90,6 +110,7 @@ class Mac {
    * @example await mac.putAway('failures/a-line-is-finished', false)
    */
   async putAway(failures: string, hasFailed: boolean): Promise<void> {
+    this.isPutAway = true
     const app = await this.opening?.catch(() => null)
     const keepEvidence = async (): Promise<void> => {
       mkdirSync(failures, { recursive: true })
@@ -112,18 +133,37 @@ class Mac {
   }
 }
 
+/** Makes the Mac of a test, and puts it away when the test has ended.
+ * @param name - Ends the name of its folder with the evidence of a failure, when a test has two Macs.
+ * @example test.extend('otherMac', makeMac('-other-mac'))
+ */
+export const makeMac =
+  (name = '') =>
+  async (
+    { task }: TestContext,
+    { onCleanup }: { onCleanup: (putAway: () => Promise<void>) => void },
+  ): Promise<Mac> => {
+    const home = mkdtempSync(join(tmpdir(), 'corelive-mac-'))
+    mkdirSync(join(home, 'Documents'))
+    const mac = new Mac(home)
+    const title = task.name.replaceAll(/\W+/g, '-') + name
+    onCleanup(async () =>
+      mac.putAway(
+        join(import.meta.dirname, 'failures', title),
+        task.result?.state === 'fail',
+      ),
+    )
+    return mac
+  }
+
 /** A test with a Mac of its own.
  * @example test('a line is finished', async ({ mac }) => { const app = await mac.openCoreLive() })
  */
-export const test = base.extend('mac', async ({ task }, { onCleanup }) => {
-  const home = mkdtempSync(join(tmpdir(), 'corelive-mac-'))
-  mkdirSync(join(home, 'Documents'))
-  const mac = new Mac(home)
-  onCleanup(async () =>
-    mac.putAway(
-      join(import.meta.dirname, 'failures', task.name.replaceAll(/\W+/g, '-')),
-      task.result?.state === 'fail',
-    ),
-  )
-  return mac
-})
+export const test = base.extend('mac', makeMac())
+
+declare module 'vitest' {
+  export interface ProvidedContext {
+    /** The program of the hidden copy. */
+    program: string
+  }
+}

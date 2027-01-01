@@ -5,15 +5,13 @@
  */
 import { validateCategoryAction } from '@corelive/desktop-contract/category-validator'
 import { ORPCError } from '@orpc/server'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 
 import {
   categoryDeletionTable,
   categoryTable,
   completedTable,
   completionSyncStateTable,
-  skillNodeTable,
-  skillTreeTable,
   todoTable,
 } from '@/db/schema'
 import { runTransaction } from '@/db/transaction'
@@ -282,25 +280,6 @@ export const restoreCategory = authMiddleware
               ),
             )
             .returning({ id: todoTable.id, completed: todoTable.completed }),
-        )
-        await inParts(input.skillIds, async (skillIds) =>
-          tx
-            .update(skillNodeTable)
-            .set({ categoryId: input.id })
-            .where(
-              and(
-                inArray(skillNodeTable.id, skillIds),
-                isNull(skillNodeTable.categoryId),
-                inArray(
-                  skillNodeTable.skillTreeId,
-                  tx
-                    .select({ id: skillTreeTable.id })
-                    .from(skillTreeTable)
-                    .where(eq(skillTreeTable.userId, userId)),
-                ),
-              ),
-            )
-            .returning({ id: skillNodeTable.id }),
         )
         return {
           name,
