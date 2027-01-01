@@ -4,13 +4,49 @@ import {
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
 import { uniqueTaskLines } from '@corelive/live-editor/checkbox-lines'
+import { useInitialEffect } from '@corelive/live-editor/hooks/use-initial-effect'
 import { Button } from '@corelive/live-editor/ui/button'
 import { useId, useRef, useState } from 'react'
+import { z } from 'zod'
 
 import { categoryRefusalCopy } from '../editor/categoryCopy'
 import { SelectField } from '../SelectField'
 
 import { useSettings } from './SettingsProvider'
+
+const STORAGE_KEY = 'corelive-daily-lines'
+/** What the writer changed; null fields still follow the saved list. */
+const EditedSchema = z.object({
+  text: z.string().nullable(),
+  categoryId: z.string().nullable(),
+})
+type Edited = z.infer<typeof EditedSchema>
+const UNCHANGED: Edited = { text: null, categoryId: null }
+
+/** Keeps a list that waits for Save, so that a restart for an update or a quit does not lose it.
+ * @example keepEdited(UNCHANGED) // after Save
+ */
+function keepEdited(edited: Edited): void {
+  try {
+    if (edited === UNCHANGED) localStorage.removeItem(STORAGE_KEY)
+    else localStorage.setItem(STORAGE_KEY, JSON.stringify(edited))
+  } catch {
+    // Without it the list lasts as long as the window.
+  }
+}
+
+/** Reads the list that waited for Save when CoreLive ended.
+ * @example useState(readEdited)
+ */
+function readEdited(): Edited {
+  try {
+    return EditedSchema.parse(
+      JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'),
+    )
+  } catch {
+    return UNCHANGED
+  }
+}
 
 /**
  * The list of lines CoreLive puts into a note once a day.
@@ -31,16 +67,16 @@ export function DailyLinesSetting({
   const { snapshot, sendCategoryCommand } = useSettings()
   const formId = useId()
   const field = useRef<HTMLTextAreaElement>(null)
-  /** What the writer changed; null fields still follow the saved list. */
-  const [edited, setEdited] = useState<{
-    text: string | null
-    categoryId: string | null
-  }>({ text: null, categoryId: null })
+  const [edited, setEdited] = useState(readEdited)
   const [message, setMessage] = useState<{
     kind: 'saved' | 'refused'
     text: string
   } | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  // The mark in the list of sections also counts for a list from before the restart.
+  useInitialEffect(() => {
+    if (edited !== UNCHANGED) onChanged?.(true)
+  })
   // The note does not exist yet, so there is nothing to add lines to.
   if (snapshot.phase !== 'ready') return null
 
@@ -64,11 +100,14 @@ export function DailyLinesSetting({
   /** Takes over what the writer changed, and says whether it still differs from what is saved.
    * @example edit({ text: 'Take the vitamins' })
    */
-  const edit = (change: Partial<typeof edited>): void => {
+  const edit = (change: Partial<Edited>): void => {
     const next = { text, categoryId, ...change }
+    const isDifferent =
+      next.text !== savedText || next.categoryId !== savedCategoryId
     setMessage(null)
     setEdited((current) => ({ ...current, ...change }))
-    onChanged?.(next.text !== savedText || next.categoryId !== savedCategoryId)
+    keepEdited(isDifferent ? { ...edited, ...change } : UNCHANGED)
+    onChanged?.(isDifferent)
   }
 
   const save = async (): Promise<void> => {
@@ -108,7 +147,8 @@ export function DailyLinesSetting({
         return
       }
       // Without the saved list to follow, the form keeps what was typed.
-      if (!outcome.isUnread) setEdited({ text: null, categoryId: null })
+      if (!outcome.isUnread) setEdited(UNCHANGED)
+      keepEdited(UNCHANGED)
       setMessage({ kind: 'saved', text: 'Saved.' })
       // Save is off now, so the focus goes back to the lines when they are writable again.
       requestAnimationFrame(() => field.current?.focus())
