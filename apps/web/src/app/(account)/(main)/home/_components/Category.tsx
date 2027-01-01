@@ -159,7 +159,7 @@ function CategoryContent({
             type="button"
             aria-expanded={isUnfolded}
             aria-controls={listId}
-            className="pointer-coarse:h-11 cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-foreground"
+            className="cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-foreground pointer-coarse:h-11"
             onClick={() => setUnfolded(!isUnfolded)}
           >
             {heading}
@@ -180,7 +180,7 @@ function CategoryContent({
           <PopoverTrigger asChild>
             <SidebarGroupAction
               ref={addButtonRef}
-              className="text-sidebar-foreground/70 pointer-coarse:after:-inset-3 md:pointer-coarse:after:block hover:text-sidebar-foreground"
+              className="text-sidebar-foreground/70 hover:text-sidebar-foreground pointer-coarse:after:-inset-3 md:pointer-coarse:after:block"
               aria-label="Add category"
               title="Add category"
             >
@@ -296,7 +296,7 @@ function CategoryListStatus({
 }) {
   if (isPaused)
     return (
-      <p role="status" className="text-sidebar-foreground/70 px-2 py-1 text-sm">
+      <p role="status" className="px-2 py-1 text-sm text-sidebar-foreground/70">
         Categories show up when you are back online.
       </p>
     )

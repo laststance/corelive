@@ -61,10 +61,10 @@ export function PageHeader({
         {isSidebarClosed ? (
           <SidebarTrigger
             ref={triggerRef}
-            className="no-drag pointer-coarse:size-11 -ml-2 size-9"
+            className="no-drag -ml-2 size-9 pointer-coarse:size-11"
           />
         ) : null}
-        <h1 className="type-h2 min-w-0 truncate font-semibold max-[360px]:text-lg">
+        <h1 className="min-w-0 truncate type-h2 font-semibold max-[360px]:text-lg">
           {title}
         </h1>
         <div

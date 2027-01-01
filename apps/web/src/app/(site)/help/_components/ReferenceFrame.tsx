@@ -50,10 +50,10 @@ export function ReferenceFrame({
     <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_200px] xl:grid-rows-[auto_1fr] xl:gap-x-12">
       <div>
         <BackToHelp topic={LOOK_IT_UP} />
-        <h1 className="type-h1 mt-2 text-balance leading-tight tracking-tight">
+        <h1 className="mt-2 type-h1 leading-tight tracking-tight text-balance">
           {title}
         </h1>
-        <p className="type-lead mt-4 max-w-[36rem] text-pretty">
+        <p className="mt-4 max-w-[36rem] type-lead text-pretty">
           <InlineText text={text} />
         </p>
       </div>
@@ -103,18 +103,18 @@ export function ReferenceRows({
       <h2
         id={id}
         tabIndex={-1}
-        className="type-h2 scroll-mt-[calc(var(--bar)+5rem)] outline-none"
+        className="scroll-mt-[calc(var(--bar)+5rem)] type-h2 outline-none"
       >
         {title}
       </h2>
       {text && (
-        <p className="type-body mt-2 max-w-[31rem] text-pretty text-muted-foreground">
+        <p className="mt-2 max-w-[31rem] type-body text-pretty text-muted-foreground">
           <InlineText text={text} />
         </p>
       )}
       {folded ? (
         <details className="group/rows mt-3">
-          <summary className="type-body inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md font-medium underline decoration-border underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md type-body font-medium underline decoration-border underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
             <span className="group-open/rows:hidden">{folded}</span>
             <span className="hidden group-open/rows:inline">
               Close this list
@@ -159,10 +159,10 @@ export function ReferenceRow({
       id={id}
       tabIndex={id ? -1 : undefined}
       data-row={find}
-      className="type-body group/row grid scroll-mt-[calc(var(--bar)+4.5rem)] gap-x-4 gap-y-1.5 border-t py-4 outline-none target:-mx-3 target:bg-muted target:px-3 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:gap-x-8"
+      className="group/row grid scroll-mt-[calc(var(--bar)+4.5rem)] gap-x-4 gap-y-1.5 border-t py-4 type-body outline-none target:-mx-3 target:bg-muted target:px-3 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:gap-x-8"
     >
-      <dt className="min-w-0 text-pretty font-medium leading-6">{name}</dt>
-      <dd className="min-w-0 max-w-[65ch] space-y-1.5 text-pretty leading-6">
+      <dt className="min-w-0 leading-6 font-medium text-pretty">{name}</dt>
+      <dd className="max-w-[65ch] min-w-0 space-y-1.5 leading-6 text-pretty">
         {children}
         {steps && (
           <p className="type-small leading-5 text-muted-foreground group-target/row:text-foreground">
@@ -171,7 +171,7 @@ export function ReferenceRow({
               href={steps.href}
               className={cn(
                 TEXT_LINK_CLASS,
-                'pointer-coarse:py-3 inline-block',
+                'inline-block pointer-coarse:py-3',
               )}
             >
               {steps.question}

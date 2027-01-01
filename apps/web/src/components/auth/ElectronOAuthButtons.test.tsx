@@ -14,7 +14,7 @@
  * @example
  *   pnpm test -- ElectronOAuthButtons
  */
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
@@ -349,8 +349,11 @@ describe('ElectronOAuthButtons', () => {
     await screen.findByRole('alert')
 
     // Assert
-    expect(
-      screen.getByRole('button', { name: /continue in your browser/i }),
-    ).toHaveFocus()
+    // The button takes it a moment after the message has come.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /continue in your browser/i }),
+      ).toHaveFocus(),
+    )
   })
 })

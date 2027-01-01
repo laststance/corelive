@@ -25,7 +25,6 @@ import { SyncReceiptsInputSchema } from '@corelive/desktop-contract/offline-sync
 import { and, eq } from 'drizzle-orm'
 import type { z } from 'zod'
 
-import { db } from '@/db'
 import {
   categoryDeletionTable,
   categoryTable,
@@ -80,13 +79,15 @@ function outcome<R extends Omit<CategoryOutcome, 'kind' | 'operationId'>>(
  *
  * @param userId - Owner account.
  * @param operation - Frozen wire operation.
- * @returns The committed (or replayed) outcome.
- * @example await applyCategoryOperation(user.id, operation)
+ * @param leaving - Categories that the same request deletes later; see {@link syncCategoryApply}.
+ * @returns The committed (or replayed) outcome, or null for a new category whose name one of them still has.
+ * @example await applyCategoryOperation(user.id, operation, new Set([7]))
  */
 async function applyCategoryOperation(
   userId: number,
   operation: CategoryWireOperation,
-): Promise<SyncOutcome> {
+  leaving: ReadonlySet<number>,
+): Promise<SyncOutcome | null> {
   return runTransaction(async (tx) => {
     await lockCategoryOwner(tx, userId)
     const digest = digestOperation(operation)
@@ -97,7 +98,8 @@ async function applyCategoryOperation(
         ? stored
         : outcome(operation.operationId, { result: 'digest-mismatch' })
     }
-    const result = await mutateCategories(tx, userId, operation)
+    const result = await mutateCategories(tx, userId, operation, leaving)
+    if (!result) return null
     await tx.insert(syncReceiptTable).values({
       userId,
       operationId: operation.operationId,
@@ -114,14 +116,16 @@ async function applyCategoryOperation(
  * @param tx - Transaction that owns the account lock.
  * @param userId - Owner account.
  * @param operation - Frozen wire operation.
- * @returns The outcome to store.
- * @example await mutateCategories(tx, user.id, operation)
+ * @param leaving - Categories that the same request deletes later.
+ * @returns The outcome to store, or null for a new category that has to wait for one of these deletions.
+ * @example await mutateCategories(tx, user.id, operation, new Set())
  */
 async function mutateCategories(
   tx: Transaction,
   userId: number,
   operation: CategoryWireOperation,
-): Promise<CategoryOutcome> {
+  leaving: ReadonlySet<number>,
+): Promise<CategoryOutcome | null> {
   const rows = await tx
     .select()
     .from(categoryTable)
@@ -129,7 +133,7 @@ async function mutateCategories(
   const byId = new Map(rows.map((row) => [row.id, row]))
   switch (operation.type) {
     case 'create':
-      return mutateCreate(tx, userId, operation, rows, byId)
+      return mutateCreate({ tx, userId, rows, byId }, operation, leaving)
     case 'rename':
       return mutateRename({ tx, userId, rows, byId }, operation)
     case 'recolor':
@@ -222,21 +226,17 @@ async function writeValidatedEdit(
 /**
  * Applies a `create`: validates the parent, adopts a same-path twin, or inserts the category.
  *
- * @param tx - Transaction that owns the account lock.
- * @param userId - Owner account.
+ * @param scope - Transaction, owner and the categories read under the lock.
  * @param operation - The create operation.
- * @param rows - The owner's categories read under the lock.
- * @param byId - `rows` indexed by id.
- * @returns `applied`, `adopted` (D4), `invalid-parent` or `forbidden`.
- * @example await mutateCreate(tx, user.id, operation, rows, byId)
+ * @param leaving - Categories that the same request deletes later.
+ * @returns `applied`, `adopted` (D4), `invalid-parent` or `forbidden`; null while its twin is one of `leaving`.
+ * @example await mutateCreate(scope, operation, new Set())
  */
 async function mutateCreate(
-  tx: Transaction,
-  userId: number,
+  { tx, userId, rows, byId }: MutationScope,
   operation: Extract<CategoryWireOperation, { type: 'create' }>,
-  rows: CategoryRow[],
-  byId: Map<number, CategoryRow>,
-): Promise<CategoryOutcome> {
+  leaving: ReadonlySet<number>,
+): Promise<CategoryOutcome | null> {
   const id = operation.operationId
   if (operation.parentId !== null) {
     const parent = byId.get(operation.parentId)
@@ -250,6 +250,7 @@ async function mutateCreate(
       row.parentId === operation.parentId &&
       normalizeCategoryName(row.name) === name,
   )
+  if (twin && leaving.has(twin.id)) return null
   if (twin)
     return outcome(id, {
       result: 'adopted',
@@ -489,31 +490,12 @@ async function mutateRenameSet(
   })
 }
 
-/** Whether a category has the name and the place that a new one wants.
- * @example await isNameTaken(user.id, createWork) // => true while the old Work is there
- */
-async function isNameTaken(
-  userId: number,
-  create: Extract<CategoryWireOperation, { type: 'create' }>,
-): Promise<boolean> {
-  const categories = await db
-    .select({ name: categoryTable.name, parentId: categoryTable.parentId })
-    .from(categoryTable)
-    .where(eq(categoryTable.userId, userId))
-  return categories.some(
-    (category) =>
-      category.parentId === create.parentId &&
-      normalizeCategoryName(category.name) ===
-        normalizeCategoryName(create.name),
-  )
-}
-
 /**
  * Applies a bounded batch in order, one transaction per operation (EA3).
  *
- * Only a new category whose name is taken waits until a later operation of the batch has freed the name.
- * Somebody can delete or rename "Work" and make a new "Work" while the Mac is offline, and released Macs send
- * the new one first. Taken for the old one, it would go away with it, and its note too.
+ * Only a new category that has the name of one that the same batch deletes comes right behind this deletion.
+ * Somebody can delete "Work" and make a new "Work" while the Mac is offline, and released Macs send the new
+ * one first. Taken for the old one, it would go away with it, and its note too.
  *
  * Only committed operations return receipts. If a later operation throws (5xx), earlier
  * receipts stay committed and are recovered through {@link syncCategoryReceipts}; a missing
@@ -526,26 +508,25 @@ export const syncCategoryApply = authMiddleware
   .output(CategorySyncApplyOutputSchema)
   .handler(async ({ input, context }) => {
     const userId = context.user.id
+    const leaving = new Set(
+      input.operations.flatMap((operation) =>
+        operation.type === 'delete' ? [operation.serverId] : [],
+      ),
+    )
     const receipts: SyncOutcome[] = []
-    let waiting: Extract<CategoryWireOperation, { type: 'create' }>[] = []
+    let waiting: CategoryWireOperation[] = []
     for (const operation of input.operations) {
-      if (
-        operation.type === 'create' &&
-        (await isNameTaken(userId, operation))
-      ) {
-        waiting.push(operation)
-        continue
+      if (operation.type === 'delete') leaving.delete(operation.serverId)
+      // A deletion lets the new categories go on that have waited for it.
+      const next =
+        operation.type === 'delete' ? [operation, ...waiting] : [operation]
+      if (operation.type === 'delete') waiting = []
+      for (const entry of next) {
+        const receipt = await applyCategoryOperation(userId, entry, leaving)
+        if (receipt) receipts.push(receipt)
+        else waiting.push(entry)
       }
-      receipts.push(await applyCategoryOperation(userId, operation))
-      const stillWaiting: typeof waiting = []
-      for (const create of waiting)
-        if (await isNameTaken(userId, create)) stillWaiting.push(create)
-        else receipts.push(await applyCategoryOperation(userId, create))
-      waiting = stillWaiting
     }
-    // Nothing has freed these names, so each joins the category that has its name.
-    for (const create of waiting)
-      receipts.push(await applyCategoryOperation(userId, create))
     return { receipts }
   })
 

@@ -105,18 +105,18 @@ export function RecentActivityCard({
           These days are from the last time they loaded.
         </p>
       ) : null}
-      <div className="@min-[48rem]/recent-activity:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] group/days grid min-h-[22rem] min-w-0 content-start gap-x-12 gap-y-8">
+      <div className="group/days grid min-h-[22rem] min-w-0 content-start gap-x-12 gap-y-8 @min-[48rem]/recent-activity:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
-          <dl className="type-small flex flex-wrap gap-x-5 gap-y-1 text-muted-foreground">
+          <dl className="flex flex-wrap gap-x-5 gap-y-1 type-small text-muted-foreground">
             <div className="flex flex-row-reverse items-baseline gap-1.5">
               <dt>{total === 1 ? 'finished line' : 'finished lines'}</dt>
-              <dd className="font-mono text-base font-medium tabular-nums text-foreground">
+              <dd className="font-mono text-base font-medium text-foreground tabular-nums">
                 {total}
               </dd>
             </div>
             <div className="flex flex-row-reverse items-baseline gap-1.5">
               <dt>{activeDays === 1 ? 'day' : 'days'} with a finished line</dt>
-              <dd className="font-mono text-base font-medium tabular-nums text-foreground">
+              <dd className="font-mono text-base font-medium text-foreground tabular-nums">
                 {activeDays}
               </dd>
             </div>

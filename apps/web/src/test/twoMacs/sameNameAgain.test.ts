@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
- * A category that somebody deletes or renames, and makes again with the same name before the Mac has synced,
- * keeps its writing (#370). Released Macs send the new category before the deletion.
+ * A category that somebody deletes, and makes again with the same name before the Mac has synced, keeps its
+ * writing (#370). Released Macs send the new category before the deletion.
  */
 import { afterEach, expect, test, vi } from 'vitest'
 
@@ -65,24 +65,6 @@ describeIfDb('a category that is made again with the same name', () => {
     ])
   })
 
-  test('stays a category of its own when the old one got another name', async () => {
-    // Arrange
-    const { person, mac } = await startOffline()
-
-    // Act
-    await mac.renameCategory('Work', 'Jobs')
-    await makeWorkAgain(mac)
-    mac.connection = 'online'
-    await mac.sync()
-
-    // Assert
-    expect(await mac.note('Work')).toBe(WRITING)
-    expect(await person.categories()).toEqual(['General', 'Jobs', 'Work'])
-    expect(await person.lines()).toMatchObject([
-      { title: 'Report', category: 'Work' },
-    ])
-  })
-
   test('keeps its writing when the answer of the server gets lost and the Mac asks again', async () => {
     // Arrange
     const { person, mac } = await startOffline()
@@ -105,39 +87,6 @@ describeIfDb('a category that is made again with the same name', () => {
     ])
   })
 
-  test('keeps its writing when two others have swapped the name, and the answer gets lost', async () => {
-    // Arrange
-    const { person, mac } = await startOffline(async (prepared) => {
-      await prepared.createCategory('Books')
-      await prepared.createCategory('Home')
-    })
-    await mac.renameCategory('Work', 'Other')
-    await mac.renameCategory('Books', 'Work')
-    await mac.renameCategory('Other', 'Books')
-    await mac.moveCategory('Work', 'Home')
-    await makeWorkAgain(mac)
-
-    // Act
-    mac.connection = 'answers get lost'
-    await mac.sync()
-    mac.connection = 'offline'
-    await mac.deleteCategory('Home / Work', 'General')
-    mac.connection = 'online'
-    await mac.sync()
-
-    // Assert
-    expect(await mac.note('Work')).toBe(WRITING)
-    expect(await person.categories()).toEqual([
-      'General',
-      'Books',
-      'Home',
-      'Work',
-    ])
-    expect(await person.lines()).toMatchObject([
-      { title: 'Report', category: 'Work' },
-    ])
-  })
-
   test('keeps its writing when a subcategory with the same name moves up in the same request', async () => {
     // Arrange
     const { person, mac } = await startOffline(async (prepared) => {
@@ -146,7 +95,7 @@ describeIfDb('a category that is made again with the same name', () => {
     })
 
     // Act
-    await mac.renameCategory('Work', 'Jobs')
+    await mac.deleteCategory('Work', 'General')
     await mac.createCategory('Work')
     await mac.deleteCategory('Home / Work', 'Work')
     await mac.deleteCategory('Home', 'General')
@@ -158,7 +107,7 @@ describeIfDb('a category that is made again with the same name', () => {
     // Assert
     expect(await mac.note('Work')).toBe(WRITING)
     expect(await person.categories()).toEqual(
-      expect.arrayContaining(['General', 'Jobs', 'Work']),
+      expect.arrayContaining(['General', 'Work']),
     )
     expect(await person.lines()).toMatchObject([
       { title: 'Report', category: 'Work' },

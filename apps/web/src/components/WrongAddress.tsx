@@ -90,10 +90,10 @@ export function WrongAddress({
       {/* One prepared page answers every wrong address, and only the browser knows which one it was. Until then
           nothing stands here, so that no press hits a button that is about to change. */}
       <div
-        className={cn('noscript:visible space-y-8', !isMounted && 'invisible')}
+        className={cn('space-y-8 noscript:visible', !isMounted && 'invisible')}
       >
         <div className="space-y-3">
-          <p className="wrap-anywhere font-mono text-base text-foreground">
+          <p className="font-mono text-base wrap-anywhere text-foreground">
             {isMounted ? readAddress(pathname) : null}
           </p>
           {isInHelp ? (
@@ -105,7 +105,7 @@ export function WrongAddress({
                 <Button
                   asChild
                   // A question of the help can be longer than a phone is wide.
-                  className="h-auto min-h-9 max-w-full shrink whitespace-normal py-1.5 text-left"
+                  className="h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal"
                 >
                   <Link href={`${meant.href}${meant.place ?? ''}`}>
                     {meant.needsAccount && !isSignedIn
@@ -130,10 +130,10 @@ export function WrongAddress({
             </div>
           )}
         </div>
-        <div className="type-body space-y-2 border-t pt-6">
+        <div className="space-y-2 border-t pt-6 type-body">
           <p className="noscript:hidden">Or look for it in the help:</p>
           <HelpSearch />
-          <p className="noscript:block hidden">
+          <p className="hidden noscript:block">
             <Link href="/help" className={LINK_CLASS}>
               Look for it in the help
             </Link>

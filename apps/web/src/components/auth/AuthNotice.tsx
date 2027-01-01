@@ -33,15 +33,15 @@ export function AuthNotice({
   useTabTitle(title)
   return (
     <AuthFrame>
-      <h1 className="type-h2 text-balance font-semibold">{title}</h1>
-      <div className="type-body mt-2 space-y-3 text-pretty text-muted-foreground">
+      <h1 className="type-h2 font-semibold text-balance">{title}</h1>
+      <div className="mt-2 space-y-3 type-body text-pretty text-muted-foreground">
         {children}
       </div>
       {actions ? (
         <div className="mt-6 flex flex-wrap gap-2">{actions}</div>
       ) : null}
       {note ? (
-        <div className="type-small mt-6 border-t pt-4 text-muted-foreground">
+        <div className="mt-6 border-t pt-4 type-small text-muted-foreground">
           {note}
         </div>
       ) : null}

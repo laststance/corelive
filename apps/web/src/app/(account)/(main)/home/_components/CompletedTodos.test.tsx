@@ -409,17 +409,37 @@ test('a failed journal search retries the same term and category', async () => {
   client.clear()
 })
 
-test('the journal stays in view when activity cards expand after opening a journal link', async () => {
+/** Everything that waits for a new height of the page. The test browser draws nothing, so a test says when it grows. */
+const pageWatchers = new Set<() => void>()
+class PageWatcher {
+  constructor(private readonly hear: () => void) {}
+  observe(element: Element): void {
+    if (element === document.body) pageWatchers.add(this.hear)
+  }
+  unobserve(): void {
+    this.disconnect()
+  }
+  disconnect(): void {
+    pageWatchers.delete(this.hear)
+  }
+}
+/** Gives the page another height, as Activity does when it has its data. */
+function growPage(): void {
+  for (const hear of [...pageWatchers]) hear()
+}
+
+test('the journal stays in view when activity cards expand after opening a journal link, until the person goes on', async () => {
   // Arrange
+  vi.stubGlobal('ResizeObserver', PageWatcher)
   window.history.replaceState(null, '', '/home#journal')
   const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
   journal.mockResolvedValue({ entries: [], total: 0, nextOffset: null })
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
-  const { rerender } = render(
+  render(
     <QueryClientProvider client={client}>
-      <CompletedTodos categories={CATEGORIES} hasActivityData={false} />
+      <CompletedTodos categories={CATEGORIES} />
     </QueryClientProvider>,
   )
   const region = await screen.findByRole('region', {
@@ -429,15 +449,19 @@ test('the journal stays in view when activity cards expand after opening a journ
   expect(scrollIntoView).toHaveBeenCalledTimes(1)
 
   // Act
-  rerender(
-    <QueryClientProvider client={client}>
-      <CompletedTodos categories={CATEGORIES} hasActivityData />
-    </QueryClientProvider>,
-  )
+  growPage()
 
   // Assert
   expect(region).toHaveFocus()
   expect(scrollIntoView).toHaveBeenCalledTimes(2)
+
+  // Act: somebody scrolls on, and then the page grows again.
+  fireEvent.wheel(region)
+  growPage()
+
+  // Assert
+  expect(scrollIntoView).toHaveBeenCalledTimes(2)
+  vi.unstubAllGlobals()
   client.clear()
 })
 

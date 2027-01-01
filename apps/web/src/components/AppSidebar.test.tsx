@@ -147,7 +147,7 @@ describe('AppSidebar', () => {
   })
 
   // Value: protects=the way back stays after "Manage categories" is closed, on every page of the account; fails_when=the news about categories only stand in that window; no_claim=Undo itself, which CategoryManageDialog.test.tsx has.
-  test.each(['/home', '/exp'])(
+  test.each(['/home', '/settings'])(
     'the news about categories stand in the sidebar on %s',
     (pathname) => {
       // Arrange
@@ -165,6 +165,22 @@ describe('AppSidebar', () => {
       expect(screen.getByText('Work is deleted.')).toBeVisible()
     },
   )
+
+  test('on EXP+ the sidebar leaves the news about categories to the page, which has them near the change', () => {
+    // Arrange
+    navigation.usePathname.mockReturnValue('/exp')
+    navigation.useSearchParams.mockReturnValue(new URLSearchParams())
+
+    // Act
+    render(
+      <SidebarProvider>
+        <AppSidebar />
+      </SidebarProvider>,
+    )
+
+    // Assert
+    expect(screen.queryByText('Work is deleted.')).not.toBeInTheDocument()
+  })
 
   test('links to Dashboard, Journal, EXP+ and Settings', () => {
     // Arrange

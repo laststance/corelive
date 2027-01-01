@@ -109,7 +109,7 @@ export const ThemeSelector = function ThemeSelector({
       {!mounted ? (
         <div
           aria-hidden
-          className="bg-muted/50 h-[26rem] rounded-md motion-safe:animate-pulse"
+          className="h-[26rem] rounded-md bg-muted/50 motion-safe:animate-pulse"
         />
       ) : (
         <>
@@ -196,7 +196,7 @@ export const ThemeSelector = function ThemeSelector({
 
                     <div
                       className={cn(
-                        'hover:bg-accent/50 flex h-full w-full min-w-0 flex-col gap-2 rounded-lg border p-3 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background motion-reduce:transition-none',
+                        'flex h-full w-full min-w-0 flex-col gap-2 rounded-lg border p-3 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background hover:bg-accent/50 motion-reduce:transition-none',
                         isActive && 'border-primary ring-2 ring-primary',
                       )}
                     >
@@ -205,7 +205,7 @@ export const ThemeSelector = function ThemeSelector({
                         className="h-12 w-full"
                       />
 
-                      <span className="type-body flex min-h-6 items-center justify-between gap-1 font-medium leading-5">
+                      <span className="flex min-h-6 items-center justify-between gap-1 type-body leading-5 font-medium">
                         <span className="min-w-0 break-words">{label}</span>
                         <span className="size-4 shrink-0">
                           {isActive && (

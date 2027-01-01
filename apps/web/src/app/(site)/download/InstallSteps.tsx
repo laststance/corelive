@@ -33,7 +33,7 @@ function InstallStep({
       <div aria-hidden="true">{picture}</div>
       <div>
         <h3 className="type-h3">{title}</h3>
-        <p className="type-body mt-1 max-w-[60ch] text-pretty text-muted-foreground">
+        <p className="mt-1 max-w-[60ch] type-body text-pretty text-muted-foreground">
           {text}
         </p>
       </div>
@@ -68,7 +68,7 @@ function FilePicture({ release }: { release: MacRelease | null }) {
       <HardDrive className="size-8 shrink-0 stroke-1 text-muted-foreground" />
       <div className="min-w-0">
         {/* Without the version there is no true name to show. */}
-        <p className="type-data truncate">{release?.dmg.name ?? 'CoreLive'}</p>
+        <p className="truncate type-data">{release?.dmg.name ?? 'CoreLive'}</p>
         <p className="type-small text-muted-foreground">
           {release ? formatFileSize(release.dmg.size) : 'Disk image'}
         </p>
@@ -84,7 +84,7 @@ function AllowPicture() {
       <p className="type-small font-medium">
         Do you want to allow downloads on “corelive.app”?
       </p>
-      <p className="type-small flex justify-end gap-4">
+      <p className="flex justify-end gap-4 type-small">
         <span className="text-muted-foreground">Cancel</span>
         <span className="font-semibold">Allow</span>
       </p>

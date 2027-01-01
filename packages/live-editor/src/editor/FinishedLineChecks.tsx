@@ -43,7 +43,7 @@ export function FinishedCheck({ children }: { children: string }) {
       <svg
         aria-hidden="true"
         viewBox="0 0 16 16"
-        className="absolute left-0 top-1/2 size-[1em] -translate-y-1/2 fill-none stroke-muted-foreground"
+        className="absolute top-1/2 left-0 size-[1em] -translate-y-1/2 fill-none stroke-muted-foreground"
         strokeWidth={1.75}
         strokeLinecap="round"
         strokeLinejoin="round"

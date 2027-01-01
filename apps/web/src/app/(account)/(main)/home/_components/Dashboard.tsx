@@ -85,9 +85,9 @@ function DashboardColumns({
 }) {
   return (
     <div className="@container/dashboard min-w-0">
-      <div className="@min-[56rem]/dashboard:grid-cols-[minmax(0,1fr)_22.75rem] @min-[56rem]/dashboard:grid-rows-[auto_1fr] @min-[56rem]/dashboard:gap-x-12 grid grid-cols-[minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] @min-[56rem]/dashboard:grid-cols-[minmax(0,1fr)_22.75rem] @min-[56rem]/dashboard:grid-rows-[auto_1fr] @min-[56rem]/dashboard:gap-x-12">
         <div className="min-w-0">{today}</div>
-        <div className="@min-[56rem]/dashboard:col-start-2 @min-[56rem]/dashboard:row-span-2 @min-[56rem]/dashboard:row-start-1 @min-[56rem]/dashboard:border-t-0 min-w-0 border-t">
+        <div className="min-w-0 border-t @min-[56rem]/dashboard:col-start-2 @min-[56rem]/dashboard:row-span-2 @min-[56rem]/dashboard:row-start-1 @min-[56rem]/dashboard:border-t-0">
           {/* A low window has no room for all of it, so there it goes up with the page. */}
           <div className="activity-column">{activity}</div>
         </div>
@@ -116,7 +116,7 @@ function HeadingPlaceholder({
         <Skeleton className={cn('h-4 w-56', sentenceClass)} />
       </div>
       {hasActions ? (
-        <Skeleton className="pointer-coarse:h-11 h-9 w-40" />
+        <Skeleton className="h-9 w-40 pointer-coarse:h-11" />
       ) : null}
     </div>
   )
@@ -296,7 +296,6 @@ export const Dashboard = function Dashboard() {
         ) : (
           <CompletedTodos
             categories={categoryData?.categories}
-            hasActivityData={activity.hasData}
             firstDay={activity.firstDay}
             isRetriedAbove={isUnreachable}
             rowsAbove={new Set(today.shownLines.map(getJournalRowId))}

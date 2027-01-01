@@ -52,7 +52,7 @@ You need [Docker](https://docs.docker.com/get-docker/), [pnpm](https://pnpm.io/)
 
 `pnpm electron:dev` starts the Mac app together with the web app. `pnpm build:assets && pnpm electron:build:ts && pnpm electron` starts it alone.
 
-Run `pnpm validate` before you commit. It runs the tests, ESLint, the type check, the build, the theme check, and Fallow. Tests that need a real database run with `pnpm test:db`.
+Run `pnpm validate` before you commit. It runs the tests, ESLint, the type check, the build, sherif, Fallow, and the checks of the theme, the help and the workspace. Tests that need a real database run with `pnpm test:db`.
 
 `pnpm check:help` compares the help in `apps/web/src/app/(site)/help/_content` with the app. It fails when a setting, menu item, button, key, or agent tool has no help, or when the help names one that is gone. After a change of LiveEditor or Settings, `pnpm build:assets && pnpm electron:build:ts && pnpm help:pictures` makes the pictures of the help again.
 
@@ -71,14 +71,41 @@ These commands draw the real screens with test data in a headless browser. They 
 
 Run `pnpm build:assets && pnpm electron:build:ts` once before the first two. For motion, record with `pnpm qa:browser video-start <file>`, and look at the frames. `pnpm benchmark:offline` measures how long keeping a line takes.
 
-The start page of the website shows pictures of the real app. After a change of LiveEditor or of the Chrome extension, take them again with `pnpm site:pictures`.
+The start page of the website shows pictures of the real app. After a change of LiveEditor or of the Chrome extension, take them again with `pnpm site:pictures`. The pictures of the Chrome Web Store come from `pnpm store:pictures`, and its texts stand in `apps/desktop/chrome-extension/store/listing.md`. How a new version of the extension gets there stands in `.github/workflows/release-chrome-extension.yml`.
 
 `pnpm dmg:picture` draws the picture in the window of the DMG. Run it after a change of the places of the icons in `apps/desktop/electron-builder.json`.
+
+### Use the website as a person does
+
+`pnpm test:e2e:web` builds the website, starts it with an empty database, and uses its pages in Chromium and in WebKit, the engine of Safari. Nothing appears on the screen. CI runs it on every pull request. Before the first run:
+
+```sh
+docker compose up -d
+pnpm exec playwright-core install chromium webkit
+```
+
+To run one test, name a part of its title: `pnpm test:e2e:web -t "23:59"`. To run one engine, add `--project chromium`.
+
+Each test has an account of its own. No other service gets a request: `apps/web/e2e/server/internet.ts` plays Clerk, which signs people in, and GitHub, which has the releases. Each run makes a database for itself and deletes it afterwards. The tests refuse to start on any other one. One run at a time fits into a checkout, because it writes `.next` like `pnpm build`.
+
+A failure prints what the test expected and what it saw. `apps/web/e2e/failures` then has the log of the website and a picture of each page, in a folder with the title of the test. In CI, they are in the artifact `e2e-failures` of the run.
+
+### Use the Mac app as a person does
+
+`pnpm test:e2e:mac` starts the built CoreLive with an empty home folder, presses keys, and reads what the windows, the files and the menu show. It builds the app first when the code is newer. Nothing appears on the screen, and your own CoreLive and its notes stay untouched. CI runs it on every pull request.
+
+To run one test, name a part of its title: `pnpm test:e2e:mac -t "quit right after typing"`.
+
+A failure prints what the test expected and what it saw. `apps/desktop/e2e/failures` then has a picture of each window and the log of the app, in a folder with the title of the test. In CI, they are in the artifact `e2e-failures` of the run.
+
+When a version changes what CoreLive saves, run `pnpm --filter @corelive/desktop e2e:older-version <version>` after its release. It lets the published app write some notes, and keeps the files for the test of an update.
+
+To see whether a test of the Mac app or of the website fails by chance, start the workflow `Build and Release Electron App` by hand with `e2e-runs` set to 20.
 
 ### Release the Mac app
 
 1. Set the version in `apps/desktop/package.json`, and add the changes to `CHANGELOG.md`.
-2. Commit to `main`, and wait for the checks.
+2. Open a pull request with both, and merge it when its checks have passed. `main` takes no direct push.
 3. Run `git tag -a v<version> -m "CoreLive v<version>"`, and push the tag.
 
 The `Build and Release Electron App` workflow signs, notarizes, checks, and publishes the app.

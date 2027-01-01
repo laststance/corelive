@@ -522,7 +522,7 @@ test('once the list of parts has scrolled away, a bar names the part and leads t
     within(
       screen.getByRole('navigation', { name: 'On this page' }),
     ).getAllByRole('link'),
-  ).toHaveLength(6)
+  ).toHaveLength(7)
 })
 
 // Value: protects=a person without a GitHub account; fails_when=the article sends them only to a page where they

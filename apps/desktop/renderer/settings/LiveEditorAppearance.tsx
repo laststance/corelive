@@ -217,7 +217,7 @@ export function EditorTextSettings(): ReactElement {
 
               <Label
                 htmlFor={`live-editor-text-color-${preset.id}`}
-                className="type-body flex items-center gap-2 leading-5"
+                className="flex items-center gap-2 type-body leading-5"
               >
                 <span
                   aria-hidden
@@ -253,7 +253,7 @@ export function EditorTextSettings(): ReactElement {
               onChange={(event) =>
                 updateSettings({ liveEditorTextColor: event.target.value })
               }
-              className="pointer-coarse:size-11 size-8 shrink-0 cursor-pointer rounded border bg-transparent"
+              className="size-8 shrink-0 cursor-pointer rounded border bg-transparent pointer-coarse:size-11"
             />
           </div>
         </RadioGroup>
