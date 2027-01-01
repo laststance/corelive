@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from 'react'
+import { match } from 'ts-pattern'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -101,19 +102,16 @@ export function CategoryParentSelect({
  * The name of a category with its label and, right below, the reason why it cannot be saved.
  * Creating and editing a category use it, so both check and explain in the same way.
  * @param error - What is wrong with the name, or why it was not saved, or nothing.
- * @param isNameWrong - False when a good name could not be saved; then the field is not red.
  * @example <CategoryNameField label="Name" value="Work" error={null} onNameChange={setName} />
  */
 export function CategoryNameField({
   label,
   error,
-  isNameWrong = error !== null,
   onNameChange,
   ...props
 }: Omit<React.ComponentProps<typeof Input>, 'id' | 'onChange'> & {
   label: string
   error: string | null
-  isNameWrong?: boolean
   onNameChange: (name: string) => void
 }) {
   const id = useId()
@@ -125,7 +123,7 @@ export function CategoryNameField({
         id={id}
         autoComplete="off"
         maxLength={NAME_LENGTH}
-        aria-invalid={error && isNameWrong ? true : undefined}
+        aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         onChange={(event) => onNameChange(event.target.value)}
       />
@@ -302,15 +300,25 @@ export function CategoryCreationForm({
     form.pickedColor ??
     parent?.color ??
     pickUnusedCategoryColor(categories)
-  const error = createMutation.isPending
-    ? ''
-    : (isParentAvailable
-        ? ''
-        : 'This category is gone by now. Choose another one.') ||
-      form.error ||
+  const nameError = createMutation.isPending
+    ? null
+    : (!form.isNameFine && form.error) ||
       (form.name.trim()
         ? categoryNameError(form.name, form.parentId, categories)
         : null)
+  /** What is not about the name stands beside the buttons. */
+  const failure = match({
+    isPending: createMutation.isPending,
+    isParentAvailable,
+  })
+    .with({ isPending: true }, () => null)
+    .with(
+      { isParentAvailable: false },
+      () =>
+        'The category under “Inside” cannot be used any more. Choose another one.',
+    )
+    .otherwise(() => (form.isNameFine && form.error) || null)
+  const error = nameError ?? failure
   const submit = async (): Promise<void> => {
     const validation = categoryNameError(form.name, form.parentId, categories)
     if (validation || createMutation.isPending || !isParentAvailable) {
@@ -394,8 +402,7 @@ export function CategoryCreationForm({
         data-new-category-name
         autoFocus={autoFocus}
         value={form.name}
-        error={error}
-        isNameWrong={!form.isNameFine}
+        error={nameError}
         disabled={createMutation.isPending}
         onNameChange={(name) => {
           if (draftRef) draftRef.current = name
@@ -434,6 +441,11 @@ export function CategoryCreationForm({
           }
         />
       </div>
+      {failure ? (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
+        </p>
+      ) : null}
       {isAskedToFinish && form.name.trim() && !error ? (
         <p role="alert" className="text-sm text-destructive">
           This category is not created yet. Create or cancel it first.

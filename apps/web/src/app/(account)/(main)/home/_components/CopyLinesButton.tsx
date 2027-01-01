@@ -75,7 +75,11 @@ export function CopyLinesButton({
         Copy as text
       </Button>
       {/* Always present, so a screen reader hears the text when it arrives. */}
-      <p role="status" className="type-small text-muted-foreground">
+      <p
+        role="status"
+        // Without a text it takes no room, or what follows would stand apart.
+        className="type-small text-muted-foreground empty:-ml-3"
+      >
         {match(state)
           .with('idle', () => null)
           .with('copying', () => 'Copying…')

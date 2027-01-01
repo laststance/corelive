@@ -11,13 +11,16 @@ import type { ActivityDay } from './recentActivity'
 
 /**
  * Opens details for any day in the selected period, including an entirely quiet period.
- * @example <ActivityDaySelector days={days} onOpenDay={openDay} />
+ * @example <ActivityDaySelector days={days} isOneCategory={false} onOpenDay={openDay} />
  */
 export function ActivityDaySelector({
   days,
+  isOneCategory,
   onOpenDay,
 }: {
   days: ActivityDay[]
+  /** The days have the lines of one category only. */
+  isOneCategory: boolean
   onOpenDay: (date: string) => void
 }) {
   const selectId = useId()
@@ -47,7 +50,10 @@ export function ActivityDaySelector({
           {[...days].reverse().map(({ date, count }) => (
             <option key={date} value={date}>
               {formatCalendarDay(date)} ·{' '}
-              {describeOption(count, date === today)}
+              {describeOption(count, {
+                isToday: date === today,
+                isOneCategory,
+              })}
             </option>
           ))}
         </select>
@@ -63,10 +69,14 @@ export function ActivityDaySelector({
   )
 }
 
-/** What stands behind the date in the list.
- * @example describeOption(0, true) // => 'Still open'
+/** What stands behind the date in the list. Beside one category, nobody knows whether the day was a rest day.
+ * @example describeOption(0, { isToday: true, isOneCategory: false }) // => 'Still open'
  */
-function describeOption(count: number, isToday: boolean): string {
+function describeOption(
+  count: number,
+  { isToday, isOneCategory }: { isToday: boolean; isOneCategory: boolean },
+): string {
   if (count > 0) return `${count} finished`
+  if (isOneCategory) return 'No finished line'
   return isToday ? 'Still open' : 'Rest day'
 }

@@ -5,6 +5,8 @@ import {
   getHeatmapIntensityFromCount,
 } from '@/lib/heatmap-intensity'
 
+import { describeDayCount } from './describeDayCount'
+
 interface DayState {
   bandToken: string
   name: string
@@ -63,4 +65,26 @@ export function getDayState(dayCount: number, isToday = false): DayState {
       voice: 'So much in one day.',
     }))
     .exhaustive()
+}
+
+/**
+ * Says in a few words what a day of Activity has.
+ *
+ * Beside one category it gives only the number. The day can have been full with other lines, so it must not
+ * be called a rest day. The heatmap and the chart of the last days call it.
+ * @param categoryName - The category that the page shows, when it is not all of them.
+ * @example describeActivityDay(2) // => '2 finished lines, good day'
+ * @example describeActivityDay(0, { categoryName: 'Work' }) // => 'no finished line in Work'
+ */
+export function describeActivityDay(
+  dayCount: number,
+  {
+    isToday = false,
+    categoryName,
+  }: { isToday?: boolean; categoryName?: string } = {},
+): string {
+  if (categoryName !== undefined)
+    return `${dayCount > 0 ? describeDayCount(dayCount) : 'no finished line'} in ${categoryName}`
+  const { name } = getDayState(dayCount, isToday)
+  return dayCount > 0 ? `${describeDayCount(dayCount)}, ${name}` : name
 }

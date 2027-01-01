@@ -2,10 +2,12 @@
 
 import dynamic from 'next/dynamic'
 import type * as React from 'react'
+import { useRef } from 'react'
 
 import type { HeatmapDay } from '@/hooks/useHeatmapData'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { JOURNAL_ELEMENT_ID } from '@/lib/showJournal'
+import { cn } from '@/lib/utils'
 
 import { ActivityDaySelector } from './ActivityDaySelector'
 import { useActivityRange } from './activityRange'
@@ -15,6 +17,7 @@ import { DailyCompletionsFrame } from './DailyCompletionsFrame'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
 import { openDay } from './openDay'
 import { getRecentActivity } from './recentActivity'
+import { ShowAllCategories } from './ShowAllCategories'
 
 /** Its library is one of the largest files of the app, so the page is there first. */
 const DailyCompletionsChart = dynamic(
@@ -63,6 +66,7 @@ export function RecentActivityCard({
   dataByDate: ReadonlyMap<string, HeatmapDay>
   throughDate: string
 }) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const range = useActivityRange()
   const period = range === 'year' ? 7 : range
   const { start, end, days, total, activeDays, categories } = getRecentActivity(
@@ -80,16 +84,33 @@ export function RecentActivityCard({
     >
       <HomeSectionHeader
         title={
-          <div className="flex flex-wrap items-baseline gap-x-3">
-            <h2 id="recent-heading" className="type-h3">
+          <div
+            className={cn(
+              'flex items-baseline gap-x-3',
+              categoryName === undefined && 'flex-wrap',
+            )}
+          >
+            <h2
+              id="recent-heading"
+              ref={headingRef}
+              tabIndex={-1}
+              className="type-h3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               Activity
             </h2>
-            {categoryName ? (
-              <p className="type-small text-muted-foreground">
-                in {categoryName}
-              </p>
-            ) : null}
-            {titleAction}
+            {categoryName === undefined ? (
+              titleAction
+            ) : (
+              <>
+                <p
+                  className="type-small min-w-0 truncate text-muted-foreground"
+                  title={categoryName}
+                >
+                  in {categoryName}
+                </p>
+                <ShowAllCategories headingRef={headingRef} />
+              </>
+            )}
           </div>
         }
         description={
@@ -124,7 +145,11 @@ export function RecentActivityCard({
             </div>
           </dl>
           {total > 0 ? (
-            <DailyCompletionsChart days={days} onOpenDay={openDay} />
+            <DailyCompletionsChart
+              days={days}
+              categoryName={categoryName}
+              onOpenDay={openDay}
+            />
           ) : !isRefreshUnavailable ? (
             <p className="text-sm text-muted-foreground">
               No finished lines in this period.
@@ -150,7 +175,11 @@ export function RecentActivityCard({
         ) : null}
         {/* A mouse and the keyboard have the bars. A finger has little room there, and a chart can fail to load. */}
         <div className="group-has-[[data-testid=daily-completions-chart]]/days:pointer-fine:hidden">
-          <ActivityDaySelector days={days} onOpenDay={openDay} />
+          <ActivityDaySelector
+            days={days}
+            isOneCategory={categoryName !== undefined}
+            onOpenDay={openDay}
+          />
         </div>
       </div>
     </HomeSection>

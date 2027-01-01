@@ -355,7 +355,7 @@ export const DASHBOARD: ReferencePage = {
         { name: 'Save', text: 'Saves the name, the color and the place.' },
         {
           name: 'Delete',
-          text: 'Deletes a category. First you choose where its finished lines go. **Undo** brings it back with its lines.',
+          text: 'Deletes a category. First you choose where its finished lines go. **Undo** brings it back with its lines. A Mac that has heard of the deletion meanwhile goes on showing the older lines in the other category.',
         },
         {
           name: 'Move finished lines to',

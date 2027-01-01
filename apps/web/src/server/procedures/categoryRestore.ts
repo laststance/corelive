@@ -172,7 +172,8 @@ function findFreeName(
  * subcategories, and every line that is still where the deletion put it.
  *
  * The Undo beside "Work is deleted." calls it. The category keeps its number: a Mac that has not asked the
- * server since then finds its category as it was, and a Mac that has asked gets it like a new one.
+ * server since then finds its category as it was. A Mac that has asked gets it like a new one, and goes on
+ * showing its older lines in the category that had them meanwhile (`categoryThatTookOver` on the Mac).
  * @returns The name it has now, how many lines of the Journal are in it again, and the new revisions of all lines.
  * @throws `CONFLICT` when the category is back already, or was deleted once more since.
  * @example await orpcClient.category.restore(deleted) // => { name: 'Work', lineCount: 86, lines: [[42, 3], …] }

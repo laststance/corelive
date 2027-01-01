@@ -602,10 +602,12 @@ test('returns focus and allows Escape after the category being edited disappears
     await queryClient.invalidateQueries({ queryKey: orpc.category.list.key() })
   })
   // Assert
-  expect(await screen.findByRole('status')).toHaveTextContent(
-    'This category is no longer available.',
+  expect(
+    await screen.findByText('This category is no longer available.'),
+  ).toBeVisible()
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'New category' })).toHaveFocus(),
   )
-  expect(screen.getByRole('button', { name: 'New category' })).toHaveFocus()
   await user.keyboard('{Escape}')
   expect(onOpenChange).toHaveBeenCalledWith(false)
 })
@@ -813,7 +815,9 @@ test('adding a subcategory while another category is edited shows its form', asy
   await openSubcategoryForm(user, 'Home')
 
   // Assert
-  expect(screen.getByRole('heading', { name: 'New category' })).toBeVisible()
+  expect(
+    screen.getByRole('heading', { name: 'New category in Home' }),
+  ).toBeVisible()
   expect(screen.getAllByRole('textbox', { name: 'Name' })).toHaveLength(1)
   expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('')
 })
@@ -940,16 +944,16 @@ describe('the way back after a change of the categories', () => {
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Jobs')
     await user.click(screen.getByRole('button', { name: 'Select rose color' }))
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
-    expect(await screen.findByText('Work is called Jobs now.')).toBeVisible()
+    expect(
+      await screen.findByText('Work is called Jobs now. It has a new color.'),
+    ).toBeVisible()
     expect(readCategories()[1]).toMatchObject({ name: 'Jobs', color: 'rose' })
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Undo' }))
 
     // Assert
-    expect(
-      await screen.findByText('The category is as it was before.'),
-    ).toBeVisible()
+    expect(await screen.findByText('Work is as it was before.')).toBeVisible()
     expect(readCategories()[1]).toMatchObject({ name: 'Work', color: 'blue' })
   })
 
@@ -1280,4 +1284,68 @@ test('the Undo of a new category leaves it alone when there is something in it b
     ),
   ).toBeVisible()
   expect(readCategories()).toHaveLength(2)
+})
+
+// Value: protects=a good name is not blamed for a lost connection; fails_when=the reason of a failed save stands at the field of the name; no_claim=its place on the screen, which browser QA covers.
+test('a save without an answer does not say that the name is wrong', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+  const name = screen.getByRole('textbox', { name: 'Name' })
+  await user.type(name, ' and study')
+  armNetworkFailure()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+  // Assert: one message, and the field is not described by it.
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Could not confirm the change. Look at the list, then try again.',
+  )
+  expect(name).not.toHaveAttribute('aria-invalid')
+  expect(name).not.toHaveAccessibleDescription()
+  expect(name).toHaveValue('Work and study')
+})
+
+// Value: protects=Enter on an empty name gets an answer; fails_when=nothing happens and nobody knows why; no_claim=Save, which is off without a name.
+test('Enter on an empty name asks for one', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+  const name = screen.getByRole('textbox', { name: 'Name' })
+
+  // Act
+  await user.clear(name)
+  await user.type(name, '{Enter}')
+
+  // Assert
+  expect(name).toHaveAccessibleDescription('Enter a category name.')
+  expect(readCategories()[1]).toMatchObject({ name: 'Work' })
+})
+
+// Value: protects=an old name that is taken does not block the steps before it; fails_when=the same refusal comes for ever; no_claim=the words of the server.
+test('an Undo whose old name is taken by now says so and makes room', async () => {
+  // Arrange: Home is added, Work becomes Jobs, and another tab makes a new Work.
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+  const name = screen.getByRole('textbox', { name: 'Name' })
+  await user.clear(name)
+  await user.type(name, 'Jobs{Enter}')
+  await screen.findByText('Work is called Jobs now.')
+  resetOrpcServer([
+    defaultCategory,
+    buildCategory({ name: 'Jobs' }),
+    buildCategory({ id: 13, name: 'Work' }),
+  ])
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(await screen.findByText(/^Nothing was undone\. /)).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  expect(readCategories()[1]).toMatchObject({ name: 'Jobs' })
 })

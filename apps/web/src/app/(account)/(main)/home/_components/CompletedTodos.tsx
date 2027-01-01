@@ -28,10 +28,7 @@ import {
   JOURNAL_SEARCH_ELEMENT_ID,
 } from '@/lib/showJournal'
 import { toLocalDayKey } from '@/lib/toLocalDayKey'
-import {
-  resolveCompletedJournalDateRange,
-  type CompletedPeriod,
-} from '@/lib/utils/resolveCompletedJournalDateRange'
+import { resolveCompletedJournalDateRange } from '@/lib/utils/resolveCompletedJournalDateRange'
 import {
   CompletedJournalSearchSchema,
   type DayDetailTask,
@@ -44,7 +41,7 @@ import {
 } from './CompletedTodosFilters'
 import { CopyLinesButton } from './CopyLinesButton'
 import { describeDayCount } from './describeDayCount'
-import { describePeriod } from './describePeriod'
+import { describeScope } from './describePeriod'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
 import { INLINE_BUTTON_CLASS } from './inlineButton'
 import {
@@ -215,26 +212,10 @@ function JournalMessage(props: React.ComponentProps<'p'>) {
   return <p {...props} className="type-body max-w-prose py-6" />
 }
 
-/** Names the filters around a search, for the sentence about an empty result.
- * @returns Nothing when no category and no period is set.
- * @example describeScope('Work', 'week', undefined) // => 'Work, This week'
- */
-function describeScope(
-  categoryName: string | undefined,
-  period: CompletedPeriod,
-  range: DateRange | undefined,
-): string {
-  return [
-    categoryName,
-    period === 'all' ? undefined : describePeriod(period, range),
-  ]
-    .filter(Boolean)
-    .join(', ')
-}
-
 /** No rows: either the filters hide them, or the account has none yet.
  * {@link CompletedTodosContent} shows it below the filters.
  * @param scope - The category and the period that the search looked in, or nothing.
+ * @param isEmptyCategory - Only a category is chosen, and it has no line at all.
  * @param onSearchEverywhere - Keeps the search and drops the category and the period. "Clear filters" stands above already.
  * @param namedCategory - The category that is called like the search, because that may be what the person wants.
  * @example <JournalEmpty isFiltered search="milk" scope="Work" onSearchEverywhere={widen} … />
@@ -243,6 +224,7 @@ function JournalEmpty({
   isFiltered,
   search,
   scope,
+  isEmptyCategory,
   onSearchEverywhere,
   namedCategory,
   onShowCategory,
@@ -250,6 +232,7 @@ function JournalEmpty({
   isFiltered: boolean
   search: string
   scope: string
+  isEmptyCategory: boolean
   onSearchEverywhere: () => void
   namedCategory: CompletedFilterCategory | undefined
   onShowCategory: (categoryId: number) => void
@@ -271,19 +254,26 @@ function JournalEmpty({
           {search ? 'No finished line matches' : 'No finished lines found'}
         </p>
         <p className="text-sm text-muted-foreground">
-          {match({ hasSearch: search !== '', hasScope: scope !== '' })
+          {match({
+            hasSearch: search !== '',
+            hasScope: scope !== '',
+            isEmptyCategory,
+          })
             .with(
               { hasSearch: true, hasScope: true },
-              () => `“${search}” is not in ${scope}.`,
+              () => `“${search}” is not ${scope}.`,
             )
             .with(
               { hasSearch: true },
               () =>
                 `“${search}” is in no line. The search reads the words of the lines, not the names of categories.`,
             )
-            .otherwise(
-              () => `None in ${scope}. Your other lines are still here.`,
-            )}
+            .with(
+              { isEmptyCategory: true },
+              () =>
+                `None ${scope} yet. Finish a line in its note in CoreLive for Mac, and it shows up here.`,
+            )
+            .otherwise(() => `None ${scope}. Your other lines are still here.`)}
         </p>
       </div>
       <div className="flex flex-wrap gap-2 empty:hidden">
@@ -377,6 +367,11 @@ function JournalEnd({
     <>
       {isFetchingNextPage ? (
         <div className="flex justify-center p-4">
+          {needsRetry ? null : (
+            <span role="status" className="sr-only">
+              Loading more finished lines…
+            </span>
+          )}
           <div className="size-6 rounded-full border-2 border-primary border-t-transparent motion-safe:animate-spin" />
         </div>
       ) : null}
@@ -413,17 +408,21 @@ function JournalEnd({
 
 /** One day of the journal: its date, which opens the day, how many lines it has, and the loaded ones.
  * @param count - Lines of the whole day, or undefined when the number does not fit the rows.
- * @example <JournalDay day="2026-12-30" entries={entries} count={5} />
+ * @param countAbove - Lines of the day that stand in Today already, so the number fits the rows here.
+ * @example <JournalDay day="2026-12-30" entries={entries} count={5} countAbove={0} />
  */
 function JournalDay({
   day,
   entries,
   count,
+  countAbove,
 }: {
   day: string
   entries: DayDetailTask[]
   count: number | undefined
+  countAbove: number
 }) {
+  const rest = count === undefined ? undefined : count - countAbove
   return (
     <div>
       <div className="flex items-center justify-between gap-4 border-b">
@@ -442,9 +441,11 @@ function JournalDay({
           </button>
         </h3>
         {/* The number can be a moment older than the rows; a smaller one would be wrong. */}
-        {count !== undefined && count >= entries.length ? (
+        {rest !== undefined && rest >= entries.length ? (
           <p className="type-small shrink-0 tabular-nums text-muted-foreground">
-            {describeDayCount(count)}
+            {countAbove > 0
+              ? `${rest} more finished ${rest === 1 ? 'line' : 'lines'}`
+              : describeDayCount(rest)}
           </p>
         ) : null}
       </div>
@@ -498,10 +499,15 @@ function JournalDays({
   countByDay: CompletedTodosProps['countByDay']
   pagination: ReturnType<typeof useJournalPagination>
 }) {
-  const days = groupEntriesByDay(
-    entries.filter(
-      (entry) => isFiltered || !rowsAbove.has(getJournalRowId(entry)),
-    ),
+  /** Without a filter, what stands in Today is not repeated. */
+  const isAbove = (entry: DayDetailTask): boolean =>
+    !isFiltered && rowsAbove.has(getJournalRowId(entry))
+  const days = groupEntriesByDay(entries.filter((entry) => !isAbove(entry)))
+  const countAbove = new Map(
+    groupEntriesByDay(entries.filter(isAbove)).map(([day, { length }]) => [
+      day,
+      length,
+    ]),
   )
   return (
     <div className="space-y-6">
@@ -516,6 +522,7 @@ function JournalDays({
           day={day}
           entries={dayEntries}
           count={isFiltered ? undefined : countByDay?.(day)}
+          countAbove={countAbove.get(day) ?? 0}
         />
       ))}
       <JournalEnd
@@ -892,6 +899,11 @@ function CompletedTodosContent({
         isFiltered={isFiltered}
         search={search}
         scope={describeScope(selectedCategory?.name, period, customDateRange)}
+        isEmptyCategory={
+          selectedCategory !== undefined &&
+          period === 'all' &&
+          searchParams.get('direct') === null
+        }
         onSearchEverywhere={searchEverywhere}
         namedCategory={availableCategories.find(
           ({ id, name }) =>

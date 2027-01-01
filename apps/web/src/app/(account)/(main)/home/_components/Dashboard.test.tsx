@@ -576,6 +576,13 @@ test('on a day with seven lines, Today has the five newest and the journal the o
     total: 7,
     hasMore: false,
   })
+  const today = getLocalTodayIsoDate()
+  heatmap.mockResolvedValue({
+    ...EMPTY_HEATMAP,
+    throughDate: today,
+    total: 7,
+    data: [{ date: today, count: 7, categories: [] }],
+  })
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -597,6 +604,8 @@ test('on a day with seven lines, Today has the five newest and the journal the o
   for (const title of ['one', 'two', 'three', 'four', 'five'])
     expect(inToday.getByText(title)).toBeVisible()
   for (const title of titles) expect(screen.getAllByText(title)).toHaveLength(1)
+  // The number beside the day fits the two rows below it.
+  expect(inJournal.getByText('2 more finished lines')).toBeVisible()
   client.clear()
 })
 

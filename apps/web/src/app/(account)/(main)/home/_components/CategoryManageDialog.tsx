@@ -228,7 +228,8 @@ export function CategoryManageDialog({
                 Loading categories…
               </p>
             )}
-            {isError && (
+            {/* With a list on screen, the message beside the control is enough. */}
+            {isError && hierarchy.ordered.length === 0 && (
               <div
                 role="alert"
                 className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
@@ -293,7 +294,11 @@ export function CategoryManageDialog({
           <div className="border-t pt-4">
             {form?.kind === 'create' ? (
               <div className="space-y-3">
-                <h3 className="text-sm font-semibold">New category</h3>
+                <h3 className="wrap-anywhere text-sm font-semibold">
+                  {describeNewCategory(
+                    categories.find(({ id }) => id === form.parentId),
+                  )}
+                </h3>
                 <CategoryCreationForm
                   key={form.requestId}
                   categories={categories}
@@ -351,4 +356,11 @@ export function CategoryManageDialog({
       )}
     </>
   )
+}
+
+/** The heading of the form for a new category; "+" beside a category opens it inside that one.
+ * @example describeNewCategory(work) // => 'New category in Work'
+ */
+function describeNewCategory(parent: CategoryWithCount | undefined): string {
+  return parent ? `New category in ${parent.name}` : 'New category'
 }

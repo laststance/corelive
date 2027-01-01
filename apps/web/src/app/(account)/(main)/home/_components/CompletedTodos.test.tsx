@@ -1263,3 +1263,34 @@ test('the lines of a view are copied as text, also the ones that are not loaded'
     expect.anything(),
   )
 })
+
+// Value: protects=the sentence about an empty view reads like one; fails_when=names of the filters are put in as they stand on the buttons; no_claim=what the server finds.
+test.each([
+  ['?search=zebra&period=year', '“zebra” is not in this year.'],
+  [
+    '?search=zebra&category=1&period=last-30-days',
+    '“zebra” is not in Work in the last 30 days.',
+  ],
+  [
+    '?category=1&period=month',
+    'None in Work this month. Your other lines are still here.',
+  ],
+  [
+    '?category=1',
+    'None in Work yet. Finish a line in its note in CoreLive for Mac, and it shows up here.',
+  ],
+])('the empty view %s says "%s"', async (address, sentence) => {
+  // Arrange
+  window.history.replaceState(null, '', `/home${address}`)
+  journal.mockResolvedValue({ entries: [], total: 0 })
+
+  // Act
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+
+  // Assert
+  expect(await screen.findByText(sentence)).toBeVisible()
+})

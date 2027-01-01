@@ -7,35 +7,54 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import { db } from '@/db'
 import { categoryTable, userTable } from '@/db/schema'
-import { authMiddleware } from '@/server/middleware/auth'
 
-import type * as CategoryModule from './category'
 import { createCategory, deleteCategory } from './category'
 import { restoreCategory } from './categoryRestore'
 import { syncBootstrap } from './completionSync'
 import { describeIfDb } from './describeIfDb'
 
-vi.setConfig({ testTimeout: 30_000 })
+vi.setConfig({ testTimeout: 60_000 })
 
-/** Runs in the middle of the answer to a Mac. */
-const { afterList } = vi.hoisted(() => ({
-  afterList: { current: async (): Promise<unknown> => undefined },
-}))
-vi.mock('./category', async (importOriginal) => {
-  const original = await importOriginal<typeof CategoryModule>()
-  return {
-    ...original,
-    listCategories: authMiddleware.handler(async ({ context }) => {
-      const answer = await call(original.listCategories, undefined, { context })
-      await afterList.current()
-      return answer
-    }),
+/** What happens between two questions of one answer to the database, and after which of them. */
+const gap = {
+  position: 0,
+  happen: async (): Promise<unknown> => undefined,
+}
+const ask = db.$client.query.bind(db.$client) as (
+  ...question: unknown[]
+) => Promise<unknown>
+
+/** Lets something happen after one question of the answer, whichever way the answer is built.
+ * @returns How many questions the answer has asked.
+ */
+async function answerWithGap(
+  options: Awaited<ReturnType<typeof createAccount>>['options'],
+) {
+  let questions = 0
+  /** What happens in the gap asks the database too, and that does not count. */
+  let hasHappened = false
+  const spy = vi
+    .spyOn(db.$client, 'query')
+    .mockImplementation(async (...question: unknown[]) => {
+      const reply = await ask(...question)
+      if (hasHappened) return reply
+      questions += 1
+      if (questions === gap.position) {
+        hasHappened = true
+        await gap.happen()
+      }
+      return reply
+    })
+  try {
+    return { answer: await call(syncBootstrap, undefined, options), questions }
+  } finally {
+    spy.mockRestore()
   }
-})
+}
 
 const owners: string[] = []
 afterEach(async () => {
-  afterList.current = async () => undefined
+  gap.position = 0
   for (const clerkId of owners.splice(0)) {
     const [user] = await db
       .select()
@@ -60,55 +79,79 @@ async function createAccount() {
   return { options, work, reading }
 }
 
-/** Says in which of the two lists a category is; it has to be in exactly one. */
-const findWork = (
-  answer: Awaited<ReturnType<typeof readBootstrap>>,
-  workId: number,
-): string[] => [
-  ...(answer.categories.some(({ id }) => id === workId) ? ['there'] : []),
-  ...(answer.deletions.some(({ sourceId }) => sourceId === workId)
-    ? ['deleted']
-    : []),
-]
+/** Says where a Mac finds the lines of a category: in it, or in the one that they went to. It has to be exactly one. */
+function findLines(
+  {
+    categories,
+    deletions,
+  }: Awaited<ReturnType<typeof answerWithGap>>['answer'],
+  categoryId: number,
+): string[] {
+  const nameOf = (id: number): string | undefined =>
+    categories.find((category) => category.id === id)?.name
+  return [
+    ...categories
+      .filter(({ id }) => id === categoryId)
+      .map(({ name }) => `in ${name}`),
+    ...deletions
+      .filter(({ sourceId }) => sourceId === categoryId)
+      .map(({ destinationId }) => `moved to ${nameOf(destinationId)}`),
+  ]
+}
 
-/** Asks like a Mac. */
-const readBootstrap = async (
-  options: Awaited<ReturnType<typeof createAccount>>['options'],
-) => call(syncBootstrap, undefined, options)
-
-// Value: protects=a Mac always learns where the lines of a category are; fails_when=a category is in neither list, and the Mac puts its lines into General; no_claim=what the Mac does with the answer, which categoryMerge.test.ts has.
+// Value: protects=a Mac always learns where the lines of a category are; fails_when=the answer is read in parts, and a category is in neither list or in both, so the Mac puts its lines into General; no_claim=what the Mac does with the answer, which categoryMerge.test.ts has.
 describeIfDb('the answer to a Mac while the categories change', () => {
-  test('a deletion that is undone right now still has its destination, or the category is there', async () => {
-    // Arrange: Undo comes in the middle of the answer.
-    const { options, work, reading } = await createAccount()
-    const { deleted } = await call(
-      deleteCategory,
-      { id: work.id, targetCategoryId: reading.id },
-      options,
-    )
-    afterList.current = async () => call(restoreCategory, deleted, options)
-
-    // Act
-    const answer = await readBootstrap(options)
-
-    // Assert
-    expect(findWork(answer, work.id)).toEqual(['there'])
-  })
-
-  test('a category that is deleted right now is there, or has its destination', async () => {
+  test('whenever Undo comes, Work is there or has its destination', async () => {
     // Arrange
     const { options, work, reading } = await createAccount()
-    afterList.current = async () =>
-      call(
+    const { questions } = await answerWithGap(options)
+    const found: string[][] = []
+
+    // Act: Undo after the first question, after the second one, and so on.
+    for (let position = 1; position <= questions; position += 1) {
+      const { deleted } = await call(
         deleteCategory,
         { id: work.id, targetCategoryId: reading.id },
         options,
       )
+      gap.position = position
+      gap.happen = async () => call(restoreCategory, deleted, options)
+      found.push(findLines((await answerWithGap(options)).answer, work.id))
+    }
+
+    // Assert: after the last question the Undo is too late for this answer.
+    expect(found.at(-1)).toEqual(['moved to Reading'])
+    expect(new Set(found.slice(0, -1).flat())).toEqual(new Set(['in Work']))
+    expect(found.every((places) => places.length === 1)).toBe(true)
+  })
+
+  test('whenever Work is deleted, it is there or has its destination', async () => {
+    // Arrange
+    const { options, work, reading } = await createAccount()
+    const { questions } = await answerWithGap(options)
+    const found: string[][] = []
 
     // Act
-    const answer = await readBootstrap(options)
+    for (let position = 1; position <= questions; position += 1) {
+      let undo = async (): Promise<unknown> => undefined
+      gap.position = position
+      gap.happen = async (): Promise<void> => {
+        const { deleted } = await call(
+          deleteCategory,
+          { id: work.id, targetCategoryId: reading.id },
+          options,
+        )
+        undo = async () => call(restoreCategory, deleted, options)
+      }
+      found.push(findLines((await answerWithGap(options)).answer, work.id))
+      await undo()
+    }
 
     // Assert
-    expect(findWork(answer, work.id)).toEqual(['deleted'])
+    expect(found.at(-1)).toEqual(['in Work'])
+    expect(new Set(found.slice(0, -1).flat())).toEqual(
+      new Set(['moved to Reading']),
+    )
+    expect(found.every((places) => places.length === 1)).toBe(true)
   })
 })

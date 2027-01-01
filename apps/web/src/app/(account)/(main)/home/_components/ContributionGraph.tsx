@@ -36,6 +36,7 @@ import { describeDayCount } from './describeDayCount'
 import { HeatmapGrid, MONTH_PEAK_STROKE_PX } from './HeatmapGrid'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
 import { closeDay, openDay } from './openDay'
+import { ShowAllCategories } from './ShowAllCategories'
 import { narrowDays, readShownCategory } from './shownCategory'
 
 /** Number of days displayed in a week column. */
@@ -275,7 +276,13 @@ export const ContributionGraph = function ContributionGraph({
         <HomeSection aria-labelledby="activity-heading" aria-busy={isLoading}>
           <HomeSectionHeader
             title={
-              <div className="flex flex-wrap items-baseline gap-x-3">
+              // A long name of a category must not make a second line, or the year moves down.
+              <div
+                className={cn(
+                  'flex items-baseline gap-x-3',
+                  !shownCategory && 'flex-wrap',
+                )}
+              >
                 <h2
                   id="activity-heading"
                   ref={activityHeadingRef}
@@ -286,12 +293,23 @@ export const ContributionGraph = function ContributionGraph({
                 </h2>
                 {hasData &&
                 (total > 0 || !isCurrentDay || isError || isPaused) ? (
-                  <p className="type-small tabular-nums text-muted-foreground">
+                  <p
+                    className={cn(
+                      'type-small tabular-nums text-muted-foreground',
+                      shownCategory && 'min-w-0 truncate',
+                    )}
+                    title={shownCategory?.name}
+                  >
                     {describeDayCount(shownTotal)}
                     {shownCategory ? ` in ${shownCategory.name}` : null}
                   </p>
                 ) : null}
-                {titleAction}
+                {/* "Year in review" is about all lines, so it does not stand beside one category. */}
+                {shownCategory ? (
+                  <ShowAllCategories headingRef={activityHeadingRef} />
+                ) : (
+                  titleAction
+                )}
               </div>
             }
             description={match({
@@ -375,6 +393,7 @@ export const ContributionGraph = function ContributionGraph({
                       lastDay={lastDay < bandSunday ? lastDay : bandSunday}
                       dataByDate={dataByDate}
                       startDay={startDay}
+                      categoryName={shownCategory?.name}
                       layout={heatmapLayout}
                       tabStopDay={tabStopDay}
                       onSelectDay={setSelectedDate}
@@ -383,7 +402,7 @@ export const ContributionGraph = function ContributionGraph({
                   )
                 })}
               </div>
-              <HeatmapLegend />
+              <HeatmapLegend isOneCategory={shownCategory !== null} />
             </div>
           ) : null}
         </HomeSection>
@@ -537,9 +556,10 @@ function YearSteps({
 /**
  * Names the numbers behind the five colors and the ring of the best day.
  * {@link ContributionGraph} shows it below the grid.
- * @example <HeatmapLegend />
+ * @param isOneCategory - The names are for whole days, so beside one category only the numbers stand there.
+ * @example <HeatmapLegend isOneCategory={false} />
  */
-function HeatmapLegend() {
+function HeatmapLegend({ isOneCategory }: { isOneCategory: boolean }) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground">
       <span className="flex items-center gap-1.5">
@@ -560,14 +580,18 @@ function HeatmapLegend() {
         className="flex flex-wrap items-center gap-x-3 gap-y-1"
       >
         {DAY_LEVELS.map(({ count, name }, level) => (
-          <li key={name} title={name} className="flex items-center gap-1.5">
+          <li
+            key={name}
+            title={isOneCategory ? undefined : name}
+            className="flex items-center gap-1.5"
+          >
             <span
               aria-hidden="true"
               className="size-3 rounded-[2px] border"
               style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[level] }}
             />
             <span className="tabular-nums">{count}</span>
-            <span>{name}</span>
+            {isOneCategory ? null : <span>{name}</span>}
           </li>
         ))}
       </ul>

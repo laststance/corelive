@@ -186,7 +186,7 @@ export function CategoryDeletion({
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>
+          <AlertDialogTitle className="wrap-anywhere">
             Delete “{getCategoryPath(category, categories)}”?
           </AlertDialogTitle>
           <AlertDialogDescription asChild>

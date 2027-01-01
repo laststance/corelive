@@ -176,11 +176,14 @@ export function CompletedTodosFilters({
             type="button"
             variant="outline"
             // The same look as the choice of a category beside it.
-            className="border-control-border min-w-32 justify-between gap-2 bg-transparent font-normal"
+            className="border-control-border dark:border-control-border min-w-32 justify-between gap-2 bg-transparent font-normal"
             aria-label={`Filter finished lines by period: ${periodLabel}`}
           >
             <span className="tabular-nums">{periodLabel}</span>
-            <ChevronDown className="size-4 opacity-50" aria-hidden="true" />
+            <ChevronDown
+              className="size-4 text-muted-foreground opacity-50"
+              aria-hidden="true"
+            />
           </Button>
         </PopoverTrigger>
         {/* Clamp to Radix's collision-aware space so the calendar scrolls instead of clipping. */}
@@ -190,7 +193,11 @@ export function CompletedTodosFilters({
           collisionPadding={POPOVER_COLLISION_PADDING_PX}
           className="max-h-[var(--radix-popover-content-available-height)] w-60 scroll-p-1 overflow-y-auto p-2"
         >
-          <div className={cn(isCustomPickerVisible && 'hidden')}>
+          <div
+            className={cn(isCustomPickerVisible && 'hidden')}
+            // Like in the choice of a category beside it.
+            onKeyDown={movePeriodFocus}
+          >
             {PERIOD_OPTIONS.map((periodOption) => (
               <Button
                 key={periodOption}
@@ -280,4 +287,19 @@ export function CompletedTodosFilters({
       ) : null}
     </div>
   )
+}
+
+/** Goes one period up or down with the arrow keys.
+ * @example <div onKeyDown={movePeriodFocus}>…</div>
+ */
+function movePeriodFocus(event: React.KeyboardEvent<HTMLElement>): void {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  event.preventDefault()
+  const periods = [
+    ...event.currentTarget.querySelectorAll<HTMLElement>('[data-period]'),
+  ]
+  const current = periods.findIndex(
+    (period) => period === document.activeElement,
+  )
+  periods[current + (event.key === 'ArrowDown' ? 1 : -1)]?.focus()
 }

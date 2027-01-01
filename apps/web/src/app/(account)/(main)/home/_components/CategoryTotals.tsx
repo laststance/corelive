@@ -139,7 +139,7 @@ function CategoryName({
     <Link
       href={getHref(id)}
       title="Show these lines in the Journal"
-      className="wrap-anywhere pointer-coarse:min-w-11 pointer-coarse:py-3 min-w-0 flex-1 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      className="wrap-anywhere pointer-coarse:min-w-11 pointer-coarse:py-3 decoration-muted-foreground/40 min-w-0 flex-1 rounded-sm underline underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring"
     >
       {name}
     </Link>

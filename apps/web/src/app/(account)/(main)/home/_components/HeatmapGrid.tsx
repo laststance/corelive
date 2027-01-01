@@ -23,7 +23,7 @@ import {
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
 
 import { describeDayCount } from './describeDayCount'
-import { getDayState } from './getDayState'
+import { describeActivityDay } from './getDayState'
 
 const DAYS_IN_WEEK = 7
 /** Every second working day has its name; seven names would run into each other. */
@@ -44,6 +44,8 @@ interface HeatmapGridProps {
   dataByDate: Map<string, HeatmapDay>
   /** Day of the first finished line of the account. Nobody rested on the days before it. */
   startDay?: string | null
+  /** The category that the page shows, when it is not all of them. */
+  categoryName?: string
   layout: { height: number; rectSize: number; space: number; width: number }
   /** The one day that Tab reaches; the arrow keys move it. */
   tabStopDay: string
@@ -113,6 +115,7 @@ export function HeatmapGrid({
   lastDay,
   dataByDate,
   startDay = null,
+  categoryName,
   layout,
   tabStopDay,
   onSelectDay,
@@ -152,7 +155,7 @@ export function HeatmapGrid({
   const nameEmptyDay = (day: string): string =>
     startDay !== null && day < startDay
       ? 'before your first line'
-      : getDayState(0, day === today).name
+      : describeActivityDay(0, { isToday: day === today, categoryName })
 
   return (
     <div className="relative" style={{ width, height }}>
@@ -264,7 +267,7 @@ export function HeatmapGrid({
             <p className="font-medium">{formatCalendarDay(described.day)}</p>
             <p>
               {describedCount
-                ? `${describeDayCount(describedCount)}, ${getDayState(describedCount).name}`
+                ? describeActivityDay(describedCount, { categoryName })
                 : nameEmptyDay(described.day)}
             </p>
           </TooltipContent>

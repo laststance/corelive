@@ -57,8 +57,12 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
         return { text: `${name} is gone again.` }
       })
       .with({ kind: 'edit' }, async ({ id, before, after }) => {
-        await updateMutation.mutateAsync({ id, data: before, expected: after })
-        return { text: 'The category is as it was before.' }
+        const { name } = await updateMutation.mutateAsync({
+          id,
+          data: before,
+          expected: after,
+        })
+        return { text: describeOldValues(name, before, after) }
       })
       .with({ kind: 'delete' }, async ({ deleted, shownAt }) => {
         const restored = await restoreMutation.mutateAsync(deleted)
@@ -133,7 +137,7 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
   )
 }
 
-/** Whether an Undo can never work any more: somebody has gone on with the category, or it is gone.
+/** Whether an Undo cannot work any more: somebody has gone on with the category, has taken its name, or it is gone.
  * @example isUndoOver(new ORPCError('NOT_FOUND')) // => true
  */
 function isUndoOver(
@@ -141,9 +145,7 @@ function isUndoOver(
 ): failure is ORPCError<string, { reason?: string } | undefined> {
   return (
     failure instanceof ORPCError &&
-    (failure.code === 'NOT_FOUND' ||
-      (failure.code === 'CONFLICT' &&
-        failure.data?.reason === CATEGORY_UNDO_IS_LATE))
+    (failure.code === 'NOT_FOUND' || failure.code === 'CONFLICT')
   )
 }
 
@@ -152,10 +154,13 @@ function isUndoOver(
  */
 function describeLateUndo(
   undo: CategoryUndo,
-  failure: ORPCError<string, unknown>,
+  failure: ORPCError<string, { reason?: string } | undefined>,
 ): string {
   if (failure.code === 'NOT_FOUND')
     return 'Nothing was undone, because the category is gone by now.'
+  // Another category has the old name by now.
+  if (failure.data?.reason !== CATEGORY_UNDO_IS_LATE)
+    return `Nothing was undone. ${failure.message}`
   return match(undo)
     .with(
       { kind: 'create' },
@@ -171,6 +176,21 @@ function describeLateUndo(
         `Nothing was undone, because ${deleted.name} was brought back elsewhere.`,
     )
     .exhaustive()
+}
+
+/** Names the category after the Undo of a change, and says what is as it was.
+ * @example describeOldValues('Reading', { name: 'Reading' }, { name: 'Books' }) // => 'Books is called Reading again.'
+ */
+function describeOldValues(
+  name: string,
+  before: Extract<CategoryUndo, { kind: 'edit' }>['before'],
+  after: Extract<CategoryUndo, { kind: 'edit' }>['after'],
+): string {
+  return match(Object.keys(before))
+    .with(['name'], () => `${after.name} is called ${name} again.`)
+    .with(['color'], () => `${name} has its old color again.`)
+    .with(['parentId'], () => `${name} is in its old place again.`)
+    .otherwise(() => `${name} is as it was before.`)
 }
 
 /** Says what came back with a category: under which name, and how many of its lines.
@@ -189,5 +209,5 @@ function describeReturn(
     return restored.name === deleted.name
       ? `${back} with its ${describeDayCount(deleted.lineCount)}.`
       : `${back}. Its ${describeDayCount(deleted.lineCount)} came along.`
-  return `${back}, with ${restored.lineCount} of its ${describeDayCount(deleted.lineCount)}. The others were changed since, and stay where they are.`
+  return `${back}, with ${restored.lineCount} of its ${describeDayCount(deleted.lineCount)}. The others were changed or undone since.`
 }

@@ -148,7 +148,7 @@ test('a parent removed during creation cannot be submitted by button or Enter', 
   // Assert
   expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'This category is gone by now. Choose another one.',
+    'The category under “Inside” cannot be used any more. Choose another one.',
   )
   expect(create).not.toHaveBeenCalled()
 })

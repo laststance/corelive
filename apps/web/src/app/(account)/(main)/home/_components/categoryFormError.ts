@@ -17,7 +17,8 @@ import { isServerFailure } from '@/lib/orpc/isServerFailure'
  * @example categoryFormError(new Error('fetch')) // => 'Could not confirm the change. Look at the list, then try again.'
  */
 export function categoryFormError(error: unknown): string {
-  if (error === CATEGORY_OFFLINE) return 'You are offline. Nothing was changed.'
+  if (error === CATEGORY_OFFLINE)
+    return 'You are offline. Nothing was changed. Try again when you are back online.'
   if (isServerFailure(error))
     return 'CoreLive had a problem. It is not your connection. Look at the list, then try again.'
   if (error instanceof ORPCError)

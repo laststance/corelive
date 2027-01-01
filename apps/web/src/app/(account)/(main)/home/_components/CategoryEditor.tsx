@@ -31,22 +31,27 @@ function pick(
   return Object.fromEntries(fields.map((field) => [field, values[field]]))
 }
 
-/** Says what a change did, by the most telling part of it.
+/** Says what a change did, the most telling part first. It names every part, because Undo takes all of them back.
  * @param name - The name before the change.
  * @param after - What was changed, as it is now.
  * @example describeChange('Garden', { parentId: 2 }, categories) // => 'Garden is in Work now.'
+ * @example describeChange('Garden', { name: 'Yard', color: 'rose' }, categories) // => 'Garden is called Yard now. It has a new color.'
  */
 function describeChange(
   name: string,
   after: ReturnType<typeof pick>,
   categories: readonly CategoryWithCount[],
 ): string {
-  if (after.name !== undefined) return `${name} is called ${after.name} now.`
-  if (after.parentId === undefined) return `${name} has a new color.`
   const parent = categories.find(({ id }) => id === after.parentId)
-  return parent
-    ? `${name} is in ${parent.name} now.`
-    : `${name} is at the top level now.`
+  const [first, ...others] = [
+    after.name !== undefined && `is called ${after.name} now`,
+    after.parentId !== undefined &&
+      (parent ? `is in ${parent.name} now` : 'is at the top level now'),
+    after.color !== undefined && 'has a new color',
+  ].filter((part) => part !== false)
+  return others.length > 0
+    ? `${name} ${first}. It ${others.join(' and ')}.`
+    : `${name} ${first}.`
 }
 
 /**
@@ -125,6 +130,12 @@ export function CategoryEditor({
   })
 
   const save = async (): Promise<void> => {
+    if (!form.name.trim())
+      setForm((current) => ({
+        ...current,
+        error: categoryNameError('', null, categories) ?? '',
+        isNameWrong: true,
+      }))
     if (!canSave) return
     // Nothing to send, and nothing to take back.
     if (!isUnsaved) {
@@ -177,8 +188,7 @@ export function CategoryEditor({
           value={form.name}
           // Typed on, it would be lost when the answer closes the form.
           readOnly={updateMutation.isPending}
-          error={form.error || nameProblem}
-          isNameWrong={form.error ? form.isNameWrong : nameProblem !== null}
+          error={(form.isNameWrong && form.error) || nameProblem}
           onNameChange={(name) =>
             setForm((current) => ({ ...current, name, error: '' }))
           }
@@ -241,7 +251,8 @@ export function CategoryEditor({
           )}
         </div>
       )}
-      {category.isDefault && form.error ? (
+      {/* Not about the name, so it stands beside Save. */}
+      {form.error && !form.isNameWrong ? (
         <p role="alert" className="text-sm text-destructive">
           {form.error}
         </p>

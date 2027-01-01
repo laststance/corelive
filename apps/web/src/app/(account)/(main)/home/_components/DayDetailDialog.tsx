@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
 import { useKeyboardNav } from '@/hooks/useKeyboardNav'
 import { useLocalDayKey } from '@/hooks/useLocalDayKey'
@@ -188,8 +189,9 @@ export const DayDetailDialog = function DayDetailDialog({
       >
         {date && (
           <>
-            {/* Close and the days beside this one stay in view at the end of a long day. */}
-            <DialogHeader className="sticky top-0 z-10 -mx-6 -mt-6 bg-background px-6 pb-1 pt-6">
+            {/* Close and the days beside this one stay in view at the end of a long day. The box scrolls inside
+                its padding, so the edge that it stands at is as far up as its own margin. */}
+            <DialogHeader className="sticky -top-6 z-10 -mx-6 -mt-6 bg-background px-6 pb-1 pt-6">
               <DialogTitle className="type-h2 flex items-center gap-3 pr-8 font-semibold first-letter:uppercase">
                 <span
                   aria-hidden="true"
@@ -277,6 +279,16 @@ export const DayDetailDialog = function DayDetailDialog({
               <p className="text-sm text-muted-foreground">
                 Lines from your Mac show up here by themselves.
               </p>
+            ) : null}
+            {/* The year knows how many lines come, so the window does not grow under the pointer. */}
+            {!data && !isError && !isPaused && knownCount ? (
+              <ul aria-hidden="true" className="divide-y border-t">
+                {Array.from({ length: knownCount }, (_, index) => (
+                  <li key={index} className="py-2.5">
+                    <Skeleton className="h-[22px] w-2/3" />
+                  </li>
+                ))}
+              </ul>
             ) : null}
             {data && data.count > 0 && (
               <div className="space-y-3">

@@ -372,8 +372,15 @@ export const updateCategory = authMiddleware
         const existing = await findOwnedCategory(context.user.id, id, tx)
         if (!existing)
           throw new ORPCError('NOT_FOUND', { message: 'Category not found' })
-        for (const [field, value] of Object.entries(input.expected ?? {}))
-          if (existing[field as keyof typeof input.expected] !== value)
+        // In the form that the names are saved in, or an accent typed in two parts would never be the same.
+        const expected = {
+          ...input.expected,
+          ...(input.expected?.name === undefined
+            ? {}
+            : { name: normalizeCategoryName(input.expected.name) }),
+        }
+        for (const [field, value] of Object.entries(expected))
+          if (existing[field as keyof typeof expected] !== value)
             throw new ORPCError('CONFLICT', {
               message: 'The category was changed again since',
               data: { reason: CATEGORY_UNDO_IS_LATE },
@@ -636,16 +643,29 @@ export async function removeCategoryInTransaction(
   }
 }
 
-/** Whether a category has lines, tasks of an old app or subcategories by now.
- * @example await isInUse(tx, 9) // => false right after it was created
+/** Whether a category of a person has lines, tasks of an old app or subcategories by now.
+ * @example await isInUse(tx, user.id, 9) // => false right after it was created
  */
-async function isInUse(tx: CategoryTransaction, id: number): Promise<boolean> {
-  const counts = await Promise.all([
-    tx.$count(completedTable, eq(completedTable.categoryId, id)),
-    tx.$count(todoTable, eq(todoTable.categoryId, id)),
-    tx.$count(categoryTable, eq(categoryTable.parentId, id)),
-  ])
-  return counts.some((count) => count > 0)
+async function isInUse(
+  tx: CategoryTransaction,
+  userId: number,
+  id: number,
+): Promise<boolean> {
+  // One after the other: a transaction has one connection.
+  return (
+    (await tx.$count(
+      completedTable,
+      and(eq(completedTable.userId, userId), eq(completedTable.categoryId, id)),
+    )) > 0 ||
+    (await tx.$count(
+      todoTable,
+      and(eq(todoTable.userId, userId), eq(todoTable.categoryId, id)),
+    )) > 0 ||
+    (await tx.$count(
+      categoryTable,
+      and(eq(categoryTable.userId, userId), eq(categoryTable.parentId, id)),
+    )) > 0
+  )
 }
 
 /** Deletes only classification: manager requests atomically promote children and transfer direct records without changing their timestamps.
@@ -672,7 +692,10 @@ export const deleteCategory = authMiddleware
     try {
       return await runTransaction(async (tx) => {
         await lockCategoryOwner(tx, context.user.id)
-        if (input.onlyWhenEmpty && (await isInUse(tx, input.id)))
+        if (
+          input.onlyWhenEmpty &&
+          (await isInUse(tx, context.user.id, input.id))
+        )
           throw new ORPCError('CONFLICT', {
             message: 'The category is in use by now',
             data: { reason: CATEGORY_UNDO_IS_LATE },
