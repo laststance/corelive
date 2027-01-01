@@ -20,7 +20,6 @@
 - Words that you type right after ⌘Return stand on the next line, also when the Mac is slow. Before, they could join the line that was just finished, and its mark went away.
 - ⇧⌘Z and **Finish again** finish the line that Undo opened, with its time and its category. Before, a line with the same words could get them when the keys came fast, and a time that an agent had corrected went back to the old one.
 - **Undo** in Details no longer writes a line a second time after you split and joined it, or cut and pasted it. When CoreLive cannot tell which line it is, it changes nothing and says so.
-- After you cut a line out, the finished line below it can still be opened with **Undo**.
 - When you write on after a finished line and the note has no room for it, the note stays as it is. Before, an empty line took the last place.
 
 ## [0.36.0] - 2027-01-01

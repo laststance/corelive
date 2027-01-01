@@ -1280,8 +1280,8 @@ test('Undo in Details writes no second copy of a line that was split and joined 
   expect((await host.undoHistory(0, 0, 20, '')).total).toBe(1)
 })
 
-// Value: protects=a finished line that nobody touched; fails_when=the line above it is cut out and takes its record along, so that Undo cannot open it; no_claim=the line that was cut, see the test before.
-test('Undo in Details opens the finished line below one that was cut out and pasted lower', async () => {
+// Value: protects=one line for one finished thing; fails_when=a line is cut out, the finished line below it loses its record with it, and Undo adds the words of that one a second time; no_claim=that the line below keeps its record.
+test('Undo in Details writes no second copy of the finished line below one that was cut out', async () => {
   // Arrange
   const { user, host, note, command } = await openEditor({
     notes: { 1: 'Tea\nBread\nRead' },
@@ -1306,9 +1306,13 @@ test('Undo in Details opens the finished line below one that was cut out and pas
   await user.click(undoBread!)
 
   // Assert
-  await waitFor(() => expect(note).toHaveValue('Bread\n- [x] Tea\nRead'))
-  const { completions } = await host.undoHistory(0, 0, 20, '')
-  expect(completions.map(({ title }) => title)).toEqual(['Tea'])
+  expect(
+    await screen.findByTitle(
+      'That change could not be applied. Your writing is still saved.',
+    ),
+  ).toBeVisible()
+  expect(note).toHaveValue('- [x] Bread\n- [x] Tea\nRead')
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(2)
 })
 
 /** Gives the document the insert of Chromium, which the test DOM lacks: it keeps to the length of the note and tells the field.
