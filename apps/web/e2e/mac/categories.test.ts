@@ -73,7 +73,9 @@ test('the Mac follows a category that the website renames, moves and deletes, al
     .poll(look)
     .toEqual(expected(['General', 'Flat', 'Kitchen'], 'Kitchen'))
 
-  // Act and assert: deleted, and the note stays open
+  // Act and assert: deleted, and the note stays open. The line is an older one by now, which stays where the website
+  // had brought it with the deletion (#366). A line that was finished a moment ago goes along with its note.
+  await app.putsAway('Repair the tap')
   await dashboard.deleteCategory('Kitchen', 'General')
   await expect
     .poll(look)
@@ -95,4 +97,48 @@ test('the Mac follows a category that the website renames, moves and deletes, al
   await expect
     .poll(look)
     .toEqual(expected(['General', 'Flat', 'Kitchen'], 'General', 'Kitchen'))
+})
+
+test('a finished line that is put back into a category, which the website has brought back, is there on both, and nobody is asked (#477)', async ({
+  person,
+  mac,
+}) => {
+  // Arrange: the website has deleted Kitchen and taken that back, and the Mac has seen both
+  const kitchen = await person.api.category.create({
+    name: 'Kitchen',
+    color: 'blue',
+  })
+  const app = await openConnected(mac, person)
+  await app.startWriting()
+  await app.openCategory('Kitchen')
+  await expect.poll(async () => app.category.innerText()).toBe('Kitchen')
+  await app.startWriting()
+  await app.type('Repair the tap')
+  await app.press('Meta+Enter')
+  await app.putsAway('Repair the tap')
+  const readCategories = async (): Promise<string[]> => {
+    await app.comeBack()
+    return app.readCategories()
+  }
+  const dashboard = await person.open('/home')
+  await dashboard.deleteCategory(kitchen.name, 'General')
+  await expect.poll(readCategories).toEqual(['General', 'Kitchen (deleted)'])
+  await dashboard.undo('Kitchen is back with its 1 finished line.')
+  await expect
+    .poll(readCategories)
+    .toEqual(['General', 'Kitchen (deleted)', 'Kitchen'])
+  await app.moveWriting('Kitchen')
+
+  // Act
+  await app.moveInDetails('Repair the tap', 'Kitchen')
+  await app.comeBack()
+
+  // Assert
+  await expect
+    .poll(async () => app.readFinishedLines())
+    .toEqual([{ words: 'Repair the tap', category: 'Kitchen' }])
+  await app.closeDetails()
+  expect(await dashboard.readNews('Today')).toEqual([
+    expect.stringMatching(/^Repair the tap · Kitchen · /),
+  ])
 })

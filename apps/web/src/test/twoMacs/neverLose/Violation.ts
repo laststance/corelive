@@ -18,6 +18,8 @@ export type Promised =
   | 'all have the same categories'
   | 'all have the same finished lines'
   | 'a question takes an answer'
+  /** The two versions of a question differ. Nobody can choose between two that are the same. */
+  | 'a question has a reason'
   /** A sync ends, and nothing waits for ever. */
   | 'sync comes to rest'
   /** An act is done or refused with a reason. */

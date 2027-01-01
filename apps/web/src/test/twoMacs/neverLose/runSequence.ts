@@ -134,6 +134,9 @@ export async function shorten(fault: Fault): Promise<Fault> {
         (removable.length > 1 && (await attempt(without(removable)))) || first
     else size = size === 1 ? 0 : Math.ceil(size / 2)
   }
+  // A fault that also comes without haste is easier to follow.
+  for (const [index, { soon, ...act }] of best.acts.entries())
+    if (soon) best = (await attempt(best.acts.with(index, act))) ?? best
   // An act inside a sync goes alone.
   for (const [index, act] of best.acts.entries())
     if (act.do === 'sync' && act.meanwhile)

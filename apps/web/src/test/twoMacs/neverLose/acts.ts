@@ -53,11 +53,15 @@ type MacAct =
 
 type WebsiteAct = CategoryAct | { do: 'take the deletion back' }
 
-export type Act =
+export type Act = (
   | (MacAct & { on: MacName })
   | (WebsiteAct & { on: 'website' })
   | { on: 'Mac mini'; do: 'set up'; as: 'a new Mac' | 'a copy of the MacBook' }
   | { on: 'everywhere'; do: 'wait'; days: number }
+) & {
+  /** Less than a second after the act before. A line that was finished a moment ago is still fresh then. */
+  soon?: true
+}
 
 /** Where a category stands, in words. */
 const place = (inside: Path | null): string =>
@@ -107,5 +111,5 @@ const SENTENCES: {
 export function describeAct(act: Act): string {
   // The table has one sentence for each kind, and TypeScript cannot follow that the two belong together.
   const describeWork = SENTENCES[act.do] as (act: Act) => string
-  return `${act.on}: ${describeWork(act)}`
+  return `${act.soon ? 'Right after that, ' : ''}${act.on}: ${describeWork(act)}`
 }

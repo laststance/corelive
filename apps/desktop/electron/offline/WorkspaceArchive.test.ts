@@ -1343,6 +1343,194 @@ describe('A finished task can move to another category', () => {
     ])
   })
 
+  describe('a question about a finished line shows two versions that differ (#477)', () => {
+    /** What the Dashboard has after a deletion of "Garden" and its Undo: nothing else than the Mac wants, three changes later. */
+    const SAME = { revision: 4, categoryId: 3 }
+
+    /** An older task that somebody has moved to "Garden" on this Mac. */
+    const startWithMove = async () => {
+      const fx = await createFixture((workspace) => {
+        connect(workspace)
+        addGarden(workspace)
+        workspace.retiredCompletions[id] = retired()
+      })
+      await fx.service.execute(move(categoryUuid(3)))
+      return fx
+    }
+
+    /** Today's number with this copy of the Dashboard, as each sync brings it at its end. */
+    const look = async (
+      { service, file }: Awaited<ReturnType<typeof startWithMove>>,
+      copy: Partial<Parameters<typeof answer>[2]> = {},
+    ): Promise<OfflineWorkspace> =>
+      service.checkpoint('account-a', (await file.read()).revision, {
+        day: '2026-11-03',
+        timezone: 'UTC',
+        total: 1,
+        fetchedAt: now,
+        identities: {
+          [id]: {
+            completionId: id,
+            cancelled: false,
+            title: 'Send the invoice',
+            completedAt: now - 10 * DAY,
+            ...SAME,
+            ...copy,
+          },
+        },
+      })
+
+    // Value: protects=a person from a question that has no answer; fails_when=the Mac asks although both sides have the same; no_claim=the server, whose answers are written by hand here.
+    test('a refused move asks nothing when the Dashboard has the task there already', async () => {
+      // Arrange
+      const fx = await startWithMove()
+
+      // Act
+      await answer(fx.service, 'rejected', SAME)
+
+      // Assert
+      const state = await fx.file.read()
+      expect(state.outbox).toEqual({})
+      expect(state.completions[id]).toMatchObject({
+        categoryId: categoryUuid(3),
+        revision: 4,
+        remote: { revision: 4, categoryId: categoryUuid(3) },
+      })
+      expect(await fx.service.markSentBatch('account-a', 16)).toEqual([])
+    })
+
+    // Value: protects=the next change of such a task; fails_when=it goes up with an old number and is refused again; no_claim=the server, whose answers are written by hand here.
+    test('the next change goes up on top of what the Dashboard has', async () => {
+      // Arrange
+      const fx = await startWithMove()
+      await answer(fx.service, 'rejected', SAME)
+
+      // Act
+      await fx.service.execute(move(categoryUuid(1)))
+
+      // Assert
+      expect(await fx.service.markSentBatch('account-a', 16)).toMatchObject([
+        {
+          operation: {
+            kind: 'relocate',
+            revision: 5,
+            expectedRemoteRevision: 4,
+          },
+        },
+      ])
+    })
+
+    // Value: protects=a choice that somebody has made elsewhere; fails_when=two versions that differ in one thing pass for the same; no_claim=the server, whose answers are written by hand here.
+    test.each([
+      { thing: 'words', copy: { ...SAME, title: 'Paid' } },
+      { thing: 'time', copy: { ...SAME, completedAt: now - 9 * DAY } },
+      { thing: 'category', copy: { ...SAME, categoryId: 2 } },
+      {
+        thing: 'category, which is new to this Mac',
+        copy: { ...SAME, categoryId: 9 },
+      },
+    ])(
+      'two versions that differ only in their $thing are still asked about',
+      async ({ copy }) => {
+        // Arrange
+        const fx = await startWithMove()
+
+        // Act
+        await answer(fx.service, 'rejected', copy)
+        await look(fx, copy)
+
+        // Assert
+        expect(Object.values((await fx.file.read()).outbox)).toMatchObject([
+          { state: 'blocked', failure: 'conflict' },
+        ])
+      },
+    )
+
+    // Value: protects=a change that somebody makes while the refused one is under way; fails_when=it is compared with what was sent, and is lost; no_claim=the server, whose answers are written by hand here.
+    test('a change made after the request had gone is still asked about', async () => {
+      // Arrange
+      const fx = await startWithMove()
+      const [sent] = await fx.service.markSentBatch('account-a', 16)
+      await fx.service.execute(move(categoryUuid(1)))
+
+      // Act: the Dashboard has what was sent, and not what the Mac has now.
+      await fx.service.acceptReceipts('account-a', [
+        {
+          kind: 'completion',
+          operationId: sent!.operation.operationId,
+          completionId: id,
+          revision: 2,
+          status: 'rejected',
+          reason: 'conflict',
+          projection: {
+            completionId: id,
+            cancelled: false,
+            title: 'Send the invoice',
+            completedAt: now - 10 * DAY,
+            ...SAME,
+          },
+        },
+      ])
+
+      // Assert
+      const state = await fx.file.read()
+      expect(state.completions[id]!.categoryId).toBe(categoryUuid(1))
+      expect(Object.values(state.outbox)).toMatchObject([
+        { state: 'blocked', failure: 'conflict' },
+      ])
+    })
+
+    // Value: protects=people whose file has such a question from 0.40.0; fails_when=it stays until they answer it; no_claim=the server, whose answers are written by hand here.
+    test.each([
+      { name: 'goes away', copy: {}, left: 0 },
+      { name: 'stays when the two differ', copy: { categoryId: 2 }, left: 1 },
+    ])(
+      'a question that is in the file already $name with the next sync',
+      async ({ copy, left }) => {
+        // Arrange: 0.40.0 has asked, and the file has both versions.
+        const fx = await startWithMove()
+        const [sent] = await fx.service.markSentBatch('account-a', 16)
+        const projection = {
+          completionId: id,
+          revision: 4,
+          cancelled: false,
+          categoryId: categoryUuid(3),
+          title: 'Send the invoice',
+          completedAt: now - 10 * DAY,
+        }
+        await fx.file.update((state) => ({
+          ...state,
+          completions: {
+            ...state.completions,
+            [id]: { ...state.completions[id]!, remote: projection },
+          },
+          outbox: {
+            [sent!.operation.operationId]: {
+              ...sent!,
+              state: 'blocked',
+              failure: 'conflict',
+              receipt: {
+                kind: 'completion',
+                operationId: sent!.operation.operationId,
+                completionId: id,
+                revision: 2,
+                status: 'rejected',
+                reason: 'conflict',
+                projection,
+              },
+            },
+          },
+        }))
+
+        // Act
+        await look(fx, copy)
+
+        // Assert
+        expect(Object.keys((await fx.file.read()).outbox)).toHaveLength(left)
+      },
+    )
+  })
+
   // Value: protects=the question about a conflict; fails_when=a newer edit is sent over the refused one; no_claim=the server, whose answers are written by hand here.
   test('a second move made while the first is under way does not skip the question about a conflict', async () => {
     // Arrange

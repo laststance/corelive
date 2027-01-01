@@ -1133,6 +1133,9 @@ export class WorkspaceService {
     } else if (receipt.status === 'applied') {
       delete state.outbox[receipt.operationId]
       this.supersedeUnsent(state, completion)
+    } else if (isAlreadySo(state, completion, wireReceipt.projection)) {
+      delete state.outbox[receipt.operationId]
+      completion.revision = wireReceipt.projection.revision
     } else if (
       known &&
       isRefusedByDeletion(state, pending.operation.kind, known, wireReceipt)
@@ -1397,6 +1400,7 @@ export class WorkspaceService {
         state.retiredCompletions[completion.id] = toRetired(completion, remote)
         delete state.completions[completion.id]
       }
+      endEmptyQuestions(state, wire.identities)
       // Keep the small occurrence link on unchanged visible rows; retiring payloads must not enable duplicate keeps.
       state.revision++
       return state
@@ -2751,6 +2755,59 @@ function refreshRemote(
   if (!edit.isWaiting && completion.categoryId === known.categoryId)
     completion.categoryId = latest.categoryId
   completion.remote = latest
+}
+
+/**
+ * Whether the dashboard has a task exactly as this Mac has it now, so that there is nothing to ask about.
+ *
+ * A category that the dashboard deletes and brings back counts as two changes of its tasks. An edit on this Mac is
+ * refused then, although both sides have the same. It is compared with the task of now and not with what was sent,
+ * because somebody can have changed it since.
+ *
+ * @param completion - The task, already with the dashboard's newest copy.
+ * @param theirs - That copy as it came, with the dashboard's own category.
+ * @example isAlreadySo(state, completion, receipt.projection) // => true after the deletion of its category was undone
+ */
+function isAlreadySo(
+  state: OfflineWorkspace,
+  completion: OfflineCompletion,
+  theirs: CompletionProjection | null | undefined,
+): theirs is CompletionProjection {
+  return (
+    !!theirs &&
+    completion.remote?.revision === theirs.revision &&
+    state.binding?.serverCategoryIds[completion.categoryId] ===
+      theirs.categoryId &&
+    completion.title === theirs.title &&
+    completion.completedAt === theirs.completedAt &&
+    completion.cancelled === theirs.cancelled
+  )
+}
+
+/**
+ * Takes back each question about a task that the dashboard has exactly as this Mac has it now.
+ *
+ * 0.40.0 and older also asked then, and such a question can still be in the file.
+ *
+ * @param identities - The dashboard's copies, as the sync has just brought them.
+ * @example endEmptyQuestions(state, wire.identities)
+ */
+function endEmptyQuestions(
+  state: OfflineWorkspace,
+  identities: Record<string, CompletionProjection | null>,
+): void {
+  for (const [id, { operation, failure }] of Object.entries(state.outbox)) {
+    const completion = state.completions[operation.completionId]
+    const theirs = identities[operation.completionId]
+    if (
+      failure !== 'conflict' ||
+      !completion ||
+      !isAlreadySo(state, completion, theirs)
+    )
+      continue
+    delete state.outbox[id]
+    completion.revision = theirs.revision
+  }
 }
 
 /** Whether this Mac has a local category for one of the dashboard's.

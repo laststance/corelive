@@ -48,6 +48,8 @@ interface MacLook {
   recoveryCopies: string[]
   /** The number that the website has for a category, by the id on this Mac. */
   websiteIds: Record<string, number>
+  /** What the Mac asks about although both versions are the same. */
+  emptyQuestions: string[]
   questions: number
   /** Changes that the website does not have yet. */
   unsent: number
@@ -173,6 +175,26 @@ export class MacSide {
         .filter(({ restoredTo }) => restoredTo === undefined)
         .map(({ text }) => text),
       websiteIds: binding?.serverCategoryIds ?? {},
+      emptyQuestions: [
+        ...Object.values(outbox).flatMap(({ failure, operation }) => {
+          const line = workspace.completions[operation.completionId]
+          const theirs = failure === 'conflict' ? line?.remote : null
+          const isSame =
+            theirs &&
+            line &&
+            theirs.title === line.title &&
+            theirs.completedAt === line.completedAt &&
+            theirs.categoryId === line.categoryId &&
+            theirs.cancelled === line.cancelled
+          return isSame ? [`"${line.title}"`] : []
+        }),
+        ...rows
+          .filter(
+            ({ type, macValue, dashboardValue }) =>
+              type === 'conflict' && macValue === dashboardValue,
+          )
+          .map(({ categoryPath }) => `the category "${categoryPath}"`),
+      ],
       questions:
         rows.length +
         Object.values(outbox).filter(({ state }) => state === 'blocked').length,
