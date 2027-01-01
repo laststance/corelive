@@ -1530,10 +1530,11 @@ if (!gotTheLock) {
   app
     .whenReady()
     .then(async () => {
-      // Electron saves and quits at the first SIGTERM only. Another one would end CoreLive at once, also when
-      // the first quit was refused because the writing could not be saved. Electron sets its own answer before
-      // this event, so ours has to come here.
-      process.on('SIGTERM', () => app.quit())
+      // Electron saves and quits only at the first signal of each kind: `kill`, Control+C, a closed Terminal window.
+      // Another one would end CoreLive at once, also when the first quit was refused because the writing could not
+      // be saved. Electron sets its own answer before this event, so ours has to come here.
+      for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'])
+        process.on(signal, () => app.quit())
 
       // Setup security policies before any window creation
       setupSecurity()
