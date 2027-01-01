@@ -31,7 +31,7 @@ import {
   PASSWORD_REMARK,
   SIGN_UP_NOTES,
 } from './checkSignUpField'
-import { CodeStep, noteResending, noteSending, type SentCode } from './CodeStep'
+import { CodeStep, noteSending, type SentCode } from './CodeStep'
 import { FinishStep } from './FinishStep'
 import { stopMacSignIn } from './macSignIn'
 import { forgetNames, handOverNames, type TypedNames } from './typedNames'
@@ -381,19 +381,13 @@ export function SignInForm({
             answeredSignIn(signIn, async () => verify(codeFor, code)),
           )) ?? (await goOn('Your code is right'))
         }
-        onSend={async () => {
-          const pressedAt = Date.now()
-          const reasons = await ask(
+        onSend={async () =>
+          ask(
             'send',
             answeredSignIn(signIn, async () => resend(codeFor)),
           )
-          keep({ ...step, sent: noteResending(reasons, step.sent, pressedAt) })
-          return reasons
-        }}
-        onUsedUp={() => {
-          if ('at' in step.sent)
-            keep({ ...step, sent: { ...step.sent, at: 0 } })
-        }}
+        }
+        onSentChange={(sent) => keep({ ...step, sent })}
         backLabel="Back to the sign-in"
         onBack={goBack}
       />

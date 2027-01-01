@@ -28,7 +28,7 @@ import {
   PASSWORD_REMARK,
   SIGN_UP_NOTES,
 } from './checkSignUpField'
-import { CodeStep, noteResending, noteSending, type SentCode } from './CodeStep'
+import { CodeStep, noteSending, type SentCode } from './CodeStep'
 import { FinishStep } from './FinishStep'
 import { stopMacSignIn } from './macSignIn'
 import { suggestUsername } from './suggestUsername'
@@ -262,16 +262,8 @@ export function SignUpForm({
             ),
           )) ?? (await goOn())
         }
-        onSend={async () => {
-          const pressedAt = Date.now()
-          const reasons = await ask('send', sendCode)
-          keep({ ...step, sent: noteResending(reasons, step.sent, pressedAt) })
-          return reasons
-        }}
-        onUsedUp={() => {
-          if ('at' in step.sent)
-            keep({ ...step, sent: { ...step.sent, at: 0 } })
-        }}
+        onSend={async () => ask('send', sendCode)}
+        onSentChange={(sent) => keep({ ...step, sent })}
         backLabel="Change the address"
         onBack={goBack}
       />

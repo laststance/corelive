@@ -51,10 +51,10 @@ export const noteSending = (lost: AuthReason[] | null): SentCode =>
  * otherwise one more code could be sent, and the one that arrives would be of no use.
  * @param before - What became of the code before.
  * @param pressedAt - When somebody asked for the new one.
- * @returns What to keep with the step. After a refusal nothing has changed.
- * @example keep({ ...step, sent: noteResending(reasons, step.sent, pressedAt) })
+ * @returns After a refusal nothing has changed.
+ * @example noteResending([], { at: 1798784450441, isNew: false }, 1798784490000) // => { at: 1798784490000, isNew: false }
  */
-export function noteResending(
+function noteResending(
   lost: AuthReason[] | null,
   before: SentCode,
   pressedAt: number,
@@ -78,11 +78,11 @@ export function noteResending(
  * around it keeps this, because Back and Forward draw the step anew.
  * @param onVerify - Checks the code. It goes on by itself when the code is right.
  * @param onSend - Sends a new code.
- * @param onUsedUp - Hears that the last code was refused, so the next one can come at once.
+ * @param onSentChange - Gets what to keep as `sent` from now on.
  * @param backLabel - Where the way back leads.
  * @example
  * <CodeStep address="hana@example.com" purpose="It proves that this address is yours." action="Create account"
- *   help="code-sign-up" asks={asks} sent={sent} onVerify={verify} onSend={send} onUsedUp={forgetWait}
+ *   help="code-sign-up" asks={asks} sent={sent} onVerify={verify} onSend={send} onSentChange={keepSent}
  *   backLabel="Change the address" onBack={goBack} />
  */
 export function CodeStep({
@@ -95,7 +95,7 @@ export function CodeStep({
   sent,
   onVerify,
   onSend,
-  onUsedUp,
+  onSentChange,
   backLabel,
   onBack,
 }: {
@@ -108,7 +108,7 @@ export function CodeStep({
   sent: SentCode
   onVerify: (code: string) => Promise<AuthReason[] | null>
   onSend: () => Promise<AuthReason[] | null>
-  onUsedUp: () => void
+  onSentChange: (sent: SentCode) => void
   backLabel: string
   onBack: () => void
 }) {
@@ -155,14 +155,17 @@ export function CodeStep({
       )
     ) {
       refused.current = code
-      onUsedUp()
+      if ('at' in sent) onSentChange({ ...sent, at: 0 })
     }
   }
   const send = async (): Promise<void> => {
     if (asking !== null || secondsLeft > 0) return
     show([], null)
     const before = formRef.current?.querySelector('input')?.value ?? ''
+    const pressedAt = Date.now()
     const reasons = await onSend()
+    // Also for somebody who has gone back. Forward leads here again.
+    onSentChange(noteResending(reasons, sent, pressedAt))
     if (reasons) {
       show(
         reasons.map((reason) => ({ ...reason, field: null })),
