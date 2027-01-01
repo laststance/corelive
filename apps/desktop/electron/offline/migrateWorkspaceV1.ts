@@ -32,6 +32,7 @@ import {
 } from './AtomicWorkspaceFile'
 import { serverToLocalMap } from './categoryState'
 import { REGISTRY_OWNER_ID, registrySchema } from './OfflineAccountRegistry'
+import { uuidFrom } from './uuidFrom'
 
 /** Points where a test can kill the migration to prove it converges (EA9). */
 export type MigrationStage =
@@ -1260,13 +1261,6 @@ function importOlderFile(
 /** SHA-256 hex of a string. */
 function hash(value: string): string {
   return createHash('sha256').update(value).digest('hex')
-}
-
-/** Derives a stable, valid v4-shaped UUID so a retried migration yields identical ids. */
-function uuidFrom(seed: string): string {
-  const digest = hash(seed)
-  const variant = '89ab'[Number.parseInt(digest[16]!, 16) % 4]!
-  return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-4${digest.slice(13, 16)}-${variant}${digest.slice(17, 20)}-${digest.slice(20, 32)}`
 }
 
 /** True when a path exists. */
