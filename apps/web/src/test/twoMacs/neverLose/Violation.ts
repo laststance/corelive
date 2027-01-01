@@ -7,6 +7,8 @@ export type Promised =
   | 'nothing stands twice'
   /** A line changes its note, its category or its time only when the person does it. */
   | 'nothing moves by itself'
+  /** A category that the person has deleted stays away, unless somebody has changed it elsewhere meanwhile. */
+  | 'nothing comes back by itself'
   | 'an undone line stays open'
   /** What was changed elsewhere meanwhile is not replaced without a question. */
   | 'a late change asks'

@@ -103,6 +103,12 @@ export class MacSide {
   /** The marks of the subcategories of the website into which the person has put another category here. Only a main
    * category can have one, so the person has made them main ones on this Mac. */
   readonly madeMain = new Set<number>()
+  /** The ids here of the categories that the person has made on this Mac. */
+  readonly madeHere = new Set<string>()
+  /** The numbers on the website of the categories that the person has deleted here, as long as the website has them. */
+  readonly deletedHere = new Set<number>()
+  /** The numbers on the website of the categories that got another name or place elsewhere since the last sync. */
+  readonly changedElsewhere = new Set<number>()
   /** The line that the last Undo opened, for Redo. */
   lastUndone: OfflineCompletion | null = null
   look!: MacLook

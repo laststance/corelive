@@ -450,4 +450,20 @@ export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
       syncMacBook,
     ],
   },
+  {
+    what: 'one Mac renames and moves categories and deletes them, and the answers get lost on the way',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'make', name: 'Books', inside: 'Work' },
+      { on: 'MacBook', do: 'make', name: 'Home', inside: null },
+      syncMacBook,
+      { on: 'MacBook', do: 'rename', category: 'Home', to: 'Garden' },
+      { on: 'MacBook', do: 'place', category: 'Work / Books', inside: null },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+      { on: 'MacBook', do: 'delete', category: 'Garden', into: 'General' },
+      { on: 'MacBook', do: 'delete', category: 'Books', into: 'Work' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      syncMacBook,
+    ],
+  },
 ]

@@ -212,6 +212,9 @@ export class World {
     side.lastUndone = old.lastUndone
     for (const mark of old.changedCategories) side.changedCategories.add(mark)
     for (const mark of old.madeMain) side.madeMain.add(mark)
+    for (const id of old.madeHere) side.madeHere.add(id)
+    for (const id of old.deletedHere) side.deletedHere.add(id)
+    for (const id of old.changedElsewhere) side.changedElsewhere.add(id)
   }
 
   private async changeLine(
@@ -335,13 +338,17 @@ export class World {
       const main = act.inside === null ? null : need(side.find(act.inside))
       const id = await mac.createCategory(act.name, act.inside ?? undefined)
       side.markOf(id)
+      side.madeHere.add(id)
       if (main) this.noteNewMain(side, side.markOf(main.id))
       return
     }
-    const mark = side.markOf(need(side.find(act.category)).id)
+    const { id: here } = need(side.find(act.category))
+    const mark = side.markOf(here)
     if (act.do === 'delete') {
       const into = need(side.find(act.into))
+      const there = side.look.websiteIds[here]
       await mac.deleteCategory(act.category, act.into)
+      if (there !== undefined) side.deletedHere.add(there)
       return this.noteDeletion(mark, side.markOf(into.id))
     }
     if (act.do === 'rename') await mac.renameCategory(act.category, act.to)
@@ -456,6 +463,7 @@ export class World {
       side.seenStep = this.step
       side.changedHere.clear()
       side.changedCategories.clear()
+      side.changedElsewhere.clear()
       checkAgreement(side, this.website)
     }
   }
@@ -547,6 +555,46 @@ export class World {
     }
   }
 
+  /** Remembers for every other Mac which categories have got another name or place now, or are there again. */
+  private noteChangesElsewhere(
+    before: WebsiteLook,
+    after: WebsiteLook,
+    by: Device,
+  ): void {
+    for (const now of after.categories) {
+      const old = before.categories.find(({ id }) => id === now.id)
+      // The deletion of its main category brings it to the top, and that is no choice.
+      const hasMovedUp =
+        now.parentId === null &&
+        !after.categories.some(({ id }) => id === old?.parentId)
+      const isSame =
+        now.name === old?.name && (now.parentId === old.parentId || hasMovedUp)
+      if (isSame) continue
+      for (const side of this.macs.values())
+        if (side.name !== by) side.changedElsewhere.add(now.id)
+    }
+  }
+
+  /** A category that the person has deleted on this Mac comes back only when somebody has changed it elsewhere. */
+  private checkReturns(side: MacSide): void {
+    for (const there of side.deletedHere) {
+      const now = this.website.categories.find(({ id }) => id === there)
+      const here = side.look.categories.find(
+        ({ id, isDeleted }) => !isDeleted && side.look.websiteIds[id] === there,
+      )
+      // Its deletion waits for an answer, or for another category.
+      if (now && !here) continue
+      side.deletedHere.delete(there)
+      // A new category of the person can have taken its place.
+      const isTheirs = here && side.madeHere.has(here.id)
+      if (here && !isTheirs && !side.changedElsewhere.has(there))
+        throw new Violation(
+          'nothing comes back by itself',
+          `"${here.path}" was deleted on the ${side.name}, and a sync has brought it back, although nobody has changed it elsewhere`,
+        )
+    }
+  }
+
   /** Reads the website again, and finds what the device has changed there.
    * @throws {@link Violation} when it has replaced a change that it had not seen.
    */
@@ -556,10 +604,12 @@ export class World {
     this.website = after
     const side = by === 'website' ? null : this.side(by)
     this.lateChanges.note(before, after, this.step, side)
+    this.noteChangesElsewhere(before, after, by)
     if (side) {
       await side.refresh()
       this.linkCategories(side)
       this.checkCategories(before, after, side)
+      this.checkReturns(side)
     }
     for (const { look, name } of this.macs.values())
       if (
@@ -579,7 +629,10 @@ export class World {
       choice,
       () => `New name ${++this.ids}`,
     )
-    if (isDeletionGivenUp) this.met.add('a deletion that was given up')
+    if (isDeletionGivenUp) {
+      this.met.add('a deletion that was given up')
+      side.deletedHere.clear()
+    }
     for (const { id } of side.look.categories)
       side.changedCategories.add(side.markOf(id))
     for (const words of answeredLines) {
