@@ -26,8 +26,7 @@ vi.setConfig({ testTimeout: 30_000 })
 describe('reset-local-db schema wipe', () => {
   test('refuses a remote connection string before connecting, so a bare run can never drop a production schema', () => {
     // Arrange
-    const remoteUrl =
-      'postgresql://postgres:secret@prod-db.invalid:5432/corelive?schema=public'
+    const remoteUrl = 'postgresql://prod-db.invalid:5491/corelive?schema=public'
 
     // Act
     const run = spawnSync(process.execPath, ['scripts/reset-local-db.cjs'], {

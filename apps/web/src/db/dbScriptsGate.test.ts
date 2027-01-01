@@ -21,7 +21,7 @@ const tsxCli = require.resolve('tsx/cli')
 const UNGATED_SCRIPTS = new Set(['db:generate'])
 
 /** A production-looking target on the reserved `.invalid` TLD: the gate must reject it before any connection is attempted, and even a broken gate could not reach a real server. */
-const REMOTE_DATABASE_URL = 'postgresql://user:pass@prod-db.invalid:5432/db'
+const REMOTE_DATABASE_URL = 'postgresql://prod-db.invalid:5491/db'
 
 /**
  * Runs the installed drizzle-kit binary directly, the way a developer skips the package scripts with `pnpm exec drizzle-kit …`.

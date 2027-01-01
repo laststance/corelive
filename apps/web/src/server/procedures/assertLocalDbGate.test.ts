@@ -37,6 +37,7 @@ function runGate(databaseUrl: string): number {
   }
 }
 
+// Every address that must be refused for its host has the port of CoreLive, so the check of the port cannot hide a broken check of the host.
 describe('assert-local-db gate (fail-closed local-DB chokepoint)', () => {
   test('allows the local Docker connection string', () => {
     // Arrange / Act
@@ -50,7 +51,7 @@ describe('assert-local-db gate (fail-closed local-DB chokepoint)', () => {
   test('aborts on a remote Neon production host', () => {
     // Arrange / Act
     const exitCode = runGate(
-      'postgresql://user:pass@ep-cool-name-123.us-east-2.aws.neon.tech/db',
+      'postgresql://ep-cool-name-123.us-east-2.aws.neon.tech:5491/db',
     )
     // Assert — a misdirected prod URL must stop the destructive op.
     expect(exitCode).toBe(1)
@@ -59,7 +60,9 @@ describe('assert-local-db gate (fail-closed local-DB chokepoint)', () => {
   test('aborts when a localhost authority hides a prod ?host= (parser fail-open)', () => {
     // Arrange / Act — WHATWG reads "localhost"; libpq dials the ?host=. The gate
     // must close this divergence or it would wipe prod thinking it was local.
-    const exitCode = runGate('postgresql://localhost/db?host=prod.neon.tech')
+    const exitCode = runGate(
+      'postgresql://localhost:5491/db?host=prod.neon.tech',
+    )
     // Assert
     expect(exitCode).toBe(1)
   })
@@ -98,7 +101,7 @@ describe('assert-local-db gate (fail-closed local-DB chokepoint)', () => {
 
   test('aborts on a backslash URL where the two parsers disagree on the authority', () => {
     // Arrange / Act
-    const exitCode = runGate('postgres\\evil@localhost/db')
+    const exitCode = runGate('postgres\\evil@localhost:5491/db')
     // Assert — ambiguous parse → fail closed.
     expect(exitCode).toBe(1)
   })
