@@ -179,11 +179,7 @@ export function UpdateLine({
 
   /** Gives a letter to the note, which a writer meant. The field has the focus before the letter is written. */
   const passToNote = (event: KeyboardEvent): void => {
-    const isLetter =
-      event.key.length === 1 &&
-      event.key !== ' ' &&
-      !event.metaKey &&
-      !event.ctrlKey
+    const isLetter = /^\S$/u.test(event.key) && !event.metaKey && !event.ctrlKey
     if (isLetter) note.current?.focus()
   }
 
