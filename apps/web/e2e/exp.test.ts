@@ -47,6 +47,9 @@ test('EXP+, the sidebar and the Journal count the same lines in a category and i
       'Home, 3 finished lines, 1 today',
       'Home / Kitchen, 1 finished line',
     ])
+
+  // Act and assert: the sidebar, which folds its categories on this page
+  await dashboard.page.getByRole('button', { name: 'Categories' }).click()
   await expect
     .poll(async () => dashboard.readSidebar())
     .toEqual(['General: 1', 'Home: 3', 'Home / Kitchen: 1'])

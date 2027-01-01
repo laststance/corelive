@@ -32,20 +32,22 @@ test('the download button leads to the file of the newest release', async ({
 }) => {
   // Arrange
   const page = await person.openSignedOut('/')
-  const download = page.waitForRequest(
-    (request) => new URL(request.url()).host === 'github.com',
-  )
 
   // Act
-  await page.getByRole('link', { name: 'Download for Mac' }).first().click()
+  const [file] = await Promise.all([
+    page.waitForRequest(
+      (request) => new URL(request.url()).host === 'github.com',
+    ),
+    page.getByRole('link', { name: 'Download for Mac' }).first().click(),
+  ])
 
   // Assert: Safari opens no DMG by itself, so it gets the ZIP
-  const file = {
+  const name = {
     chromium: 'CoreLive-99.1.0-arm64.dmg',
     webkit: 'CoreLive-99.1.0-arm64-mac.zip',
   }[inject('engine')]
-  expect((await download).url()).toBe(
-    `https://github.com/laststance/corelive/releases/download/v99.1.0/${file}`,
+  expect(file.url()).toBe(
+    `https://github.com/laststance/corelive/releases/download/v99.1.0/${name}`,
   )
 })
 

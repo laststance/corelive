@@ -7,6 +7,7 @@ import { RPCLink } from '@orpc/client/fetch'
 import type { RouterClient } from '@orpc/server'
 import {
   chromium,
+  devices,
   webkit,
   type Browser,
   type BrowserContext,
@@ -19,6 +20,15 @@ import type { AppRouter } from '@/server/router'
 import { Calendar } from './calendar'
 import { Dashboard } from './Dashboard'
 import { signSession } from './server/internet'
+
+/** CoreLive is for the Mac, so a person uses one, also when the tests run on Linux. */
+const USER_AGENTS = {
+  chromium: devices['Desktop Chrome'].userAgent.replace(
+    /\(.*?\)/,
+    '(Macintosh; Intel Mac OS X 10_15_7)',
+  ),
+  webkit: devices['Desktop Safari'].userAgent,
+}
 
 /**
  * Opens a browser window without cookies, where every other host is the made-up internet.
@@ -34,6 +44,7 @@ async function openWindow(
     baseURL: inject('website'),
     locale: 'en-US',
     timezoneId: timeZone,
+    userAgent: USER_AGENTS[inject('engine')],
     viewport: { width: 1280, height: 900 },
   })
   const { host } = new URL(inject('website'))
