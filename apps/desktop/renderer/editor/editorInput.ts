@@ -18,7 +18,6 @@ import {
   type SyntheticEvent,
 } from 'react'
 
-import { stepOverMark } from './markKeys'
 import type { TextEditRange } from './rowIdentity'
 
 export interface EditorSelection {
@@ -63,8 +62,6 @@ export function useEditorInput(options: {
   isAfterFinish?: () => boolean
   /** Check marks cover the "- [x] " of finished lines, so nobody can mean a click between those letters. */
   hasCheckMarks?: boolean
-  /** The note shows signs instead of `- [x] ` and `- [ ] `, so the arrow keys go over these letters in one step. */
-  hasHiddenMarks?: boolean
   onSelection?: (selection: EditorSelection) => void
   onComposition?: (composing: boolean) => void
 }) {
@@ -217,8 +214,6 @@ export function useEditorInput(options: {
         options.onComposition?.(false),
       onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>): void => {
         settleCaret.current?.()
-        if (options.hasHiddenMarks && !isEditorComposing(event))
-          stepOverMark(event)
         if (
           event.key.toLowerCase() === 'z' &&
           event.metaKey &&

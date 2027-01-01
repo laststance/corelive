@@ -14,12 +14,13 @@ import { LineSigns } from '@corelive/live-editor/line-signs'
 import { Button } from '@corelive/live-editor/ui/button'
 import { X } from 'lucide-react'
 import type * as React from 'react'
-import { useId } from 'react'
+import { useId, useState, useSyncExternalStore } from 'react'
 
 import { DRAG_REGION_STYLE, NO_DRAG_REGION_STYLE } from './dragRegion'
 import { FieldText } from './FieldText'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
 import { finishKeys } from './isApplePlatform'
+import { watchMarkAtCaret } from './markAtCaret'
 import { MarkdownHighlights } from './MarkdownHighlights'
 
 const NOTE_MAX_LENGTH =
@@ -290,12 +291,18 @@ function EditorNoteField({
   const text = typeof value === 'string' ? value : ''
   // A code block in a category for notes has to show its text as it is.
   const hasLineSigns = strikeFinishedLines && !highlightMarkdown
+  const [markAtCaret] = useState(watchMarkAtCaret)
+  const isCaretAtMark = useSyncExternalStore(
+    markAtCaret.subscribe,
+    markAtCaret.isAtMark,
+  )
+  const hidesMarks = hasLineSigns && !isCaretAtMark && canHideLineMarks(text)
   // One source for the field's text metrics: the layers must wrap exactly like the field.
   // The text starts under the name of its category, and the signs of the lines hang in the margin.
   const noteFieldPaddingClass = 'px-6 py-4'
   const noteFieldFontClass = cn(
     LIVE_EDITOR_FONT_FAMILY_CLASS[liveEditorFontFamily],
-    hasLineSigns && canHideLineMarks(text) && LINE_MARKS_CLASS,
+    hidesMarks && LINE_MARKS_CLASS,
   )
   const noteFieldFontStyle: React.CSSProperties = {
     fontSize: `${liveEditorFontSize}px`,

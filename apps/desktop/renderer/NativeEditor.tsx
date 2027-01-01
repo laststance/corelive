@@ -3,7 +3,6 @@ import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-w
 import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
 import { rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
-import { canHideLineMarks } from '@corelive/live-editor/line-marks'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
 import { Button } from '@corelive/live-editor/ui/button'
 import { ChevronLeft } from 'lucide-react'
@@ -346,14 +345,12 @@ function PreparedEditor({
       expiresAt: Date.now() + KEY_ANSWER_MS,
       ...(onUndo ? { onUndo } : {}),
     })
-  const hasCheckMarks = !isNotesOnly && !settings.liveEditorClearOnComplete
   const input = useEditorInput({
     ref: textarea,
     value: state.text,
     isNotesOnly,
     isAfterFinish: () => store.isAfterFinish(),
-    hasCheckMarks,
-    hasHiddenMarks: hasCheckMarks && canHideLineMarks(state.text),
+    hasCheckMarks: !isNotesOnly && !settings.liveEditorClearOnComplete,
     onChange: (text, range) => {
       // Whoever writes has read the answer to the last key.
       if (feedback?.expiresAt !== undefined) setFeedback(null)

@@ -288,7 +288,7 @@ A finished line is closed. Someone who goes on typing at its end gets a new line
 
 Command+Z right after a finish opens the line again, and Shift+Command+Z finishes it again. Whoever has typed since then means the typing, which belongs to the browser as in every text field. These keys do nothing in Details.
 
-Nobody can see `- [x] ` and `- [ ] `, so the arrow keys step over them, and a click on a check mark puts the caret before the first word. Nothing else means something else there than in any text field.
+`- [x] ` and `- [ ] ` are hidden while nobody is there. When the caret stands before or in one, the note shows them as characters, because a letter there goes before the mark or into it. They hide again when the caret is at the words. The words never move under a pressed mouse. Every key does what it does in any text field, and a click on a check mark puts the caret before the first word.
 
 ### Details
 

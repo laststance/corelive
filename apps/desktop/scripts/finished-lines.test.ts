@@ -150,6 +150,29 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       expect(await editor.text()).toBe(`${tea}\n- [x] Coffee`)
     })
 
+    // Value: protects=words that go where somebody sees the caret; fails_when=a caret that looks as if it stood before the first word stands before the hidden mark, and the mark ends up inside the line; no_claim=what Details does with new words, which is nothing.
+    test('when somebody goes left and right before the first word, and writes there', async () => {
+      // Arrange
+      const tea = nextWords('Tea')
+      await editor.write(`One\n${tea}`)
+      await editor.finish(tea)
+      await editor.select(10)
+
+      // Act
+      await editor.press('ArrowLeft', 'ArrowRight')
+      expect(await editor.caret()).toEqual([10, 10])
+      await editor.paste('Ice ')
+      await editor.press('Meta+Enter')
+      await editor.page.getByText('This line is finished already.').waitFor()
+      await waitForSave()
+
+      // Assert
+      expect(await editor.text()).toBe(`One\n- [x] Ice ${tea}`)
+      expect(await countRecords(tea)).toBe(1)
+      expect(await countRecords(`Ice ${tea}`)).toBe(0)
+      expect(await countRecords(`Ice - [x] ${tea}`)).toBe(0)
+    })
+
     // Value: protects=the finished line in a full note; fails_when=the next thing joins it and changes what was done; no_claim=the letter that has no room, which went away in 0.34.0 too.
     test('when the note has room for one letter only', async () => {
       // Arrange
@@ -214,6 +237,16 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
         '%',
         async (): Promise<void> => {
           await editor.press('Meta+ArrowLeft')
+          await editor.paste('Call\n')
+          await editor.press('ArrowDown')
+        },
+      ],
+      [
+        'going right and left at its start, and pasting a row there',
+        '%',
+        async (): Promise<void> => {
+          await editor.press('Meta+ArrowLeft', 'ArrowRight', 'ArrowLeft')
+          expect(await editor.caret()).toEqual([0, 0])
           await editor.paste('Call\n')
           await editor.press('ArrowDown')
         },

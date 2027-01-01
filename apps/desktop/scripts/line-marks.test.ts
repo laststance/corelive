@@ -366,28 +366,144 @@ describe.skipIf(!isEditorBuilt)(
       )
     })
 
-    // Value: protects=a press that does something, and a caret that only its keys move; fails_when=an arrow key stops between letters that nobody sees, or another key moves the caret out of the start of a row; no_claim=up and down, where the browser counts only the letters that have a width.
-    test('the arrow keys step over a mark, and Command+Left still goes before it', async () => {
+    /** How far the words of the finished row in {@link NOTE} stand from the left edge. */
+    const readWordsLeft = async (): Promise<number> =>
+      editor.page.evaluate(() => {
+        const mark = document.querySelector('[data-finished-check]')
+        return mark ? mark.getBoundingClientRect().right : 0
+      })
+
+    // Value: protects=a caret that goes where it goes in every text field, and letters that are typed where somebody sees the caret; fails_when=an arrow key skips a hidden letter, or the caret stands between letters that nobody sees; no_claim=up and down, where the browser counts only the letters that have a width.
+    test('the arrow keys go through a mark letter by letter and show it, and hide it behind it', async () => {
       // Arrange
       await editor.write(NOTE)
+      await editor.select(10)
+      const hidden = await readWordsLeft()
 
       // Act / Assert
-      await editor.select(10)
+      for (const caret of [9, 8, 7, 6, 5, 4]) {
+        await editor.press('ArrowLeft')
+        expect(await editor.caret()).toEqual([caret, caret])
+        await expect.poll(readWordsLeft).toBeGreaterThan(hidden + 20)
+      }
       await editor.press('ArrowLeft')
       expect(await editor.caret()).toEqual([3, 3])
+      await expect.poll(readWordsLeft).toBe(hidden)
+      for (const caret of [4, 5, 6, 7, 8, 9]) {
+        await editor.press('ArrowRight')
+        expect(await editor.caret()).toEqual([caret, caret])
+        await expect.poll(readWordsLeft).toBeGreaterThan(hidden + 20)
+      }
       await editor.press('ArrowRight')
-      expect(await editor.caret()).toEqual([4, 4])
-      await editor.press('ArrowRight')
-      expect(await editor.caret()).toEqual([11, 11])
-      await editor.press('Control+b', 'Control+b')
-      expect(await editor.caret()).toEqual([3, 3])
-      await editor.select(4)
-      await editor.press('Control+f')
-      expect(await editor.caret()).toEqual([11, 11])
-      await editor.press('Meta+ArrowLeft')
-      expect(await editor.caret()).toEqual([4, 4])
-      await editor.press('ArrowUp', 'ArrowDown')
-      expect(await editor.caret()).toEqual([4, 4])
+      expect(await editor.caret()).toEqual([10, 10])
+      await expect.poll(readWordsLeft).toBe(hidden)
+      expect(await editor.text()).toBe(NOTE)
+    })
+
+    // Value: protects=a letter for the first word; fails_when=Command+Left, or up and down at the left edge, leave the caret before a mark that nobody sees, so that the letter takes the line its check mark; no_claim=what the letter does there, which is as in 0.35.0.
+    test.each([
+      ['Command+Left', 12, ['Meta+ArrowLeft'], 4],
+      ['the down arrow from the start of the row above', 0, ['ArrowDown'], 4],
+      ['the right arrow from the end of the row above', 3, ['ArrowRight'], 4],
+      ['Option and the left arrow', 10, ['Alt+ArrowLeft'], 8],
+    ])(
+      'after %s the mark before the caret is in sight',
+      async (_name, from, keys, caret) => {
+        // Arrange
+        await editor.write(NOTE)
+        await editor.select(10)
+        const hidden = await readWordsLeft()
+        await editor.select(from)
+
+        // Act
+        await editor.press(...keys)
+
+        // Assert
+        expect(await editor.caret()).toEqual([caret, caret])
+        await expect.poll(readWordsLeft).toBeGreaterThan(hidden + 20)
+      },
+    )
+
+    // Value: protects=a whole line that somebody selected; fails_when=the words move when a selection begins at the start of the line; no_claim=what replaces it.
+    test('a selection that takes the whole mark does not show it', async () => {
+      // Arrange
+      await editor.write(NOTE)
+      await editor.select(10)
+      const hidden = await readWordsLeft()
+
+      // Act
+      await editor.select(4, 14)
+      await editor.page.waitForTimeout(100)
+
+      // Assert
+      expect(await readWordsLeft()).toBe(hidden)
+    })
+
+    // Value: protects=the first key after a click; fails_when=the wait for a double click hides the mark for half a second, and a fast key goes into it unseen; no_claim=none beyond protects.
+    test('a key right after a click shows the mark at once', async () => {
+      // Arrange
+      await editor.write(NOTE)
+      await editor.select(10)
+      const hidden = await readWordsLeft()
+      const { x, y } = (await editor.note.boundingBox())!
+      const line = await editor.note.evaluate((field) =>
+        Number.parseFloat(getComputedStyle(field).lineHeight),
+      )
+
+      // Act
+      await editor.page.mouse.click(x + 25, y + 16 + line * 1.5)
+      expect(await editor.caret()).toEqual([10, 10])
+      await editor.press('ArrowLeft')
+
+      // Assert: the wait for a second click would take 500ms.
+      await expect
+        .poll(readWordsLeft, { timeout: 300, interval: 20 })
+        .toBeGreaterThan(hidden + 20)
+    })
+
+    // Value: protects=the word under the pointer; fails_when=the mark hides while the mouse is down or between the presses of a double click, so that the words move and another one is chosen; no_claim=how long a double click may take in System Settings.
+    test('words do not move under a pressed mouse when the caret leaves a shown mark', async () => {
+      // Arrange
+      await editor.write(NOTE)
+      await editor.select(10)
+      const hidden = await readWordsLeft()
+      await editor.press('ArrowLeft')
+      await expect.poll(readWordsLeft).toBeGreaterThan(hidden + 20)
+      const shown = await readWordsLeft()
+      const { y } = (await editor.note.boundingBox())!
+      const line = await editor.note.evaluate((field) =>
+        Number.parseFloat(getComputedStyle(field).lineHeight),
+      )
+      const { mouse } = editor.page
+
+      // Act: a drag from the first word into the second one
+      await mouse.move(shown + 4, y + 16 + line * 1.5)
+      await mouse.down()
+      await editor.page.waitForTimeout(100)
+      expect(await readWordsLeft()).toBe(shown)
+      await mouse.move(shown + 60, y + 16 + line * 1.5, { steps: 5 })
+      await editor.page.waitForTimeout(700)
+
+      // Assert: the press lasts longer than a double click, and nothing moved.
+      expect(await readWordsLeft()).toBe(shown)
+      await mouse.up()
+      await expect.poll(readWordsLeft).toBe(hidden)
+      const [start, end] = await editor.caret()
+      expect(start).toBe(10)
+      expect(end).toBeGreaterThan(14)
+
+      // Arrange
+      await editor.select(10)
+      await editor.press('ArrowLeft')
+      await expect.poll(readWordsLeft).toBe(shown)
+
+      // Act
+      await mouse.dblclick(shown + 50, y + 16 + line * 1.5)
+
+      // Assert
+      const [from, to] = await editor.caret()
+      expect(NOTE.slice(from, to).trim()).toBe('the')
+      await expect.poll(readWordsLeft).toBe(hidden)
     })
 
     test('Select All takes the characters that the file has', async () => {
