@@ -18,7 +18,8 @@ const CATEGORIES = [
   removed: false,
   notesOnly: false,
   historical: false,
-  sortOrder: 0,
+  file: null,
+  fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
 }))
 
 beforeEach(() => {
