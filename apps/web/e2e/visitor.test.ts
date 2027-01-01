@@ -99,7 +99,7 @@ test('the search of the help takes every letter when it opens again while it clo
 
   // Act: without a pause, so that it still fades out
   await page.getByRole('button', { name: 'Close' }).click()
-  await page.keyboard.press('Meta+k')
+  await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('hide the icon')
 
   // Assert: nothing is lost, and the earlier word has made room

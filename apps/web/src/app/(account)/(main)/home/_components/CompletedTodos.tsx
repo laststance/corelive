@@ -792,26 +792,29 @@ function CompletedTodosContent({
 
   const allEntries = getLoadedEntries(data)
 
+  /** Puts a search into the address, with other changes. The field has it at once, and keeps what follows. */
+  const send = (
+    value: string,
+    changes: Parameters<typeof updateJournalUrl>[0] = {},
+  ): void => {
+    updateJournalUrl({ search: value, ...changes })
+    setDraft({ search, value, sent: value })
+  }
+
   const applySearch = (value: string): void => {
     const parsed = CompletedJournalSearchSchema.safeParse(value)
-    if (!parsed.success) return
-
-    updateJournalUrl({ search: parsed.data })
-    setDraft({ search, value: parsed.data, sent: parsed.data })
+    if (parsed.success) send(parsed.data)
   }
 
   /** Changes a filter, and takes a word along that was typed and not sent. Else the field would show what the list does not do. */
   const narrow = (changes: Parameters<typeof updateJournalUrl>[0]): void => {
     const typed = CompletedJournalSearchSchema.safeParse(draft.value)
-    updateJournalUrl({
-      ...(typed.success && !invalidSearch ? { search: typed.data } : {}),
-      ...changes,
-    })
+    if (typed.success && !invalidSearch) send(typed.data, changes)
+    else updateJournalUrl(changes)
   }
 
   const clearFilters = (): void => {
-    updateJournalUrl({
-      search: '',
+    send('', {
       category: '',
       direct: '',
       filter: '',
@@ -819,21 +822,12 @@ function CompletedTodosContent({
       from: '',
       to: '',
     })
-    setDraft({ search, value: '', sent: '' })
     searchInputRef.current?.focus()
   }
 
   /** Keeps the category and drops what narrows it, so the number in the sidebar comes true. */
   const showWholeCategory = (): void => {
-    updateJournalUrl({
-      search: '',
-      direct: '',
-      filter: '',
-      period: '',
-      from: '',
-      to: '',
-    })
-    setDraft({ search, value: '', sent: '' })
+    send('', { direct: '', filter: '', period: '', from: '', to: '' })
     journalRef.current?.focus({ preventScroll: true })
   }
 

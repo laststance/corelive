@@ -6,6 +6,7 @@
  */
 import '@testing-library/jest-dom/vitest'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -247,6 +248,25 @@ describe('SharedCategoryPicker', () => {
     expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(
       name,
     )
+  })
+
+  // Value: protects=the letters for a menu that opens again at once; fails_when=the closed one, which gives the focus back
+  // a moment later, takes it from the new one; no_claim=the time while the menu fades out, which the test page does not
+  // have and apps/desktop/e2e/categories.test.ts covers.
+  test('a menu that opens again at once keeps the focus in its search', async () => {
+    // Arrange
+    renderPicker()
+    openPicker(ACTIVE_TRIGGER_NAME)
+
+    // Act: closed and open again, before the closed one gives the focus back
+    openPicker(ACTIVE_TRIGGER_NAME)
+    openPicker(ACTIVE_TRIGGER_NAME)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+
+    // Assert
+    expect(
+      screen.getByRole('combobox', { name: 'Search categories' }),
+    ).toHaveFocus()
   })
 
   test('IME composition Enter and Escape keep the picker open without selecting', () => {

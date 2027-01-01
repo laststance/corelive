@@ -183,7 +183,17 @@ export function SharedCategoryPicker({
           ref={menu}
           align="start"
           collisionPadding={8}
+          onInteractOutside={(event) => {
+            // Radix counts a press on the button as one outside of the menu, and then Escape gives the focus back to nothing.
+            if (
+              event.target instanceof Node &&
+              triggerRef.current?.contains(event.target)
+            )
+              event.preventDefault()
+          }}
           onCloseAutoFocus={(event) => {
+            // It comes a moment after the menu is gone. When that is open again, the focus stays there.
+            if (menu.current) event.preventDefault()
             if (!isCreated.current) return
             isCreated.current = false
             event.preventDefault()

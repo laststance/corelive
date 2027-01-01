@@ -174,9 +174,10 @@ export function HelpSearch({ className }: { className?: string }) {
     const { activeElement } = document
     // A search that still fades out has the focus itself, and gives it back to what had it before.
     if (!panel.current)
-      // Safari gives a button no focus when it is clicked.
       opener.current =
         activeElement === document.body ? button.current : activeElement
+    // A result that was chosen just before opens no more.
+    leavingFor.current = null
     setIsOpen(true)
     setQuery(word)
     setRead(readPages().filter((path) => path !== pathname))
@@ -279,7 +280,11 @@ export function HelpSearch({ className }: { className?: string }) {
         ref={button}
         variant="outline"
         aria-keyshortcuts="Meta+K Control+K"
-        onClick={() => open()}
+        onClick={({ currentTarget }) => {
+          // Safari does not do it, and the closed search returns to where the keyboard was.
+          currentTarget.focus()
+          open()
+        }}
         // A moment before the press, so that the first letter already finds something.
         onPointerEnter={() => void load()}
         onFocus={() => void load()}
@@ -311,6 +316,8 @@ export function HelpSearch({ className }: { className?: string }) {
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
+            // It comes a moment after the search is gone. When that is open again, the keyboard stays there.
+            if (panel.current) return
             const href = leavingFor.current
             leavingFor.current = null
             // The place that opens takes the focus, not the button behind the dialog.

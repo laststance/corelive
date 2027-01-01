@@ -117,6 +117,17 @@ test('the category menu takes every letter when it opens again while it closes',
 
   // Assert
   await expect.poll(async () => search.inputValue()).toBe('gen')
+
+  // Act and assert: Escape gives the keyboard back to the button, which opens the menu again
+  await app.press('Escape')
+  await search.waitFor({ state: 'detached' })
+  await expect
+    .poll(async () =>
+      app.category.evaluate((button) => button === document.activeElement),
+    )
+    .toBe(true)
+  await app.press('Enter')
+  await app.type('gen')
   await app.press('Enter')
   await expect.poll(async () => app.category.innerText()).toBe('General')
 })

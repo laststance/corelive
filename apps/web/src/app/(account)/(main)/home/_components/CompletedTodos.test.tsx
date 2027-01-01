@@ -1455,12 +1455,13 @@ test('a word that is typed and not sent yet shows what to press', async () => {
   client.clear()
 })
 
-// Value: protects=the next word of somebody who types on; fails_when=the address, which changes a moment after Enter or
-// "Clear filters", puts its own text over the field; no_claim=how long that moment is in a browser.
+// Value: protects=the next word of somebody who types on; fails_when=the address, which changes a moment after Enter,
+// "Clear filters" or a filter, puts its own text over the field; no_claim=how long that moment is in a browser.
 test.each([
   {
     how: 'Enter',
     before: '/home',
+    beforeSearch: '',
     act: async (user: ReturnType<typeof userEvent.setup>): Promise<void> =>
       user.type(screen.getByRole('searchbox'), 'milk{Enter} bread'),
     typed: 'milk bread',
@@ -1469,6 +1470,7 @@ test.each([
   {
     how: '"Clear filters"',
     before: '/home?search=milk',
+    beforeSearch: '?search=milk',
     act: async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
       await user.click(screen.getByRole('button', { name: 'Clear filters' }))
       await user.keyboard('bread')
@@ -1476,9 +1478,26 @@ test.each([
     typed: 'bread',
     address: '',
   },
+  {
+    how: 'a filter',
+    before: '/home',
+    beforeSearch: '',
+    act: async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+      await user.type(screen.getByRole('searchbox'), 'milk')
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Filter finished lines by period: All time',
+        }),
+      )
+      await user.click(screen.getByRole('button', { name: 'This week' }))
+      await user.type(screen.getByRole('searchbox'), ' bread')
+    },
+    typed: 'milk bread',
+    address: '?search=milk&period=week',
+  },
 ])(
   'letters that follow $how at once stay in the search field, and Back still changes it',
-  async ({ before, act: type, typed, address }) => {
+  async ({ before, beforeSearch, act: type, typed, address }) => {
     // Arrange: the page hears of a new address a moment later, as from Next.js
     window.history.replaceState(null, '', '/home?search=old')
     window.history.pushState(null, '', before)
@@ -1506,9 +1525,7 @@ test.each([
 
     // Act: a second Back leads to an address that did not come from the field
     window.history.back()
-    await waitFor(() =>
-      expect(window.location.search).toBe(new URL(before, 'http://x').search),
-    )
+    await waitFor(() => expect(window.location.search).toBe(beforeSearch))
     window.history.back()
 
     // Assert

@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -344,6 +345,32 @@ test('a second ⌘K closes the search and goes back, and Close keeps the word to
 
   // Assert
   expect(screen.getByRole('combobox')).toHaveValue('undo')
+})
+
+// Value: protects=the first letters of a search that opens again at once; fails_when=the closed one, which gives the
+// keyboard back a moment later, takes it from the new one and selects the letters; no_claim=the time while the search
+// fades out, which the test page does not have and apps/web/e2e/visitor.test.ts covers.
+test('a search that opens again at once keeps the letters that are typed meanwhile', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+  const pressSearchKey = (): unknown =>
+    fireEvent.keyDown(document.activeElement!, { key: 'k', metaKey: true })
+  pressSearchKey()
+
+  // Act: closed, open again and the first letters, all before the closed one gives the keyboard back
+  pressSearchKey()
+  pressSearchKey()
+  const field = screen.getByRole<HTMLInputElement>('combobox')
+  fireEvent.change(field, { target: { value: 'fo' } })
+  field.setSelectionRange(2, 2)
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  await user.keyboard('nt')
+
+  // Assert
+  expect(field).toHaveFocus()
+  expect(field).toHaveValue('font')
 })
 
 // Value: protects=people who use the keyboard on the links below the field; fails_when=Enter there opens a result or
