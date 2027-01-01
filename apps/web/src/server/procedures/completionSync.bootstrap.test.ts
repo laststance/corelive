@@ -93,9 +93,10 @@ function findLines(
     ...categories
       .filter(({ id }) => id === categoryId)
       .map(({ name }) => `in ${name}`),
-    ...deletions
-      .filter(({ sourceId }) => sourceId === categoryId)
-      .map(({ destinationId }) => `moved to ${nameOf(destinationId)}`),
+    ...deletions.map(
+      ({ sourceId, destinationId }) =>
+        `${sourceId === categoryId ? 'moved' : 'something else moved'} to ${nameOf(destinationId)}`,
+    ),
   ]
 }
 

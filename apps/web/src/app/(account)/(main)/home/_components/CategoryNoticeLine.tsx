@@ -12,7 +12,7 @@ import {
 } from '@/lib/categoryNotice'
 import { cn } from '@/lib/utils'
 import {
-  CATEGORY_UNDO_IS_LATE,
+  CATEGORY_CHANGED_SINCE,
   type DeletedCategory,
   type RestoredCategory,
 } from '@/server/schemas/category'
@@ -145,7 +145,8 @@ function isUndoOver(
 ): failure is ORPCError<string, { reason?: string } | undefined> {
   return (
     failure instanceof ORPCError &&
-    (failure.code === 'NOT_FOUND' || failure.code === 'CONFLICT')
+    // A move back can also be against the rules by now: a category with others inside takes no parent.
+    ['NOT_FOUND', 'CONFLICT', 'BAD_REQUEST'].includes(failure.code)
   )
 }
 
@@ -157,10 +158,10 @@ function describeLateUndo(
   failure: ORPCError<string, { reason?: string } | undefined>,
 ): string {
   if (failure.code === 'NOT_FOUND')
-    return 'Nothing was undone, because the category is gone by now.'
-  // Another category has the old name by now.
-  if (failure.data?.reason !== CATEGORY_UNDO_IS_LATE)
-    return `Nothing was undone. ${failure.message}`
+    return 'Nothing was undone, because a category of this change is gone by now.'
+  // Another category has the old name by now, or the old place takes none any more.
+  if (failure.data?.reason !== CATEGORY_CHANGED_SINCE)
+    return `Nothing was undone. ${failure.message.replace(/\.?$/, '.')}`
   return match(undo)
     .with(
       { kind: 'create' },

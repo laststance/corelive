@@ -148,15 +148,26 @@ export function CategoryEditor({
     const changed = (['name', 'color', 'parentId'] as const).filter(
       (field) => (field === 'name' ? name : form[field]) !== opened[field],
     )
+    // Only spaces were typed.
+    if (changed.length === 0) {
+      onClose()
+      return
+    }
     const after = pick({ ...form, name }, changed)
+    const before = pick(opened, changed)
     try {
-      await updateMutation.mutateAsync({ id: category.id, data: after })
+      await updateMutation.mutateAsync({
+        id: category.id,
+        data: after,
+        // What a Mac has changed meanwhile is not written over, and Undo has the right values to go back to.
+        expected: before,
+      })
       setCategoryNotice(queryClient, {
         text: describeChange(category.name, after, categories),
         undo: {
           kind: 'edit',
           id: category.id,
-          before: pick(category, changed),
+          before,
           after,
         },
       })

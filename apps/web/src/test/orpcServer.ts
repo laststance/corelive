@@ -5,7 +5,7 @@ import { setupServer } from 'msw/node'
 import { z } from 'zod'
 
 import {
-  CATEGORY_UNDO_IS_LATE,
+  CATEGORY_CHANGED_SINCE,
   CategoryListResponseSchema,
   CategorySchema,
   CreateCategorySchema,
@@ -160,7 +160,7 @@ const create = os
     return created
   })
 
-/** Whether a category has other values than an Undo expects, like `refuseLateUndo` on the server.
+/** Whether a category has other values than an Undo expects, like `refuseLateChange` on the server.
  * @example isChangedSince(work, { name: 'Jobs' }) // => true
  */
 function isChangedSince(
@@ -187,8 +187,9 @@ const update = os
     const existing = requireCategory(input.id)
     if (isChangedSince(existing, input.expected))
       throw new ORPCError('CONFLICT', {
-        message: 'The category was changed again since',
-        data: { reason: CATEGORY_UNDO_IS_LATE },
+        message:
+          'This category was changed somewhere else meanwhile. Cancel, and open it again.',
+        data: { reason: CATEGORY_CHANGED_SINCE },
       })
     if (
       existing.isDefault &&
@@ -255,7 +256,7 @@ const remove = os
     )
       throw new ORPCError('CONFLICT', {
         message: 'The category is in use by now',
-        data: { reason: CATEGORY_UNDO_IS_LATE },
+        data: { reason: CATEGORY_CHANGED_SINCE },
       })
 
     const movedToCategoryId =
@@ -306,7 +307,7 @@ const restore = os
     if (categories.some((category) => category.id === input.id))
       throw new ORPCError('CONFLICT', {
         message: `${input.name} is not deleted any more`,
-        data: { reason: CATEGORY_UNDO_IS_LATE },
+        data: { reason: CATEGORY_CHANGED_SINCE },
       })
     const restored: CategoryWithCount = {
       id: input.id,

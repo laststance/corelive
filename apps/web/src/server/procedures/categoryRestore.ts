@@ -21,7 +21,7 @@ import { createModuleLogger } from '@/lib/logger'
 
 import { authMiddleware } from '../middleware/auth'
 import {
-  CATEGORY_UNDO_IS_LATE,
+  CATEGORY_CHANGED_SINCE,
   type DeletedCategory,
   DeletedCategorySchema,
   RestoredCategorySchema,
@@ -162,7 +162,7 @@ function findFreeName(
     if (verdict.reason !== 'name-taken-local')
       throw new ORPCError('CONFLICT', {
         message: `${ownName} cannot come back here any more`,
-        data: { reason: CATEGORY_UNDO_IS_LATE },
+        data: { reason: CATEGORY_CHANGED_SINCE },
       })
   }
 }
@@ -201,7 +201,7 @@ export const restoreCategory = authMiddleware
         if (!receipt)
           throw new ORPCError('CONFLICT', {
             message: `${input.name} is not deleted any more`,
-            data: { reason: CATEGORY_UNDO_IS_LATE },
+            data: { reason: CATEGORY_CHANGED_SINCE },
           })
         const categories = await tx
           .select()

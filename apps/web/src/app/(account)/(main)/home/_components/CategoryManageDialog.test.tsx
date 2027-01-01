@@ -602,9 +602,11 @@ test('returns focus and allows Escape after the category being edited disappears
     await queryClient.invalidateQueries({ queryKey: orpc.category.list.key() })
   })
   // Assert
-  expect(
-    await screen.findByText('This category is no longer available.'),
-  ).toBeVisible()
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'This category is no longer available.',
+    ),
+  )
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'New category' })).toHaveFocus(),
   )
@@ -1348,4 +1350,70 @@ test('an Undo whose old name is taken by now says so and makes room', async () =
   expect(await screen.findByText(/^Nothing was undone\. /)).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   expect(readCategories()[1]).toMatchObject({ name: 'Jobs' })
+})
+
+// Value: protects=the name that a Mac gives meanwhile, and the way back to it; fails_when=Save writes over it, and Undo brings a name back that was never there; no_claim=two changes of different parts, which both stay.
+test('a name that somebody else has changed meanwhile is not written over', async () => {
+  // Arrange: Work is Clients by now, and this page does not know it.
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+  const name = screen.getByRole('textbox', { name: 'Name' })
+  await user.clear(name)
+  await user.type(name, 'Jobs')
+  resetOrpcServer([defaultCategory, buildCategory({ name: 'Clients' })])
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'This category was changed somewhere else meanwhile. Cancel, and open it again.',
+  )
+  expect(name).toHaveValue('Jobs')
+  expect(readCategories()[1]).toMatchObject({ name: 'Clients' })
+})
+
+// Value: protects=no news about a change that was none; fails_when=a space behind the name is saved, and the news say "Work undefined."; no_claim=spaces inside a name.
+test('a space behind the name is no change', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+
+  // Act
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), ' {Enter}')
+
+  // Assert
+  await waitFor(() =>
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull(),
+  )
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  expect(readCategories()[1]).toMatchObject({ name: 'Work' })
+})
+
+// Value: protects=the message names a place that exists; fails_when=it names a subcategory by the category that was just deleted; no_claim=the number of the lines, which the server counts.
+test('lines that go into a subcategory are in it under its new place', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([
+    defaultCategory,
+    buildCategory({ recordCount: 2, completionCount: 2 }),
+    buildCategory({ id: 13, name: 'Reading', parentId: 12 }),
+  ])
+  await askToDelete(user, 'Work')
+  await user.click(
+    screen.getByRole('combobox', { name: 'Move finished lines to' }),
+  )
+  await user.click(screen.getByRole('option', { name: 'Work / Reading' }))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Delete' }))
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'Work is deleted. Its 2 finished lines are in Reading now.',
+    ),
+  ).toBeVisible()
 })

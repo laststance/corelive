@@ -58,10 +58,10 @@ export const UpdateCategorySchema = z.object({
 })
 
 /**
- * Why an Undo was refused for good, in `ORPCError.data.reason` of a `CONFLICT`: the category is not as the
- * change left it, because another tab or a Mac has gone on with it. The step is then over.
+ * Why a change or an Undo was refused, in `ORPCError.data.reason` of a `CONFLICT`: the category is not as the
+ * person saw it, because another tab or a Mac has gone on with it. An Undo is then over for good.
  */
-export const CATEGORY_UNDO_IS_LATE = 'CATEGORY_UNDO_IS_LATE'
+export const CATEGORY_CHANGED_SINCE = 'CATEGORY_CHANGED_SINCE'
 
 const IdSchema = z.number().int().positive()
 

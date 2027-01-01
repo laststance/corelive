@@ -19,6 +19,7 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { useLocalDayKey } from '@/hooks/useLocalDayKey'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 
 import { DailyCompletionsFrame } from './DailyCompletionsFrame'
@@ -44,6 +45,7 @@ type DayControlsProps = {
 function EmptyDayMarkers({ days, categoryName, onOpenDay }: DayControlsProps) {
   const x = useXAxisScale()
   const baseline = useYAxisScale()?.(0)
+  const today = useLocalDayKey()
   if (!x || baseline === undefined) return null
 
   return days
@@ -58,9 +60,9 @@ function EmptyDayMarkers({ days, categoryName, onOpenDay }: DayControlsProps) {
           key={date}
           className="cursor-pointer"
           aria-label={
-            categoryName === undefined
+            categoryName === undefined && date !== today
               ? `Rest day, ${formatCalendarDay(date)}`
-              : `${describeActivityDay(0, { categoryName })}, ${formatCalendarDay(date)}`
+              : `${describeActivityDay(0, { isToday: date === today, categoryName })}, ${formatCalendarDay(date)}`
           }
           onClick={() => onOpenDay(date)}
         >
@@ -114,6 +116,7 @@ export function DailyCompletionsChart({
   onOpenDay,
 }: DayControlsProps) {
   const activeDayRef = useRef<string | null>(null)
+  const today = useLocalDayKey()
   const [rememberActiveDay] = useState(() => (date: string | null): void => {
     activeDayRef.current = date
   })
@@ -164,8 +167,11 @@ export function DailyCompletionsChart({
                 labelFormatter={(date) =>
                   typeof date === 'string' ? formatCalendarDay(date) : null
                 }
-                formatter={(value) =>
-                  describeActivityDay(Number(value), { categoryName })
+                formatter={(value, _name, { payload }) =>
+                  describeActivityDay(Number(value), {
+                    isToday: payload?.date === today,
+                    categoryName,
+                  })
                 }
                 hideIndicator
               />

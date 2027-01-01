@@ -35,7 +35,7 @@ import {
   type CategoryWithCount,
   CategorySchema,
   CATEGORY_DELETE_NOT_FOUND_REASON,
-  CATEGORY_UNDO_IS_LATE,
+  CATEGORY_CHANGED_SINCE,
   CategoryListResponseSchema,
   CreateCategorySchema,
   DEFAULT_CATEGORY_SEED,
@@ -344,13 +344,13 @@ export const createCategory = authMiddleware
   })
 
 /**
- * Stops an Undo when the category is not as the change left it, because somebody has gone on with it.
+ * Stops a change or an Undo when the category is not as the person saw it, because somebody has gone on with it.
  * {@link updateCategory} and {@link deleteCategory} call it with the owner locked, so nothing can come in between.
- * @param expected - What the change had written; nothing for a change that is no Undo.
- * @throws `CONFLICT` with the reason {@link CATEGORY_UNDO_IS_LATE}.
- * @example refuseLateUndo(existing, { name: 'Jobs' })
+ * @param expected - What the person saw, or what the change to take back had written. An old page sends nothing.
+ * @throws `CONFLICT` with the reason {@link CATEGORY_CHANGED_SINCE}.
+ * @example refuseLateChange(existing, { name: 'Jobs' })
  */
-function refuseLateUndo(
+function refuseLateChange(
   existing: Pick<
     typeof categoryTable.$inferSelect,
     'name' | 'color' | 'parentId'
@@ -365,8 +365,9 @@ function refuseLateUndo(
     (parentId === undefined || parentId === existing.parentId)
   if (!isAsExpected)
     throw new ORPCError('CONFLICT', {
-      message: 'The category was changed again since',
-      data: { reason: CATEGORY_UNDO_IS_LATE },
+      message:
+        'This category was changed somewhere else meanwhile. Cancel, and open it again.',
+      data: { reason: CATEGORY_CHANGED_SINCE },
     })
 }
 
@@ -378,7 +379,7 @@ export const updateCategory = authMiddleware
     z.object({
       id: z.number().int().positive(),
       data: UpdateCategorySchema,
-      /** An Undo names what it takes back. When something else stands there by now, nothing is changed. */
+      /** What the person saw before the change, or what an Undo takes back. When something else stands there by now, nothing is changed. */
       expected: UpdateCategorySchema.optional(),
     }),
   )
@@ -399,7 +400,7 @@ export const updateCategory = authMiddleware
         const existing = await findOwnedCategory(context.user.id, id, tx)
         if (!existing)
           throw new ORPCError('NOT_FOUND', { message: 'Category not found' })
-        refuseLateUndo(existing, input.expected)
+        refuseLateChange(existing, input.expected)
         // Preserve the effective name and parent from this locked ownership read for accurate conflict copy.
         conflictCategory = {
           name: data.name ?? existing.name,
@@ -715,11 +716,11 @@ export const deleteCategory = authMiddleware
           )
           if (!existing)
             throw new ORPCError('NOT_FOUND', { message: 'Category not found' })
-          refuseLateUndo(existing, input.expected)
+          refuseLateChange(existing, input.expected)
           if (await isInUse(tx, context.user.id, input.id))
             throw new ORPCError('CONFLICT', {
               message: 'The category is in use by now',
-              data: { reason: CATEGORY_UNDO_IS_LATE },
+              data: { reason: CATEGORY_CHANGED_SINCE },
             })
         }
         return removeCategoryInTransaction(

@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
+import { match } from 'ts-pattern'
 
 import {
   AlertDialog,
@@ -285,10 +286,18 @@ export function CategoryDeletion({
  * @example describeDeletion(deleted, general, categories) // => 'Work is deleted. Its 86 finished lines are in General now.'
  */
 function describeDeletion(
-  { name, lineCount }: DeletedCategory,
+  { name, lineCount, childIds }: DeletedCategory,
   destination: CategoryWithCount | undefined,
   categories: CategoryWithCount[],
 ): string {
   if (lineCount === 0) return `${name} is deleted.`
-  return `${name} is deleted. Its ${describeDayCount(lineCount)} ${lineCount === 1 ? 'is' : 'are'} in ${destination ? getCategoryPath(destination, categories) : 'another category'} now.`
+  // A subcategory that takes the lines stands at the top level now, without the name of the deleted one.
+  const place = match(destination)
+    .with(undefined, () => 'another category')
+    .when(
+      ({ id }) => childIds.includes(id),
+      (child) => child.name,
+    )
+    .otherwise((category) => getCategoryPath(category, categories))
+  return `${name} is deleted. Its ${describeDayCount(lineCount)} ${lineCount === 1 ? 'is' : 'are'} in ${place} now.`
 }

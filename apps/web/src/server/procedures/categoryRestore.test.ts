@@ -487,7 +487,7 @@ describeIfDb('the way back for a deleted category', () => {
     // Assert
     const late = {
       code: 'CONFLICT',
-      data: { reason: 'CATEGORY_UNDO_IS_LATE' },
+      data: { reason: 'CATEGORY_CHANGED_SINCE' },
     }
     await expect(undoOfWork).rejects.toMatchObject(late)
     await expect(undoOfGarden).rejects.toMatchObject(late)
