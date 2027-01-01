@@ -2,8 +2,8 @@ import './layout.css'
 
 import type * as React from 'react'
 
+import { OfflineNoticeWithViews } from '@/app/(account)/(main)/_components/OfflineNoticeWithViews'
 import { AppSidebar } from '@/components/AppSidebar'
-import { OfflineNotice } from '@/components/OfflineNotice'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { DashboardAppearanceProvider } from '@/providers/DashboardAppearanceProvider'
 
@@ -41,7 +41,7 @@ export default function MainLayout({
           className="group/page min-w-0 outline-none"
         >
           {children}
-          <OfflineNotice />
+          <OfflineNoticeWithViews />
         </SidebarInset>
       </SidebarProvider>
     </DashboardAppearanceProvider>

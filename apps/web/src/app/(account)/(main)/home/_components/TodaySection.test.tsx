@@ -20,9 +20,14 @@ vi.mock('@/hooks/useLocalDayKey', () => ({
   useLocalDayKey: () => '2026-12-31',
 }))
 
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}))
+
 afterEach(() => {
   cleanup()
   journal.mockReset()
+  window.history.replaceState(null, '', '/')
 })
 
 /** Builds journal entries of one day, the newest first.
@@ -46,7 +51,13 @@ function Today({
   activity: Parameters<typeof useToday>[0]
   onOpenDay: (day: string) => void
 }) {
-  return <TodaySection today={useToday(activity)} onOpenDay={onOpenDay} />
+  return (
+    <TodaySection
+      today={useToday(activity)}
+      onOpenDay={onOpenDay}
+      categories={[{ id: 1, name: 'Home', color: 'green' }]}
+    />
+  )
 }
 
 /** Shows the section with a year that says how many lines each day has.
@@ -146,7 +157,8 @@ test('a day without a finished line stays open and leads to the last day with on
 
 // Value: protects=a new account learns the three steps that bring the first line here; fails_when=an empty account sees only empty charts; no_claim=the steps inside the Mac app.
 test('a new account sees how the first finished line gets here', async () => {
-  // Arrange
+  // Arrange: a category is chosen, and there is nothing to choose from yet.
+  window.history.replaceState(null, '', '/home?category=1')
   journal.mockResolvedValue({
     entries: [],
     total: 0,
@@ -167,6 +179,7 @@ test('a new account sees how the first finished line gets here', async () => {
       name: 'Get CoreLive for Mac (opens in a new tab)',
     }),
   ).toHaveAttribute('href', '/download')
+  expect(screen.queryByText('in all categories')).toBeNull()
 })
 
 // Value: protects=a failed read is no empty day; fails_when=the failure reads as "nothing finished" or cannot be tried again; no_claim=the cause.
@@ -239,3 +252,31 @@ test('a quiet week alone raises no question about the Mac', async () => {
     screen.queryByRole('button', { name: 'Why do my lines not arrive?' }),
   ).toBeNull()
 })
+
+// Value: protects=nobody takes the lines of Today for the ones of the chosen category; fails_when=Today has every category beside an Activity and a Journal of one, without a word; no_claim=the other two parts.
+test.each([
+  ['?category=1', true],
+  ['', false],
+  // The category is gone, so the page shows all of them anyway.
+  ['?category=7', false],
+])(
+  'at the address "%s", Today says that it has all categories: %s',
+  async (search, isSaid) => {
+    // Arrange
+    window.history.replaceState(null, '', `/home${search}`)
+    journal.mockResolvedValue({
+      entries: linesOn('2026-12-31', ['Buy milk']),
+      total: 1,
+      hasMore: false,
+    })
+
+    // Act
+    renderToday({ '2026-12-31': 1 })
+
+    // Assert
+    expect(await screen.findByText('Buy milk')).toBeVisible()
+    expect(screen.queryAllByText('in all categories')).toHaveLength(
+      isSaid ? 1 : 0,
+    )
+  },
+)
