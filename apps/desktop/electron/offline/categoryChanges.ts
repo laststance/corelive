@@ -364,27 +364,25 @@ export function deriveChanges(
       if (takeAll('color', 'parentLocalId')) continue
       // Nothing else can go, so the rest can wait for a deletion. One at a time, and not one that would take the
       // name of a new category that goes with the next sync.
-      const deletions = wanted.filter(
-        (change) =>
-          change.field === 'delete' &&
-          canGo(list, change) &&
-          !wanted.some(
-            (other) =>
-              other.field === 'create' &&
-              isAllowedOn(list, other) &&
-              !isAllowedOn(applyTo(list, change), other),
-          ),
-      )
+      const deletions = wanted.filter(({ field }) => field === 'delete')
+      const canBeDeleted = (change: Change): boolean =>
+        canGo(list, change) &&
+        !wanted.some(
+          (other) =>
+            other.field === 'create' &&
+            isAllowedOn(list, other) &&
+            !isAllowedOn(applyTo(list, change), other),
+        )
       // One whose subcategory wants to go somewhere else comes last.
+      const isLeft = (id: string): boolean =>
+        wanted.some(
+          (move) =>
+            move.field === 'parentLocalId' &&
+            list.get(move.id)?.parentLocalId === id,
+        )
       const next =
-        deletions.find(
-          ({ id }) =>
-            !wanted.some(
-              (move) =>
-                move.field === 'parentLocalId' &&
-                list.get(move.id)?.parentLocalId === id,
-            ),
-        ) ?? deletions[0]
+        deletions.find((each) => !isLeft(each.id) && canBeDeleted(each)) ??
+        deletions.find(canBeDeleted)
       if (!next) return { operations, list }
       take(next)
     }
