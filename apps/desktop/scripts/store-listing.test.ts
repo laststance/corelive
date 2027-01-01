@@ -127,12 +127,15 @@ test('the listing and the privacy page name the same receivers of lines', () => 
   // Arrange
   const receivers =
     'Apart from Vercel and Neon, the companies that run the website and the database, and an AI agent that you connect, nobody gets your lines.'
+
+  // Act
+  const description = field('Description')
   const page = read(
     join(repository, 'apps/web/src/app/(site)/privacy/page.tsx'),
   ).replace(/\s+/g, ' ')
 
   // Assert
-  expect(field('Description')).toContain(receivers)
+  expect(description).toContain(receivers)
   expect(page).toContain(receivers)
   expect(page).not.toMatch(/to nobody else/)
 })
