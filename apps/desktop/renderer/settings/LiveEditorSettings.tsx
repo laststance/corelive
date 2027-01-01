@@ -262,7 +262,10 @@ export const LiveEditorSettings = function LiveEditorSettings({
     try {
       const opened = await window.settingsAPI?.config?.open()
       if (!opened) {
-        setError('config', 'Could not open the file. Please try again.')
+        setError(
+          'config',
+          'There is no such file yet, and CoreLive could not write one. Make room on your disk, and try again.',
+        )
       }
     } catch (err) {
       log.error('Failed to open config file:', err)

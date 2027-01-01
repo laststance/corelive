@@ -1,7 +1,10 @@
 'use client'
 
 import { CATEGORY_COLORS } from '@corelive/desktop-contract/category'
-import { CATEGORY_NAME_MAX_LENGTH } from '@corelive/desktop-contract/category-validator'
+import {
+  CATEGORY_NAME_MAX_LENGTH,
+  normalizeCategoryName,
+} from '@corelive/desktop-contract/category-validator'
 import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-workspace-v2'
 import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
@@ -14,6 +17,7 @@ import { SelectField } from '../SelectField'
 import {
   DEFAULT_CATEGORY_DESCRIPTION,
   categoryRefusalCopy,
+  nameTakenCopy,
   type CategoryCommandOutcome,
 } from './categoryCopy'
 import { ColorDot } from './ColorDot'
@@ -184,6 +188,32 @@ export function CategoryManagementPanel({
   const isChanged = isDifferent({ name, color, parentId, notesOnly }, shown)
   useCycleEffect(() => onChanged?.(isChanged), [isChanged])
 
+  /** Finds the category that has the typed name in the chosen place, whatever its capitals, like the website.
+   * Two such names can be there already, for example from another Mac. So a name and a place that the writer
+   * left alone are never refused. The workspace itself only refuses the same capitals. What the writer left
+   * alone can also have changed elsewhere since, and Save keeps that.
+   * @example const taken = findTaken() // => the category “General” for a new “general”
+   */
+  const findTaken = (): ManagedCategory | undefined => {
+    const fold = (text: string): string =>
+      normalizeCategoryName(text).toLowerCase()
+    const isNameKept =
+      targetId !== null &&
+      normalizeCategoryName(name) === normalizeCategoryName(shown.name)
+    const isPlaceKept = targetId !== null && chosenParentId === shown.parentId
+    if (isNameKept && isPlaceKept) return undefined
+    const nextName = (isNameKept && target?.name) || name
+    const nextParentId =
+      isPlaceKept && target ? target.parentId : chosenParentId
+    return live.find(
+      (category) =>
+        // A try without an answer can have made this very category.
+        category.id !== (targetId ?? newId) &&
+        category.parentId === nextParentId &&
+        fold(category.name) === fold(nextName),
+    )
+  }
+
   /** Shows why a command was refused; the form stays open and keeps what was typed (DA8).
    * @example explain(command, outcome)
    */
@@ -196,7 +226,13 @@ export function CategoryManagementPanel({
     const isName =
       detail === undefined &&
       (reason === 'name-taken-local' || reason === 'invalid-name')
-    setError({ text: categoryRefusalCopy(reason, typedName, detail), isName })
+    setError({
+      text:
+        isName && reason === 'name-taken-local'
+          ? nameTakenCopy(typedName.trim(), chosenParentId)
+          : categoryRefusalCopy(reason, typedName, detail),
+      isName,
+    })
     if (isName) nameField.current?.focus()
   }
 
@@ -314,6 +350,15 @@ export function CategoryManagementPanel({
       : null
 
   const submit = (): void => {
+    const taken = findTaken()
+    if (taken) {
+      setError({
+        text: nameTakenCopy(taken.name, taken.parentId),
+        isName: true,
+      })
+      nameField.current?.focus()
+      return
+    }
     if (mode.kind === 'create' && !isCreated) {
       void create()
       return
@@ -429,7 +474,11 @@ export function CategoryManagementPanel({
           <SelectField
             id={`${formId}-parent`}
             value={chosenParentId ?? ''}
-            onChange={(event) => setParentId(event.target.value || null)}
+            onChange={(event) => {
+              setParentId(event.target.value || null)
+              // The name can be free in the other place.
+              if (error?.isName) setError(null)
+            }}
           >
             <option value="">Top level</option>
             {roots.map((category) => (

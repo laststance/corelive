@@ -335,7 +335,12 @@ export async function runNativeAction(
       return { ...saved(persisted, applied ? 'partial' : 'unknown'), applied }
     },
     open_config_file: async () => {
-      const path = config.getConfigPaths().config
+      const path = config.provideFile()
+      if (path === null)
+        throw new McpActionError(
+          'storage-failed',
+          'CoreLive could not write its settings file. Ask the user to make room on the disk, then try again.',
+        )
       return openForAgent(pathToFileURL(path).href, path)
     },
     open_live_editor: () =>

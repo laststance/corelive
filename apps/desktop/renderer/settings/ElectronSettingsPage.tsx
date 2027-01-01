@@ -368,13 +368,13 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   {shortcuts}
                   {!hasShortcut && (
                     <p role="status" className="type-small leading-5">
-                      No shortcut is set. Open LiveEditor from{' '}
+                      No shortcut is set.{' '}
                       {isInDock
-                        ? 'the Dock'
+                        ? 'Open LiveEditor from the Dock.'
                         : isInMenuBar
-                          ? 'its icon in the menu bar'
-                          : 'the Applications folder'}
-                      .
+                          ? 'Open LiveEditor from its icon in the menu bar.'
+                          : // LiveEditor is a window, and that folder has only apps.
+                            'Open CoreLive from the Applications folder.'}
                     </p>
                   )}
                 </SettingsGroup>
