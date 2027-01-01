@@ -6,6 +6,10 @@
 
 - When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
 
+### Fixed
+
+- ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
+
 ## [0.37.0] - 2027-01-01
 
 ### Added

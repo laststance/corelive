@@ -19,6 +19,24 @@ export default defineConfig({
           provide: { engine },
         },
       })),
+      // CoreLive for Mac needs a Mac.
+      ...(process.platform === 'darwin'
+        ? [
+            {
+              extends: true as const,
+              test: {
+                name: 'mac',
+                include: ['e2e/mac/*.test.ts'],
+                provide: { engine: 'chromium' as const },
+                // The built app, and its hidden copy
+                globalSetup: '../desktop/e2e/setup.ts',
+                // One app at a time, so that a slow Mac changes no result.
+                fileParallelism: false,
+                testTimeout: 120_000,
+              },
+            },
+          ]
+        : []),
     ],
     // Code of the website that a test imports must find no other database either.
     env: { DATABASE_URL: 'postgresql://localhost/none' },

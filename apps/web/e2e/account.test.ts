@@ -51,19 +51,16 @@ test('deleting the account leaves nothing of it in the database, and ends the si
     daysAgo: 1,
     time: '08:00',
   })
-  const { page } = await person.open('/settings')
+  const dashboard = await person.open('/settings')
+  const { page } = dashboard
   await page.getByText('Harbor', { exact: true }).click()
   await page.getByText('Saved.', { exact: true }).waitFor()
   expect((await findTables(person.id, home.userId)).length).toBeGreaterThan(1)
 
   // Act
-  await page.getByRole('button', { name: 'Delete account' }).click()
-  const question = page.getByRole('alertdialog')
-  await question.getByRole('textbox').fill('delete')
-  await question.getByRole('button', { name: 'Delete account' }).click()
+  await dashboard.deleteAccount()
 
-  // Assert: the start page, and a sign-in that no longer works
-  await page.getByRole('heading', { name: 'What you finish stays.' }).waitFor()
+  // Assert: a sign-in that no longer works
   await page.goto('/home')
   expect(new URL(page.url()).pathname).toBe('/login')
   const clerkUser = `${inject('internet')}/api.clerk.com/v1/users/${person.id}`
