@@ -373,6 +373,33 @@ test('a search that opens again at once keeps the letters that are typed meanwhi
   expect(field).toHaveValue('font')
 })
 
+// Value: protects=the next words of somebody without a connection; fails_when=a result that waits for the connection
+// opens while they type in the search again; no_claim=the notice about the page that waits.
+test('a result that waits for the connection does not open over a search that is open again', async () => {
+  // Arrange: the data of the search is there, and then the connection goes
+  const user = userEvent.setup()
+  const answer = serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findAllByRole('option')
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  let connect = (): void => undefined
+  answer.mockReturnValue(
+    new Promise((resolve) => {
+      connect = (): void => resolve(new Response())
+    }),
+  )
+  await user.keyboard('undo{Enter}')
+
+  // Act: the connection is back while somebody types
+  await user.keyboard('{Meta>}k{/Meta}font')
+  await act(async () => connect())
+
+  // Assert
+  expect(assign).not.toHaveBeenCalled()
+  expect(screen.getByRole('combobox')).toHaveValue('font')
+})
+
 // Value: protects=people who use the keyboard on the links below the field; fails_when=Enter there opens a result or
 // does nothing; no_claim=nothing beyond protects.
 test('Enter on a button of the search presses that button and opens no result', async () => {

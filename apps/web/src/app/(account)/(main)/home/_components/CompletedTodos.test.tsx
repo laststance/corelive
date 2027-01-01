@@ -1483,14 +1483,14 @@ test.each([
     before: '/home',
     beforeSearch: '',
     act: async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
-      await user.type(screen.getByRole('searchbox'), 'milk')
+      await user.type(screen.getByRole('searchbox'), 'milk ')
       await user.click(
         screen.getByRole('button', {
           name: 'Filter finished lines by period: All time',
         }),
       )
       await user.click(screen.getByRole('button', { name: 'This week' }))
-      await user.type(screen.getByRole('searchbox'), ' bread')
+      await user.type(screen.getByRole('searchbox'), 'bread')
     },
     typed: 'milk bread',
     address: '?search=milk&period=week',

@@ -183,14 +183,6 @@ export function SharedCategoryPicker({
           ref={menu}
           align="start"
           collisionPadding={8}
-          onInteractOutside={(event) => {
-            // Radix counts a press on the button as one outside of the menu, and then Escape gives the focus back to nothing.
-            if (
-              event.target instanceof Node &&
-              triggerRef.current?.contains(event.target)
-            )
-              event.preventDefault()
-          }}
           onCloseAutoFocus={(event) => {
             // It comes a moment after the menu is gone. When that is open again, the focus stays there.
             if (menu.current) event.preventDefault()
@@ -202,6 +194,8 @@ export function SharedCategoryPicker({
           onEscapeKeyDown={(event) => {
             if (event.isComposing || event.keyCode === 229)
               event.preventDefault()
+            // At once: after a press outside Radix would not do it, and a key would still act on the menu that fades out.
+            else triggerRef.current?.focus()
           }}
           className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1rem)] scroll-py-3 overflow-y-auto p-0"
           onFocus={({ target }) => {

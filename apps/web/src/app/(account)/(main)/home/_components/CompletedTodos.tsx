@@ -792,13 +792,14 @@ function CompletedTodosContent({
 
   const allEntries = getLoadedEntries(data)
 
-  /** Puts a search into the address, with other changes. The field has it at once, and keeps what follows. */
+  /** Puts a search into the address, with other changes. The field shows it at once, and keeps what follows. */
   const send = (
-    value: string,
+    sent: string,
     changes: Parameters<typeof updateJournalUrl>[0] = {},
+    value = sent,
   ): void => {
-    updateJournalUrl({ search: value, ...changes })
-    setDraft({ search, value, sent: value })
+    updateJournalUrl({ search: sent, ...changes })
+    setDraft({ search, value, sent })
   }
 
   const applySearch = (value: string): void => {
@@ -809,7 +810,8 @@ function CompletedTodosContent({
   /** Changes a filter, and takes a word along that was typed and not sent. Else the field would show what the list does not do. */
   const narrow = (changes: Parameters<typeof updateJournalUrl>[0]): void => {
     const typed = CompletedJournalSearchSchema.safeParse(draft.value)
-    if (typed.success && !invalidSearch) send(typed.data, changes)
+    // A space at the end belongs to the next word.
+    if (typed.success && !invalidSearch) send(typed.data, changes, draft.value)
     else updateJournalUrl(changes)
   }
 

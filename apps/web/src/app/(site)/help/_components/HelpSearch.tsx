@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/dialog'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { cn } from '@/lib/utils'
-import { openWhenThere } from '@/lib/waitingPress'
+import { giveUpWaitingPress, openWhenThere } from '@/lib/waitingPress'
 
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
 import {
@@ -176,8 +176,9 @@ export function HelpSearch({ className }: { className?: string }) {
     if (!panel.current)
       opener.current =
         activeElement === document.body ? button.current : activeElement
-    // A result that was chosen just before opens no more.
+    // A result that was chosen before opens no more, also not when the connection is back.
     leavingFor.current = null
+    giveUpWaitingPress()
     setIsOpen(true)
     setQuery(word)
     setRead(readPages().filter((path) => path !== pathname))
