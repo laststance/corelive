@@ -33,10 +33,10 @@ colors:
 typography:
   hero:
     fontFamily: 'ui-sans-serif, system-ui, sans-serif'
-    fontSize: 'clamp(40px, 5vw, 64px)'
+    fontSize: 'clamp(44px, calc(24px + 6.25vw), 96px)'
     fontWeight: 600
-    lineHeight: 1.05
-    letterSpacing: '-0.025em'
+    lineHeight: 1.02
+    letterSpacing: '-0.03em'
   h1:
     fontFamily: 'ui-sans-serif, system-ui, sans-serif'
     fontSize: '36px'
@@ -99,6 +99,11 @@ components:
     rounded: '{rounded.md}'
     padding: '8px 16px'
     height: '36px'
+  button-main-action:
+    backgroundColor: '{colors.action}'
+    textColor: '{colors.action-text}'
+    rounded: '{rounded.md}'
+    height: '52px'
   button-outline:
     backgroundColor: '{colors.paper}'
     textColor: '{colors.ink}'
@@ -150,6 +155,7 @@ The app is a window beside other work. It is small, it opens on the text, and it
 - Warm color in the heatmap only
 - Thin borders and very light shadows
 - 36px controls, and 44px on touch screens
+- On a public page, one thing leads: the title, and what it is for
 
 ## Colors
 
@@ -200,11 +206,11 @@ There is one family for everything people read, and a second one for numbers tha
 
 ### Hierarchy
 
-- **Hero** (600, 40px to 64px): the first line of the start page and of the download page.
+- **Hero** (600, 44px to 96px): the title of the start page, of the download page and of the help, and the last line of the first two. It grows with the window.
 - **H1** (600, 36px): the title of an article and of every other public page, and a section of the start page and of the download page.
 - **H2** (500, 24px): a section of every other page, and a group inside a section of the start and download pages.
 - **H3** (600, 18px): the title of a card.
-- **Lead** (400, 18px): the sentence below a hero or an H1.
+- **Lead** (400, 18px): the sentence below a hero or an H1. Below a hero it has 20px from `sm`.
 - **Body** (400, 15px): text that people read. Keep a line under 75 characters.
 - **Small** (400, 13px): times and explanations.
 - **Caption** (500, 12px, uppercase, 0.05em): badges, and the ends of a scale.
@@ -232,7 +238,9 @@ LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Set
 
 **The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves. What is said about the connection takes the place of a sentence that stands there already. A search says what it found at the number of the Journal ("34 finished lines found"). Activity counts the whole year, and its heading says nothing about a search: more words there wrap, and push the year down.
 
-**The Control height Rule.** A control is 36px high. The small one is 32px, and the large one is 40px. On a touch screen every control is at least 44px high.
+**The Control height Rule.** A control is 36px high. The small one is 32px, and the large one is 40px. On a touch screen every control is at least 44px high. Two controls of the public pages are larger, because they lead: the download is 52px high, and the search at the top of the help is 64px high from `lg`.
+
+**The First Glance Rule.** A public page shows one thing first, before anybody reads. Title, sentence and action stand together at the left, in this order, and nothing stands beside the title but a window of CoreLive. What the Mac needs, the version and the size are small and quiet, and always there before the download.
 
 ## Elevation & Depth
 
@@ -243,6 +251,7 @@ Surfaces are flat. A 1px border separates a card from the page, and dark mode ad
 - **Control** (`0 1px 2px 0 rgb(0 0 0 / 0.05)`): filled and outlined buttons, switches, and outlined toggles.
 - **Card** (`0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`): cards.
 - **Floating** (`0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`): dialogs. A menu uses the smaller `shadow-md`.
+- **Window** (`0 25px 50px -12px rgb(0 0 0 / 0.25)`): a window of CoreLive on a public page, as a picture or to try (`WINDOW_CLASS`). On dark paper a shadow does not show, so the border takes 20% of the ink there.
 
 ## Shapes
 
@@ -304,7 +313,15 @@ What a press did stands at the lower edge of the window with the next step: "“
 
 ### The note on the start page
 
-A visitor can use it without an account. It has the text field and the strike of the app, at 24px and with a 2px strike, in one frame (14px corners, 1px border) with the list of today beside it. The list, the 32px square, and the last square of the year follow the text of the note. The square changes its color in 400ms, and nothing else on the page moves. The headline above it is never struck, because a struck headline reads as deleted text.
+A visitor can use it without an account. It is a window of CoreLive, as wide as the page, and everything that a finished line changes stands in it: the note, today beside it, and the year below both. In the app the year is a view of its own. Here it is in the same window, so that a visitor sees with one look where the line goes.
+
+The top row has the names of LiveEditor. It is a picture, so it stands in the quiet color and nothing in it can be pressed. The note has the text field and the strike of the app, at 24px and with a 2px strike. Below it stands the save line, with what to do at the left and **Finish the line** at the right. **Undo** and **Redo** appear at its left, so the button stays at the edge. The Tab key reaches **Finish the line** first. Under `md` the button stands above the words.
+
+The list, the 32px square, and the last square of the year follow the text of the note. The square changes its color in 400ms, and nothing else on the page moves: a longer list scrolls by itself and never scrolls the page. The headline above the window is never struck, because a struck headline reads as deleted text.
+
+### The blocks of the help
+
+Below the search stand eight blocks (`Card`, 14px corners), one for each part of the page: its name in H3, and how much is in it in the quiet color. They stand four in a row from `lg`, and two in a row under it. A block is a link to its part. Nobody has to read a list of links before they know what the help holds.
 
 ### The name and its stage
 
