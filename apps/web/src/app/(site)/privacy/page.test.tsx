@@ -101,8 +101,11 @@ test('the answer about the Chrome extension says that it keeps to the Limited Us
     'https://developer.chrome.com/docs/webstore/program-policies/limited-use',
   )
   expect(policy.parentElement?.textContent).toBe(
-    'The use of the data that the extension takes follows the Limited Use requirements of the Chrome Web Store.',
+    'What CoreLive does with the data that the extension takes follows the Limited Use requirements of the Chrome Web Store. An AI agent that you connect can read these lines too, and may send them to the company that runs its model. That company’s rules apply there.',
   )
+  expect(
+    screen.getByText(/also the lines that you added from Chrome/),
+  ).toBeVisible()
 })
 
 test('each question is a heading with an address of its own', () => {

@@ -122,6 +122,66 @@ test('the listing and the privacy page make the same promise about who reads lin
   expect(page).toContain(promise)
 })
 
+// Value: protects=knowing who gets a finished line; fails_when=one of the two leaves out a company or the AI agents, or says again that nobody else gets lines; no_claim=that the list is complete, which a person has to check when a company is added.
+test('the listing and the privacy page name the same receivers of lines', () => {
+  // Arrange
+  const receivers =
+    'Apart from Vercel and Neon, the companies that run the website and the database, and an AI agent that you connect, nobody gets your lines.'
+
+  // Act
+  const description = field('Description')
+  const page = read(
+    join(repository, 'apps/web/src/app/(site)/privacy/page.tsx'),
+  ).replace(/\s+/g, ' ')
+
+  // Assert
+  expect(description).toContain(receivers)
+  expect(page).toContain(receivers)
+  expect(page).not.toMatch(/to nobody else/)
+})
+
+// Value: protects=knowing that AI agents read pages from Chrome, before one is connected and before the extension is added; fails_when=one of the places where a person decides leaves it out; no_claim=that the person reads it.
+test.each([
+  ['the listing', 'apps/desktop/chrome-extension/store/listing.md'],
+  ['the privacy page', 'apps/web/src/app/(site)/privacy/page.tsx'],
+])(
+  '%s says that CoreLive keeps to the Limited Use requirements, and that an agent may send lines on',
+  (_place, file) => {
+    // Act
+    const text = read(join(repository, file))
+      .replace(/<[^>]*>/g, '')
+      .replaceAll("{' '}", ' ')
+      .replace(/\s+/g, ' ')
+
+    // Assert
+    expect(text).toContain(
+      'What CoreLive does with the data that the extension takes follows the Limited Use requirements of the Chrome Web Store',
+    )
+    expect(text).toContain(
+      'An AI agent that you connect can read these lines too, and may send them to the company that runs its model. That company’s rules apply there.',
+    )
+  },
+)
+
+test.each([
+  [
+    'Settings ▸ AI agents',
+    'apps/desktop/renderer/settings/agents/AgentsSection.tsx',
+  ],
+  ['the help', 'apps/web/src/app/(site)/help/_content/articles.ts'],
+])(
+  '%s says before the connection that an agent reads lines from Chrome, and may send them on',
+  (_place, file) => {
+    // Act
+    const text = read(join(repository, file))
+
+    // Assert
+    expect(text).toContain(
+      'A connected agent can read and change your notes, finished lines (also those from Chrome), categories and settings, and may send what it reads to the company that runs its model',
+    )
+  },
+)
+
 // Value: protects=the way to help, from the store and from the extension; fails_when=a link leaves www.corelive.app or its page is gone; no_claim=that the website answers.
 test('every link of the listing and of the extension leads to a page of www.corelive.app', () => {
   // Arrange

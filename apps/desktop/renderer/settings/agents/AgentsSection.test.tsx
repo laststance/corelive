@@ -399,7 +399,7 @@ test('the section says what an agent can do and has the command for other agents
   // Assert
   expect(
     screen.getByText(
-      'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step.',
+      'A connected agent can read and change your notes, finished lines (also those from Chrome), categories and settings, and may send what it reads to the company that runs its model. CoreLive does not ask before each step.',
     ),
   ).toBeVisible()
   expect(fake.api.agents.copy).toHaveBeenCalledExactlyOnceWith(

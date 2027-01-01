@@ -1768,7 +1768,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Click **Connect** in **Settings ▸ AI agents**. Then the agent can read and change your notes and finished lines.',
         before:
-          'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust.',
+          'A connected agent can read and change your notes, finished lines (also those from Chrome), categories and settings, and may send what it reads to the company that runs its model. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust.',
         stepsTitle: 'Connect an agent',
         steps: [
           '[Make a copy of your writing](/help/copy-of-my-writing), so that you can go back to it.',

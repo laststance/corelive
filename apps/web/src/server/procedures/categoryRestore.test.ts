@@ -5,15 +5,11 @@ import type { CompletionSyncOperation } from '@corelive/desktop-contract/offline
 import { call } from '@orpc/server'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { afterEach, expect, test, vi } from 'vitest'
+import { z } from 'zod'
 
 import { db } from '@/db'
-import {
-  categoryTable,
-  completedTable,
-  skillNodeTable,
-  skillTreeTable,
-  userTable,
-} from '@/db/schema'
+import { categoryTable, completedTable, userTable } from '@/db/schema'
+import { DeletedCategorySchema } from '@/server/schemas/category'
 
 import {
   createCategory,
@@ -546,34 +542,25 @@ describeIfDb('the way back for a deleted category', () => {
     expect(await readSidebar(owner.options)).toHaveLength(1)
   })
 
-  test('a skill that started from the category knows it again', async () => {
-    // Arrange
+  // Value: protects=the way back of a deletion while the website changes its version; fails_when=the server from before migration 0011 refuses the Undo, and the browser throws it away; no_claim=any older server.
+  test('the server of the version before also takes what a deletion gives to its Undo', async () => {
+    // Arrange: until then an Undo had to name the skills of the category.
+    const earlierInput = DeletedCategorySchema.extend({
+      skillIds: z.array(z.number().int().positive()),
+    })
     const { options } = await createAccount()
     const work = await call(createCategory, { name: 'Work' }, options)
-    const [tree] = await db
-      .insert(skillTreeTable)
-      .values({ userId: work.userId, name: 'Earlier tree' })
-      .returning({ id: skillTreeTable.id })
-    const [skill] = await db
-      .insert(skillNodeTable)
-      .values({
-        skillTreeId: tree!.id,
-        categoryId: work.id,
-        name: 'Work',
-        x: 0,
-        y: 0,
-      })
-      .returning({ id: skillNodeTable.id })
-    const { deleted } = await call(deleteCategory, { id: work.id }, options)
 
     // Act
-    await call(restoreCategory, deleted, options)
+    const { deleted } = await call(deleteCategory, { id: work.id }, options)
 
     // Assert
-    const [row] = await db
-      .select({ categoryId: skillNodeTable.categoryId })
-      .from(skillNodeTable)
-      .where(eq(skillNodeTable.id, skill!.id))
-    expect(row).toEqual({ categoryId: work.id })
+    expect(earlierInput.safeParse(deleted)).toMatchObject({
+      success: true,
+      data: { name: 'Work', skillIds: [] },
+    })
+    expect(await call(restoreCategory, deleted, options)).toMatchObject({
+      name: 'Work',
+    })
   })
 })
