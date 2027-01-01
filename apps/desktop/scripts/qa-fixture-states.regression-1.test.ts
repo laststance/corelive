@@ -1,6 +1,4 @@
-// Regression: ISSUE-001 — the signed-out fixture modeled an expired session, so DA15 evidence showed "Sign in to sync completions" after a deliberate sign-out
-// Found by /qa on 2026-11-03
-// Report: .gstack/qa-reports/run-20261103T033037Z/qa-report-corelive-desktop-2026-11-03.md
+// Regression: the signed-out fixture modeled an expired session, so its screenshots showed "Sign in to sync completions" after a deliberate sign-out
 import { expect, test } from 'vitest'
 
 import { EDITOR_FIXTURES } from './qa-fixture-states'

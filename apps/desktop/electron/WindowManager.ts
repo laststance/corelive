@@ -111,7 +111,7 @@ export class WindowManager {
    * never ping-pong back into another handoff.
    */
   private loginHandoffPending: boolean
-  /** Settings sign-in coordinator hook; null when no Settings sign-in is tracked (DA6). */
+  /** Settings sign-in coordinator hook; null until the coordinator is there. */
   private loginObserver: LoginWindowObserver | null = null
 
   /**
@@ -691,7 +691,7 @@ export class WindowManager {
     log.debug('Loading login window URL:', loginUrl)
     loginWindow.loadURL(loginUrl)
 
-    // Load-failure recovery (DT7). Per-window closure state, so a replacement
+    // Load-failure recovery. Per-window closure state, so a replacement
     // window never inherits a predecessor's latch.
     /** Latched on the first real load; after it the renderer owns its own errors. */
     let hasLoadedOnce = false
@@ -724,8 +724,8 @@ export class WindowManager {
 
     loginWindow.webContents.on('did-finish-load', () => {
       // Chromium fires did-finish-load for the ERROR PAGE too, not only for a
-      // real app load. Consume the marker instead of latching (the bug T20
-      // native QA caught) so recovery keeps retrying.
+      // real app load. Consume the marker instead of latching, so
+      // recovery keeps retrying.
       if (errorPagePendingFinish) {
         errorPagePendingFinish = false
         return
@@ -751,7 +751,7 @@ export class WindowManager {
         errorPagePendingFinish = httpResponseCode >= HTTP_ERROR_STATUS_MIN
         if (!errorPagePendingFinish) return
         if (hasLoadedOnce) return
-        // A Settings-initiated sign-in reports the failure itself and closes the window (DX7).
+        // A Settings-initiated sign-in reports the failure itself and closes the window.
         if (this.loginObserver?.loadFailed()) return
         this.recoverPanelFromLoadFailure(loginWindow, {
           ...recoveryOptions,
@@ -817,7 +817,7 @@ export class WindowManager {
       this.loginWindow.close()
   }
 
-  /** Registers the single observer of login-window load and close events (DA6, DX7).
+  /** Registers the single observer of login-window load and close events.
    * @example windowManager.setLoginWindowObserver(observer)
    */
   setLoginWindowObserver(observer: LoginWindowObserver | null): void {
@@ -1561,7 +1561,7 @@ export class WindowManager {
         preload: preloadPath,
         webSecurity: true,
         allowRunningInsecureContent: false,
-        // The bundled Settings document runs sandboxed like the editor (D5).
+        // The bundled Settings document runs sandboxed like the editor.
         sandbox: true,
         devTools: isDevToolsEnabled(
           this.isDev,
@@ -1771,7 +1771,7 @@ export class WindowManager {
         fail()
     })
     settings.webContents.on('did-finish-load', () => {
-      // A finished load of any other document must not clear the failure (EA16).
+      // A finished load of any other document must not clear the failure.
       if (!isLocalSettingsDocument(settings.webContents.getURL())) fail()
       if (failed) return
       this.settingsNeedsReload = false

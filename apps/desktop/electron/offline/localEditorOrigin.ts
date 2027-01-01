@@ -3,7 +3,7 @@ export const LOCAL_EDITOR_ORIGIN = `${LOCAL_EDITOR_SCHEME}://app`
 export const LOCAL_EDITOR_URL = `${LOCAL_EDITOR_ORIGIN}/index.html`
 export const LOCAL_SETTINGS_URL = `${LOCAL_EDITOR_ORIGIN}/settings.html`
 
-/** The only two documents the bundled scheme serves (D5, EA16); assets are served separately. */
+/** The only two documents the bundled scheme serves; assets are served separately. */
 export const LOCAL_DOCUMENT_PATHS = ['/index.html', '/settings.html'] as const
 
 /** Checks the registered scheme and host; custom URLs have an opaque origin in Node.
@@ -46,7 +46,7 @@ export function isLocalSettingsDocument(url: string): boolean {
   return hasDocumentPath(url, ['/settings.html'])
 }
 
-/** Explicit two-document allowlist (D5): exactly the editor and the Settings document.
+/** Explicit two-document allowlist: exactly the editor and the Settings document.
  * Window-specific callers use the narrower predicates; this one guards shared protocol logic.
  * @example isLocalBundledDocument('corelive-editor://app/other.html') // => false
  */

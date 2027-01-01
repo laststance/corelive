@@ -360,8 +360,8 @@ test('the actual storage worker persists commands and returns a bounded projecti
   }
 })
 
-// Regression: ISSUE-003 — export must preserve broken source bytes instead of requiring a valid primary.
-// Found by /qa on 2026-10-22; recovery scene advertises Export files even when primary parsing fails.
+// Regression: export must preserve broken source bytes instead of requiring a valid primary.
+// The recovery scene offers Export files also when the primary file cannot be parsed.
 test('a corrupt device workspace can export its exact damaged file and validated recovery copy without rewriting either', async () => {
   // Arrange
   const directory = await mkdtemp(join(tmpdir(), 'corelive-recovery-export-'))

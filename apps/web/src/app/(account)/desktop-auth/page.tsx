@@ -24,7 +24,7 @@ export default function DesktopAuthPage(): null {
       if (running.has(request.requestId)) return
       running.add(request.requestId)
       try {
-        // D3 step 3: the desktop asked for a best-effort remote sign-out.
+        // The desktop asked for a best-effort remote sign-out.
         if (request.action === 'sign-out') {
           // Ending the session re-runs this effect and disposes it, but main still awaits one reply.
           const signedOut = await clerk

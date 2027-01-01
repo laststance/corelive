@@ -11,12 +11,12 @@ const serverId = z.number().int().positive()
 const nullableLocalId = identity.nullable()
 const nullableServerId = serverId.nullable()
 
-/** Category fields that carry their own local revision (EA3/EA5) and can be declined (C18). */
+/** Category fields that carry their own local revision and can be declined. */
 export const CATEGORY_FIELDS = ['name', 'color', 'parentLocalId'] as const
 export const CategoryFieldSchema = z.enum(CATEGORY_FIELDS)
 export type CategoryField = z.infer<typeof CategoryFieldSchema>
 
-/** Per-field local revisions on a category; a receipt may change a field only if its revision is unchanged (EA5). */
+/** Per-field local revisions on a category; a receipt leaves a field alone that was edited after the operation was sent. */
 export const CategoryFieldRevisionsSchema = z.object({
   name: revision.default(0),
   color: revision.default(0),
@@ -28,7 +28,7 @@ export type CategoryFieldRevisions = z.infer<
 
 const operationIdentity = z.object({ operationId: identity, localId: identity })
 
-/** Local category operation stored in the outbox (C11) plus the EA7 rename set. */
+/** Local category operation stored in the outbox. A rename set swaps names that stand in each other's way. */
 export const CategoryOperationSchema = z.discriminatedUnion('type', [
   operationIdentity.extend({
     type: z.literal('create'),
@@ -75,7 +75,7 @@ export type CategoryOperation = z.infer<typeof CategoryOperationSchema>
 
 const wireIdentity = z.object({ operationId: identity })
 
-/** Frozen server-id payload of one operation (C11 server shapes; EA3 stores these bytes). */
+/** Frozen server-id payload of one operation, stored byte for byte so that every retry sends the same. */
 export const CategoryWireOperationSchema = z.discriminatedUnion('type', [
   wireIdentity.extend({
     type: z.literal('create'),
@@ -139,7 +139,7 @@ const categoryOutcomeIdentity = z.object({
   operationId: identity,
 })
 
-/** Category variants of {@link SyncOutcomeSchema} (C11 + EA5 `adopted.current` + EA8 `delete-blocked`). */
+/** Category variants of {@link SyncOutcomeSchema}. */
 export const CategorySyncOutcomeSchema = z.union([
   categoryOutcomeIdentity.extend({
     result: z.literal('applied'),
@@ -180,7 +180,7 @@ const CompletionSyncOutcomeSchema = z.intersection(
 
 /**
  * Parses a stored/received sync outcome. A row without `kind` is a completion receipt
- * forever (EA6): the Postgres table keeps its name and nothing is backfilled.
+ * forever: the Postgres table keeps its name and nothing is backfilled.
  *
  * @example
  * ```ts
@@ -201,7 +201,7 @@ export const CategorySyncApplyOutputSchema = z.object({
   receipts: z.array(SyncOutcomeSchema),
 })
 
-/** DX11: the one action vocabulary of the Sync details page. */
+/** The one action vocabulary of the Sync details page. */
 export const SYNC_DETAIL_ACTIONS = [
   'use-mac-value',
   'keep-dashboard-value',
@@ -211,7 +211,7 @@ export const SYNC_DETAIL_ACTIONS = [
 export const SyncDetailActionSchema = z.enum(SYNC_DETAIL_ACTIONS)
 export type SyncDetailAction = z.infer<typeof SyncDetailActionSchema>
 
-/** DX7: stable error codes of the paths #216 adds (plus EA2's identity mismatch). */
+/** Stable codes of what can fail in sign-in, sign-out, the migration and the category sync (#216). */
 export const OFFLINE_ERROR_CODES = [
   'SIGNOUT_FLUSH_FAILED',
   'SIGNOUT_RESIDUAL_COOKIE',
@@ -224,7 +224,7 @@ export const OFFLINE_ERROR_CODES = [
 export const OfflineErrorCodeSchema = z.enum(OFFLINE_ERROR_CODES)
 export type OfflineErrorCode = z.infer<typeof OfflineErrorCodeSchema>
 
-/** D2 sync health, separate from the editor phase. */
+/** Sync health, separate from the editor phase. */
 export const SYNC_HEALTH_STATES = [
   'local-only',
   'syncing',
@@ -233,7 +233,7 @@ export const SYNC_HEALTH_STATES = [
   'synced',
 ] as const
 
-/** D2/X1 sync status object. */
+/** The sync status: its state, how many finished lines still wait, the last sync and the bound account. */
 export const SyncStatusSchema = z.object({
   state: z.enum(SYNC_HEALTH_STATES),
   waitingCount: z.number().int().nonnegative(),
@@ -249,7 +249,7 @@ export type CategorySyncApplyOutput = z.infer<
   typeof CategorySyncApplyOutputSchema
 >
 
-/** Row types of the "Needs a look" group (DA7). */
+/** Row types of the "Needs a look" group. */
 export const SYNC_DETAIL_ROW_TYPES = [
   'conflict',
   'name-taken',
@@ -262,7 +262,7 @@ export const SYNC_DETAIL_ROW_TYPES = [
 ] as const
 export type SyncDetailRowType = (typeof SYNC_DETAIL_ROW_TYPES)[number]
 
-/** One "Needs a look" row, ready to render (DA7). Colors are names, parents are full paths. */
+/** One "Needs a look" row. Colors are names, parents are full paths. */
 export interface SyncDetailRow {
   /** `<localId>:<field>`; the key of every action. */
   id: string
@@ -271,7 +271,7 @@ export interface SyncDetailRow {
   field: string
   macValue: string | null
   dashboardValue: string | null
-  /** The child that blocked a delete (EA8). */
+  /** The child that blocked a delete. */
   childName?: string
   /** Actions this row offers, in display order. Empty for informational rows. */
   actions: SyncDetailAction[]

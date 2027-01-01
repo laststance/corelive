@@ -1,6 +1,4 @@
-// Regression: ISSUE-003 — EA10 dev path overrode an explicit --user-data-dir, so isolated QA instances never started fresh
-// Found by /qa on 2026-11-03
-// Report: .gstack/qa-reports/run-20261103T033037Z/qa-report-corelive-desktop-2026-11-03.md
+// Regression: the folder for dev runs overrode an explicit --user-data-dir, so isolated QA instances never started fresh
 import { expect, test, vi } from 'vitest'
 
 import { applyDevUserData } from './devUserData'

@@ -20,7 +20,7 @@ import { describeIfDb } from './describeIfDb'
 
 /**
  * Real-database coverage for rows that disappear while a request is using them.
- * The previous ORM threw on an `update` / `delete` that matched nothing; drizzle
+ * For an `update` / `delete` that matched nothing, drizzle
  * returns `[]`, so these paths only fail loudly because of `requireRow` (or, for
  * the import, because the whole batch shares one transaction). Each race is made
  * deterministic by parking a second transaction on the row, letting the procedure

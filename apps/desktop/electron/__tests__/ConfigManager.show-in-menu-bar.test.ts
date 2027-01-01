@@ -1,5 +1,5 @@
 /**
- * @fileoverview Show-in-Menu-Bar (#216 D5) config default + persist round-trip tests.
+ * @fileoverview Show-in-Menu-Bar (#216) config default + persist round-trip tests.
  *
  * `behavior.showInMenuBar` replaces the web Redux mirror that used to re-push the choice at
  * every launch: the bundled Settings window has no such store, so main owns the value.

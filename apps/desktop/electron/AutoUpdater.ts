@@ -494,8 +494,8 @@ export class AutoUpdater {
    */
   private showUpdateProgressWindow(progress: UpdaterDownloadProgress): void {
     if (!this.updateProgressWindow || this.updateProgressWindow.isDestroyed()) {
-      // No main window to match a display to (retired T18) — the primary
-      // display is the only anchor left.
+      // There is no main window to match a display to — the primary
+      // display is the only anchor.
       const { workArea } = screen.getPrimaryDisplay()
       const x = Math.round(
         workArea.x + (workArea.width - UPDATE_PROGRESS_WINDOW_WIDTH_PX) / 2,

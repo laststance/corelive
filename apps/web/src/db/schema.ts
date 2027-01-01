@@ -33,7 +33,7 @@ import {
  * Builds a `timestamp(3)` column that Node reads and writes as a UTC `Date`.
  *
  * Every timestamp column in this schema is `timestamp(3) without time zone`
- * holding UTC wall-clock values, exactly what the previous ORM stored. `mode: 'date'`
+ * holding UTC wall-clock values. `mode: 'date'`
  * makes the builder layer serialize with `toISOString()` (UTC) so the column
  * never depends on the server's `TZ`.
  *
@@ -54,8 +54,7 @@ const timestampColumn = (name: string) =>
  * first (`$defaultFn` takes precedence and is runtime-only, so `drizzle-kit`
  * sees no DDL change). Without it the DB would cast `CURRENT_TIMESTAMP`
  * (a `timestamptz`) to `timestamp(3)` in the SESSION time zone, shifting every
- * new row by the session's UTC offset on a non-UTC connection; the previous ORM
- * always stamped UTC app-side.
+ * new row by the session's UTC offset on a non-UTC connection.
  *
  * @returns A finished, not-null column builder that stamps `new Date()`.
  * @example
@@ -279,7 +278,7 @@ export const completionSyncStateTable = pgTable(
 /**
  * Immutable operation evidence prevents replay after response loss or late cancellation.
  *
- * One physical table (`CompletionSyncReceipt`, EA6: never renamed, no backfill) holds completion and
+ * One physical table (`CompletionSyncReceipt`) holds completion and
  * category receipts. Completion rows predate `kind` and stay without it; the tolerant
  * `SyncOutcomeSchema` reads a missing `kind` as `completion`.
  */

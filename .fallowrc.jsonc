@@ -6,7 +6,7 @@
     "apps/desktop/electron/mcp/stdio.ts",
     // The same launcher starts this one when Chrome names the extension.
     "apps/desktop/electron/mcp/chromeHost.ts",
-    // Bundled by scripts/build-offline-preloads.mjs and named only by their built files.
+    // Bundled by apps/desktop/scripts/build-offline-preloads.mjs and named only by their built files.
     "apps/desktop/electron/preload-offline-editor.ts",
     "apps/desktop/electron/preload-settings.ts",
     "apps/desktop/electron/preload-activity.ts",

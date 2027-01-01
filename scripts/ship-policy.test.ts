@@ -1,5 +1,5 @@
 // The desktop app's package.json carries the release version (gstack-version-bump's
-// version source), so /ship must count its version-only bump as release metadata.
+// version source), so /gstack-ship must count its version-only bump as release metadata.
 // stamp_files is an exclusive allowlist, so CHANGELOG.md must be listed too or a
 // re-stamped CHANGELOG heading reads as a content change to gstack's tree receipt.
 import { readFileSync } from 'node:fs'

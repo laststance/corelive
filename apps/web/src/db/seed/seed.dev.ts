@@ -446,9 +446,8 @@ async function seedDev(): Promise<void> {
   }
   await db.insert(completedTable).values(completedTableRows)
 
-  // Lightweight summary so the operator sees what landed. Uses console.warn —
-  // the only intentional-stdout channel ESLint's no-console rule allows (the
-  // same pattern scripts/generate-tray-icons.js uses for progress output).
+  // Lightweight summary so the operator sees what landed. Uses console.warn,
+  // because the ESLint rule no-console allows only that and console.error.
   console.warn('✅ [seed:dev] Done. Inserted for user', user.id, ':')
   console.warn(
     `   • ${completedTodoRows.length} completed Todos (year history)`,

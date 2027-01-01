@@ -1,5 +1,5 @@
 /**
- * @fileoverview base.css bare `:root` ownership (#213, CEO-7).
+ * @fileoverview base.css bare `:root` ownership (#213).
  *
  * The bare `:root` is the pre-hydration fallback; its colours come from the
  * generator (Default light). base.css may only keep non-colour defaults there, so
@@ -20,7 +20,7 @@ const PERMITTED_BARE_DECLARATIONS = [
 /**
  * Lists the forbidden declarations in every bare `:root { }` block of a stylesheet.
  * @param css - Stylesheet text (comments are ignored; line numbers are preserved).
- * @returns one DX-4 diagnostic per declaration that is not permitted on bare `:root`.
+ * @returns one diagnostic per declaration that is not permitted on bare `:root`.
  * @example
  * findBareRootViolations(':root {\n  --primary: red;\n}')
  * // => ['BARE_ROOT_DECLARATION base.css:2 selector=:root declaration="--primary: red" ...']

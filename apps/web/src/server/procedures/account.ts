@@ -19,7 +19,7 @@ import {
 import { assertAccount } from '@/server/utils/assertAccount'
 
 /**
- * Reads the primary email of a Clerk user server-side, whenever `User.email` is still null (EA2).
+ * Reads the primary email of a Clerk user server-side, whenever `User.email` is still null.
  *
  * @param clerkId - Verified Clerk id of the bearer credential (never a client value).
  * @returns The primary email address, or null when Clerk has none or cannot be reached.
@@ -40,7 +40,7 @@ async function readClerkPrimaryEmail(clerkId: string): Promise<string | null> {
 }
 
 /**
- * Returns the account behind the bearer credential: its Clerk id and primary email (#216 EA2).
+ * Returns the account behind the bearer credential: its Clerk id and its email (#216).
  *
  * The desktop controller treats `auth-set-user` as a trigger only and calls this with the
  * TokenBroker token before it binds or attaches anything, so the identity shown in Settings

@@ -36,7 +36,7 @@ export async function serveLocalEditor(
   try {
     const root = await realpath(directory)
     const pathname = decodeURIComponent(new URL(request.url).pathname)
-    // Traversal segments, NUL and backslashes never reach the filesystem (EA16).
+    // Traversal segments, NUL and backslashes never reach the filesystem.
     if (/(^|\/)\.\.?(\/|$)|\0|\\/.test(pathname))
       return new Response(null, { status: 404 })
     // HTML is served only for the two bundled documents; every other path is a built asset.

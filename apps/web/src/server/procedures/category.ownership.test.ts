@@ -13,9 +13,8 @@ import { deleteCategory, listCategories, updateCategory } from './category'
 import { describeIfDb } from './describeIfDb'
 
 /**
- * Real-database coverage for the category sidebar badge and the owner check that
- * guards rename/delete. The badge used to be the previous ORM's filtered `_count`
- * and is now a correlated `$count` subquery; the owner check is a hand-written
+ * Real-database coverage for the number of open tasks of a category and the owner check that
+ * guards rename/delete. The number is a correlated `$count` subquery; the owner check is a hand-written
  * `id AND userId` select. Either can silently widen (count completed tasks, or let
  * one account edit another's category) without a real query behind the test.
  */
