@@ -83,8 +83,8 @@ export const DeletedCategorySchema = z.object({
   createdAt: z.date(),
   destinationId: IdSchema,
   childIds: z.array(IdSchema),
-  /** Skills that started from the category. */
-  skillIds: z.array(IdSchema),
+  /** Always empty. The server of the version before refuses an Undo without it, and the browser would throw it away. */
+  skillIds: z.array(IdSchema).optional(),
   todoIds: z.array(IdSchema),
   /** Finished lines, each with the revision that the deletion gave it. A line that no Mac sent has none. */
   lines: z.array(z.tuple([IdSchema, IdSchema.nullable()])),

@@ -10,6 +10,7 @@
 
 - **Undo** opens a finished line that you corrected in the note, with its corrected words and in its place. The answer says which words you had finished, and **Finish again** gives the line its old time. Before, Undo wrote the old words as a second line, and the corrected one stayed struck for good ([#399](https://github.com/laststance/corelive/issues/399)).
 - **Undo** in Details opens a finished line also after you typed a letter into it and took it back. Before, it said that the change could not be applied.
+- ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
 
 ## [0.37.0] - 2027-01-01
 

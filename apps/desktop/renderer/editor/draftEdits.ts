@@ -52,6 +52,22 @@ export function diffDraftRows(
   return edits
 }
 
+/** Finds finished lines that were only selected while Undo or Redo changed another place.
+ * It compares both ways, because a line must not get the record of another one with the same words.
+ * @example const find = createSelectedFinder('- [x] Tea\nB', '- [x] Tea\nBx'); find(0) // => 0
+ */
+function createSelectedFinder(
+  oldText: string,
+  text: string,
+): (index: number) => number | null {
+  const compare = createLineRemapper(oldText, text)
+  const compareBack = createLineRemapper(text, oldText)
+  return (index) => {
+    const next = compare(index)
+    return next !== null && compareBack(next) === index ? next : null
+  }
+}
+
 /** Finds the finished line whose words somebody corrects in its place, while every other line stays where it is.
  *
  * It stays the line of its record, so {@link editDraftRows} keeps its identity. Whoever splits, joins or replaces
@@ -77,7 +93,8 @@ function findCorrectedLine(
     return null
   const mark = finishedMark(row.text)
   if (mark === null || finishedMark(lines[index]!) !== mark) return null
-  if (!range) return index
+  // Undo and Redo come with the selection, which is not the place that they change.
+  if (!range || range.isHistory) return index
   // An edit that began before the words, or went on behind them, puts another line there.
   const start = lineStartOffset(oldText, index)
   const isInWords =
@@ -99,21 +116,27 @@ export function editDraftRows(
   const oldText = previous.map((row) => row.text).join('\n')
   const lines = text.split('\n')
   const kept = new Map<number, DraftRow>()
-  const corrected = findCorrectedLine(previous, oldText, lines, range)
-  const remap =
-    corrected === null
-      ? createLineRemapper(oldText, text, range)
-      : (index: number): number => index
+  const remap = createLineRemapper(oldText, text, range)
+  const findSelected = range?.isHistory
+    ? createSelectedFinder(oldText, text)
+    : null
   for (const [index, row] of previous.entries()) {
-    const next = remap(index)
-    if (next === null || kept.has(next)) continue
-    if (lines[next] === row.text) kept.set(next, row)
-    else if (index === corrected)
-      kept.set(index, { ...row, text: lines[index]! })
+    let next = remap(index)
+    // An open line gets a new id as before, so a finish that is still under way does not go on in it.
+    if (next === null && findSelected && row.completionId)
+      next = findSelected(index)
+    if (next !== null && lines[next] === row.text && !kept.has(next))
+      kept.set(next, row)
   }
-  const rows = lines.map(
-    (line, index) => kept.get(index) ?? { id: nextId(), text: line },
-  )
+  const corrected = findCorrectedLine(previous, oldText, lines, range)
+  const rows =
+    corrected === null
+      ? lines.map(
+          (line, index) => kept.get(index) ?? { id: nextId(), text: line },
+        )
+      : previous.map((row, index) =>
+          index === corrected ? { ...row, text: lines[index]! } : row,
+        )
   let prefix = 0
   while (
     prefix < previous.length &&

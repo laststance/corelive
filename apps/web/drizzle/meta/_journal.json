@@ -78,6 +78,13 @@
       "when": 1798776968593,
       "tag": "0010_drop_prisma_migrations",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798785644988,
+      "tag": "0011_drop_skill_tables",
+      "breakpoints": true
     }
   ]
 }
