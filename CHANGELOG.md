@@ -4,7 +4,7 @@
 
 ### Added
 
-- After you delete your account on corelive.app, **Settings ▸ Account** says so, and this Mac can connect another account. Your notes and finished lines stay on the Mac. Nothing goes to the new account before you press **Connect this Mac**.
+- When the account that this Mac is connected to was deleted on corelive.app, **Settings ▸ Account** says so, and the Mac can connect another account. Your notes and finished lines stay on the Mac. Nothing goes to the new account before you press **Connect this Mac**.
 
 ### Fixed
 
