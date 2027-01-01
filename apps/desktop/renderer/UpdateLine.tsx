@@ -7,7 +7,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type KeyboardEvent,
   type RefObject,
 } from 'react'
 
@@ -165,12 +164,6 @@ export function UpdateLine({
     else onGoOn()
   }
 
-  /** Gives a letter to the note, which a writer meant. The field has the focus before the letter is written. */
-  const passToNote = (event: KeyboardEvent): void => {
-    const isLetter = /^\S$/u.test(event.key) && !event.metaKey && !event.ctrlKey
-    if (isLetter) note.current?.focus()
-  }
-
   if (!hasPlace) return <Line message={null} ref={line} />
   return (
     <Line
@@ -194,9 +187,6 @@ export function UpdateLine({
       onBlur={() => {
         hasFocus.current = false
       }}
-      onKeyDown={passToNote}
-      // A press leaves the caret where it is, so the writer goes on typing in the note.
-      onMouseDown={(event) => event.preventDefault()}
     >
       {update && (
         <>

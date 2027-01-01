@@ -827,6 +827,13 @@ export class CoreLive {
     limit.abort()
   }
 
+  /** Asks CoreLive to end, as `kill` in Terminal and macOS do. It may still save.
+   * @example app.askToEnd()
+   */
+  askToEnd(): void {
+    this.process.kill('SIGTERM')
+  }
+
   /** Ends the process when it still runs, so that a failed test leaves none behind.
    * @example app.kill()
    */

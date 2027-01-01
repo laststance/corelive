@@ -886,6 +886,7 @@ async function createWindow(background = false): Promise<void> {
         () => applicationsFolder?.offerMove() ?? false,
         () => offlineEditor?.ipc.openDetails(),
         openUpdates,
+        () => offlineEditor?.ipc.finishLine(),
       )
 
       // The menu bar is companion chrome after main-window retirement (T18):
@@ -1549,6 +1550,11 @@ if (!gotTheLock) {
   app
     .whenReady()
     .then(async () => {
+      // Electron saves and quits at the first SIGTERM only. Another one would end CoreLive at once, also when
+      // the first quit was refused because the writing could not be saved. Electron sets its own answer before
+      // this event, so ours has to come here.
+      process.on('SIGTERM', () => app.quit())
+
       // Setup security policies before any window creation
       setupSecurity()
       protocol.handle(LOCAL_EDITOR_SCHEME, async (request) =>

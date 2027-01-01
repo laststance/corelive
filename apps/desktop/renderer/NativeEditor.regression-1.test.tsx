@@ -154,6 +154,7 @@ function mountEditor(
     command: async () => ({ ok: false, reason: 'unused-in-focus-test' }),
     retry: async () => undefined,
     details: async () => ({ total: paginated ? 21 : 0, records: [] }),
+    finishedLine: async () => null,
     undoHistory: async () => ({
       total: 0,
       completions: [],
@@ -205,6 +206,7 @@ function mountEditor(
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
     onOpenDetails: () => () => undefined,
+    onFinishLine: () => () => undefined,
   }
   const api: LiveEditorAPI = {
     workspace: host,
@@ -434,9 +436,7 @@ test('Undo in Details names the note that received the text', async () => {
   await user.click(await screen.findByRole('button', { name: /^Undo/ }))
 
   // Assert
-  expect(
-    await screen.findByText('“Send the invoice” is open again in General.'),
-  ).toBeVisible()
+  expect(await screen.findByText('Open again in General')).toBeVisible()
 })
 
 /** Gives the editor "Reading" and "Work", each with a "Books", and one finished task in Reading's.
@@ -514,42 +514,57 @@ test('two categories with the same name are told apart in Details, in its list a
   )
 
   // Assert
+  expect(screen.getByText('Reading / Books')).toBeInTheDocument()
   expect(
-    screen.getByText('Reading / Books', { ignore: 'option' }),
-  ).toBeInTheDocument()
-  const list = screen.getByRole('combobox', { name: 'Destination category' })
-  expect(
-    within(list)
-      .getAllByRole('option')
-      .map((option) => option.textContent),
-  ).toEqual(['General', 'Reading', 'Work', 'Work / Books'])
-  await user.click(screen.getByRole('button', { name: 'Cancel' }))
-  await user.click(screen.getByRole('button', { name: 'Undo' }))
-  expect(
-    await screen.findByText(
-      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    (await screen.findAllByRole('option')).map((option) =>
+      option.getAttribute('aria-label'),
     ),
-  ).toBeVisible()
+  ).toEqual(['General', 'Reading', 'Reading / Books', 'Work', 'Work / Books'])
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(await screen.findByText('Open again in Reading / Books')).toBeVisible()
 })
 
-// Value: protects=the keyboard after Undo, whose row goes away; fails_when=the focus falls on the page or on the next row's Undo, or the message stands inside a part that scrolls away; no_claim=what is visible, which was measured in a browser because happy-dom has no layout.
-test('after Undo in Details the focus is on the message', async () => {
+/** Moves the line of {@link showTwoBooks} to "Work" in Details, and waits for the message.
+ * @example await moveToWork(user)
+ */
+async function moveToWork(
+  user: ReturnType<typeof userEvent.setup>,
+): Promise<HTMLElement> {
+  await user.click(
+    await screen.findByRole('button', { name: 'Change category' }),
+  )
+  await user.click(await screen.findByRole('option', { name: 'Work' }))
+  return screen.findByText(
+    '“How trees grow https://example.com/trees” moved from Reading / Books to Work.',
+  )
+}
+
+// Value: protects=the next row from a second press, and the keyboard after Undo; fails_when=the row goes away, so that the next one comes under the pointer and under the focus; no_claim=what is visible, because happy-dom has no layout.
+test('after Undo in Details the row stays, and its button finishes the line again', async () => {
   // Arrange
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
+  const row = (
+    await screen.findByText('How trees grow https://example.com/trees')
+  ).closest('li')!
 
   // Act
-  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await user.click(within(row).getByRole('button', { name: 'Undo' }))
 
   // Assert
-  const message = await screen.findByText(
-    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+  expect(await within(row).findByRole('status')).toHaveTextContent(
+    'Open again in Reading / Books',
   )
-  await waitFor(() => expect(document.activeElement).toContainElement(message))
+  await waitFor(() =>
+    expect(
+      within(row).getByRole('button', { name: 'Finish again' }),
+    ).toHaveFocus(),
+  )
   await user.tab()
-  expect(screen.getByRole('button', { name: 'Open note' })).toHaveFocus()
+  expect(within(row).getByRole('button', { name: 'Open note' })).toHaveFocus()
 })
 
 // Value: protects=the keyboard after a message is put away; fails_when=the focus falls on the page, where Escape does not close Details; no_claim=none beyond protects.
@@ -559,46 +574,35 @@ test('after a message in Details is dismissed, Escape still closes Details', asy
   const fixture = mountEditor()
   await showTwoBooks(fixture)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
-  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  const message = await moveToWork(user)
 
   // Act
-  await user.click(
-    await screen.findByRole('button', { name: 'Dismiss message' }),
-  )
+  await user.click(screen.getByRole('button', { name: 'Dismiss message' }))
 
   // Assert
-  expect(
-    screen.queryByText(
-      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
-    ),
-  ).toBeNull()
+  expect(message).not.toBeInTheDocument()
   await user.keyboard('{Escape}')
   expect(
     await screen.findByRole('textbox', { name: 'Write one thing' }),
   ).toBeVisible()
 })
 
-// Value: protects=where the keyboard starts in Details; fails_when=the result of an earlier Undo takes the focus from the title; no_claim=none beyond protects.
+// Value: protects=where the keyboard starts in Details; fails_when=the result of an earlier action takes the focus from the title; no_claim=none beyond protects.
 test('opening Details again starts at its title, also with an earlier result below', async () => {
   // Arrange
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
-  await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await screen.findByText(
-    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
-  )
-  await user.keyboard('{Escape}')
+  await moveToWork(user)
+  await user.click(screen.getByRole('button', { name: 'Back to note' }))
 
   // Act
   await user.click(await screen.findByRole('button', { name: 'Details' }))
 
   // Assert
   expect(
-    screen.getByText(
-      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
-    ),
+    screen.getByText(/ moved from Reading \/ Books to Work\.$/),
   ).toBeVisible()
   expect(screen.getByRole('heading', { name: 'Details' })).toHaveFocus()
 })
@@ -669,31 +673,26 @@ test('after a failed Undo, Escape still closes Details', async () => {
   ).toBeVisible()
 })
 
-// Value: protects=knowing whether the last Undo worked; fails_when=the good result of the one before stands beside its error; no_claim=none beyond protects.
-test('a failed Undo puts away the result of the Undo before', async () => {
+// Value: protects=knowing whether the last Undo worked; fails_when=the good result of the action before stands beside its error; no_claim=none beyond protects.
+test('a failed Undo puts away the result of the action before', async () => {
   // Arrange
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
-  await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await screen.findByText(
-    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
-  )
+  const message = await moveToWork(user)
   fixture.host.command = async () => ({ ok: false, reason: 'invalid-row' })
 
-  // Act
-  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  // Act: the one in the row, and not the one of the message.
+  await user.click(
+    screen.getByRole('button', { name: 'Undo', description: /How trees grow/ }),
+  )
 
   // Assert
   expect(
     await screen.findByTitle(/^That change could not be applied/),
   ).toBeVisible()
-  expect(
-    screen.queryByText(
-      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
-    ),
-  ).toBeNull()
+  expect(message).not.toBeInTheDocument()
 })
 
 // Value: protects=someone who works on while an Undo takes long; fails_when=its late result takes the focus in Details that was opened again; no_claim=none beyond protects.
@@ -722,11 +721,9 @@ test('a slow Undo leaves the focus alone in Details that was opened again', asyn
   answer()
 
   // Assert
-  expect(
-    await screen.findByText(
-      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
-    ),
-  ).toBeVisible()
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled(),
+  )
   expect(close).toHaveFocus()
 })
 
@@ -770,36 +767,27 @@ test('a slow Undo leaves the focus on a button that was pressed after it', async
   answer()
 
   // Assert
-  expect(
-    await screen.findByText(
-      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
-    ),
-  ).toBeVisible()
+  expect(await screen.findByText('Open again in Reading / Books')).toBeVisible()
   expect(copy).toHaveFocus()
 })
 
-// Value: protects=knowing which action a result belongs to; fails_when=the result of an earlier Undo is still there after another action was begun; no_claim=none beyond protects.
+// Value: protects=knowing which action a result belongs to; fails_when=the result of an earlier move is still there after another action was begun; no_claim=none beyond protects.
 test('beginning another action puts away the result of the last one', async () => {
   // Arrange
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
-  await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await screen.findByText(
-    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
-  )
+  const message = await moveToWork(user)
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Change category' }))
-  await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Undo', description: /How trees grow/ }),
+  )
 
   // Assert
-  expect(
-    screen.queryByText(
-      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
-    ),
-  ).toBeNull()
+  await screen.findByText('Open again in Reading / Books')
+  expect(message).not.toBeInTheDocument()
 })
 
 // Value: protects=knowing that the writing was copied, also when saving fails again meanwhile; fails_when=the failed save puts away "Copied"; no_claim=that both texts fit above the footer, which was measured in the built app because happy-dom has no layout.
@@ -880,12 +868,12 @@ test('after "Copied" goes away with its focused button, Escape still closes Deta
   expect(field).toBeVisible()
 })
 
-// Value: protects=the other writing of a category that took over a deleted one; fails_when="Choose category" for one task moves the whole category, or leaves out the one the task is in now; no_claim=the refusal in the workspace, which WorkspaceArchive covers.
-test('"Choose category" for a task in a category that is still in use moves only that task', async () => {
-  // Arrange
-  const user = userEvent.setup()
-  const fixture = mountEditor()
-  await showTwoBooks(fixture)
+/** Lets CoreLive Dashboard refuse the category of the line of {@link showTwoBooks}, so that Details asks for another one.
+ * @example await refuseItsCategory(fixture)
+ */
+async function refuseItsCategory(
+  fixture: Pick<ReturnType<typeof mountEditor>, 'host'>,
+): Promise<void> {
   const [completion] = (await fixture.host.undoHistory(1, 0, 20, ''))
     .completions
   fixture.host.details = async () => ({
@@ -913,6 +901,15 @@ test('"Choose category" for a task in a category that is still in use moves only
       },
     ],
   })
+}
+
+// Value: protects=the other writing of a category that took over a deleted one; fails_when="Choose category" for one task moves the whole category, or leaves out the one the task is in now; no_claim=the refusal in the workspace, which WorkspaceArchive covers.
+test('"Choose category" for a task in a category that is still in use moves only that task', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await refuseItsCategory(fixture)
   const sent = vi.fn(fixture.host.command)
   fixture.host.command = sent
   await user.click(await screen.findByRole('button', { name: 'Details' }))
@@ -954,10 +951,11 @@ test.each([
     const user = userEvent.setup()
     const fixture = mountEditor()
     await showTwoBooks(fixture)
+    await refuseItsCategory(fixture)
     fixture.host.command = async () => ({ ok: false, reason })
     await user.click(await screen.findByRole('button', { name: 'Details' }))
     await user.click(
-      await screen.findByRole('button', { name: 'Change category' }),
+      await screen.findByRole('button', { name: 'Choose category' }),
     )
 
     await user.selectOptions(
@@ -969,7 +967,7 @@ test.each([
     await user.click(await screen.findByRole('button', { name: 'Move' }))
 
     // Assert
-    const dialog = screen.getByRole('dialog', { name: 'Change category' })
+    const dialog = screen.getByRole('dialog', { name: 'Choose category' })
     expect(await within(dialog).findByText(message)).toBeVisible()
     expect(
       within(dialog).queryAllByRole('button', { name: 'Copy writing' }),
@@ -1100,11 +1098,7 @@ test('the result of an Undo has the name that the category has by then', async (
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
 
   // Assert
-  expect(
-    await screen.findByText(
-      '“How trees grow https://example.com/trees” is open again in Library / Books.',
-    ),
-  ).toBeVisible()
+  expect(await screen.findByText('Open again in Library / Books')).toBeVisible()
 })
 
 // Value: protects=moving the writing of the right one of two deleted categories; fails_when=its name stands without its parent; no_claim=none beyond protects.
@@ -1405,7 +1399,7 @@ test('a local-only Mac shows only the save line and no sync line', async () => {
   // Assert
   const status = screen.getByLabelText('Writing status')
   expect(screen.getAllByText('Saved on this Mac')[0]).toBeVisible()
-  expect(status.querySelectorAll('p')).toHaveLength(1)
+  expect(status.querySelectorAll('p:not([hidden])')).toHaveLength(1)
   expect(screen.queryByText(/Sign in to sync/)).toBeNull()
   expect(screen.queryByText(/completion update/)).toBeNull()
 })
@@ -1497,7 +1491,7 @@ test.each(['synced', 'syncing', 'waiting'] as const)(
     // Assert
     const status = screen.getByLabelText('Writing status')
     expect(status).toHaveTextContent(/^Saved on this Mac$/)
-    expect(status.querySelectorAll('p')).toHaveLength(1)
+    expect(status.querySelectorAll('p:not([hidden])')).toHaveLength(1)
   },
 )
 
@@ -1790,32 +1784,31 @@ test('Details reaches the oldest of 1,001 lines', async () => {
   expect(screen.queryByText('Show more')).toBeNull()
 }, 30_000)
 
-// Value: protects=a later move of the same line, by an agent or on CoreLive Dashboard; fails_when=the result keeps a button that puts the line back to where it was before; no_claim="Change category", which shows where the line is now.
-test('the result of a move names the line and its category, and offers only to dismiss it', async () => {
+// Value: protects=knowing why a line has its old category; fails_when=a refused change says nothing, because there is no dialog any more; no_claim=why main refuses.
+test('a category that could not be changed is told below the lists', async () => {
   // Arrange
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
+  fixture.host.command = async () => ({
+    ok: false,
+    reason: 'category-unavailable',
+  })
   await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
   await user.click(
     await screen.findByRole('button', { name: 'Change category' }),
   )
-  await user.selectOptions(
-    screen.getByRole('combobox', { name: 'Destination category' }),
-    'Work',
-  )
-
-  // Act
-  await user.click(screen.getByRole('button', { name: 'Move' }))
+  await user.click(await screen.findByRole('option', { name: 'Work' }))
 
   // Assert
-  const result = await screen.findByText(/^“.+” is in Work now\./)
-  expect(result).toBeVisible()
   expect(
-    within(result.parentElement!.parentElement!)
-      .getAllByRole('button')
-      .map((button) => button.getAttribute('aria-label')),
-  ).toEqual(['Dismiss message'])
+    await screen.findByTitle(
+      'This category is not on this Mac any more. Choose another one.',
+    ),
+  ).toBeVisible()
+  expect(screen.queryByText(/ moved from /)).toBeNull()
 })
 
 // Value: protects=knowing that nothing is wrong with the writing; fails_when=a refusal says the opposite, or stays over the note after its dialog is closed; no_claim=when main refuses.
@@ -1836,10 +1829,11 @@ test.each([
     const user = userEvent.setup()
     const fixture = mountEditor()
     await showTwoBooks(fixture)
+    await refuseItsCategory(fixture)
     fixture.host.command = async () => ({ ok: false, reason })
     await user.click(await screen.findByRole('button', { name: 'Details' }))
     await user.click(
-      await screen.findByRole('button', { name: 'Change category' }),
+      await screen.findByRole('button', { name: 'Choose category' }),
     )
 
     await user.selectOptions(
@@ -1849,7 +1843,7 @@ test.each([
 
     // Act
     await user.click(await screen.findByRole('button', { name: 'Move' }))
-    const dialog = screen.getByRole('dialog', { name: 'Change category' })
+    const dialog = screen.getByRole('dialog', { name: 'Choose category' })
     const told = await within(dialog).findByText(message)
     expect(told).toBeVisible()
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
@@ -1865,11 +1859,12 @@ test('a chosen destination that is deleted meanwhile has to be chosen again', as
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
+  await refuseItsCategory(fixture)
   const sent = vi.fn(fixture.host.command)
   fixture.host.command = sent
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(
-    await screen.findByRole('button', { name: 'Change category' }),
+    await screen.findByRole('button', { name: 'Choose category' }),
   )
   const list = screen.getByRole('combobox', { name: 'Destination category' })
   await user.selectOptions(list, 'Work / Books')
@@ -1942,13 +1937,14 @@ test('a refusal goes away with its dialog when a file is opened', async () => {
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
+  await refuseItsCategory(fixture)
   fixture.host.command = async () => ({
     ok: false,
     reason: 'record-unavailable',
   })
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(
-    await screen.findByRole('button', { name: 'Change category' }),
+    await screen.findByRole('button', { name: 'Choose category' }),
   )
   await user.selectOptions(
     screen.getByRole('combobox', { name: 'Destination category' }),

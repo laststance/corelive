@@ -764,11 +764,13 @@ test('an empty LiveEditor whose page has died comes back behind, with a page, wh
   // Arrange
   const windows = startCoreLive({ 'liveEditor.alwaysOnTop': true })
   const liveEditor = writeInLiveEditor(windows)
-  ;(liveEditor as unknown as Electron.BrowserWindow).webContents.emit(
-    'render-process-gone',
-    {},
-    { reason: 'crashed' },
-  )
+  // The first time, the page comes back by itself. The second time within a minute, it does not.
+  for (let death = 0; death < 2; death++)
+    (liveEditor as unknown as Electron.BrowserWindow).webContents.emit(
+      'render-process-gone',
+      {},
+      { reason: 'crashed' },
+    )
   windows.openSettings()
   const settings = find('settings.html')
   settings.finishLoading()
@@ -781,6 +783,31 @@ test('an empty LiveEditor whose page has died comes back behind, with a page, wh
   expect(answer).toBe('opening')
   expect(mac.order).toEqual([settings, liveEditor])
   expect(settings.isFocused()).toBe(true)
+})
+
+// Value: protects=the keyboard of somebody who works in another app; fails_when=LiveEditor comes to the front or takes the keyboard because its page has died and is loaded again; no_claim=that the real page comes back, which was seen in the hidden app.
+test('LiveEditor whose page has died gets a new page, and the app in front keeps the keyboard', async () => {
+  // Arrange
+  const windows = startCoreLive({ 'liveEditor.alwaysOnTop': true })
+  const liveEditor = writeInLiveEditor(windows)
+  clickOtherApp()
+  const load = vi.spyOn(
+    liveEditor as unknown as Electron.BrowserWindow,
+    'loadURL',
+  )
+
+  // Act
+  senderOf(liveEditor).emit('render-process-gone', {}, { reason: 'crashed' })
+  liveEditor.finishLoading()
+  await new Promise((resolve) => {
+    setTimeout(resolve, 150)
+  })
+
+  // Assert
+  expect(load).toHaveBeenCalledOnce()
+  expect(liveEditor.isVisible()).toBe(true)
+  expect(mac.isCoreLiveInFront).toBe(false)
+  expect(mac.withKeyboard).toBeNull()
 })
 
 /** The page of a window, the way a message of it arrives in the main process. */

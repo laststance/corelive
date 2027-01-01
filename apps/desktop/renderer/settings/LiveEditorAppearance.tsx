@@ -22,9 +22,6 @@ import {
   LIVE_EDITOR_FONT_SIZE_MIN_PX,
   LIVE_EDITOR_FONT_SIZE_STEP_PX,
   LIVE_EDITOR_TEXT_COLOR_PRESETS,
-  LIVE_EDITOR_TOAST_DURATION_MAX_MS,
-  LIVE_EDITOR_TOAST_DURATION_MIN_MS,
-  LIVE_EDITOR_TOAST_DURATION_STEP_MS,
 } from '@corelive/desktop-contract/live-editor-constants'
 import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
 import { getThemeId } from '@corelive/live-editor/themes'
@@ -252,16 +249,12 @@ export function EditorTextSettings(): ReactElement {
 
 /**
  * What happens to a line after it is finished. {@link ElectronSettingsPage} shows it in the group
- * "When a line is finished". The times are kept in milliseconds and shown in seconds.
+ * "When a line is finished". The delay is kept in milliseconds and shown in seconds.
  * @example <FinishedLineSettings />
  */
 export function FinishedLineSettings(): ReactElement {
   const { settings, updateSettings } = useSettings()
-  const {
-    liveEditorClearOnComplete,
-    liveEditorClearDelayMs,
-    liveEditorToastDurationMs,
-  } = settings
+  const { liveEditorClearOnComplete, liveEditorClearDelayMs } = settings
   return (
     <>
       <SettingRow
@@ -300,21 +293,6 @@ export function FinishedLineSettings(): ReactElement {
         step={LIVE_EDITOR_CLEAR_DELAY_STEP_MS}
         disabled={!liveEditorClearOnComplete}
         onChange={(delay) => updateSettings({ liveEditorClearDelayMs: delay })}
-      />
-      <SliderRow
-        id="live-editor-toast-duration"
-        label="Show Undo for"
-        widestText="0.5 seconds"
-        value={liveEditorToastDurationMs}
-        standard={DEFAULT_SETTINGS.liveEditorToastDurationMs}
-        valueText={formatSeconds(liveEditorToastDurationMs)}
-        description="How long Undo stands below the note. In Details you can undo at any time."
-        min={LIVE_EDITOR_TOAST_DURATION_MIN_MS}
-        max={LIVE_EDITOR_TOAST_DURATION_MAX_MS}
-        step={LIVE_EDITOR_TOAST_DURATION_STEP_MS}
-        onChange={(duration) =>
-          updateSettings({ liveEditorToastDurationMs: duration })
-        }
       />
     </>
   )

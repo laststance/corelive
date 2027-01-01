@@ -367,6 +367,10 @@ async function createEditorFixture(
         limit: Number(args[2]),
         ...(method === 'undoHistory' ? { search: String(args[3]) } : {}),
       })
+    if (method === 'finishedLine')
+      return worker.call('finishedLine', {
+        completionId: z.uuid().parse(args[1]),
+      })
     if (method === 'year')
       return worker.call('finishedYear', FinishedYearQuerySchema.parse(args[1]))
     if (method === 'yearDay')
@@ -420,6 +424,7 @@ async function createEditorFixture(
       shown: z.boolean().optional(),
       openYear: z.boolean().optional(),
       openDetails: z.boolean().optional(),
+      finishLine: z.boolean().optional(),
       removeCategory: z.number().int().min(1).max(3).optional(),
       theme: z.string().max(80).optional(),
       settings: UserSettingsPatchSchema.optional(),
@@ -454,6 +459,7 @@ async function createEditorFixture(
     }
     if (input.openYear) broadcast('openYear', true)
     if (input.openDetails) broadcast('openDetails', true)
+    if (input.finishLine) broadcast('finishLine', null)
     if (input.removeCategory)
       await worker.call('reconcile', {
         accountId: QA_ACCOUNT_ID,
@@ -554,7 +560,7 @@ async function createEditorFixture(
     }
   }
   const bridge = `
-const listeners={changed:new Set(),flush:new Set(),shown:new Set(),category:new Set(),openYear:new Set(),openDetails:new Set(),revealed:new Set()};
+const listeners={changed:new Set(),flush:new Set(),shown:new Set(),category:new Set(),openYear:new Set(),openDetails:new Set(),finishLine:new Set(),revealed:new Set()};
 const stream=new EventSource('/events'); for(const [event,set] of Object.entries(listeners))stream.addEventListener(event,e=>{const data=JSON.parse(e.data);for(const listener of set)listener(data)});
 const call=async(method,...args)=>{const response=await fetch('/rpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({method,args})});const value=await response.json();if(!response.ok)throw new Error(value.error);return value.result};
 const listen=(event,listener)=>{listeners[event].add(listener);return()=>listeners[event].delete(listener)};
@@ -562,7 +568,7 @@ const listen=(event,listener)=>{listeners[event].add(listener);return()=>listene
 const update=(()=>{const step=(step,message)=>({version:'0.38.0',step,message,installsAtQuit:true});const all={available:step('available','CoreLive 0.38.0 Alpha is available'),downloading:step('downloading','Downloading CoreLive 0.38.0 Alpha…'),ready:step('ready','CoreLive 0.38.0 Alpha is ready'),restarting:step('restarting','Restarting CoreLive…'),failed:step('available','CoreLive 0.38.0 Alpha was not downloaded')};
 let now=${name === 'update' ? 'all.available' : 'null'};const listeners=new Set(),calls=[];const send=next=>{now=all[next]??null;for(const listener of listeners)listener(now)};
 return{send,calls,api:{read:async()=>now,download:async()=>{calls.push('download');send('downloading');${name === 'update' ? "setTimeout(()=>send('ready'),2500);" : ''}return true},restart:async()=>{calls.push('restart');return false},dismiss:async()=>{calls.push('dismiss');send(null)},onChanged:listener=>{listeners.add(listener);return()=>listeners.delete(listener)}}}})();
-window.liveEditorAPI={workspace:{version:1,snapshot:()=>call('snapshot'),draft:(...a)=>call('draft',...a),command:(...a)=>call('command',...a),retry:()=>call('retry'),details:(...a)=>call('details',...a),undoHistory:(...a)=>call('undoHistory',...a),recoveryCopies:(...a)=>call('recoveryCopies',...a),signIn:()=>call('signIn'),openSettings:()=>call('openSettings'),openDocumentation:()=>call('openDocumentation'),showFiles:()=>call('showFiles'),syncDetails:(...a)=>call('syncDetails',...a),copyWriting:(...a)=>call('copyWriting',...a),export:(...a)=>call('export',...a),previewRecovery:(...a)=>call('previewRecovery',...a),recover:(...a)=>call('recover',...a),replyFlush:(...a)=>call('replyFlush',...a),subscribe:l=>listen('changed',l),onFlush:l=>listen('flush',l),onShown:l=>listen('shown',id=>l(id??undefined)),year:(...a)=>call('year',...a),yearDay:(...a)=>call('yearDay',...a),onFileOpened:()=>()=>{},onOpenYear:l=>listen('openYear',l),onOpenDetails:l=>listen('openDetails',l),onRevealed:l=>listen('revealed',l)},place:{read:async()=>(${JSON.stringify(name === 'outside-applications' ? OUTSIDE_APPLICATIONS : IN_APPLICATIONS)}),move:async()=>{},onChanged:()=>()=>{}},update:update.api,window:{close:()=>call('hide'),getOpacity:()=>call('getOpacity'),getShortcut:async()=>'Alt+Space',setOpacity:v=>call('setOpacity',v),getBounds:async()=>null,setBounds:async()=>{}},spaces:{getVisibleOnAllWorkspaces:()=>call('getSpaces'),setVisibleOnAllWorkspaces:v=>call('setSpaces',v)},note:{get:async()=>{throw new Error('Legacy note path must not run')},set:async()=>{throw new Error('Legacy note path must not run')}}};
+window.liveEditorAPI={workspace:{version:1,snapshot:()=>call('snapshot'),draft:(...a)=>call('draft',...a),command:(...a)=>call('command',...a),retry:()=>call('retry'),details:(...a)=>call('details',...a),undoHistory:(...a)=>call('undoHistory',...a),finishedLine:(...a)=>call('finishedLine',...a),recoveryCopies:(...a)=>call('recoveryCopies',...a),signIn:()=>call('signIn'),openSettings:()=>call('openSettings'),openDocumentation:()=>call('openDocumentation'),showFiles:()=>call('showFiles'),syncDetails:(...a)=>call('syncDetails',...a),copyWriting:(...a)=>call('copyWriting',...a),export:(...a)=>call('export',...a),previewRecovery:(...a)=>call('previewRecovery',...a),recover:(...a)=>call('recover',...a),replyFlush:(...a)=>call('replyFlush',...a),subscribe:l=>listen('changed',l),onFlush:l=>listen('flush',l),onShown:l=>listen('shown',id=>l(id??undefined)),year:(...a)=>call('year',...a),yearDay:(...a)=>call('yearDay',...a),onFileOpened:()=>()=>{},onOpenYear:l=>listen('openYear',l),onOpenDetails:l=>listen('openDetails',l),onFinishLine:l=>listen('finishLine',l),onRevealed:l=>listen('revealed',l)},place:{read:async()=>(${JSON.stringify(name === 'outside-applications' ? OUTSIDE_APPLICATIONS : IN_APPLICATIONS)}),move:async()=>{},onChanged:()=>()=>{}},update:update.api,window:{close:()=>call('hide'),getOpacity:()=>call('getOpacity'),getShortcut:async()=>'Alt+Space',setOpacity:v=>call('setOpacity',v),getBounds:async()=>null,setBounds:async()=>{}},spaces:{getVisibleOnAllWorkspaces:()=>call('getSpaces'),setVisibleOnAllWorkspaces:v=>call('setSpaces',v)},note:{get:async()=>{throw new Error('Legacy note path must not run')},set:async()=>{throw new Error('Legacy note path must not run')}}};
 window.liveEditorEnv={isElectron:true,isLiveEditor:true,platform:'darwin'};
 window.__offlineFixture={update,control:async(input)=>{const response=await fetch('/control',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});if(!response.ok)throw new Error('Control failed');return response.json()}};
 `
