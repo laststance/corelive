@@ -27,6 +27,12 @@ const DOWNLOAD_PAGE_ADDRESS = 'corelive.app/download'
 const MAIN_ACTION_CLASS =
   "h-13 text-base has-[>svg]:px-4 sm:text-[17px] sm:has-[>svg]:px-6 [&_svg:not([class*='size-'])]:size-5"
 
+/**
+ * The height of the button with its text, in a column and in a row. Every device has the same one: the server sends
+ * the button for a Mac, and the page must not move when the scripts put the address for the Mac in its place.
+ */
+const BLOCK_HEIGHT_CLASS = '@min-[30rem]:min-h-36 @min-[61rem]:min-h-13'
+
 /** The device never changes while a page is open. */
 const subscribeToNothing = () => (): void => {}
 
@@ -134,23 +140,27 @@ function OpenOnYourMac() {
   }
 
   return (
-    // In a wide row it is as high as the button for a Mac, which a PC shows until its scripts run.
-    <div className="flex flex-col items-start gap-3 @min-[61rem]:flex-row @min-[61rem]:items-center @min-[61rem]:gap-4">
+    <div
+      className={cn(
+        BLOCK_HEIGHT_CLASS,
+        'flex flex-col items-start gap-3 @min-[61rem]:flex-row @min-[61rem]:items-center',
+      )}
+    >
       <p className="@min-[61rem]:w-48 @min-[61rem]:shrink-0 @min-[61rem]:leading-snug">
         CoreLive runs on a Mac. Open this address there:
       </p>
-      <label htmlFor={addressId} className="sr-only">
-        Address of the download page
-      </label>
-      <input
-        id={addressId}
-        readOnly
-        value={DOWNLOAD_PAGE_ADDRESS}
-        onFocus={(event) => event.currentTarget.select()}
-        className="h-11 w-64 shrink-0 rounded-md border bg-transparent px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      />
       {/* The room for the buttons is there before the scripts, so that nothing below them moves. */}
-      <div className="flex min-h-13 flex-wrap gap-2 @min-[61rem]:shrink-0">
+      <div className="flex min-h-27 flex-wrap items-center gap-x-2 gap-y-3 @min-[30rem]:min-h-13 @min-[61rem]:shrink-0">
+        <label htmlFor={addressId} className="sr-only">
+          Address of the download page
+        </label>
+        <input
+          id={addressId}
+          readOnly
+          value={DOWNLOAD_PAGE_ADDRESS}
+          onFocus={(event) => event.currentTarget.select()}
+          className="h-11 w-64 rounded-md border bg-transparent px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
         {isScripted && (
           <>
             {isShareable && (
@@ -170,8 +180,8 @@ function OpenOnYourMac() {
           </>
         )}
       </div>
-      <div className="max-w-[48ch] min-w-0 space-y-3 type-small text-muted-foreground @min-[61rem]:max-w-none @min-[61rem]:space-y-0.5 @min-[61rem]:leading-4">
-        <p role="status" className="min-h-5 @min-[61rem]:min-h-0">
+      <div className="max-w-[48ch] min-w-0 space-y-3 type-small text-muted-foreground @min-[30rem]:space-y-0.5 @min-[61rem]:max-w-none @min-[61rem]:leading-4">
+        <p role="status" className="min-h-5 @min-[30rem]:min-h-0">
           {copyResult === 'copied' && 'Copied. Paste it on your Mac.'}
           {copyResult === 'failed' &&
             'The browser did not allow it. Select the address above and copy it.'}
@@ -215,9 +225,14 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
   return (
     <div className="@container">
       {/* What the Mac needs stands beside the button where it has room in two lines, and below it elsewhere. */}
-      <div className="flex flex-col items-start gap-x-6 gap-y-3 @min-[52rem]:flex-row pointer-coarse:hidden">
+      <div
+        className={cn(
+          BLOCK_HEIGHT_CLASS,
+          'flex flex-col items-start gap-x-6 gap-y-3 @min-[61rem]:flex-row pointer-coarse:hidden',
+        )}
+      >
         {isIntel ? (
-          <p className="max-w-[40ch] type-body">
+          <p className="max-w-[40ch] type-body @min-[61rem]:min-h-13 @min-[61rem]:content-center">
             Your browser reports an Intel chip, and CoreLive does not run on
             one.{' '}
             <a href={address} className={TEXT_LINK_CLASS}>
@@ -244,7 +259,7 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
         <div
           role="status"
           className={cn(
-            'min-h-[4.25rem] max-w-[48ch] type-small @min-[52rem]:min-h-13 @min-[52rem]:max-w-[80ch] @min-[52rem]:content-center',
+            'min-h-[4.25rem] max-w-[48ch] type-small @min-[61rem]:min-h-13 @min-[61rem]:max-w-[80ch] @min-[61rem]:content-center',
             !isPressed && 'text-muted-foreground',
           )}
         >
