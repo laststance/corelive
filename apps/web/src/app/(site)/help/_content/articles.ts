@@ -1848,7 +1848,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Add one entry to its file `mcp.json`, and restart Cursor. Then it can read and change your notes and finished lines.',
         before:
-          'CoreLive does not ask before each step of an agent, and it keeps no copy of a note that an agent replaces. [Copy your writing](/help/copy-of-my-writing) first.',
+          'Cursor can then also read the lines that you added from Chrome, and may send what it reads to the company that runs its model. CoreLive does not ask before each step of an agent, and it keeps no copy of a note that an agent replaces. [Copy your writing](/help/copy-of-my-writing) first.',
         steps: [
           {
             text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',

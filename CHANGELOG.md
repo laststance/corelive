@@ -6,6 +6,10 @@
 
 - When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
 
+### Changed
+
+- **Settings ▸ AI agents** says that a connected agent also reads the lines that you added from Chrome, and may send what it reads to the company that runs its model.
+
 ## [0.37.0] - 2027-01-01
 
 ### Added
