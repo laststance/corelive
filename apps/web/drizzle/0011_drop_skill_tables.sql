@@ -24,7 +24,7 @@ BEGIN
 		);
 
 	-- A skill with a description, or with a name that neither a category of the account has nor the program gave: the
-	-- first version put the same 28 skills into every tree.
+	-- first version put the same 28 skills into every tree. A tree with one more, or with one name twice, was changed.
 	SELECT count(*) INTO skills_of_a_person
 	FROM "SkillNode" skill
 	JOIN "SkillTree" tree ON tree.id = skill."skillTreeId"
@@ -36,6 +36,11 @@ BEGIN
 			)
 			OR (
 				tree."templateKey" IS NOT DISTINCT FROM 'backend-developer-core'
+				AND (
+					SELECT count(*) = 28 AND count(DISTINCT other.name) = 28
+					FROM "SkillNode" other
+					WHERE other."skillTreeId" = tree.id
+				)
 				AND skill.name IN (
 					'Auth', 'Caching', 'CI/CD', 'DNS', 'Docker', 'Git', 'Go', 'GraphQL', 'gRPC', 'HTTP',
 					'Integration Tests', 'Internet', 'JavaScript', 'Kubernetes', 'Message Queues', 'Microservices',
@@ -45,8 +50,13 @@ BEGIN
 			)
 		);
 
+	-- The program gave these two names to trees, and nobody could write another one.
+	SELECT skills_of_a_person + count(*) INTO skills_of_a_person
+	FROM "SkillTree"
+	WHERE name NOT IN ('Skill Tree', 'Backend Developer Core');
+
 	IF texts_of_lines > 0 OR skills_of_a_person > 0 THEN
-		RAISE EXCEPTION 'Nothing was dropped. Only in these tables: % texts of finished lines, % skills that a person wrote',
+		RAISE EXCEPTION 'Nothing was dropped. Only in these tables: % texts of finished lines, % skills and names of trees that a person wrote',
 			texts_of_lines, skills_of_a_person;
 	END IF;
 END $$;--> statement-breakpoint

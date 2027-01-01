@@ -18,6 +18,38 @@ const MIGRATIONS = readMigrationFiles({
 /** The number of this migration, which is also how many come before it. */
 const DROP = 11
 
+/** The skills that the first version put into every new tree. Nobody wrote them. */
+const READY_MADE = [
+  'Auth',
+  'Caching',
+  'CI/CD',
+  'DNS',
+  'Docker',
+  'Git',
+  'Go',
+  'GraphQL',
+  'gRPC',
+  'HTTP',
+  'Integration Tests',
+  'Internet',
+  'JavaScript',
+  'Kubernetes',
+  'Message Queues',
+  'Microservices',
+  'MongoDB',
+  'Monitoring',
+  'PostgreSQL',
+  'Python',
+  'Redis',
+  'REST APIs',
+  'Rust',
+  'Scaling',
+  'Security',
+  'SQL',
+  'Terminal',
+  'Unit Tests',
+]
+
 // Value: protects=writing that stands only in the tables of Skill Tree; fails_when=the migration drops a table while such a text is in it, or stops although there is none; no_claim=what production holds, which the migration itself counts.
 describeIfDb('the migration that drops the tables of Skill Tree', () => {
   let scratch: Awaited<ReturnType<typeof createScratchDatabase>>
@@ -40,15 +72,30 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
   /** Puts a skill into the one tree of the account. */
   const addSkill = async (
     name: string,
-    { templateKey = null as string | null, description = '' } = {},
+    { description = '', tree = 'Skill Tree' } = {},
   ): Promise<number> => {
     await scratch.db.execute(
-      sql`INSERT INTO "SkillTree" ("userId", name, "templateKey", "updatedAt") VALUES (${userId}, 'Skill Tree', ${templateKey}, now()) ON CONFLICT DO NOTHING`,
+      sql`INSERT INTO "SkillTree" ("userId", name, "updatedAt") VALUES (${userId}, ${tree}, now()) ON CONFLICT DO NOTHING`,
     )
     const { rows } = await scratch.db.execute<{ id: number }>(
       sql`INSERT INTO "SkillNode" ("skillTreeId", name, description, x, y) SELECT id, ${name}, ${description}, 0, 0 FROM "SkillTree" WHERE "userId" = ${userId} RETURNING id`,
     )
     return rows[0]!.id
+  }
+
+  /** Gives another account a tree of the first version, with these skills. */
+  const addReadyMadeTree = async (names: readonly string[]): Promise<void> => {
+    const [owner] = await scratch.db
+      .insert(userTable)
+      .values({ clerkId: 'drop_skills_ready_made' })
+      .returning({ id: userTable.id })
+    await scratch.db.execute(
+      sql`INSERT INTO "SkillTree" ("userId", name, "templateKey", "updatedAt") VALUES (${owner!.id}, 'Backend Developer Core', 'backend-developer-core', now())`,
+    )
+    for (const name of names)
+      await scratch.db.execute(
+        sql`INSERT INTO "SkillNode" ("skillTreeId", name, icon, x, y) SELECT id, ${name}, 'box', 0, 0 FROM "SkillTree" WHERE "userId" = ${owner!.id}`,
+      )
   }
 
   beforeEach(async () => {
@@ -79,10 +126,8 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
       .insert(completedTable)
       .values({ userId, categoryId, title: 'Fix the menu' })
       .returning({ id: completedTable.id })
-    const work = await addSkill('Work', {
-      templateKey: 'backend-developer-core',
-    })
-    await addSkill('Docker')
+    const work = await addSkill('Work')
+    await addReadyMadeTree(READY_MADE)
     await scratch.db.execute(
       sql`INSERT INTO "NodeAssignment" ("nodeId", "completedId", "todoText") VALUES (${work}, ${line!.id}, 'Fix the menu')`,
     )
@@ -118,7 +163,7 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
           sql`INSERT INTO "NodeAssignment" ("nodeId", "todoText") VALUES (${work}, 'Only here')`,
         )
       },
-      '1 texts of finished lines, 0 skills that a person wrote',
+      '1 texts of finished lines, 0 skills and names of trees that a person wrote',
     ],
     [
       'the earlier words of a line that a person has changed since',
@@ -132,7 +177,7 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
           sql`INSERT INTO "NodeAssignment" ("nodeId", "completedId", "todoText") VALUES (${work}, ${line!.id}, 'First words')`,
         )
       },
-      '1 texts of finished lines, 0 skills that a person wrote',
+      '1 texts of finished lines, 0 skills and names of trees that a person wrote',
     ],
     [
       'the name of a category that only another account has',
@@ -146,28 +191,48 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
           .values({ userId: other!.id, name: 'Garden' })
         await addSkill('Garden')
       },
-      '0 texts of finished lines, 1 skills that a person wrote',
+      '0 texts of finished lines, 1 skills and names of trees that a person wrote',
     ],
     [
       'a skill with a name of its own',
       async (): Promise<void> => {
         await addSkill('Patience')
       },
-      '0 texts of finished lines, 1 skills that a person wrote',
+      '0 texts of finished lines, 1 skills and names of trees that a person wrote',
     ],
     [
       'a ready-made name that a person chose in a tree of their own',
       async (): Promise<void> => {
         await addSkill('Docker')
       },
-      '0 texts of finished lines, 1 skills that a person wrote',
+      '0 texts of finished lines, 1 skills and names of trees that a person wrote',
+    ],
+    [
+      'a skill that somebody added to a ready-made tree, with a ready-made name',
+      async (): Promise<void> => addReadyMadeTree([...READY_MADE, 'Docker']),
+      '0 texts of finished lines, 29 skills and names of trees that a person wrote',
+    ],
+    [
+      'a ready-made skill that got the name of another one',
+      async (): Promise<void> =>
+        addReadyMadeTree(
+          READY_MADE.map((name) => (name === 'Git' ? 'Docker' : name)),
+        ),
+      '0 texts of finished lines, 28 skills and names of trees that a person wrote',
+    ],
+    [
+      'the name of a tree',
+      async (): Promise<void> => {
+        await addSkill('Work', { tree: 'My apprenticeship' })
+      },
+      '0 texts of finished lines, 1 skills and names of trees that a person wrote',
     ],
     [
       'a description',
       async (): Promise<void> => {
         await addSkill('Work', { description: 'Everything for the shop' })
       },
-      '0 texts of finished lines, 1 skills that a person wrote',
+      '0 texts of finished lines, 1 skills and names of trees that a person wrote',
     ],
   ])(
     'stops with the numbers, and drops nothing, when %s stands only there',
