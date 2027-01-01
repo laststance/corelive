@@ -37,11 +37,12 @@ const answerTheSame = async (): Promise<typeof WORKED> => {
   verifications.emailAddress = { ...verifications.emailAddress }
   return Promise.resolve(WORKED)
 }
-const work = async (): Promise<typeof WORKED> => {
+/** Plays an answer that goes on with the sign-up that is open. */
+const work = answerTheSame
+/** Plays an answer that begins another sign-up. Nothing that belongs to the one before works after it. */
+const begin = async (): Promise<typeof WORKED> => {
   signUp.id += 1
-  const { verifications } = signUp
-  verifications.emailAddress = { ...verifications.emailAddress }
-  return Promise.resolve(WORKED)
+  return work()
 }
 const onDone = vi.fn()
 const onLeave = vi.fn()
@@ -88,6 +89,7 @@ beforeEach(() => {
     signUp.verifications.verifyEmailCode,
   ])
     call.mockReset().mockImplementation(work)
+  signUp.create.mockImplementation(begin)
   signUp.finalize
     .mockReset()
     .mockImplementation(
@@ -529,6 +531,119 @@ test('a question that came after “Stop waiting” is gone with the next press'
   vi.unstubAllGlobals()
 })
 
+// Value: protects=whoever stops is asked nothing more; fails_when=the check for a person comes late and stands in the form of somebody who has stopped; no_claim=the check itself.
+test('a question that comes after “Stop waiting” is not shown', async () => {
+  // Arrange
+  signUp.create.mockReturnValue(new Promise(() => undefined))
+  const { button, place, ask } = pressAndWait('Continue')
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  expect(place).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+
+  // Act
+  ask()
+
+  // Assert
+  expect(place).not.toBeVisible()
+
+  // Act: the next press needs the place again.
+  fireEvent.click(button)
+
+  // Assert
+  expect(place).toBeVisible()
+  vi.unstubAllGlobals()
+})
+
+// Value: protects=a refusal is about what stands in the field; fails_when=an address that is corrected during the wait is called taken, or a username that stays is not; no_claim=an answer that comes before the correction.
+test('a refusal of an address is not said about the one that is typed meanwhile', async () => {
+  // Arrange
+  const late = Promise.withResolvers<unknown>()
+  signUp.create.mockReturnValue(late.promise)
+  show()
+  const address = screen.getByLabelText('Email address')
+  await userEvent.type(address, 'hana.k@example.com')
+  await userEvent.type(screen.getByLabelText('Username'), '_own')
+  await userEvent.type(screen.getByLabelText('Password'), 'my secret words')
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+  // Act
+  await userEvent.clear(address)
+  await userEvent.type(address, 'hana.k@example.org')
+  await act(async () =>
+    Promise.resolve(
+      late.resolve(
+        refuse(
+          ['form_identifier_exists', 'email_address'],
+          ['form_identifier_exists', 'username'],
+        ),
+      ),
+    ),
+  )
+
+  // Assert
+  expect(address).toBeValid()
+  expect(address).toHaveFocus()
+  expect(screen.getByLabelText('Username')).toBeInvalid()
+})
+
+// Value: protects=a mistake that somebody is making now is named; fails_when=the late refusal of the address before takes the newer sentence away; no_claim=an answer that comes before the correction.
+test('a late refusal keeps what is said about the address that stands there now', async () => {
+  // Arrange
+  const late = Promise.withResolvers<unknown>()
+  signUp.create.mockReturnValue(late.promise)
+  show()
+  const address = screen.getByLabelText('Email address')
+  await userEvent.type(address, 'hana.k@example.com')
+  await userEvent.type(screen.getByLabelText('Password'), 'my secret words')
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await userEvent.clear(address)
+  await userEvent.type(address, 'hana@')
+  await userEvent.tab()
+  const said = 'The part after @ is missing. Example: name@example.com'
+  expect(screen.getByText(said)).toBeVisible()
+
+  // Act
+  await act(async () =>
+    Promise.resolve(
+      late.resolve(refuse(['form_identifier_exists', 'email_address'])),
+    ),
+  )
+
+  // Assert
+  expect(screen.getByText(said)).toBeVisible()
+  expect(screen.queryByText(/already has an account/)).toBeNull()
+})
+
+// Value: protects=a username is not called taken before it is tried; fails_when=the address is corrected, the page writes another username, and the refusal of the one before stays at it; no_claim=whether the next one is free.
+test('another suggested username loses the refusal of the one before', async () => {
+  // Arrange
+  signUp.create.mockResolvedValue(
+    refuse(['form_identifier_exists', 'username']),
+  )
+  show()
+  const address = screen.getByLabelText('Email address')
+  await userEvent.type(address, 'hana.k@example.com')
+  await userEvent.type(screen.getByLabelText('Password'), 'my secret words')
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(screen.getByLabelText('Username')).toBeInvalid()
+
+  // Act: the same name stands there after it.
+  await userEvent.type(address, '.au')
+
+  // Assert
+  expect(screen.getByLabelText('Username')).toHaveValue('hana_k')
+  expect(screen.getByLabelText('Username')).toBeInvalid()
+
+  // Act
+  await userEvent.clear(address)
+  await userEvent.type(address, 'another.name@example.com')
+
+  // Assert
+  expect(screen.getByLabelText('Username')).toHaveValue('another_name')
+  expect(screen.getByLabelText('Username')).toBeValid()
+})
+
 // Value: protects=an account that is made can be entered; fails_when=the code is asked for again after it was right, which Clerk refuses for good; no_claim=why the session did not come.
 test('a right code is not asked for again when only the last step got lost', async () => {
   // Arrange
@@ -713,4 +828,94 @@ test('a no at Google is explained on the sign-up too', () => {
   )
   expect(signUp.create).not.toHaveBeenCalled()
   signUp.verifications.externalAccount = { error: null }
+})
+
+/** Fills the form, and goes on to the code. */
+async function askForCode(): Promise<void> {
+  await userEvent.type(
+    screen.getByLabelText('Email address'),
+    'hana.k@example.com',
+  )
+  await userEvent.type(screen.getByLabelText('Password'), 'my secret words')
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await screen.findByRole('heading', { name: 'Check your email' })
+}
+
+/** Plays the buttons Back and Forward of the browser. */
+function travel(direction: 'Back' | 'Forward'): void {
+  window.history.replaceState(
+    null,
+    '',
+    direction === 'Back' ? '/sign-up' : '/sign-up#next',
+  )
+  act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+}
+
+// Value: protects=nobody types a code that can no longer work; fails_when=Forward shows the code of a sign-up that a refused one has ended; no_claim=a code that is too old.
+test('Forward does not return to the code of an earlier sign-up', async () => {
+  // Arrange: the real service begins another sign-up also when it refuses it.
+  show()
+  await askForCode()
+  travel('Back')
+  signUp.create.mockImplementation(async () => {
+    await begin()
+    return refuse(['form_identifier_exists', 'email_address'])
+  })
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(screen.getByLabelText('Email address')).toBeInvalid()
+
+  // Act
+  travel('Forward')
+
+  // Assert
+  expect(screen.queryByLabelText('Code with 6 digits')).toBeNull()
+  expect(screen.getByLabelText('Email address')).toBeVisible()
+  expect(window.location.hash).toBe('')
+})
+
+// Value: protects=the code that somebody reads in the mail is the one that works; fails_when=a code that left after Back is forgotten, so that a third one can be sent at once; no_claim=which code the service takes.
+test('a new code that is on its way when somebody goes back to the address counts as sent', async () => {
+  // Arrange: the half minute after the first code is over.
+  show()
+  await askForCode()
+  vi.useFakeTimers()
+  travel('Back')
+  vi.setSystemTime(Date.now() + 60_000)
+  travel('Forward')
+  const late = Promise.withResolvers<undefined>()
+  signUp.verifications.sendEmailCode.mockImplementation(async () => {
+    await late.promise
+    return work()
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
+
+  // Act
+  travel('Back')
+  late.resolve(undefined)
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  travel('Forward')
+
+  // Assert
+  expect(screen.getByText('in 30 s')).toBeVisible()
+})
+
+// Value: protects=whoever goes back stays there; fails_when=Back is undone while the last step of a sign-up is under way; no_claim=whether the session is made.
+test('Back stays back while the account is being finished', async () => {
+  // Arrange
+  signUp.verifications.verifyEmailCode.mockImplementation(async () => {
+    signUp.status = 'complete'
+    return work()
+  })
+  signUp.finalize.mockReturnValue(new Promise(() => undefined))
+  show()
+  await askForCode()
+  await userEvent.type(screen.getByLabelText('Code with 6 digits'), '424242')
+
+  // Act
+  travel('Back')
+  await act(async () => Promise.resolve())
+
+  // Assert
+  expect(screen.getByLabelText('Email address')).toBeVisible()
+  expect(window.location.hash).toBe('')
 })

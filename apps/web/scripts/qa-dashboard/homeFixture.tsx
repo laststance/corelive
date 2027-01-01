@@ -259,7 +259,6 @@ export function installHomeFixture(parameters: URLSearchParams): {
               createdAt: source.createdAt,
               destinationId,
               childIds,
-              skillIds: [],
               todoIds: [],
               lines: lineIds.map((id): [number, null] => [id, null]),
               lineCount: lineIds.length,

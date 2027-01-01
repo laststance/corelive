@@ -8,12 +8,7 @@ import { expect, test } from 'vitest'
 
 import { describeIfDb } from '@/server/procedures/describeIfDb'
 
-import {
-  categoryTable,
-  skillNodeTable,
-  skillTreeTable,
-  userTable,
-} from './schema'
+import { categoryTable, userTable } from './schema'
 
 import { db } from './index'
 
@@ -77,43 +72,6 @@ describeIfDb(
           await db
             .delete(categoryTable)
             .where(eq(categoryTable.userId, user!.id))
-          await db.delete(userTable).where(eq(userTable.clerkId, clerkId))
-        }
-      },
-    )
-
-    test.each(NON_UTC_SESSION_ZONES)(
-      'stamps a new skill node with the current UTC instant when the database session runs in %s',
-      async (timeZone) => {
-        // Arrange
-        const clerkId = `test_node_stamp_${randomUUID()}`
-        const [user] = await db
-          .insert(userTable)
-          .values({ clerkId })
-          .returning({ id: userTable.id })
-
-        try {
-          // Act
-          const node = await withSessionTimeZone(timeZone, async (zoned) => {
-            const [tree] = await zoned
-              .insert(skillTreeTable)
-              .values({ userId: user!.id, name: 'Zoned tree' })
-              .returning({ id: skillTreeTable.id })
-            const [inserted] = await zoned
-              .insert(skillNodeTable)
-              .values({ skillTreeId: tree!.id, name: 'Zoned node', x: 0, y: 0 })
-              .returning()
-            return inserted!
-          })
-
-          // Assert
-          expect(Math.abs(node.createdAt.getTime() - Date.now())).toBeLessThan(
-            NOW_TOLERANCE_MS,
-          )
-          expect(Math.abs(node.updatedAt.getTime() - Date.now())).toBeLessThan(
-            NOW_TOLERANCE_MS,
-          )
-        } finally {
           await db.delete(userTable).where(eq(userTable.clerkId, clerkId))
         }
       },

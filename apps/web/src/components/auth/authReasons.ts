@@ -45,6 +45,30 @@ export const NO_PASSWORD: AuthReason = {
   text: 'This account has no password, because it was made with Google.',
 }
 
+/** What a refusal is about, where that is not just the field that it stands at. */
+const ABOUT: Readonly<Record<string, readonly AuthFieldName[]>> = {
+  // They hold for the account, whatever password stands there.
+  user_locked: ['identifier'],
+  factor_not_found: ['identifier'],
+  [NO_PASSWORD.code]: ['identifier'],
+  // A password is right or wrong for one account.
+  form_password_incorrect: ['identifier', 'password'],
+  form_password_compromised: ['identifier', 'password'],
+}
+
+/** Whether a reason is about something that stands in the form no more, because somebody has typed on. That nobody
+ * answered is never outdated. {@link useReasons} asks it.
+ * @param changed - The names of the fields that hold something else by now.
+ * @example isOutdated(NO_PASSWORD, new Set(['identifier'])) // => true, because another account is meant now
+ */
+export const isOutdated = (
+  { field, code }: AuthReason,
+  changed: ReadonlySet<string>,
+): boolean =>
+  (ABOUT[code] ?? (field === null ? [] : [field])).some((name) =>
+    changed.has(name),
+  )
+
 /** Clerk's names of the fields, as they come from its server. */
 const FIELD_OF: Readonly<Record<string, AuthFieldName>> = {
   identifier: 'identifier',
