@@ -303,6 +303,35 @@ test('a letter at the end of a finished line stays there after another change', 
   expect(insertText).not.toHaveBeenCalled()
 })
 
+// Value: protects=a letter typed into a nearly full note; fails_when=the line break takes the last place and the letter is gone; no_claim=more letters than the note has places for.
+test('a letter with one place left goes into the note and no line break takes its place', () => {
+  // Arrange
+  const { field } = openField(false, FINISHED)
+  field.maxLength = FINISHED.length + 1
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+
+  // Act
+  const isLeftToBrowser = fireEvent(field, typed('X'))
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+  expect(isLeftToBrowser).toBe(true)
+})
+
+// Value: protects=the same with two places; fails_when=the last letter that fits is not given its new line; no_claim=none beyond protects.
+test('a letter with two places left still starts a new line', () => {
+  // Arrange
+  const { field } = openField(false, FINISHED)
+  field.maxLength = FINISHED.length + 2
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+
+  // Act
+  fireEvent(field, typed('X'))
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+})
+
 // Value: protects=lines that nobody asked to finish; fails_when=Command+Enter on an empty row goes on to the lines further up, or a held key does; no_claim=the button, which shows a far line first.
 test('Command+Enter on an empty row means the line right above it and no other', () => {
   // Arrange

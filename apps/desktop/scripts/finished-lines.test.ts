@@ -177,7 +177,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       expect(await countRecords(`Ice - [x] ${tea}`)).toBe(0)
     })
 
-    // Value: protects=the finished line in a full note; fails_when=the next thing joins it and changes what was done; no_claim=the letter that has no room, which went away in 0.34.0 too.
+    // Value: protects=the last letter that fits into a note, and the record of the line before it; fails_when=a line break takes the place of the letter, as in 0.36.0; no_claim=a place on the next line, for which there is no room.
     test('when the note has room for one letter only', async () => {
       // Arrange
       const tea = nextWords('Tea')
@@ -195,7 +195,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       await waitForSave()
 
       // Assert
-      expect((await editor.text()).slice(above.length)).toBe(`\n- [x] ${tea}\n`)
+      expect((await editor.text()).slice(above.length)).toBe(`\n- [x] ${tea}X`)
       expect(await countRecords(tea)).toBe(1)
       await editor.write('')
     }, 30_000)
@@ -553,7 +553,58 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     })
   })
 
-  // Value: protects=a fast writer; fails_when=letters typed while the finish is being saved go away, or make a note that cannot be saved; no_claim=that they begin a new line, which they do only after the answer.
+  // Value: protects=the next thing of a fast writer; fails_when=its letters come before the answer and join the line that is being finished, whose mark then goes away; no_claim=a caret inside the line, where letters stay in it.
+  test.each([0, 50, 400])(
+    'letters that come before the answer to Command+Return begin the next line, with %i ms until the answer',
+    async (delay) => {
+      // Arrange
+      const words = nextWords('Water the plants')
+      await editor.write(words)
+      await waitForSave()
+      await editor.control({ delay })
+
+      // Act
+      await editor.press('Meta+Enter')
+      await editor.page.keyboard.type('Call the dentist')
+
+      // Assert
+      await expect.poll(editor.text).toBe(`- [x] ${words}\nCall the dentist`)
+      await editor.control({ delay: 0 })
+      await waitForSave()
+      expect(await tiedRows()).toEqual([true, false])
+      expect(await countRecords(words)).toBe(1)
+    },
+  )
+
+  // Value: protects=a word of an input method that is open while the line above it is finished; fails_when=the mark is written into the note at once, and Chromium ends the word in the middle; no_claim=the input methods of macOS.
+  test('a Japanese word that is begun before the answer to Command+Return is whole on the next line', async () => {
+    // Arrange
+    const words = nextWords('Tea')
+    await editor.write(words)
+    await waitForSave()
+    await editor.control({ delay: 200 })
+    const { session, page } = editor
+
+    // Act
+    await editor.press('Meta+Enter')
+    for (const text of ['ｋ', 'か', 'かｗ', 'かわ', '川']) {
+      await session.send('Input.imeSetComposition', {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      })
+      await page.waitForTimeout(80)
+    }
+    await session.send('Input.insertText', { text: '川' })
+
+    // Assert
+    await expect.poll(editor.text).toBe(`- [x] ${words}\n川`)
+    await editor.control({ delay: 0 })
+    await waitForSave()
+    expect(await countRecords(words)).toBe(1)
+  })
+
+  // Value: protects=a fast writer in a full note; fails_when=letters typed while the finish is being saved go away, or make a note that cannot be saved; no_claim=a line of their own, for which there is no room.
   test('letters that come before the answer to Command+Return stay and are saved, also in a full note', async () => {
     // Arrange
     const tea = nextWords('Tea')

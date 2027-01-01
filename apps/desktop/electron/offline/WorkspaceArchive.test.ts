@@ -2481,3 +2481,45 @@ describe('A finished task can move to another category', () => {
     expect(noteText(await file.read())).toEqual(['Buy milk'])
   })
 })
+
+// Value: protects=one line for one finished thing, also when its record is short or old; fails_when=the record does not say whether the line is still there, and Undo adds the words again; no_claim="Clear finished lines", which takes lines out by itself.
+test.each(['in the archive', 'confirmed by the dashboard'] as const)(
+  '%s: Undo changes nothing after the line was split and joined again',
+  async (kind) => {
+    // Arrange
+    const old = completion({ title: 'Tea', rawText: 'Tea' })
+    const { file, service } = await createFixture((workspace) => {
+      workspace.drafts[categoryUuid(1)]!.rows = [
+        // The joined line is a new row, and no row has the record.
+        { id: randomUUID(), text: '- [x] Tea' },
+        { id: randomUUID(), text: 'Read' },
+      ]
+      if (kind === 'in the archive') workspace.completions[old.id] = old
+      else
+        workspace.retiredCompletions[old.id] = {
+          completedAt: now,
+          originalCompletedAt: now,
+          originalCategoryId: categoryUuid(1),
+          timezone: 'Asia/Tokyo',
+          cancelled: false,
+          revision: 1,
+          remoteRevision: 1,
+          title: 'Tea',
+          rawText: 'Tea',
+        }
+    })
+    await service.archiveSettled()
+
+    // Act
+    const undo = service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: old.id,
+    })
+
+    // Assert
+    await expect(undo).rejects.toMatchObject({ reason: 'invalid-row' })
+    expect(noteText(await file.read())).toEqual(['- [x] Tea', 'Read'])
+    expect((await service.undoable({ offset: 0, limit: 10 })).total).toBe(1)
+  },
+)
