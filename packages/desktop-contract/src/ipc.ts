@@ -17,7 +17,6 @@ import type { AppUpdate } from './app-update'
 import type { HelpArticle } from './constants'
 import type { OfflineAuthRequest, OfflineAuthResult } from './offline-auth'
 import type {
-  LineCommand,
   OfflineFlushRequest,
   OfflineIPCChannels,
 } from './offline-editor-api'
@@ -477,7 +476,7 @@ export interface IPCEventChannels {
   'offline-editor-revealed': void
   'offline-editor-open-year': boolean
   'offline-editor-open-details': boolean
-  'offline-editor-line': LineCommand
+  'offline-editor-finish-line': void
   'settings-window-changed': void
   'settings-window-hidden': void
   /** Shows a section of the open Settings window, such as Updates from the menu. */

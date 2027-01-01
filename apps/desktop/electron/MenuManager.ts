@@ -78,11 +78,8 @@ export class MenuManager {
     private readonly openDetails: () => void = () => undefined,
     /** Opens Settings ▸ General, which has the answer of a check and the buttons of an update. */
     private readonly openUpdates: () => void = () => undefined,
-    /** What the menu does with a line of LiveEditor. */
-    private readonly lines: { finish: () => void; add: () => void } = {
-      finish: () => undefined,
-      add: () => undefined,
-    },
+    /** Finishes the line with the caret in LiveEditor. */
+    private readonly finishLine: () => void = () => undefined,
   ) {
     this.windowManager = null
     this._configManager = null
@@ -229,7 +226,7 @@ export class MenuManager {
       submenu: [
         {
           label: 'New Line',
-          click: (): void => this.lines.add(),
+          click: (): void => this.createNewTask(),
         },
         { type: 'separator' },
         {
@@ -265,7 +262,7 @@ export class MenuManager {
           label: 'Finish the Line',
           // LiveEditor hears the key first and keeps it, so the menu only answers the pointer.
           accelerator: 'CmdOrCtrl+Return',
-          click: (): void => this.lines.finish(),
+          click: (): void => this.finishLine(),
         },
         { type: 'separator' },
         { label: 'Cut', accelerator: 'CmdOrCtrl+X', role: 'cut' },
@@ -399,6 +396,24 @@ export class MenuManager {
   }
 
   // Menu action handlers
+
+  /**
+   * Shows the desktop LiveEditor panel — the File ▸ New Line item. The panel
+   * is the only task-writing surface (the web LiveEditor was deleted in #215),
+   * and {@link WindowManager.showLiveEditor} creates it, reveals it when hidden
+   * or keeps it visible and focused when already open (never toggles it hidden).
+   * Signed out, the panel shows its own prepare/sign-in scene.
+   * @returns Nothing; logs and no-ops if the WindowManager is absent.
+   * @example
+   * this.createNewTask() // shows the LiveEditor panel
+   */
+  createNewTask(): void {
+    if (!this.windowManager) {
+      log.warn('[MenuManager] windowManager unavailable; cannot open New Task')
+      return
+    }
+    this.windowManager.showLiveEditor()
+  }
 
   /** Runs one File menu action on the selected note. It does nothing before the workspace exists.
    * @example this.runFileAction('save')

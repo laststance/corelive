@@ -150,9 +150,6 @@ export class ShortcutManager {
     configManager: ConfigManager | null = null,
     nativeEngine: NativeShortcutEngine = createUnavailableNativeShortcutEngine(),
     shortcutOpenSoundController: ShortcutOpenSoundController = new ShortcutOpenSoundPlayer(),
-    /** Shows LiveEditor with the caret on a new line. */
-    private readonly openNewLine: () => void = () =>
-      windowManager.showLiveEditor(),
   ) {
     this.windowManager = windowManager
     this.notificationManager = notificationManager
@@ -841,14 +838,15 @@ export class ShortcutManager {
   }
 
   /**
-   * Shows LiveEditor with the caret on a new line on Cmd+N; fired by the contextual binding.
+   * Shows the desktop LiveEditor panel on Cmd+N (create, reveal, or keep visible and focused — never toggles it hidden); fired by the contextual binding.
    * @returns Nothing; failures are logged, never thrown into the shortcut callback.
    * @example
    * shortcutManager.handleNewTaskShortcut()
    */
   handleNewTaskShortcut(): void {
     try {
-      this.openNewLine()
+      // Panel only: showLiveEditor never hides an already-visible panel.
+      this.windowManager.showLiveEditor()
 
       if (this.notificationManager) {
         this.notificationManager.showNotification(

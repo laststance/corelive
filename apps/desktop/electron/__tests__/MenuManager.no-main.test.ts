@@ -263,39 +263,63 @@ describe('MenuManager builds the application menu without a main window', () => 
     expect(stubWindowManager.openSettings).toHaveBeenCalledTimes(1)
   })
 
-  // Value: protects=what the two items say; fails_when=New Line only shows LiveEditor, or Finish the Line asks for something else; no_claim=what LiveEditor does with it, see OfflineEditorIPC.test.ts and finished-lines.test.ts.
-  test.each([
-    ['New Line', 'add'],
-    ['Finish the Line', 'finish'],
-  ] as const)(
-    '"%s" asks LiveEditor for it once and never opens the browser',
-    (label, command) => {
-      // Arrange
-      const lines = { add: vi.fn(), finish: vi.fn() }
-      const menuManager = new MenuManager(
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        lines,
-      )
-      const stubWindowManager = createStubWindowManager()
-      menuManager.initialize(stubWindowManager, {} as unknown as ConfigManager)
+  test('File > New Line shows the desktop LiveEditor panel once and never opens the browser', () => {
+    // Arrange
+    const menuManager = new MenuManager()
+    const stubWindowManager = createStubWindowManager()
+    menuManager.initialize(stubWindowManager, {} as unknown as ConfigManager)
+    const newTaskItem = findItemByLabel(lastBuiltTemplate(), 'New Line')
 
-      // Act: invoke the real template item's click handler.
-      ;(findItemByLabel(lastBuiltTemplate(), label)?.click as () => void)?.()
+    // Act: invoke the real template item's click handler.
+    ;(newTaskItem?.click as () => void)?.()
 
-      // Assert
-      expect(lines[command]).toHaveBeenCalledOnce()
-      expect(lines.add.mock.calls.length + lines.finish.mock.calls.length).toBe(
-        1,
-      )
-      expect(stubWindowManager.toggleLiveEditor).not.toHaveBeenCalled()
-      expect(shell.openExternal).not.toHaveBeenCalled()
-    },
-  )
+    // Assert
+    expect(stubWindowManager.showLiveEditor).toHaveBeenCalledTimes(1)
+    expect(shell.openExternal).not.toHaveBeenCalled()
+  })
+
+  test('File > New Line with the panel already visible keeps it open instead of toggling it hidden', () => {
+    // Arrange: a visible panel must stay visible; toggle/hide would close it.
+    const menuManager = new MenuManager()
+    const stubWindowManager = createStubWindowManager()
+    menuManager.initialize(stubWindowManager, {} as unknown as ConfigManager)
+    const newTaskItem = findItemByLabel(lastBuiltTemplate(), 'New Line')
+
+    // Act
+    ;(newTaskItem?.click as () => void)?.()
+
+    // Assert
+    expect(stubWindowManager.showLiveEditor).toHaveBeenCalledTimes(1)
+    expect(stubWindowManager.toggleLiveEditor).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=a way to finish a line without its key; fails_when=the item does nothing, or opens the browser; no_claim=what LiveEditor does with it, see OfflineEditorIPC.test.ts and finished-lines.test.ts.
+  test('Edit > Finish the Line asks LiveEditor for it once', () => {
+    // Arrange
+    const finishLine = vi.fn()
+    const menuManager = new MenuManager(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      finishLine,
+    )
+    menuManager.initialize(
+      createStubWindowManager(),
+      {} as unknown as ConfigManager,
+    )
+
+    // Act
+    ;(
+      findItemByLabel(lastBuiltTemplate(), 'Finish the Line')
+        ?.click as () => void
+    )?.()
+
+    // Assert
+    expect(finishLine).toHaveBeenCalledOnce()
+  })
 
   test('About dialog first line describes writing in LiveEditor, not a TODO application', () => {
     // Arrange

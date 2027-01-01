@@ -163,7 +163,7 @@ async function createFixture(
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
     onOpenDetails: () => () => undefined,
-    onLine: () => () => undefined,
+    onFinishLine: () => () => undefined,
     onShown: (listener) => {
       shownListeners.add(listener)
       return () => shownListeners.delete(listener)

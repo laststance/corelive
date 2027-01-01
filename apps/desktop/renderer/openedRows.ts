@@ -34,13 +34,10 @@ export interface LineRow<Line> {
   opened: OpenedLine | null
 }
 
-/** A line that Undo opened in this view. */
-interface Opened<Line> {
-  key: string
-  line: Line
-  opened: OpenedLine
-  /** The id that "Finish again" gave it. The row changes back when main lists it. */
-  againId?: string
+/** A line that Undo opened in this view, or that "Finish again" finished after it with a new id. */
+interface Known<Line> extends LineRow<Line> {
+  /** Main does not list the new record yet. */
+  isAwaited?: boolean
 }
 
 /** Puts a row at its place by time, the newest first, and equal times by id, as main sorts them.
@@ -62,14 +59,17 @@ function place<Line extends ListedLine>(
  *
  * Main no longer lists an open line. Without its row, the next one would move under the pointer, and the second
  * press of a double-click would open that one too. {@link NativeDetails} and {@link YourYear} list lines with it.
+ * @param lineActions - What the window does with a line.
+ * @param listed - The lines that main lists now.
  * @returns The rows for what main lists, and the actions for {@link FinishedLineRow}.
- * @example const { rowsOf, actions } = useOpenedRows(lineActions)
+ * @example const { rowsOf, actions } = useOpenedRows(lineActions, page.completions)
  */
-export function useOpenedRows<Line extends ListedLine>({
-  onUndo,
-  onFinishAgain,
-  ...others
-}: ViewLineActions): {
+export function useOpenedRows<Line extends ListedLine>(
+  { onUndo, onFinishAgain, ...others }: ViewLineActions,
+  listed: readonly Line[],
+): {
+  /** Whether a line that was opened here still has its row. */
+  hasOpened: boolean
   /**
    * Gives the rows for lines that main lists, with the opened ones between them.
    * @param isListed - Whether an opened line belongs to this list, such as to the day that is shown.
@@ -81,22 +81,30 @@ export function useOpenedRows<Line extends ListedLine>({
   ) => LineRow<Line>[]
   actions: LineActions<Line>
 } {
-  const [openedLines, setOpenedLines] = useState<readonly Opened<Line>[]>([])
+  const [known, setKnown] = useState<readonly Known<Line>[]>([])
+  const hasArrived = ({ line, isAwaited }: Known<Line>): boolean =>
+    isAwaited === true && listed.some(({ id }) => id === line.id)
+  // From here on main speaks for the new record. When it goes away, its row goes too.
+  if (known.some(hasArrived))
+    setKnown(
+      known.map((row) =>
+        hasArrived(row) ? { ...row, isAwaited: false } : row,
+      ),
+    )
   return {
+    hasOpened: known.some(({ opened, isAwaited }) => opened ?? isAwaited),
     rowsOf: (lines, isListed) => {
       const rows = lines.map((line): LineRow<Line> => {
-        const known = openedLines.find(
-          ({ line: { id }, againId }) => id === line.id || againId === line.id,
-        )
-        return {
-          key: known?.key ?? line.id,
-          line,
-          // The list can be older than the answer to Undo.
-          opened: known?.line.id === line.id ? known.opened : null,
-        }
+        const row = known.find((each) => each.line.id === line.id)
+        // The list can be older than the answer to Undo.
+        return { key: row?.key ?? line.id, line, opened: row?.opened ?? null }
       })
-      for (const { key, line, opened } of openedLines)
-        if (isListed(line) && rows.every((row) => row.key !== key))
+      for (const { key, line, opened, isAwaited } of known)
+        if (
+          (opened !== null || isAwaited) &&
+          isListed(line) &&
+          rows.every((row) => row.key !== key)
+        )
           place(rows, { key, line, opened })
       return rows
     },
@@ -105,20 +113,28 @@ export function useOpenedRows<Line extends ListedLine>({
       onUndo: async (line): Promise<void> => {
         const opened = await onUndo(line)
         if (!opened) return
-        setOpenedLines((current) => {
-          const known = current.find(({ againId }) => againId === line.id)
+        setKnown((current) => {
+          const row = current.find((each) => each.line.id === line.id)
           return [
-            ...current.filter((each) => each !== known),
-            { key: known?.key ?? line.id, line, opened },
+            ...current.filter((each) => each !== row),
+            { key: row?.key ?? line.id, line, opened },
           ]
         })
       },
       onFinishAgain: async (line, noteId): Promise<void> => {
         const againId = crypto.randomUUID()
         if (!(await onFinishAgain(line, noteId, againId))) return
-        setOpenedLines((current) =>
-          current.map((each) =>
-            each.line.id === line.id ? { ...each, againId } : each,
+        // The old record is forgotten here. Its time and category may be older than what comes next.
+        setKnown((current) =>
+          current.map((row) =>
+            row.line.id === line.id
+              ? {
+                  key: row.key,
+                  line: { ...line, id: againId },
+                  opened: null,
+                  isAwaited: true,
+                }
+              : row,
           ),
         )
       },

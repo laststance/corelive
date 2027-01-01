@@ -90,7 +90,7 @@ async function openEditor({
   }
   const listeners = new Set<(next: OfflineEditorSnapshot) => void>()
   const openDetails = new Set<(canClose: boolean) => void>()
-  const lineCommands = new Set<(command: 'finish' | 'new') => void>()
+  const finishRequests = new Set<() => void>()
   const command = vi.fn<OfflineEditorAPI['command']>(
     async (generation, input) => {
       try {
@@ -171,9 +171,9 @@ async function openEditor({
       openDetails.add(listener)
       return () => openDetails.delete(listener)
     },
-    onLine: (listener) => {
-      lineCommands.add(listener)
-      return () => lineCommands.delete(listener)
+    onFinishLine: (listener) => {
+      finishRequests.add(listener)
+      return () => finishRequests.delete(listener)
     },
     replyFlush: async () => true,
   }
@@ -229,9 +229,9 @@ async function openEditor({
         for (const listener of listeners) listener(snapshot)
       })
     },
-    /** Main says that Edit ▸ Finish the Line or File ▸ New Line was chosen. */
-    chooseLine: (command: 'finish' | 'new'): void => {
-      for (const listener of lineCommands) listener(command)
+    /** Main says that Edit ▸ Finish the Line was chosen. */
+    chooseFinishLine: (): void => {
+      for (const listener of finishRequests) listener()
     },
     /** Main says that View ▸ Details was chosen, with its key in the window in front. */
     openDetails: (canClose: boolean): void => {
@@ -768,6 +768,20 @@ test('a letter on a button goes into the note, and Space and Return press the bu
   expect(note).toHaveValue('Buys')
 })
 
+// Value: protects=words that are selected in the note; fails_when=a letter that is typed on a button replaces them; no_claim=a letter in the note, which replaces a selection as everywhere.
+test('a letter on a button stands behind the words that are selected in the note', async () => {
+  // Arrange
+  const { user, note } = await openEditor({ notes: { 1: 'Keep it' } })
+  act(() => note.setSelectionRange(0, 4))
+  act(() => screen.getByRole('button', { name: 'Details' }).focus())
+
+  // Act
+  await user.keyboard('s')
+
+  // Assert
+  expect(note).toHaveValue('Keeps it')
+})
+
 // Value: protects=the caret of somebody who presses a button with the pointer; fails_when=the button takes the focus, so that the next Space or Return presses it again; no_claim=which button is pressed.
 test('a press of the pointer on a button leaves the caret in the note', async () => {
   // Arrange
@@ -815,7 +829,7 @@ test.each(['Details', 'Your year'])(
 // Value: protects=lines that somebody cannot see; fails_when=Edit ▸ Finish the Line finishes the line with the caret while Details covers the note, or a category form is open; no_claim=the item itself.
 test('Edit ▸ Finish the Line finishes the line with the caret, and nothing behind a view or a menu', async () => {
   // Arrange
-  const { user, note, chooseLine, host } = await openEditor({
+  const { user, note, chooseFinishLine, host } = await openEditor({
     notes: { 1: 'Pay the rent\nRead' },
   })
   act(() => note.setSelectionRange(3, 3))
@@ -823,10 +837,10 @@ test('Edit ▸ Finish the Line finishes the line with the caret, and nothing beh
   await screen.findByRole('region', { name: 'Details' })
 
   // Act
-  act(() => chooseLine('finish'))
+  act(() => chooseFinishLine())
   await user.click(screen.getByRole('button', { name: 'Back to note' }))
   await user.click(screen.getByRole('button', { name: 'Options and help' }))
-  act(() => chooseLine('finish'))
+  act(() => chooseFinishLine())
   await user.keyboard('{Escape}')
   await act(async () => new Promise((done) => setTimeout(done, 100)))
 
@@ -834,11 +848,68 @@ test('Edit ▸ Finish the Line finishes the line with the caret, and nothing beh
   expect((await host.undoHistory(0, 0, 20, '')).total).toBe(0)
 
   // Act
-  act(() => chooseLine('finish'))
+  act(() => chooseFinishLine())
 
   // Assert
   await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent\nRead'))
   expect(note).toHaveFocus()
+})
+
+// Value: protects=the note that somebody leaves; fails_when=a letter or a finish that comes before the next note is open still reaches it; no_claim=how long the answer takes.
+test('from the choice of another category until its note is open, nothing is written or finished', async () => {
+  // Arrange
+  const { user, note, chooseFinishLine, host, command } = await openEditor({
+    notes: { 1: 'Call Ada', 2: 'Book' },
+  })
+  const answer = command.getMockImplementation()
+  let letIn = (): void => undefined
+  const wait = new Promise<void>((done) => {
+    letIn = done
+  })
+  command.mockImplementation(async (...input) => {
+    await wait
+    if (!answer) throw new Error('The worker answers')
+    return answer(...input)
+  })
+
+  // Act
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await user.click(await screen.findByRole('option', { name: 'Category 2' }))
+
+  // Assert
+  expect(note).toBeDisabled()
+
+  // Act
+  act(() => chooseFinishLine())
+  act(() => letIn())
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('Book'))
+  await waitFor(() => expect(note).toHaveFocus())
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(0)
+})
+
+// Value: protects=the line that comes under the same button after Undo; fails_when=the second half of a double-click opens it too; no_claim=the button below the note, which has the same rule.
+test('the second half of a double-click on Undo in the row above opens nothing', async () => {
+  // Arrange
+  const { user, note, command } = await openEditor({
+    settings: { liveEditorShowStatusBar: false },
+  })
+  await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+  const undo = await screen.findByRole('button', { name: 'Undo' })
+
+  // Act
+  fireEvent.click(undo, { detail: 2 })
+
+  // Assert
+  expect(command.mock.calls.map(([, { type }]) => type)).not.toContain('undo')
+
+  // Act
+  fireEvent.click(undo, { detail: 1 })
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('Pay the rent'))
 })
 
 // Value: protects=help for somebody who has no idea what a line is for; fails_when=the only way to it is in Settings; no_claim=the page that opens.
@@ -1104,6 +1175,64 @@ test('"Finish again" after Undo in Details gives a line back its old time', asyn
   expect(note).toHaveValue('- [x] Pay the rent')
   const { completions } = await host.undoHistory(0, 0, 20, '')
   expect(completions.map((line) => line.completedAt)).toEqual([completedAt])
+})
+
+// Value: protects=the newest time and category of a line; fails_when="Finish again" comes back with the old ones after somebody else changed the new record and opened it; no_claim=an agent itself.
+test('a row that was finished again goes away when somebody else opens its line', async () => {
+  // Arrange
+  const { user, host, note } = await openEditor()
+  await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const details = await screen.findByRole('region', { name: 'Details' })
+  await user.click(await within(details).findByRole('button', { name: 'Undo' }))
+  await user.click(await screen.findByRole('button', { name: 'Finish again' }))
+  await within(details).findByRole('button', { name: 'Undo' })
+  const { completions } = await host.undoHistory(0, 0, 20, '')
+  const completionId = completions[0]?.id ?? ''
+
+  // Act
+  for (const change of [
+    { type: 'correctTime', completedAt: Date.UTC(2026, 0, 2) } as const,
+    { type: 'undo' } as const,
+  ])
+    await act(async () =>
+      host.command(0, {
+        ...change,
+        commandId: crypto.randomUUID(),
+        completionId,
+      }),
+    )
+
+  // Assert
+  await waitFor(() =>
+    expect(within(details).queryByText('Pay the rent')).toBeNull(),
+  )
+  expect(screen.queryByRole('button', { name: 'Finish again' })).toBeNull()
+  expect(note).toHaveValue('Pay the rent')
+})
+
+// Value: protects=the old time of the last line of a year; fails_when=the year says that it is empty, and the row goes with its way back; no_claim=the counts.
+test('in Your year, the only line keeps its row after Undo and can be finished again', async () => {
+  // Arrange
+  const { user, host, note } = await openEditor()
+  await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+  const before = (await host.undoHistory(0, 0, 20, '')).completions[0]
+  await user.click(screen.getAllByRole('button', { name: 'Your year' })[0]!)
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await screen.findByText('0 finished lines')
+  await user.click(screen.getByRole('button', { name: 'Finish again' }))
+
+  // Assert
+  await waitFor(() => expect(screen.queryByText('0 finished lines')).toBeNull())
+  expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible()
+  const after = (await host.undoHistory(0, 0, 20, '')).completions
+  expect(after.map(({ completedAt }) => completedAt)).toEqual([
+    before?.completedAt,
+  ])
 })
 
 // Value: protects=knowing why there are two lines after Undo; fails_when=nothing says that the note no longer had the line, or it is said of a line that opened in its place; no_claim=which line Undo takes, which finished-lines.test.ts has.

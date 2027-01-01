@@ -411,17 +411,7 @@ export class OfflineEditorIPC {
   finishLine(): void {
     if (!this.windows.getLiveEditorWindow()?.isFocused()) return
     const page = this.liveEditorContents()
-    if (page) typedSend(page, 'offline-editor-line', 'finish')
-  }
-
-  /** Shows LiveEditor with the caret on a new line, for File ▸ New Line and its key.
-   * @example ipc.newLine()
-   */
-  newLine(): void {
-    this.windows.showLiveEditor(() => {
-      const page = this.windows.getLiveEditorWindow()?.webContents
-      if (page) typedSend(page, 'offline-editor-line', 'new')
-    })
+    if (page) typedSend(page, 'offline-editor-finish-line')
   }
 
   /** Tells the editor that a file was opened, so that Details does not stay over its note.

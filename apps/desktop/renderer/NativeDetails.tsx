@@ -530,7 +530,10 @@ function FinishedLines({
   const clock = lineClock(timezone)
   const waitingIds = new Set(hasAccount ? page.waitingIds : [])
   const openedCount = hasAccount ? page.openedCount : 0
-  const { rowsOf, actions } = useOpenedRows<ListedLine>(lineActions)
+  const { rowsOf, actions } = useOpenedRows<ListedLine>(
+    lineActions,
+    page.completions,
+  )
   const rows = rowsOf(page.completions, (line) =>
     `${line.title}\n${nameCategory(categories, line.categoryId ?? '')}`
       .toLocaleLowerCase()

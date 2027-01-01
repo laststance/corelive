@@ -533,7 +533,9 @@ export function NativeHeaderActions(props: FooterProps) {
           title="Open the line again"
           hidden={view !== 'note' || caretLine.kind !== 'finished'}
           disabled={state.busy}
-          onClick={() => {
+          onClick={(event) => {
+            // After the first press of a double-click, another line can be meant.
+            if (event.detail > 1) return
             if (caretLine.kind === 'finished')
               void props.onUndo({ id: caretLine.id })
           }}

@@ -206,7 +206,7 @@ function mountEditor(
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
     onOpenDetails: () => () => undefined,
-    onLine: () => () => undefined,
+    onFinishLine: () => () => undefined,
   }
   const api: LiveEditorAPI = {
     workspace: host,
@@ -1788,27 +1788,36 @@ test('Details reaches the oldest of 1,001 lines', async () => {
 test.each([
   {
     what: 'goes back with Undo',
-    isIn: '00000000-0000-4000-8000-0000000000b2',
+    now: { categoryId: '00000000-0000-4000-8000-0000000000b2', revision: 2 },
     told: '“How trees grow https://example.com/trees” is in Reading / Books again.',
     sent: ['00000000-0000-4000-8000-0000000000b3'],
   },
   {
     what: 'stays where somebody put it since',
-    isIn: '00000000-0000-4000-8000-0000000000b4',
+    now: { categoryId: '00000000-0000-4000-8000-0000000000b4', revision: 3 },
     told: '“How trees grow https://example.com/trees” was changed since, so it stays as it is.',
     sent: [],
   },
-])('a line that got another category $what', async ({ isIn, told, sent }) => {
+  {
+    what: 'stays when somebody took it away and put it there again',
+    now: { categoryId: '00000000-0000-4000-8000-0000000000b2', revision: 4 },
+    told: '“How trees grow https://example.com/trees” was changed since, so it stays as it is.',
+    sent: [],
+  },
+])('a line that got another category $what', async ({ now, told, sent }) => {
   // Arrange
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
+  const completedAt = Date.UTC(2026, 9, 22)
   fixture.host.finishedLine = async () => ({
-    completedAt: Date.UTC(2026, 9, 22),
-    categoryId: isIn,
+    completedAt,
+    categoryId: '00000000-0000-4000-8000-0000000000b2',
+    revision: 2,
   })
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   const message = await moveToWork(user)
+  fixture.host.finishedLine = async () => ({ completedAt, ...now })
   const command = vi.fn(fixture.host.command)
   fixture.host.command = command
 

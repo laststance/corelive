@@ -16,7 +16,7 @@ import {
 } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 
-import { keepCaretPlace, readCaretPlace } from './caretPlace'
+import { forgetCaretPlace, keepCaretPlace, takeCaretPlace } from './caretPlace'
 import type { CategoryCommandOutcome } from './categoryCopy'
 import {
   applyDraftEdits,
@@ -67,6 +67,8 @@ export interface DurableEditorSnapshot {
   error: string | null
   busy: boolean
   exitPending: boolean
+  /** Another note was asked for, and is not open yet. Nothing may be written or finished in the one before. */
+  isLeavingNote: boolean
   unsavedCategoryCount: number
   selection: EditorSelection
   selectionRevision: number
@@ -148,6 +150,7 @@ export class DurableEditorStore {
     error: null,
     busy: false,
     exitPending: false,
+    isLeavingNote: false,
     unsavedCategoryCount: 0,
     selection: EMPTY_SELECTION,
     selectionRevision: 0,
@@ -169,6 +172,8 @@ export class DurableEditorStore {
   private readonly completing = new Map<string, number>()
   private tail: Promise<unknown> = Promise.resolve()
   private queued = 0
+  /** The commands without an answer that open another note. */
+  private leaving = 0
   private timer: ReturnType<typeof setTimeout> | null = null
   private cleanups: (() => void)[] = []
   private connection = 0
@@ -766,20 +771,33 @@ export class DurableEditorStore {
       )
       .map((item) => ({ buffer: item, version: item.version }))
     this.cancelAutosave()
+    // A new category opens with its note.
+    const isLeaving =
+      command.type === 'categoryCreate' ||
+      (command.type === 'select' && command.categoryId !== buffer.categoryId)
+    if (isLeaving) this.leaving++
     return this.enqueue(async () => {
-      for (const capture of captures)
-        if (
-          !(await this.saveThrough(capture.buffer, generation, capture.version))
-        )
-          return false
-      if (!this.authorized(buffer, generation)) return false
-      return this.send({
-        buffer,
-        generation,
-        version: buffer.acknowledged,
-        submittedRows: buffer.base.rows,
-        command,
-      })
+      try {
+        for (const capture of captures)
+          if (
+            !(await this.saveThrough(
+              capture.buffer,
+              generation,
+              capture.version,
+            ))
+          )
+            return false
+        if (!this.authorized(buffer, generation)) return false
+        return await this.send({
+          buffer,
+          generation,
+          version: buffer.acknowledged,
+          submittedRows: buffer.base.rows,
+          command,
+        })
+      } finally {
+        if (isLeaving) this.leaving--
+      }
     })
   }
 
@@ -1232,6 +1250,8 @@ export class DurableEditorStore {
   private releaseFlush(requestId?: string): void {
     if (requestId === undefined || requestId === this.exitRequestId) {
       this.exitRequestId = null
+      // The caret goes on from here, so a page that dies later must not come back to this place.
+      if (this.current) forgetCaretPlace()
       this.publish()
     }
   }
@@ -1313,7 +1333,7 @@ export class DurableEditorStore {
       const { length } = rowsText(draft.rows)
       // Writing goes on at the end of a list of lines. A text in a category for notes opens at its start, as files do.
       const usual = this.isForNotes(selectedCategoryId) ? 0 : length
-      const { start, end } = readCaretPlace(selectedCategoryId, length) ?? {
+      const { start, end } = takeCaretPlace(selectedCategoryId, length) ?? {
         start: usual,
         end: usual,
       }
@@ -1531,6 +1551,7 @@ export class DurableEditorStore {
       error: buffer?.error ?? null,
       busy: this.queued > 0,
       exitPending: this.exitRequestId !== null,
+      isLeavingNote: this.leaving > 0,
       unsavedCategoryCount: owned.filter(
         (item) => item.edits.length > 0 || item.saveFailed,
       ).length,

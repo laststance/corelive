@@ -92,7 +92,6 @@ export function YourYear({
   onSelect: (categoryId: string) => Promise<void>
 }) {
   const { today, timezone } = useLocalDay()
-  const { rowsOf, actions } = useOpenedRows<DayLine>(lineActions)
   /** Null follows today, also over midnight. */
   const [chosenDay, setChosenDay] = useState<string | null>(null)
   const firstDay = firstDayOfYear(today)
@@ -111,6 +110,10 @@ export function YourYear({
   }
   const year = useFinishedYear(source, today)
   const day = useFinishedDay(source, openDay)
+  const { rowsOf, hasOpened, actions } = useOpenedRows<DayLine>(
+    lineActions,
+    day.value?.lines ?? [],
+  )
 
   const pane = useRef<HTMLDivElement>(null)
   /** Where the keyboard was last in this view. */
@@ -174,7 +177,8 @@ export function YourYear({
   }
   // A window can be seen for the first time with an answer that failed; both ask together.
   const hasFailed = year.hasFailed || day.hasFailed
-  const isEmpty = year.value?.total === 0
+  // The last line that was opened here keeps its row, with the way back to its old time.
+  const isEmpty = year.value?.total === 0 && !hasOpened
   const isWithoutOlder = year.value?.isArchiveUnreadable === true
 
   return (

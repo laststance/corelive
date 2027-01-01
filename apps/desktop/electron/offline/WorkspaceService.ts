@@ -860,7 +860,7 @@ export class WorkspaceService {
   /** Tells when a line was finished and where it is now, while Undo can still open it.
    * LiveEditor asks for the finished line with the caret, which can be one of years ago.
    * @returns Null for a line that is open again, and for one that nobody can open any more.
-   * @example await service.finishedLine(completionId) // => { completedAt: 1798726800000, categoryId: '0b1f…' }
+   * @example await service.finishedLine(completionId) // => { completedAt: 1798726800000, categoryId: '0b1f…', revision: 2 }
    */
   async finishedLine(completionId: string): Promise<FinishedLine | null> {
     await this.archiving
@@ -880,6 +880,12 @@ export class WorkspaceService {
       ? {
           completedAt: record.completedAt,
           categoryId: settledCategory(hot, record),
+          revision: Math.max(
+            record.revision,
+            'lineId' in record
+              ? (record.remote?.revision ?? 0)
+              : record.remoteRevision,
+          ),
         }
       : null
   }

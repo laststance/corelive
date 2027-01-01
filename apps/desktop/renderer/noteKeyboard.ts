@@ -9,8 +9,9 @@ import {
   type RefObject,
 } from 'react'
 
-/** An open dialog, menu or form over LiveEditor. It owns the keyboard until it closes. */
-export const POPUP = '[role=dialog], [data-slot=popover-content]'
+/** An open dialog, menu or form over LiveEditor. It owns the keyboard until it closes; one that fades out is closed. */
+export const POPUP =
+  '[role=dialog]:not([data-state=closed]), [data-slot=popover-content]:not([data-state=closed])'
 /** Where letters are written. */
 const FIELD = 'input, textarea, select, [contenteditable]'
 
@@ -37,23 +38,23 @@ export function focusHeading(heading: HTMLElement | null): void {
  * The one place that decides who has the keyboard in LiveEditor: it belongs to the note, or to the view over it.
  *
  * - When a menu, a dialog or a view closes, or a button goes away, its owner calls `goBack`.
- * - A letter that is typed while a button has the focus goes into the note.
+ * - A letter that is typed while a button has the focus goes into the note, and never replaces what is selected there.
  * - A press of the pointer leaves the focus in the note. So only the Tab key leads to a button, where Space and
- *   Return press it.
+ *   Return press it. While a word is not confirmed, such as a Japanese one, the press ends it by taking the focus.
  * - Escape leaves a view, also when the focus is on a button above it.
  *
  * {@link NativeEditor} uses it. Main only gives the window the keyboard, and never decides about a part of it.
  * @param note - The field of the note. It keeps its caret while it is hidden.
  * @param view.title - The id of the heading of the view over the note, or null while the note stands there.
  * @param view.onLeave - Closes that view.
- * @param isLeavingNote - Another note is being opened. The next letters would go into the one before.
+ * @param isLeavingNote - Whether another note is being opened. The next letters would go into the one before.
  * @returns Puts the focus back to the caret of the note, or to the view over it.
  * @example const goBack = useNoteKeyboard(textarea, { title: null, onLeave: showNote }, isLeavingNote)
  */
 export function useNoteKeyboard(
   note: RefObject<HTMLTextAreaElement | null>,
   { title, onLeave }: { title: string | null; onLeave: () => void },
-  isLeavingNote: RefObject<boolean>,
+  isLeavingNote: () => boolean,
 ): () => void {
   const standing = useRef(title)
   useLayoutEffect(() => {
@@ -61,7 +62,7 @@ export function useNoteKeyboard(
   }, [title])
   // The heading is read from the ref, because a view can have closed in this very moment.
   const [goBack] = useState(() => (): void => {
-    if (isLeavingNote.current) return
+    if (isLeavingNote()) return
     if (standing.current)
       focusHeading(document.getElementById(standing.current))
     else note.current?.focus({ preventScroll: true })
@@ -83,10 +84,15 @@ export function useNoteKeyboard(
       target === document.body
         ? /^(.|Enter|Backspace)$/u.test(key)
         : /^\S$/u.test(key)
+    if (!isMeant || isLeavingNote()) return
+    const field = note.current
+    field?.setSelectionRange(field.selectionEnd, field.selectionEnd)
     // The field has the focus before the browser writes the letter.
-    if (isMeant) goBack()
+    goBack()
   })
+  const isWordOpen = useRef(false)
   const onPress = useEffectEvent((event: MouseEvent): void => {
+    if (isWordOpen.current) return
     if (title || isIn(event.target, `${POPUP}, ${FIELD}, label`)) return
     event.preventDefault()
   })
@@ -94,11 +100,18 @@ export function useNoteKeyboard(
     const onInput = ({ type }: Event): void => {
       lastInput.isKey = type === 'keydown'
     }
+    const onWord = ({ type }: Event): void => {
+      isWordOpen.current = type === 'compositionstart'
+    }
+    window.addEventListener('compositionstart', onWord)
+    window.addEventListener('compositionend', onWord)
     window.addEventListener('keydown', onInput, true)
     window.addEventListener('pointerdown', onInput, true)
     window.addEventListener('keydown', onKey)
     window.addEventListener('mousedown', onPress)
     return (): void => {
+      window.removeEventListener('compositionstart', onWord)
+      window.removeEventListener('compositionend', onWord)
       window.removeEventListener('keydown', onInput, true)
       window.removeEventListener('pointerdown', onInput, true)
       window.removeEventListener('keydown', onKey)

@@ -43,7 +43,7 @@ export const MENUS: ReferencePage = {
       entries: [
         {
           name: 'New Line',
-          text: 'Opens the window you write in, with the caret on a new line at the end of the note. In a CoreLive window, [[⌘N]] does the same.',
+          text: 'Opens the window you write in. In a CoreLive window, [[⌘N]] does the same.',
         },
         {
           name: 'Open File…',

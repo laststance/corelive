@@ -125,14 +125,13 @@ export interface OfflineFlushRequest {
   keepsWriting?: boolean
 }
 
-/** What the menu bar asks LiveEditor to do with a line: finish the one with the caret, or start one at the end. */
-export type LineCommand = 'finish' | 'new'
-
 /** What LiveEditor asks about a finished line in the note. */
 export interface FinishedLine {
   completedAt: number
   /** Where it counts now. An agent or CoreLive Dashboard can have moved it. */
   categoryId: string
+  /** Another number means that somebody changed the record since. */
+  revision: number
 }
 
 /** Bundled editor capability; account identity and file locations are owned by main. */
@@ -196,8 +195,8 @@ export interface OfflineEditorAPI {
   onOpenYear: (listener: (canClose: boolean) => void) => () => void
   /** The writer chose View ▸ Details; see {@link onOpenYear}. */
   onOpenDetails: (listener: (canClose: boolean) => void) => () => void
-  /** The writer chose Edit ▸ Finish the Line or File ▸ New Line. */
-  onLine: (listener: (command: LineCommand) => void) => () => void
+  /** The writer chose Edit ▸ Finish the Line. */
+  onFinishLine: (listener: () => void) => () => void
   replyFlush: (request: OfflineFlushRequest, saved: boolean) => Promise<boolean>
 }
 

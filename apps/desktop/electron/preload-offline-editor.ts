@@ -66,7 +66,8 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
         subscribeToMain('offline-editor-revealed', listener),
       onOpenYear: subscribeWithEarlyEvent('offline-editor-open-year'),
       onOpenDetails: subscribeWithEarlyEvent('offline-editor-open-details'),
-      onLine: subscribeWithEarlyEvent('offline-editor-line'),
+      onFinishLine: (listener) =>
+        subscribeToMain('offline-editor-finish-line', listener),
       replyFlush: async (request, saved) =>
         typedInvoke('offline-editor-flush-result', request, saved),
     },

@@ -190,24 +190,8 @@ export function useEditorInput(options: {
     options.onKeep(textarea, lineAtCaret(value, selectionStart))
     textarea.focus()
   }
-  /** Puts the caret on an empty line at the end of the note, for File ▸ New Line. */
-  const startNewLine = (): void => {
-    const field = options.ref.current
-    if (!field) return
-    const end = field.value.length
-    field.focus()
-    field.setSelectionRange(end, end)
-    if (rowAt(field.value, end).row !== '') {
-      // Without the place of the edit, rows with the same text would lose their finished mark.
-      pendingEdit.current = { start: end, end }
-      // The browser's own insert stays in its undo history, like a typed Return.
-      document.execCommand('insertText', false, '\n')
-    }
-    field.scrollTo({ top: field.scrollHeight })
-  }
   return {
     handleKeepLineClick,
-    startNewLine,
     textareaProps: {
       ref: options.ref,
       value: options.value,

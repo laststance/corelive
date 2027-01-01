@@ -1,5 +1,5 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
-import type { LineCommand } from '@corelive/desktop-contract/offline-editor-api'
+import type { FinishedLine } from '@corelive/desktop-contract/offline-editor-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
@@ -315,23 +315,21 @@ function PreparedEditor({
     refreshWindow,
     reportWindowError,
   )
-  /** Another note is being opened. Until it is there, the field still has the text of the one before, with its selection. */
-  const isLeavingNote = useRef(false)
   const goBack = useNoteKeyboard(
     textarea,
     { title: VIEW_TITLES[view], onLeave: () => showNote() },
-    isLeavingNote,
+    () => store.getSnapshot().isLeavingNote,
   )
   /** Closes a view. "Back to note" means writing on. */
   const showNote = (): void => {
-    // The note that comes closes the view itself. The next letters would replace what is selected in the one before.
-    if (isLeavingNote.current) return
+    // The note that comes closes the view itself.
+    if (store.getSnapshot().isLeavingNote) return
     flushSync(() => onView('note'))
     goBack()
   }
   const focusWriting = useEffectEvent(() => {
     // A view over the note owns its focus until the user returns to writing, and so does an open category form.
-    if (view === 'note' && !document.activeElement?.closest(POPUP)) goBack()
+    if (view === 'note' && !document.querySelector(POPUP)) goBack()
   })
   const onNativeShown = useEffectEvent((requestId?: string) => {
     if (requestId !== undefined) return
@@ -391,9 +389,9 @@ function PreparedEditor({
   // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
   useEffect(() => store.host.onFileOpened(onFileOpened), [store])
   useLayoutEffect(() => {
-    // Focus after the first render and after a matching flush release re-enables the DOM field.
-    if (!state.exitPending) focusWriting()
-  }, [state.exitPending])
+    // Focus after the first render, and after a matching flush release or the next note re-enables the DOM field.
+    if (!state.exitPending && !state.isLeavingNote) focusWriting()
+  }, [state.exitPending, state.isLeavingNote])
   const { workspace } = main
   const { settings } = workspace.preferences
   const caretLine = useCaretLine(textarea, store, main)
@@ -425,7 +423,7 @@ function PreparedEditor({
       store.edit(text, range)
     },
     onKeep: (field, caret) => {
-      if (state.exitPending) return
+      if (state.exitPending || state.isLeavingNote) return
       const { value, selectionStart, selectionEnd } = field
       // The result of an earlier Undo beside the new line would read as one result.
       setFeedback(null)
@@ -488,19 +486,13 @@ function PreparedEditor({
     },
     onComposition: (composing) => store.setComposing(composing),
   })
-  const onLine = useEffectEvent((command: LineCommand) => {
-    // A form that is open would lose what was typed, and its keyboard.
-    if (document.querySelector(POPUP)) return
-    if (command === 'finish') {
-      // The caret is in the note. The menu is there in a view over it too.
-      if (view === 'note') input.handleKeepLineClick()
-      return
-    }
-    showNote()
-    if (!isLeavingNote.current && !state.exitPending) input.startNewLine()
+  const onFinishLine = useEffectEvent(() => {
+    // The caret is in the note. The menu is there in a view and in a form over it too.
+    if (view === 'note' && !document.querySelector(POPUP))
+      input.handleKeepLineClick()
   })
   // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
-  useEffect(() => store.host.onLine(onLine), [store])
+  useEffect(() => store.host.onFinishLine(onFinishLine), [store])
   // Native commands may mark, clear, restore or switch rows; restore only the store's rebased selection.
   useLayoutEffect(() => {
     const field = textarea.current
@@ -522,20 +514,17 @@ function PreparedEditor({
   }, [workspace.selectedCategoryId])
   const select = useCallback(
     async (categoryId: string): Promise<void> => {
-      // Whoever chooses the note that is open stays in it.
-      isLeavingNote.current = categoryId !== workspace.selectedCategoryId
       const isOpen = await store.command({
         type: 'select',
         commandId: crypto.randomUUID(),
         categoryId,
       })
-      isLeavingNote.current = false
       if (isOpen) {
         onView('note')
         requestAnimationFrame(goBack)
       }
     },
-    [store, onView, goBack, workspace.selectedCategoryId],
+    [store, onView, goBack],
   )
 
   /** Takes back the lines that were finished together, from the last to the first. */
@@ -625,18 +614,23 @@ function PreparedEditor({
           completionId: line.id,
           categoryId: destination,
         })
+      const askMain = async (): Promise<FinishedLine | null> =>
+        store.host.finishedLine(main.generation, line.id).catch(() => null)
       if (!(await moveTo(categoryId))) return
+      const after = await askMain()
       const { categories } = workspace
       const before = categories.find(({ id }) => id === line.categoryId)
-      const canGoBack = before && !before.removed && !before.historical
+      const canGoBack =
+        before &&
+        !before.removed &&
+        !before.historical &&
+        after?.categoryId === categoryId
       const name = lineName(line.title)
       const moveBack = async (destination: string): Promise<void> => {
         setFeedback(null)
-        const now = await store.host
-          .finishedLine(main.generation, line.id)
-          .catch(() => null)
-        // An agent or CoreLive Dashboard can have moved it on. That is the newer choice.
-        const isStillThere = now?.categoryId === categoryId
+        const now = await askMain()
+        // An agent or CoreLive Dashboard can have changed it, also there and back. That is the newer choice.
+        const isStillThere = now !== null && now.revision === after?.revision
         if (isStillThere && !(await moveTo(destination))) return
         setFeedback({
           text: isStillThere
@@ -838,7 +832,7 @@ function PreparedEditor({
         isCategoryListError={false}
         isLiveEditorConfigReady
         activeCategoryId={workspace.selectedCategoryId}
-        isNoteFieldDisabled={state.exitPending}
+        isNoteFieldDisabled={state.exitPending || state.isLeavingNote}
         handleKeepLineClick={input.handleKeepLineClick}
         closeWindow={() => void run(async () => api.window.close())}
         closeHint={

@@ -74,7 +74,7 @@ async function mountLine({
     const goBack = useNoteKeyboard(
       note,
       { title: null, onLeave: () => undefined },
-      useRef(false),
+      () => false,
     )
     return (
       <>
