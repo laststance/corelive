@@ -67,6 +67,8 @@ export function usePageFailure(
   const isConnectionLost = isConnectionError(error)
   const recovery = useRecovery({
     open: () => {
+      // The website can answer long after the press, and somebody has chosen another page meanwhile.
+      if (readWaitingPress() !== null) return
       // The browser remembers a script that did not arrive as failed, so only a new document asks for it again.
       if (isConnectionLost) {
         noteTry()
@@ -233,16 +235,22 @@ export function PageFailureActions({
 }
 
 /** Where help is, and where to tell somebody, with the code that finds this failure in the log of the server.
- * @param isOffline - A lost connection is nothing to report.
- * @example <PageFailureNote digest="1234567" isOffline={false} />
+ * @param failure - What {@link usePageFailure} found. A lost connection is nothing to report, and has its own help.
+ * @example <PageFailureNote digest="1234567" failure={failure} />
  */
 export function PageFailureNote({
   digest,
-  isOffline,
+  failure: { recovery, cause },
 }: {
   digest?: string
-  isOffline: boolean
+  failure: PageFailure
 }) {
+  const isOffline = recovery.state !== 'failed'
+  const part = isOffline
+    ? 'you-are-offline'
+    : cause === 'connection'
+      ? 'the-page-says-that-the-connection-was-lost'
+      : 'this-page-could-not-open'
   const pathname = usePathname()
   const [failedAt] = useState(() => new Date().toISOString())
 
@@ -252,7 +260,7 @@ export function PageFailureNote({
       <p>{isOffline ? '\u00a0' : 'Does it keep failing?'}</p>
       <p className="flex flex-wrap gap-x-4">
         <Link
-          href={`/help/page-does-not-open${isOffline ? '#you-are-offline' : '#this-page-could-not-open'}`}
+          href={`/help/page-does-not-open#${part}`}
           className={`text-foreground ${STANDALONE_LINK_CLASS}`}
         >
           What you can do

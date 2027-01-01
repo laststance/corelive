@@ -61,19 +61,6 @@ test('the search for the words returns to its button', async () => {
   await vi.waitFor(() => expect(button).toHaveFocus())
 })
 
-// Value: protects=whoever wanted to sign out gets one answer; fails_when=the page says that they are signed out and then offers to search for the mistyped word; no_claim=whether the browser is really signed out.
-test('whoever is signed out already is not sent to a search for “logout”', () => {
-  // Arrange
-  address.pathname = '/logoutt'
-
-  // Act
-  render(<WrongAddress />)
-
-  // Assert
-  expect(screen.getByText('You are signed out in this browser.')).toBeVisible()
-  expect(screen.queryByRole('button', { name: /^Search for “/ })).toBeNull()
-})
-
 // Value: protects=the strongest button always leads somewhere; fails_when=the search, which can find nothing, stands before the start page; no_claim=what the search finds.
 test('the start page comes before a search that can find nothing', () => {
   // Arrange

@@ -414,7 +414,7 @@ const GlobalError = function GlobalError({
                 <p style={lineStyle}>
                   Does it keep failing?{' '}
                   {lastTry?.result === 'silent'
-                    ? 'Open another website. If that one does not open either, it is your connection.'
+                    ? 'Open another website. If that one does not open either, check your connection, and leave this page open.'
                     : 'Open this address in a private window. If it works there, an extension of your browser can be the cause.'}
                 </p>
                 <p style={lineStyle}>

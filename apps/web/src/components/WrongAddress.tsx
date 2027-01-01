@@ -68,8 +68,8 @@ export function WrongAddress({
     })
   const typedWords = isMounted ? readWords(pathname) : []
   const isNear = meant ?? (isInHelp && findClosest(typedWords, pages))
-  /** What the search of the help gets, when nothing better can be offered. Whoever wanted to sign out is answered. */
-  const words = isNear || wantsToLeave ? [] : typedWords
+  /** What the search of the help gets, when nothing better can be offered. */
+  const words = isNear ? [] : typedWords
   const cameByLink = isMounted && cameFromThisSite()
 
   return (
