@@ -24,18 +24,18 @@ export type WindowForAgent = 'opened' | 'opening' | 'already-open'
  * the front window of another app.
  *
  * @param window - A hidden window that does not float above other apps.
- * @param liveEditor - While a dialog waits in it, no window of CoreLive has the focus, but this one is in use.
- * @example showBehind(settings, liveEditor)
+ * @param dialogOwner - The window in which a dialog waits. The dialog has the focus then, and no window has it.
+ * @example showBehind(settings, null)
  */
 export function showBehind(
   window: BrowserWindow,
-  liveEditor: BrowserWindow | null,
+  dialogOwner: BrowserWindow | null,
 ): void {
   window.moveTop()
   // Another app is in front, and its window stayed there.
   if (!app.isActive()) return
   // CoreLive is in front, so the window is on top now. The one in use goes above it, with the keyboard it still has.
-  const inUse = BrowserWindow.getFocusedWindow() ?? liveEditor
+  const inUse = BrowserWindow.getFocusedWindow() ?? dialogOwner
   if (inUse && inUse !== window && !inUse.isDestroyed() && inUse.isVisible())
     inUse.moveTop()
 }
@@ -48,34 +48,36 @@ export function showBehind(
  * @param address - An address such as `https://corelive.app/exp`, or a `file:` URL.
  * @returns
  * - The app opened it behind: `opened`
- * - The app is the one in front, and nothing was opened: `app-in-front`
+ * - The app is the one in front, or macOS does not say which one is, and nothing was opened: `app-in-front`
  * @throws When no app opens this address.
  * @example await openBehind('https://corelive.app/exp') // => 'opened'
  */
 export async function openBehind(
   address: string,
 ): Promise<'opened' | 'app-in-front'> {
-  const [opener, front] = await Promise.all([
-    app.getApplicationInfoForProtocol(address),
-    // Without an answer the page still opens behind, which is right for every other app in front.
-    readFrontApp().catch(() => ''),
-  ])
+  const opener = await app.getApplicationInfoForProtocol(address)
+  const front = await readFrontApp().catch(() => '')
   // Safari has two paths, so only the last part is the same.
-  if (basename(opener.path) === basename(front)) return 'app-in-front'
+  if (front === '' || basename(opener.path) === basename(front))
+    return 'app-in-front'
   await shell.openExternal(address, { activate: false })
   return 'opened'
 }
 
-/** Reads the path of the app in front. Electron knows it only about CoreLive.
+/**
+ * Reads the path of the app in front. Electron knows it only about CoreLive.
+ *
+ * `lsappinfo` would be shorter, but macOS 27 prints it in another form than macOS 26.
+ * @returns An empty string when no app is in front.
+ * @throws When macOS does not run the script.
  * @example await readFrontApp() // => '/Applications/Safari.app'
  */
 async function readFrontApp(): Promise<string> {
-  const front = await run('/usr/bin/lsappinfo', ['front'])
-  const { stdout } = await run('/usr/bin/lsappinfo', [
-    'info',
-    '-only',
-    'bundlepath',
-    front.stdout.trim(),
+  const { stdout } = await run('/usr/bin/osascript', [
+    '-l',
+    'JavaScript',
+    '-e',
+    'ObjC.import("AppKit"); $.NSWorkspace.sharedWorkspace.frontmostApplication.bundleURL.path.js',
   ])
-  return /"LSBundlePath"="(.+)"/.exec(stdout)?.[1] ?? ''
+  return stdout.trim()
 }

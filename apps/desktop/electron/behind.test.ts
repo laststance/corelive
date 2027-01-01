@@ -12,21 +12,15 @@ vi.mock('electron', () => ({
 }))
 vi.mock('node:child_process', () => ({ execFile: vi.fn() }))
 
-/** macOS answers which app is in front, as `lsappinfo` prints it.
+/** macOS answers which app is in front.
  * @example putInFront('/Applications/Safari.app')
  */
 function putInFront(path: string): void {
   vi.mocked(execFile).mockImplementation(((
     _program: string,
-    [question]: string[],
+    _question: string[],
     answer: (error: null, output: { stdout: string }) => void,
-  ) =>
-    answer(null, {
-      stdout:
-        question === 'front'
-          ? 'ASN:0x0-0x45045:\n'
-          : `"LSBundlePath"="${path}"\n`,
-    })) as unknown as typeof execFile)
+  ) => answer(null, { stdout: `${path}\n` })) as unknown as typeof execFile)
 }
 
 beforeEach(() => {
@@ -68,8 +62,9 @@ test('a page that an agent opens does not cover the page that somebody writes in
   expect(shell.openExternal).not.toHaveBeenCalled()
 })
 
-// Value: protects=the tools that open a page; fails_when=they stop working because macOS does not name the app in front; no_claim=which app it was.
-test('a page still opens when macOS does not say which app is in front', async () => {
+// Value: protects=somebody who writes in a page on a later macOS; fails_when=a page opens although nobody knows which app
+// is in front; no_claim=when macOS gives no answer.
+test('no page opens when macOS does not say which app is in front', async () => {
   // Arrange
   vi.mocked(execFile).mockImplementation(((
     _program: string,
@@ -81,6 +76,6 @@ test('a page still opens when macOS does not say which app is in front', async (
   const opened = await openBehind('https://corelive.app/exp')
 
   // Assert
-  expect(opened).toBe('opened')
-  expect(shell.openExternal).toHaveBeenCalledOnce()
+  expect(opened).toBe('app-in-front')
+  expect(shell.openExternal).not.toHaveBeenCalled()
 })

@@ -136,7 +136,10 @@ test('the About window of the menu names the stage once and says what it means',
 test('the About window that an agent opens says the same', async () => {
   // Act
   await runNativeAction(
-    { menu: () => ({}), windows: {} } as unknown as NativeActionContext,
+    {
+      menu: () => ({}),
+      windows: { stopFloatingWhileHidden: () => undefined },
+    } as unknown as NativeActionContext,
     {} as EditorRuntime,
     parseMcpCall('open_about', {}),
   )

@@ -859,6 +859,30 @@ test('while the login window is open Account shows Finishing sign-in with Cancel
   )
 })
 
+// Value: protects=somebody who searches in Settings while a sign-in of an AI agent ends; fails_when=the heading takes the
+// caret, and the next letters go nowhere; no_claim=the search itself.
+test('a sign-in that ends leaves the caret to somebody who types in a field of Settings', async () => {
+  // Arrange
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  const { fake } = await renderWithSettings(
+    <>
+      <input aria-label="Search" />
+      <Harness />
+    </>,
+    { account: { signIn: 'in-progress' } },
+  )
+  const search = screen.getByRole('textbox', { name: 'Search' })
+  await user.type(search, 'dock')
+
+  // Act
+  act(() => fake.setAccount({ signIn: 'idle' }))
+  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeVisible()
+  await user.keyboard(' icon')
+
+  // Assert
+  expect(search).toHaveValue('dock icon')
+})
+
 test('closing the login window without signing in returns Account to its previous state', async () => {
   // Arrange
   const { fake } = await renderWithSettings(<Harness />, {

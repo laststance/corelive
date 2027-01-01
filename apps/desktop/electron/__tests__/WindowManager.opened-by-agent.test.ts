@@ -36,6 +36,7 @@ const { mac, dialogs } = vi.hoisted(() => ({
     withKeyboard: null as MacWindow | null,
     isCoreLiveInFront: false,
     isCoreLiveHidden: false,
+    pointer: { x: 5_000, y: 5_000 },
   },
   dialogs: vi.fn(async () => ({ response: 1 })),
 }))
@@ -120,6 +121,7 @@ vi.mock('electron', async () => {
     dialog: { showMessageBox: dialogs },
     nativeTheme: { shouldUseDarkColors: false },
     screen: {
+      getCursorScreenPoint: () => mac.pointer,
       getPrimaryDisplay: () => ({
         workArea: { x: 0, y: 0, width: 1920, height: 1080 },
       }),
@@ -174,6 +176,7 @@ beforeEach(() => {
   mac.withKeyboard = null
   mac.isCoreLiveInFront = false
   mac.isCoreLiveHidden = false
+  mac.pointer = { x: 5_000, y: 5_000 }
   dialogs.mockClear()
 })
 
@@ -294,9 +297,22 @@ test('an agent cannot send LiveEditor behind while it loads for the person', () 
   const answer = windows.openLiveEditorBehind()
   liveEditor.finishLoading()
 
+  // Assert: it does not open behind, so the agent must not say so
+  expect(answer).toBe('already-open')
+  expect(liveEditor.isFocused()).toBe(true)
+})
+
+test('Settings that still loads is not shown empty when an agent asks a second time', () => {
+  // Arrange
+  const windows = startCoreLive()
+  windows.openSettingsBehind()
+
+  // Act
+  const answer = windows.openSettingsBehind()
+
   // Assert
   expect(answer).toBe('opening')
-  expect(liveEditor.isFocused()).toBe(true)
+  expect(find('settings.html').isVisible()).toBe(false)
 })
 
 test('the menu brings Settings to the front while it still loads for an agent', () => {
@@ -359,6 +375,76 @@ test('Settings that an agent opened is still there when the person leaves CoreLi
   expect(settings.isVisible()).toBe(false)
 })
 
+test('LiveEditor that hid with an app switch comes back to the person, in front of Settings of an agent', () => {
+  // Arrange: "Hide when switching apps" is on, and the person goes to another app
+  const windows = startCoreLive({ 'liveEditor.hideOnAppSwitch': true })
+  const app = new EventEmitter()
+  windows.followAppSwitches(app as unknown as Electron.App)
+  const liveEditor = writeInLiveEditor(windows)
+  windows.openSettingsBehind()
+  const settings = find('settings.html')
+  settings.finishLoading()
+  clickOtherApp()
+  app.emit('did-resign-active')
+
+  // Act: they come back with Command+Tab while the draft is still being saved
+  mac.isCoreLiveInFront = true
+  app.emit('did-become-active')
+
+  // Assert
+  expect(liveEditor.isFocused()).toBe(true)
+  expect(settings.isVisible()).toBe(true)
+})
+
+test('a click on Settings of an agent leads there, and not to a LiveEditor that hid with an app switch', async () => {
+  // Arrange
+  const windows = startCoreLive({ 'liveEditor.hideOnAppSwitch': true })
+  const app = new EventEmitter()
+  windows.followAppSwitches(app as unknown as Electron.App)
+  const liveEditor = writeInLiveEditor(windows)
+  clickOtherApp()
+  app.emit('did-resign-active')
+  await vi.waitFor(() => expect(liveEditor.isVisible()).toBe(false))
+  windows.openSettingsBehind()
+  find('settings.html').finishLoading()
+
+  // Act: macOS says first that CoreLive is in front, and then which window got the click
+  mac.pointer = { x: 100, y: 100 }
+  mac.isCoreLiveInFront = true
+  app.emit('did-become-active')
+  find('settings.html').focus()
+
+  // Assert
+  expect(find('settings.html').isFocused()).toBe(true)
+  expect(liveEditor.isVisible()).toBe(false)
+})
+
+test('an agent that asks for LiveEditor while it goes away keeps it on the screen', async () => {
+  // Arrange: the writing is still being saved
+  const windows = startCoreLive()
+  const liveEditor = writeInLiveEditor(windows)
+  let finishSaving = (_isSaved: boolean): void => undefined
+  windows.setBeforeEditorHide(
+    async () =>
+      new Promise((resolve) => {
+        finishSaving = resolve
+      }),
+  )
+  const typingGoesOn = vi.fn()
+  windows.setOnEditorShown(typingGoesOn)
+  const hiding = windows.hideLiveEditor()
+
+  // Act
+  const answer = windows.openLiveEditorBehind()
+  finishSaving(true)
+  await hiding
+
+  // Assert
+  expect(answer).toBe('already-open')
+  expect(liveEditor.isVisible()).toBe(true)
+  expect(typingGoesOn).toHaveBeenCalledOnce()
+})
+
 test('a question that waits in LiveEditor is not covered by Settings of an agent', () => {
   // Arrange: a dialog in LiveEditor has the keyboard, so no window of CoreLive has the focus
   const windows = startCoreLive()
@@ -389,7 +475,48 @@ test('LiveEditor with "Keep on top" does not cover the front app when an agent o
   // Assert
   expect(liveEditor.isVisible()).toBe(true)
   expect(liveEditor.floats).toBe(false)
+})
+
+test('LiveEditor floats again when the person comes back to a CoreLive that was hidden, whatever they click', () => {
+  // Arrange
+  const windows = startCoreLive({ 'liveEditor.alwaysOnTop': true })
+  const app = new EventEmitter()
+  windows.followAppSwitches(app as unknown as Electron.App)
+  const liveEditor = writeInLiveEditor(windows)
+  clickOtherApp()
+  mac.isCoreLiveHidden = true
+  windows.openSettingsBehind()
+  const settings = find('settings.html')
+  settings.finishLoading()
+
+  // Act
+  mac.isCoreLiveInFront = true
+  app.emit('did-become-active')
+  const settingsFloatsEarly = settings.floats
+  settings.focus()
+
+  // Assert
+  expect(liveEditor.floats).toBe(true)
+  expect(settingsFloatsEarly).toBe(false)
+  expect(settings.floats).toBe(true)
+})
+
+test('"Keep on top" that an agent turns on does not lift LiveEditor over the front app before the person comes to it', () => {
+  // Arrange
+  const saved: Record<string, unknown> = {}
+  const windows = startCoreLive(saved)
+  windows.openLiveEditorBehind()
+  const liveEditor = find('index.html')
+  liveEditor.finishLoading()
+
+  // Act
+  windows.setLiveEditorAlwaysOnTop(true)
+  saved['liveEditor.alwaysOnTop'] = true
+  const floatsEarly = liveEditor.floats
   liveEditor.focus()
+
+  // Assert
+  expect(floatsEarly).toBe(false)
   expect(liveEditor.floats).toBe(true)
 })
 
@@ -423,6 +550,26 @@ test('somebody who types in Settings keeps it when an agent opens the sign-in wi
   expect(answer).toBe('opened')
   expect(mac.order).toEqual([settings, find('/login-shell')])
   expect(settings.isFocused()).toBe(true)
+})
+
+test('Settings does not stand over the sign-in window once the person comes to it', () => {
+  // Arrange: Settings floats beside LiveEditor, in which the person writes
+  const windows = startCoreLive()
+  const liveEditor = writeInLiveEditor(windows)
+  windows.openSettings()
+  const settings = find('settings.html')
+  settings.finishLoading()
+  liveEditor.focus()
+  windows.openLoginWindowBehind()
+  const signIn = find('/login-shell')
+  const isOpenBefore = settings.isVisible()
+
+  // Act
+  signIn.focus()
+
+  // Assert
+  expect(isOpenBefore).toBe(true)
+  expect(settings.isVisible()).toBe(false)
 })
 
 test('a sign-in window of an agent that finds a session leaves the keyboard to the person', () => {
@@ -511,6 +658,44 @@ test('a window of an agent that cannot load asks nothing, and the person can sti
   windows.showLiveEditor()
   liveEditor.finishLoading()
   expect(liveEditor.isFocused()).toBe(true)
+})
+
+test('the sign-in that a person opens stays when LiveEditor of an earlier sign-in of an agent is ready', () => {
+  // Arrange: the sign-in of the agent found a session, and LiveEditor still loads
+  const windows = startCoreLive()
+  windows.openLoginWindowBehind()
+  windows.completeLogin(senderOf(find('/login-shell')))
+  windows.showLoginWindow()
+  const signIn = find('/login-shell')
+
+  // Act
+  find('index.html').finishLoading()
+
+  // Assert
+  expect(signIn.isFocused()).toBe(true)
+})
+
+test('an empty LiveEditor whose page has died comes back behind, with a page, when an agent asks for it', () => {
+  // Arrange
+  const windows = startCoreLive({ 'liveEditor.alwaysOnTop': true })
+  const liveEditor = writeInLiveEditor(windows)
+  ;(liveEditor as unknown as Electron.BrowserWindow).webContents.emit(
+    'render-process-gone',
+    {},
+    { reason: 'crashed' },
+  )
+  windows.openSettings()
+  const settings = find('settings.html')
+  settings.finishLoading()
+
+  // Act
+  const answer = windows.openLiveEditorBehind()
+  liveEditor.finishLoading()
+
+  // Assert
+  expect(answer).toBe('opening')
+  expect(mac.order).toEqual([settings, liveEditor])
+  expect(settings.isFocused()).toBe(true)
 })
 
 /** The page of a window, the way a message of it arrives in the main process. */

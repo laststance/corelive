@@ -60,15 +60,11 @@ function requireNoDialog(deps: NativeActionContext): void {
 /**
  * Refuses what macOS can show only with the keyboard, while somebody may be writing in CoreLive.
  * Behind another app, macOS leaves these windows behind by itself.
- * @param menuItem - Where the user finds it, so that the agent can say so.
- * @example requireKeyboardElsewhere('Help ▸ Keyboard Shortcuts')
+ * @param nextAction - What the agent can do in place of it.
+ * @example requireKeyboardElsewhere('Ask the user to choose Help ▸ Keyboard Shortcuts in the menu bar.')
  */
-function requireKeyboardElsewhere(menuItem: string): void {
-  if (app.isActive())
-    throw new McpActionError(
-      'keyboard-in-use',
-      `Ask the user to choose ${menuItem} in the menu bar.`,
-    )
+function requireKeyboardElsewhere(nextAction: string): void {
+  if (app.isActive()) throw new McpActionError('keyboard-in-use', nextAction)
 }
 
 /** Applies an Electron menu role to one CoreLive document after checking its origin.
@@ -116,7 +112,9 @@ async function runWindowRole(
     force_reload_window: () => contents.reloadIgnoringCache(),
     toggle_developer_tools: () => {
       if (!contents.isDevToolsOpened())
-        requireKeyboardElsewhere('View ▸ Toggle Developer Tools')
+        requireKeyboardElsewhere(
+          'Use this tool again while the user is in another app.',
+        )
       contents.toggleDevTools()
     },
     reset_zoom: () => contents.setZoomLevel(0),
@@ -341,7 +339,11 @@ export async function runNativeAction(
       return openForAgent(pathToFileURL(path).href, path)
     },
     open_live_editor: () =>
-      windowAnswer('LiveEditor', windows.openLiveEditorBehind()),
+      windowAnswer(
+        'LiveEditor',
+        'with its shortcut',
+        windows.openLiveEditorBehind(),
+      ),
     hide_live_editor: async () => {
       requireNoDialog(deps)
       if (!(await windows.hideLiveEditor()))
@@ -351,7 +353,12 @@ export async function runNativeAction(
         )
       return { status: 'hidden' }
     },
-    open_settings: () => windowAnswer('Settings', windows.openSettingsBehind()),
+    open_settings: () =>
+      windowAnswer(
+        'Settings',
+        'with CoreLive ▸ Settings...',
+        windows.openSettingsBehind(),
+      ),
     open_dashboard: async () =>
       openForAgent(`${windows.getDashboardOrigin()}/home`),
     open_exp: async () => openForAgent(`${windows.getDashboardOrigin()}/exp`),
@@ -381,7 +388,10 @@ export async function runNativeAction(
       return { status: 'restart-requested' }
     },
     open_about: () => {
-      requireKeyboardElsewhere('CoreLive ▸ About CoreLive')
+      requireKeyboardElsewhere(
+        'Ask the user to choose CoreLive ▸ About CoreLive in the menu bar.',
+      )
+      windows.stopFloatingWhileHidden()
       // The non-modal About panel is used here; the menu's parentless message
       // box enters a nested modal runloop on macOS and would freeze the bridge.
       app.setAboutPanelOptions({
@@ -393,16 +403,25 @@ export async function runNativeAction(
           `Write tasks in LiveEditor, check them off, and see every finished line on your Activity Heatmap.\n\n${RELEASE_STAGE_NOTE}`.trim(),
       })
       app.showAboutPanel()
-      return windowAnswer('About CoreLive', 'opened')
+      return windowAnswer(
+        'About CoreLive',
+        'with CoreLive ▸ About CoreLive',
+        'opened',
+      )
     },
     show_keyboard_shortcuts: async () => {
-      const menuItem = 'Help ▸ Keyboard Shortcuts'
-      requireKeyboardElsewhere(menuItem)
+      const askTheUser =
+        'Ask the user to choose Help ▸ Keyboard Shortcuts in the menu bar.'
+      requireKeyboardElsewhere(askTheUser)
       const host = await dialogHost(deps)
       // Somebody can have come to CoreLive while Settings was loading.
-      requireKeyboardElsewhere(menuItem)
+      requireKeyboardElsewhere(askTheUser)
       menu().showKeyboardShortcuts(host)
-      return windowAnswer('The list of keyboard shortcuts', 'opened')
+      return windowAnswer(
+        'The list of keyboard shortcuts',
+        'with Help ▸ Keyboard Shortcuts',
+        'opened',
+      )
     },
     open_documentation: async () => openForAgent(DOCUMENTATION_URL),
     open_project_page: async () => openForAgent(WEBSITE_URL),

@@ -103,6 +103,25 @@ test('a sign-in that an agent starts opens behind, and ends like any other when 
   expect(fixture.coordinator.state).toBe('unreachable')
 })
 
+// Value: protects=somebody whose sign-in window still loads; fails_when=an agent that asks for the same window stops its
+// 20 seconds, or takes the sign-in of LiveEditor's own button over; no_claim=what that button does on a failure.
+test('an agent that asks for an open sign-in window changes nothing about it', () => {
+  // Arrange: one window of Settings that hangs, and one that LiveEditor opened itself
+  const ofSettings = createFixture()
+  ofSettings.coordinator.start()
+  const ofLiveEditor = createFixture({ windowOpen: true })
+
+  // Act
+  ofSettings.coordinator.startForAgent()
+  ofLiveEditor.coordinator.startForAgent()
+  vi.advanceTimersByTime(SIGNIN_LOAD_TIMEOUT_MS)
+
+  // Assert
+  expect(ofSettings.coordinator.state).toBe('unreachable')
+  expect(ofLiveEditor.coordinator.state).toBe('idle')
+  expect(ofLiveEditor.observer().loadFailed()).toBe(false)
+})
+
 test('a sign-in that an agent starts opens no window while the Mac is offline', () => {
   // Arrange
   const fixture = createFixture({ online: false })

@@ -121,7 +121,13 @@ export function AccountSection({
   useCycleEffect(() => {
     const was = previousSignIn.current
     previousSignIn.current = account.signIn
-    if (was === 'in-progress' && account.signIn !== 'in-progress')
+    // An agent can have started that sign-in, while somebody types in the search.
+    const isTyping = document.activeElement?.matches('input, textarea') ?? false
+    if (
+      was === 'in-progress' &&
+      account.signIn !== 'in-progress' &&
+      !(visible && isTyping)
+    )
       pendingFocus.current ??= 'heading'
     const want = pendingFocus.current
     // Keep the request until Account is visible and its target can take focus.

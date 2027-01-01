@@ -1800,7 +1800,12 @@ async function prepareForQuit(
   showEditor = (): void => windowManager.showLiveEditor(),
 ): Promise<boolean> {
   if (quitAllowed || !offlineEditor) return true
-  if (quitPreparation) return quitPreparation
+  if (quitPreparation) {
+    // The first caller can have been an agent. Whoever joins sees the editor in their own way.
+    const isSaved = await quitPreparation
+    if (!isSaved) showEditor()
+    return isSaved
+  }
   const { controller, noteFiles } = offlineEditor
   quitPreparation = noteFiles
     .whenWritten()

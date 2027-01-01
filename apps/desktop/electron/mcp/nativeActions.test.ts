@@ -611,11 +611,21 @@ test('an agent turning on hiding on an app switch is told when the choice was no
 // takes the way of the menu, or says that the window is in front; no_claim=the order of the windows, see
 // `WindowManager.opened-by-agent.test.ts`.
 test.each([
-  ['LiveEditor', 'open_live_editor', 'openLiveEditorBehind'],
-  ['Settings', 'open_settings', 'openSettingsBehind'],
+  [
+    'LiveEditor',
+    'open_live_editor',
+    'openLiveEditorBehind',
+    'with its shortcut',
+  ],
+  [
+    'Settings',
+    'open_settings',
+    'openSettingsBehind',
+    'with CoreLive ▸ Settings...',
+  ],
 ] as const)(
   'an agent that opens %s learns that it is behind, and what to tell the user',
-  async (label, name, method) => {
+  async (label, name, method, way) => {
     // Arrange
     const openWindow = vi
       .fn()
@@ -636,16 +646,16 @@ test.each([
       {
         status: 'opening',
         place: 'behind',
-        nextAction: `${label} opens in a moment behind the window in front, and the user kept the keyboard. Tell the user to click it, or the icon of CoreLive in the Dock.`,
+        nextAction: `${label} opens in a moment behind the window in front, and the user kept the keyboard. Tell the user to click it, or to open it ${way}.`,
       },
       {
         status: 'opened',
         place: 'behind',
-        nextAction: `${label} is open behind the window in front, and the user kept the keyboard. Tell the user to click it, or the icon of CoreLive in the Dock.`,
+        nextAction: `${label} is open behind the window in front, and the user kept the keyboard. Tell the user to click it, or to open it ${way}.`,
       },
       {
         status: 'already-open',
-        nextAction: `${label} was open before and stays where it is. It did not come to the front.`,
+        nextAction: `The user has ${label} open, or opens it right now. It stays where it is.`,
       },
     ])
   },
@@ -723,9 +733,10 @@ test.each([
 test('open_about shows the non-modal About panel, not the blocking menu dialog', async () => {
   // Arrange
   const showAboutDialog = vi.fn()
+  const stopFloatingWhileHidden = vi.fn()
   const context = {
     menu: () => ({ showAboutDialog }),
-    windows: {},
+    windows: { stopFloatingWhileHidden },
   } as unknown as NativeActionContext
 
   // Act
@@ -743,6 +754,10 @@ test('open_about shows the non-modal About panel, not the blocking menu dialog',
   })
   expect(app.showAboutPanel).toHaveBeenCalledOnce()
   expect(showAboutDialog).not.toHaveBeenCalled()
+  // The panel brings a hidden CoreLive back, and a LiveEditor that floats would stand over the app in front.
+  expect(stopFloatingWhileHidden).toHaveBeenCalledBefore(
+    vi.mocked(app.showAboutPanel),
+  )
 })
 
 // Value: protects=somebody who comes back to LiveEditor to write; fails_when=a dialog of an agent waits there for the first
@@ -787,16 +802,25 @@ test('show_keyboard_shortcuts hangs its dialog on Settings once that is on the s
 // Value: protects=somebody who writes in CoreLive; fails_when=About, the list of shortcuts or the developer tools take the
 // keyboard, which macOS always gives them there; no_claim=what stands in them.
 test.each([
-  ['open_about', {}, 'CoreLive ▸ About CoreLive'],
-  ['show_keyboard_shortcuts', {}, 'Help ▸ Keyboard Shortcuts'],
+  [
+    'open_about',
+    {},
+    'Ask the user to choose CoreLive ▸ About CoreLive in the menu bar.',
+  ],
+  [
+    'show_keyboard_shortcuts',
+    {},
+    'Ask the user to choose Help ▸ Keyboard Shortcuts in the menu bar.',
+  ],
+  // The app that people download has no menu item for them.
   [
     'toggle_developer_tools',
     { window: 'editor' },
-    'View ▸ Toggle Developer Tools',
+    'Use this tool again while the user is in another app.',
   ],
 ] as const)(
-  '%s opens nothing while CoreLive is in front, and names the menu item',
-  async (name, args, menuItem) => {
+  '%s opens nothing while CoreLive is in front, and says what to do',
+  async (name, args, nextAction) => {
     // Arrange
     vi.mocked(app.isActive).mockReturnValue(true)
     const open = vi.fn()
@@ -827,7 +851,7 @@ test.each([
     await expect(answer).rejects.toMatchObject({
       code: 'keyboard-in-use',
       effect: 'none',
-      nextAction: `Ask the user to choose ${menuItem} in the menu bar.`,
+      nextAction,
     })
     expect(open).not.toHaveBeenCalled()
     expect(app.showAboutPanel).not.toHaveBeenCalled()

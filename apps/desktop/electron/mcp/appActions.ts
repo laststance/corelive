@@ -162,7 +162,11 @@ export function createAppActions(options: ActionOptions) {
             'account-unavailable',
             'Reconnect to the network to open sign-in.',
           )
-        return windowAnswer('The sign-in window', result)
+        return windowAnswer(
+          'the sign-in window',
+          'with Sign in in Settings ▸ Account',
+          result,
+        )
       },
       cancel_sign_in: () => {
         ipc.signIn.cancel()

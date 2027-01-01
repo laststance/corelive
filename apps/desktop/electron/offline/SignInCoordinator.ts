@@ -79,28 +79,35 @@ export class SignInCoordinator {
    */
   start(): SignInStartResult {
     if (!this.options.isOnline()) return { status: 'offline' }
-    this.open(() => this.options.windows.showLoginWindow())
+    const { windows } = this.options
+    const fresh = !windows.hasLoginWindow()
+    windows.showLoginWindow()
+    this.begin(fresh)
     return { status: 'opened' }
   }
 
   /**
-   * Starts a sign-in that an agent asked for. Its window opens behind the one in use.
+   * Starts a sign-in that an agent asked for. Its window opens behind the one in use. A sign-in that is
+   * open already goes on as it began.
    * @returns `offline` (no window opened), or what happened to the window.
    * @example const result = coordinator.startForAgent() // => 'opened'
    */
   startForAgent(): 'offline' | WindowForAgent {
     if (!this.options.isOnline()) return 'offline'
-    return this.open(() => this.options.windows.openLoginWindowBehind())
+    const { windows } = this.options
+    const fresh = !windows.hasLoginWindow()
+    const opened = windows.openLoginWindowBehind()
+    if (opened !== 'already-open') this.begin(fresh)
+    return opened
   }
 
-  /** Opens the login window and watches its first load.
-   * @example this.open(() => windows.showLoginWindow())
+  /** Counts the sign-in as begun.
+   * @param fresh - The window is new, so its first load has to end in time.
+   * @example this.begin(true)
    */
-  private open<Shown>(show: () => Shown): Shown {
-    const fresh = !this.options.windows.hasLoginWindow()
+  private begin(fresh: boolean): void {
     this.clearTimer()
     this.progress = 'in-progress'
-    const shown = show()
     if (fresh) {
       this.timer = setTimeout(
         () => this.fail(),
@@ -109,7 +116,6 @@ export class SignInCoordinator {
       this.timer.unref?.()
     }
     this.options.onChange()
-    return shown
   }
 
   /**

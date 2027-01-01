@@ -477,7 +477,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'open_live_editor',
         title: 'Open LiveEditor',
-        text: 'Shows the window you write in, behind the one you use. Click it, or click CoreLive in the Dock. If it is open already, nothing moves.',
+        text: 'Shows the window you write in, behind the one you use. Click it, or open it with your shortcut. If it is open already, nothing moves.',
         ask: 'Open CoreLive.',
       },
       {
@@ -489,7 +489,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'open_settings',
         title: 'Open Settings',
-        text: 'Shows the Settings window behind the one you use. Click it, or click CoreLive in the Dock. If it is open already, nothing moves.',
+        text: 'Shows the Settings window behind the one you use. Click it, or press [[⌘,]] in CoreLive. If it is open already, nothing moves.',
         ask: 'Open the settings of CoreLive.',
       },
       {
