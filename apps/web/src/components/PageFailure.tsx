@@ -160,7 +160,7 @@ export function usePageFailure(
 
 /** The room that the first sentence needs, so that the button stays where it is when a shorter one takes its place. */
 const ROOM = {
-  part: 'min-h-[2lh] max-[359px]:min-h-[3lh]',
+  part: 'max-sm:min-h-[2lh]',
   server: 'max-sm:min-h-[2lh]',
   unknown: 'max-[359px]:min-h-[2lh]',
 } as const

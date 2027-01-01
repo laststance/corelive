@@ -290,6 +290,8 @@ export function HelpSearch({
           aria-keyshortcuts="Meta+K Control+K"
           onClick={(event) => {
             event.preventDefault()
+            // Safari focuses the part of the page around it, and the closed search returns to where the keyboard was.
+            event.currentTarget.focus()
             open()
           }}
           // A moment before the press, so that the first letter already finds something.

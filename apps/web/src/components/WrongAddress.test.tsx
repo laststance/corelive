@@ -149,7 +149,7 @@ test('a page that was probably meant has no search for the mistyped word beside 
 
 // Value: protects=the keyboard keeps its place; fails_when=the field does not take the focus in Safari, so that the closed search has nowhere to return to; no_claim=the search itself.
 test('the search for the words returns to its field', async () => {
-  // Arrange: Safari does not focus a button that is clicked.
+  // Arrange: Safari does not focus a button that is clicked, but the part of the page around it.
   address.pathname = '/pricing'
   render(<WrongAddress />)
   const field = await screen.findByRole('button', {
@@ -157,6 +157,7 @@ test('the search for the words returns to its field', async () => {
   })
 
   // Act
+  screen.getByRole('main').focus()
   fireEvent.click(field)
   await userEvent.type(await screen.findByRole('combobox'), '{Escape}')
 

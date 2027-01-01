@@ -69,9 +69,7 @@ const STYLES = `
   .ge-title { font-size: 28px; }
   @media (min-width: 640px) { .ge-main { padding-top: 14vh; } .ge-title { font-size: 36px; } }
   /* A sentence that gets shorter, or a second line below the button, moves nothing. */
-  .ge-reason-part { min-height: 2lh; }
-  @media (max-width: 359px) { .ge-reason-part { min-height: 3lh; } }
-  @media (max-width: 639px) { .ge-reason-server { min-height: 2lh; } .ge-status { min-height: 40px !important; } }
+  @media (max-width: 639px) { .ge-reason-part, .ge-reason-server { min-height: 2lh; } .ge-status { min-height: 40px !important; } }
   @media (max-width: 389px) { .ge-reason-site { min-height: 2lh; } }
   @media (pointer: coarse) { .ge-button { min-height: 44px !important; } .ge-link { display: inline-flex; align-items: center; min-height: 44px; } }
   @media (prefers-color-scheme: dark) { :root:not([data-mode='light']) { ${DARK_RULES} } }
