@@ -88,6 +88,38 @@ test('Command+Z opens the finished line again, and Shift+Command+Z finishes it a
     .toEqual([{ words: 'Water the plants', category: 'General' }])
 })
 
+test('Command+Z while the whole note is selected takes back a letter, and Undo in Details still opens the finished line', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+  await app.type('Water the plants')
+  await app.press('Meta+Enter')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Water the plants')
+  await app.type('Call Adam')
+  await app.press('Shift+ArrowLeft')
+  await app.press('Backspace')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Water the plants\nCall Ada')
+
+  // Act
+  await app.press('Meta+A')
+  await app.press('Meta+Z')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Water the plants\nCall Adam')
+  await app.takeBackInDetails('Water the plants')
+
+  // Assert
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('Water the plants\nCall Adam')
+  await expect.poll(async () => app.readFinishedLines()).toEqual([])
+})
+
 test('Undo in Details opens the line in its note, once, and leaves the other lines', async ({
   mac,
 }) => {

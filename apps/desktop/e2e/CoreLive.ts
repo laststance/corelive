@@ -55,6 +55,17 @@ function listFiles(data: string): string {
     .join()
 }
 
+/** Addresses of the server for the E2E tests of the website, see `apps/web/e2e/server`. */
+export interface Network {
+  /** Stands for `https://corelive.app`. */
+  website: string
+  /** Stands for every other host. */
+  internet: string
+  /** Where this Mac is, such as `Asia/Tokyo`. */
+  timeZone: string
+  connection: 'on' | 'off'
+}
+
 /** A running CoreLive, used the way a person uses it: keys, buttons, the menu bar, and what the windows show. */
 export class CoreLive {
   /** The field of LiveEditor that a person writes in. */
@@ -87,9 +98,14 @@ export class CoreLive {
    * Starts CoreLive, and waits for its first window.
    * @param program - The program of a hidden copy, see {@link makeHiddenCopy}.
    * @param home - The home folder. It holds the data of CoreLive between two starts, and its log.
+   * @param network - What the Mac reaches. Without it, no name has an address.
    * @example const app = await CoreLive.open(program, home)
    */
-  static async open(program: string, home: string): Promise<CoreLive> {
+  static async open(
+    program: string,
+    home: string,
+    network?: Network,
+  ): Promise<CoreLive> {
     const data = join(home, 'data')
     mkdirSync(data, { recursive: true })
     const electron = await _electron.launch({
@@ -109,13 +125,27 @@ export class CoreLive {
         HOME: home,
         // macOS asks this one for the home folder.
         CFFIXED_USER_HOME: home,
+        ...(network && {
+          E2E_WEBSITE: network.website,
+          E2E_INTERNET: network.internet,
+          E2E_CONNECTION: network.connection,
+          TZ: network.timeZone,
+        }),
       },
     })
     const process = electron.process()
     try {
+      const liveEditor = await waitFor(async () => {
+        // A connected CoreLive also has a window that nobody sees, for the session.
+        const window = electron
+          .windows()
+          .find((window) => window.url().endsWith('/index.html'))
+        if (!window) throw new Error('LiveEditor did not open.')
+        return window
+      })
       return new CoreLive(
         electron,
-        await electron.firstWindow(),
+        liveEditor,
         data,
         join(dirname(program), 'CoreLive.app/Contents/Helpers/corelive-mcp'),
       )
@@ -345,6 +375,68 @@ export class CoreLive {
       .isVisible()
   }
 
+  /** Moves a finished line to another category in Details, and goes back to the note.
+   * @example await app.moveInDetails('Send the invoice', 'Work')
+   */
+  async moveInDetails(words: string, category: string): Promise<void> {
+    await (
+      await this.findInDetails('Finished lines')
+    )
+      .filter({ hasText: words })
+      .getByRole('button', { name: 'Change category' })
+      .click()
+    const question = this.liveEditor.getByRole('dialog', {
+      name: 'Change category',
+    })
+    await question.getByRole('combobox').selectOption(category)
+    await question.getByRole('button', { name: 'Move' }).click()
+    await question.waitFor({ state: 'hidden' })
+    await this.closeDetails()
+  }
+
+  /** Gives the writing of a deleted category another place in Details, and goes back to the note.
+   * @example await app.moveWriting('Kitchen')
+   */
+  async moveWriting(destination: string): Promise<void> {
+    await this.openDetails()
+    await this.liveEditor
+      .getByRole('region', { name: 'Deleted categories with writing' })
+      .getByRole('button', { name: 'Move writing' })
+      .click()
+    const question = this.liveEditor.getByRole('dialog', {
+      name: 'Move writing',
+    })
+    await question.getByRole('combobox').selectOption(destination)
+    await question.getByRole('button', { name: 'Move writing' }).click()
+    await question.waitFor({ state: 'hidden' })
+    await this.closeDetails()
+  }
+
+  /** Opens the two versions of the one line in Details that needs a decision.
+   * @example await (await app.compareVersions()).innerText()
+   */
+  async compareVersions(): Promise<Locator> {
+    await (
+      await this.findInDetails('1 line needs your decision')
+    )
+      .getByRole('button', { name: 'Compare versions' })
+      .click()
+    return this.liveEditor.getByRole('dialog', { name: 'Compare versions' })
+  }
+
+  /** Opens Your Year, and reads the days with finished lines, the oldest first.
+   * @example await app.readYear() // => ['December 31, 2026, 1 finished line']
+   */
+  async readYear(): Promise<(string | null)[]> {
+    const year = this.liveEditor.getByRole('region', { name: 'Your year' })
+    // The menu item also closes it.
+    if (!(await year.isVisible())) await this.chooseMenu('View', 'Your Year')
+    await year.waitFor()
+    return year
+      .getByRole('button', { name: /finished lines?$/ })
+      .evaluateAll((days) => days.map(({ ariaLabel }) => ariaLabel))
+  }
+
   /** Goes from Details back to the note.
    * @example await app.closeDetails()
    */
@@ -352,10 +444,15 @@ export class CoreLive {
     await this.liveEditor.getByRole('button', { name: 'Back to note' }).click()
   }
 
-  private async findInDetails(list: string): Promise<Locator> {
+  private async openDetails(): Promise<Locator> {
     const details = this.liveEditor.getByRole('region', { name: 'Details' })
     if (!(await details.isVisible()))
       await this.liveEditor.getByRole('button', { name: 'Details' }).click()
+    return details
+  }
+
+  private async findInDetails(list: string): Promise<Locator> {
+    const details = await this.openDetails()
     const section = details.getByRole('region', { name: list })
     await section.waitFor()
     return section.getByRole('listitem')
@@ -419,7 +516,11 @@ export class CoreLive {
     await options.first().waitFor()
     // "New category…" and "Manage categories…" stand in the same list, without a label.
     const names = await options.evaluateAll((all) =>
-      all.flatMap(({ ariaLabel }) => ariaLabel ?? []),
+      (all as HTMLElement[]).flatMap(({ ariaLabel, innerText }) =>
+        ariaLabel
+          ? [ariaLabel + (/ \(deleted\)/.exec(innerText)?.[0] ?? '')]
+          : [],
+      ),
     )
     await this.press('Escape')
     return names
@@ -432,10 +533,7 @@ export class CoreLive {
     await this.chooseInCategories(name)
   }
 
-  /** Waits for the window Settings, and goes through its sections to a switch.
-   * @example await (await app.findSwitch('Clear finished lines')).click()
-   */
-  async findSwitch(name: string): Promise<Locator> {
+  private async findSettings(): Promise<Page> {
     const settings = await waitFor(async () => {
       const window = this.electron
         .windows()
@@ -444,6 +542,14 @@ export class CoreLive {
       return window
     })
     await this.isShown(settings)
+    return settings
+  }
+
+  /** Waits for the window Settings, and goes through its sections to a switch.
+   * @example await (await app.findSwitch('Clear finished lines')).click()
+   */
+  async findSwitch(name: string): Promise<Locator> {
+    const settings = await this.findSettings()
     const found = settings.getByRole('switch', { name })
     await settings.getByRole('switch').first().waitFor()
     // A wide window lists its sections, and a narrow one has a menu for them. 0.30.0 has none.
@@ -458,6 +564,101 @@ export class CoreLive {
     for (const section of await menu.locator('option').allInnerTexts())
       if (!(await found.isVisible())) await menu.selectOption(section)
     return found
+  }
+
+  /** Signs in and connects this Mac in Settings ▸ Account. The window for the sign-in finds a session that is there
+   * already, because the sign-in itself is not part of these tests.
+   * @param session - The cookies of Clerk, each with its value.
+   * @example await app.connect(person.session)
+   */
+  async connect(session: Record<string, string>): Promise<void> {
+    await this.electron.evaluate(async (electron, cookies) => {
+      for (const [name, value] of Object.entries(cookies))
+        await electron.session.defaultSession.cookies.set({
+          url: 'https://www.corelive.app',
+          name,
+          value,
+          secure: true,
+          // Without an end, the cookie would be gone after a restart.
+          expirationDate: Date.now() / 1000 + 3600,
+        })
+    }, session)
+    const signIn = (await this.openAccount()).getByRole('button', {
+      name: 'Sign in',
+    })
+    await signIn.click()
+    await signIn.waitFor({ state: 'hidden' })
+    // LiveEditor comes to the front when the window for the sign-in has closed, so a person opens Settings again.
+    await waitFor(async () => {
+      if (
+        this.electron
+          .windows()
+          .some((window) => window.url().endsWith('/login-shell'))
+      )
+        throw new Error('The window for the sign-in stays open.')
+    })
+    const account = await this.openAccount()
+    await account.getByRole('button', { name: 'Connect this Mac' }).click()
+    await account
+      .getByRole('button', { name: 'Open CoreLive Dashboard' })
+      .waitFor()
+  }
+
+  /** Opens Settings ▸ Account.
+   * @example const account = await app.openAccount()
+   */
+  async openAccount(): Promise<Locator> {
+    await this.pressMenuKey('⌘,')
+    const settings = await this.findSettings()
+    await settings
+      .getByRole('navigation', { name: 'Settings sections' })
+      .getByRole('button', { name: 'Account' })
+      .click()
+    return settings.getByRole('region', { name: 'Account' })
+  }
+
+  /** Changes the connection of this Mac while CoreLive runs.
+   * @example await app.setConnection('off')
+   */
+  async setConnection(connection: Network['connection']): Promise<void> {
+    await this.electron.evaluate((_, connection) => {
+      globalThis.outside.connection = connection
+    }, connection)
+  }
+
+  /** Lets the connection go off when the server gets these words, before this Mac hears that they have arrived.
+   * @example await app.breakConnectionAfter('Reply to Ada')
+   */
+  async breakConnectionAfter(words: string): Promise<void> {
+    await this.electron.evaluate((_, words) => {
+      globalThis.outside.breaksAfter = words
+    }, words)
+  }
+
+  /** Sets the clock that LiveEditor reads, and stops it there.
+   * @example await app.setClock(Date.parse('2026-12-31T23:59+09:00'))
+   */
+  async setClock(moment: number): Promise<void> {
+    await this.liveEditor.clock.setFixedTime(moment)
+  }
+
+  /** Hides LiveEditor and shows it again, as somebody who comes back to it. CoreLive then asks for news.
+   * @example await app.comeBack()
+   */
+  async comeBack(): Promise<void> {
+    const toggle = async (): Promise<void> =>
+      this.chooseMenu('Window', 'Show or Hide LiveEditor')
+    const window = await this.electron.browserWindow(this.liveEditor)
+    // Behind another window, LiveEditor would only come to the front.
+    await this.startWriting()
+    await toggle()
+    // It saves the note before it hides.
+    await waitFor(async () => {
+      if (await window.evaluate((shown) => shown.isVisible()))
+        throw new Error('LiveEditor did not hide.')
+    })
+    await toggle()
+    await this.startWriting()
   }
 
   /** Quits CoreLive with ⌘Q, and waits until it has ended.
@@ -576,6 +777,8 @@ export class CoreLive {
 declare global {
   /** What `hidden.cjs` keeps in the main process. */
   var outside: {
+    connection: 'on' | 'off'
+    breaksAfter: string | null
     dialogs: {
       kind: 'message' | 'open' | 'save'
       options: MessageBoxOptions

@@ -10,6 +10,10 @@
 
 - What an AI agent opens appears behind the window you use, and you keep the keyboard: LiveEditor, Settings, the sign-in window, a page in the browser, and `config.json`. Before, it came to the front, and the next letters went into it. A window that is open already stays as it is. When the browser itself is in front, the agent gives you the address. About and the list of shortcuts take the keyboard in macOS, so the agent names their menu item while you use CoreLive.
 
+### Fixed
+
+- ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
+
 ## [0.37.0] - 2027-01-01
 
 ### Added
