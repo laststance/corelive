@@ -176,6 +176,93 @@ describe('a file in which something is named that is not there', () => {
     })
   })
 
+  test('keeps the lost note under Recovery copies when the file before this one still has it', async () => {
+    // Arrange: CoreLive was closed right after the category had gone away.
+    const workspace = usedWorkspace()
+    const { client, file } = await openFile(workspace)
+    await file.update(({ drafts, ...state }) => ({
+      ...state,
+      drafts: { [general]: drafts[general]! },
+      categories: state.categories.filter(({ id }) => id !== work),
+      categoryMoves: { [work]: gone, [gone]: general },
+    }))
+
+    // Act
+    const view = await client.call('open', null)
+    await client.call('command', {
+      type: 'save',
+      commandId: randomUUID(),
+      categoryId: general,
+      baseRevision: view.draft.revision,
+      rows: [...view.draft.rows, { id: randomUUID(), text: 'Feed the cat' }],
+    })
+    await client.call('clearDue', null)
+
+    // Assert
+    expect(view.recoveryCopyCount).toBe(1)
+    const copies = await client.call('recoveryCopies', { offset: 0, limit: 10 })
+    expect(copies.copies.map((copy) => copy.text)).toEqual(['Call Ada'])
+  })
+
+  test('leaves a line that the dashboard has as it is, so it goes on following the deletions there', async () => {
+    // Arrange: the person kept the version of the dashboard, which names a category that is gone here.
+    const workspace = usedWorkspace()
+    const line = Object.values(workspace.completions)[0]!
+    const synced = {
+      ...line,
+      categoryId: gone,
+      revision: 3,
+      remote: {
+        completionId: line.id,
+        revision: 3,
+        cancelled: false,
+        categoryId: gone,
+        title: line.title,
+        completedAt: line.completedAt,
+      },
+    }
+    const { client, file } = await openFile({
+      ...workspace,
+      binding: {
+        ...workspace.binding!,
+        deletionReceipts: { [gone]: general },
+      },
+      completions: { [line.id]: synced },
+    })
+
+    // Act
+    await client.call('open', null)
+
+    // Assert
+    expect((await file.read()).completions[line.id]).toEqual(synced)
+  })
+
+  test('takes a long way of deletions for what it is', async () => {
+    // Arrange: 1,000 categories were deleted, each into the next one.
+    const workspace = usedWorkspace()
+    const passed = Array.from({ length: 1000 }, (_, index) =>
+      categoryUuid(1000 + index),
+    )
+    const { client, file } = await openFile({
+      ...workspace,
+      dailyLines: { categoryId: null, lines: [], lastAddedDay: null },
+      categoryMoves: Object.fromEntries(
+        passed.map((id, index) => [id, passed[index + 1] ?? work]),
+      ),
+    })
+
+    // Act
+    await client.call('open', null)
+    await client.call('command', {
+      type: 'select',
+      commandId: randomUUID(),
+      categoryId: general,
+    })
+
+    // Assert
+    expect((await file.read()).categoryMoves[passed[0]!]).toBe(passed[1])
+  })
+
   test('opens with any single reference wrong', async () => {
     // Arrange
     const workspace = usedWorkspace()

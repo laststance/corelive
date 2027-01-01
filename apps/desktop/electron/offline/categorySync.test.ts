@@ -1469,4 +1469,169 @@ describe('a category that is made again with the name of an old one (#370)', () 
     expect(state.selectedCategoryId).toBe(general)
     expect(localPaths(state)).toEqual({ General: 'blue' })
   })
+
+  test('goes up with its subcategory when the old one was deleted into that subcategory', async () => {
+    // Arrange: the deletion needs Calls, Calls needs its main category, and that one needs the name.
+    const fx = await startSynced()
+    await write(fx, { id: again, name: 'Plans', text: 'Call Ada' })
+    await fx.command({
+      type: 'categoryCreate',
+      categoryId: home,
+      name: 'Calls',
+      color: 'blue',
+      parentId: again,
+    })
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: home,
+    })
+    await fx.command({
+      type: 'categoryRename',
+      categoryId: again,
+      name: 'Work',
+    })
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(noteOf(state, again)).toBe('Call Ada')
+    expect(dashboardPaths(fx.dashboard)).toEqual({
+      General: 'blue',
+      Work: 'green',
+      'Work/Calls': 'blue',
+    })
+    expect(localPaths(state)).toEqual(dashboardPaths(fx.dashboard))
+  })
+
+  test('a deletion into a category that the website has deleted goes where its lines went', async () => {
+    // Arrange: Work has writing, so it stays on this Mac until the person moves it.
+    const fx = await createFixture({
+      remote: [
+        remoteCategory(1, 'General', { isDefault: true }),
+        remoteCategory(2, 'Work'),
+        remoteCategory(3, 'Home'),
+      ],
+      notes: { 2: 'Call Ada' },
+    })
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+    const old = (await fx.file.read()).categories.find(
+      (category) => category.name === 'Home',
+    )!.id
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: old,
+      destinationId: work,
+    })
+    fx.dashboard.webDelete(2, 1)
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(fx.dashboard.deletions()).toEqual([
+      { sourceId: 2, destinationId: 1 },
+      { sourceId: 3, destinationId: 1 },
+    ])
+    expect(noteOf(await fx.file.read(), work)).toBe('Call Ada')
+  })
+
+  test('a deletion into a category whose writing was moved on goes there, and not where the website once sent it', async () => {
+    // Arrange: the website has deleted Work into General, and the person has moved its writing into Garden.
+    const fx = await createFixture({
+      remote: [
+        remoteCategory(1, 'General', { isDefault: true }),
+        remoteCategory(2, 'Work'),
+        remoteCategory(3, 'Home'),
+        remoteCategory(4, 'Garden'),
+      ],
+      notes: { 2: 'Call Ada' },
+    })
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+    const idOf = async (name: string): Promise<string> =>
+      (await fx.file.read()).categories.find(
+        (category) => category.name === name,
+      )!.id
+    const garden = await idOf('Garden')
+    const old = await idOf('Home')
+    fx.dashboard.webDelete(2, 1)
+    await runPass(fx.service, fx.dashboard, accountId)
+    fx.dashboard.setOffline(true)
+    await fx.file.update((state) => ({
+      ...state,
+      categories: state.categories.filter(({ id }) => id !== old),
+      drafts: Object.fromEntries(
+        Object.entries(state.drafts).filter(([id]) => id !== old),
+      ),
+      categoryMoves: { ...state.categoryMoves, [old]: work },
+    }))
+    await fx.command({
+      type: 'moveCategory',
+      sourceId: work,
+      destinationId: garden,
+    })
+
+    // Act
+    fx.dashboard.setOffline(false)
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(fx.dashboard.deletions()).toContainEqual({
+      sourceId: 3,
+      destinationId: 4,
+    })
+  })
+
+  test('an old line of a category that the website deletes into one that was deleted here follows the website', async () => {
+    // Arrange: Home went into Work here, and the website had deleted Work into General before.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(3, 'Home'),
+      remoteCategory(4, 'Garden'),
+      remoteCategory(5, 'Books'),
+    ])
+    const idOf = async (name: string): Promise<string> =>
+      (await fx.file.read()).categories.find(
+        (category) => category.name === name,
+      )!.id
+    const [books, garden, old] = [
+      await idOf('Books'),
+      await idOf('Garden'),
+      await idOf('Home'),
+    ]
+    const lineId = categoryUuid(80)
+    const gone = categoryUuid(81)
+    await fx.file.update((state) => ({
+      ...state,
+      categories: state.categories.filter(({ id }) => id !== old),
+      categoryMoves: { [old]: gone, [gone]: garden },
+      binding: { ...state.binding!, deletionReceipts: { [gone]: general } },
+      retiredCompletions: {
+        [lineId]: {
+          completedAt: 1_700_000_000_000,
+          originalCompletedAt: 1_700_000_000_000,
+          originalCategoryId: books,
+          categoryId: books,
+          timezone: 'Asia/Tokyo',
+          cancelled: false,
+          revision: 1,
+          remoteRevision: 1,
+          title: 'Report',
+          rawText: 'Report',
+        },
+      },
+    }))
+    fx.dashboard.webDelete(5, 3)
+
+    // Act
+    await runPass(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const { completions } = await fx.service.undoable({ offset: 0, limit: 10 })
+    expect(
+      completions.map(({ title, categoryId }) => [title, categoryId]),
+    ).toEqual([['Report', general]])
+  })
 })
