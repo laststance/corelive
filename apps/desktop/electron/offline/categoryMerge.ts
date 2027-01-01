@@ -493,17 +493,17 @@ function validateMergedSet(
   binding: AccountBinding,
   context: CategoryContext,
 ): void {
-  // Its main category can be deleted here while that deletion waits. Then it stands at the top, where the deletion
-  // brings it. Inside one that is gone, no list would show it.
-  for (const category of state.categories) {
-    const isMainHere = state.categories.some(
-      ({ id }) => id === category.parentId,
-    )
-    if (category.parentId === null || isMainHere) continue
-    category.parentId = null
-    askAboutNamesake(state, binding, category)
-  }
   for (let pass = 0; pass < 8; pass++) {
+    // Its main category can be deleted here while that deletion waits. Then it stands at the top, where the deletion
+    // brings it. Inside one that is gone, no list would show it.
+    for (const category of liveCategories(state)) {
+      const isMainHere = state.categories.some(
+        ({ id }) => id === category.parentId,
+      )
+      if (category.parentId === null || isMainHere) continue
+      category.parentId = null
+      askAboutNamesake(state, binding, category)
+    }
     const set = liveCategories(state)
     const problems = validateCategorySet(set)
     if (!problems.length) return

@@ -3837,6 +3837,86 @@ describe('a category never leaves the lists (#384)', () => {
       'Work',
     ])
   })
+
+  test('nothing is asked about a removed category with writing whose main category is long gone', async () => {
+    // Arrange: files that came from an older version. A main Books stands there.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Books'),
+    ])
+    const left = categoryUuid(60)
+    await fx.file.update((state) => ({
+      ...state,
+      categories: [
+        ...state.categories,
+        {
+          ...state.categories[0]!,
+          id: left,
+          name: 'Books',
+          isDefault: false,
+          parentId: categoryUuid(61),
+          removed: true,
+        },
+      ],
+      drafts: {
+        ...state.drafts,
+        [left]: {
+          revision: 1,
+          rows: [{ id: categoryUuid(62), text: 'Milk' }],
+        },
+      },
+    }))
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect((await fx.file.read()).drafts[left]?.rows).toMatchObject([
+      { text: 'Milk' },
+    ])
+    expect((await fx.service.syncDetails()).rows).toEqual([])
+  })
+
+  test('one whose move was taken back stands at the top when its old main category is deleted here', async () => {
+    // Arrange: Books goes from Work into Home, and Work is deleted. Elsewhere, Home goes into General. The website
+    // cannot delete Work, because a main Books stands there.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Books', { parentId: 2 }),
+      remoteCategory(4, 'Home'),
+    ])
+    await fx.command({
+      type: 'categoryReparent',
+      categoryId: fx.localOf(3),
+      parentId: fx.localOf(4),
+    })
+    await fx.remove(2)
+    fx.dashboard.apply([
+      {
+        operationId: 'website',
+        type: 'reparent',
+        serverId: 4,
+        parentId: 1,
+        expected: { parentId: null },
+      },
+    ])
+    fx.dashboard.webCreate('Books')
+
+    // Act: the connection breaks right after the list was read.
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+
+    // Assert
+    expect(allPaths(await fx.file.read())).toEqual([
+      'Books',
+      'Books',
+      'General',
+      'General/Home',
+    ])
+  })
 })
 
 describe('another Mac changes something right before the request (#384)', () => {

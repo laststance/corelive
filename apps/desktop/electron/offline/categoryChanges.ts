@@ -270,14 +270,13 @@ export function deriveChanges(
     ...CATEGORY_FIELDS.flatMap((field) =>
       entries.flatMap(({ id, entry }): Change[] => {
         const there = list.get(id)
-        // The deletion of its main category brings a subcategory to the top by itself, when it can go now.
+        // The deletion of its main category brings a subcategory to the top by itself.
         const main = there?.parentLocalId ?? null
         const comesByItself =
           field === 'parentLocalId' &&
           entry.parentLocalId === null &&
           main !== null &&
-          isDeletedHere(main) &&
-          !isNew(findDestination(state, binding, main))
+          isDeletedHere(main)
         return !there || there[field] === entry[field] || comesByItself
           ? []
           : [{ id, field, value: entry[field] }]
@@ -350,6 +349,27 @@ export function deriveChanges(
     )
   }
 
+  /**
+   * Finds a subcategory that has to go to the top before the deletion of its main category.
+   *
+   * That deletion sends its lines into a new category, and that one can only be made when this one is at the top.
+   */
+  const findPromotion = (list: List): Change | undefined =>
+    entries
+      .filter(({ id, entry }) => {
+        const main = list.get(id)?.parentLocalId ?? null
+        if (main === null || entry.parentLocalId !== null) return false
+        const destination = findDestination(state, binding, main)
+        return (
+          isDeletedHere(main) &&
+          destination !== null &&
+          isNew(destination) &&
+          !list.has(destination)
+        )
+      })
+      .map(({ id }): Change => ({ id, field: 'parentLocalId', value: null }))
+      .find((change) => isAllowedOn(list, change))
+
   /** Takes every change that can go from a list on, each after the one that it needs. */
   const collect = (
     from: List,
@@ -404,7 +424,8 @@ export function deriveChanges(
         )
       const next =
         deletions.find((each) => !isLeft(each.id) && canBeDeleted(each)) ??
-        deletions.find(canBeDeleted)
+        deletions.find(canBeDeleted) ??
+        findPromotion(list)
       if (!next) return { operations, list }
       take(next)
     }
