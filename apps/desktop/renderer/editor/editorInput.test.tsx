@@ -329,6 +329,23 @@ test.each([
   },
 )
 
+// Value: protects=a pasted text that fits; fails_when=the line breaks of Windows count twice, and the text is refused; no_claim=what the browser makes of them.
+test('a pasted text with line breaks of Windows goes in when it fits as the note writes it', () => {
+  // Arrange: one place for the new line, and three for the text
+  const { field } = openField(false, FINISHED)
+  field.maxLength = FINISHED.length + 4
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+
+  // Act
+  const isLeftToBrowser = fireEvent.paste(field, {
+    clipboardData: { getData: () => 'B\r\nC' },
+  })
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+  expect(isLeftToBrowser).toBe(true)
+})
+
 // Value: protects=the same with two places; fails_when=the last letter that fits is not given its new line; no_claim=none beyond protects.
 test('a letter with two places left still starts a new line', () => {
   // Arrange

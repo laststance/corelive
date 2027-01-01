@@ -113,9 +113,11 @@ export function useEditorInput(options: {
       options.isAfterFinish?.() === true &&
       isAtFinishedEnd(value, selectionStart)
     const free = maxLength < 0 ? Infinity : maxLength - value.length - length
-    // A line with its mark takes no more room.
-    if (!isFinished && !(isFinishing && free >= ROOM_BEFORE_ANSWER))
-      return 'same-line'
+    // A line with its mark takes no more room. Before the mark comes, a text without a key stays in the line: the
+    // mark would move it away from the place where its caret is set right.
+    const canBreakEarly =
+      isFinishing && whole === '' && free >= ROOM_BEFORE_ANSWER
+    if (!isFinished && !canBreakEarly) return 'same-line'
     if (free < 1) return 'no-room'
     // Without the place of the edit, rows with the same text would lose their finished mark.
     pendingEdit.current = { start: selectionStart, end: selectionEnd }
@@ -197,10 +199,13 @@ export function useEditorInput(options: {
         settleCaret.current?.()
         const field = event.currentTarget
         // A picture on the clipboard writes nothing into the note.
-        const text = event.clipboardData.getData('text/plain')
+        // The field takes the line break of Windows as one letter.
+        const text = event.clipboardData
+          .getData('text/plain')
+          .replaceAll('\r\n', '\n')
         // Before the answer, a text with a line break of its own begins the new line itself.
         const hasBreak =
-          /^\r?\n/.test(text) &&
+          text.startsWith('\n') &&
           options.isFinishingAt?.(field.selectionStart) === true
         if (
           text !== '' &&

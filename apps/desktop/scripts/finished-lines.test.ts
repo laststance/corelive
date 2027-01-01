@@ -577,6 +577,27 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     },
   )
 
+  // Value: protects=the order of dictated letters; fails_when=the mark comes before the caret is set right behind the text, and the next letter lands inside it; no_claim=a line of its own, which a dictated text gets only after the answer, as in 0.36.0.
+  test('a dictated text that comes before the answer to Command+Return stays whole, and typing goes on behind it', async () => {
+    // Arrange
+    const words = nextWords('Tea')
+    await editor.write(words)
+    await waitForSave()
+    await editor.control({ delay: 200 })
+
+    // Act
+    await editor.press('Meta+Enter')
+    await editor.session.send('Input.insertText', { text: 'AB' })
+    await editor.page.waitForTimeout(500)
+    await editor.press('C')
+
+    // Assert
+    expect(await editor.text()).toBe(`${words}ABC`)
+    await editor.control({ delay: 0 })
+    await waitForSave()
+    expect(await countRecords(words)).toBe(1)
+  })
+
   // Value: protects=a word of an input method that is open while the line above it is finished; fails_when=the mark is written into the note at once, and Chromium ends the word in the middle; no_claim=the input methods of macOS.
   test('a Japanese word that is begun before the answer to Command+Return is whole on the next line', async () => {
     // Arrange
