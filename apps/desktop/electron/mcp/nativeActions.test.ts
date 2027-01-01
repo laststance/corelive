@@ -646,12 +646,12 @@ test.each([
       {
         status: 'opening',
         place: 'behind',
-        nextAction: `${label} opens in a moment behind the window in front, and the user kept the keyboard. Tell the user to click it, or to open it ${way}.`,
+        nextAction: `The user kept the keyboard, and ${label} opens in a moment behind the window in front. Tell the user to click it, or to open it ${way}.`,
       },
       {
         status: 'opened',
         place: 'behind',
-        nextAction: `${label} is open behind the window in front, and the user kept the keyboard. Tell the user to click it, or to open it ${way}.`,
+        nextAction: `The user kept the keyboard, and ${label} is open behind the window in front. Tell the user to click it, or to open it ${way}.`,
       },
       {
         status: 'already-open',

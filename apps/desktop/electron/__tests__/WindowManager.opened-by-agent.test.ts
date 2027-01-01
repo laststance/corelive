@@ -36,7 +36,6 @@ const { mac, dialogs } = vi.hoisted(() => ({
     withKeyboard: null as MacWindow | null,
     isCoreLiveInFront: false,
     isCoreLiveHidden: false,
-    pointer: { x: 5_000, y: 5_000 },
   },
   dialogs: vi.fn(async () => ({ response: 1 })),
 }))
@@ -121,7 +120,6 @@ vi.mock('electron', async () => {
     dialog: { showMessageBox: dialogs },
     nativeTheme: { shouldUseDarkColors: false },
     screen: {
-      getCursorScreenPoint: () => mac.pointer,
       getPrimaryDisplay: () => ({
         workArea: { x: 0, y: 0, width: 1920, height: 1080 },
       }),
@@ -176,7 +174,6 @@ beforeEach(() => {
   mac.withKeyboard = null
   mac.isCoreLiveInFront = false
   mac.isCoreLiveHidden = false
-  mac.pointer = { x: 5_000, y: 5_000 }
   dialogs.mockClear()
 })
 
@@ -396,7 +393,7 @@ test('LiveEditor that hid with an app switch comes back to the person, in front 
   expect(settings.isVisible()).toBe(true)
 })
 
-test('a click on Settings of an agent leads there, and not to a LiveEditor that hid with an app switch', async () => {
+test('a click on Settings of an agent leads there, also when LiveEditor comes back with it', async () => {
   // Arrange
   const windows = startCoreLive({ 'liveEditor.hideOnAppSwitch': true })
   const app = new EventEmitter()
@@ -409,14 +406,13 @@ test('a click on Settings of an agent leads there, and not to a LiveEditor that 
   find('settings.html').finishLoading()
 
   // Act: macOS says first that CoreLive is in front, and then which window got the click
-  mac.pointer = { x: 100, y: 100 }
   mac.isCoreLiveInFront = true
   app.emit('did-become-active')
   find('settings.html').focus()
 
   // Assert
+  expect(mac.order).toEqual([find('settings.html'), liveEditor])
   expect(find('settings.html').isFocused()).toBe(true)
-  expect(liveEditor.isVisible()).toBe(false)
 })
 
 test('an agent that asks for LiveEditor while it goes away keeps it on the screen', async () => {

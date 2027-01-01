@@ -56,7 +56,7 @@ export function windowAnswer(
   return {
     status,
     place: 'behind',
-    nextAction: `${name} ${status === 'opening' ? 'opens in a moment' : 'is open'} behind the window in front, and the user kept the keyboard. Tell the user to click it, ${way}.`,
+    nextAction: `The user kept the keyboard, and ${name} ${status === 'opening' ? 'opens in a moment' : 'is open'} behind the window in front. Tell the user to click it, ${way}.`,
   }
 }
 

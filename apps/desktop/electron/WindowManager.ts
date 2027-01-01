@@ -558,8 +558,8 @@ export class WindowManager {
    * Shows LiveEditor again when the writer comes back to CoreLive after a switch hid it.
    *
    * {@link followAppSwitches} calls it on the app's `did-become-active` event. Without it CoreLive would come to the front with no window. A LiveEditor that was put away on purpose
-   * stays away, and an open Settings or login window keeps the keyboard. One that an agent opened does so only
-   * when it got the click.
+   * stays away, and an open Settings or login window keeps the keyboard. One that an agent opened and nobody
+   * has seen does not: macOS gives it the keyboard after this event when it got the click.
    * @returns True if this return asked for LiveEditor to be shown.
    * @example windowManager.restoreLiveEditorAfterAppSwitch()
    */
@@ -570,26 +570,11 @@ export class WindowManager {
         window &&
         !window.isDestroyed() &&
         window.isVisible() &&
-        (!this.openedBehind.has(window) || this.isUnderPointer(window)),
+        !this.openedBehind.has(window),
     )
     if (isOtherWindowInUse) return false
     this.showLiveEditor()
     return true
-  }
-
-  /** Tells whether the pointer is over a window. macOS says that CoreLive is in front before it says which
-   * window got the click.
-   * @example this.isUnderPointer(settings)
-   */
-  private isUnderPointer(window: BrowserWindow): boolean {
-    const pointer = screen.getCursorScreenPoint()
-    const { x, y, width, height } = window.getBounds()
-    return (
-      pointer.x >= x &&
-      pointer.x < x + width &&
-      pointer.y >= y &&
-      pointer.y < y + height
-    )
   }
 
   /**

@@ -1830,7 +1830,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         notes: [
           'The agent has to run on the same Mac. You need no account for your notes and finished lines.',
-          'A window or a page that an agent opens appears behind the window you use, so you can type on. Up to version 0.37, it comes to the front.',
+          'A window or a page that an agent opens appears behind the window you use, so you can type on. Up to version 0.38, it comes to the front.',
           `The [list of tools](/help/reference/agent-tools) shows the ${TOOL_COUNT} things that an agent can do, with an example for each.`,
           '[This is the entry for Cursor](/help/cursor). Many agents with a settings file take the same one.',
         ],

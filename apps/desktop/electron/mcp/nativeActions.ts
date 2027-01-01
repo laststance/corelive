@@ -418,7 +418,7 @@ export async function runNativeAction(
       requireKeyboardElsewhere(askTheUser)
       menu().showKeyboardShortcuts(host)
       return windowAnswer(
-        'The list of keyboard shortcuts',
+        'the list of keyboard shortcuts',
         'or to open it with Help ▸ Keyboard Shortcuts',
         'opened',
       )
