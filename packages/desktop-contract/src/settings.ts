@@ -35,6 +35,8 @@ export const UserSettingsStateSchema = z.object({
   liveEditorShowStatusBar: z.boolean().catch(true),
   /** Opt-in Today Ember above both LiveEditor hosts; existing installs keep it hidden. */
   showTodayEmber: z.boolean().default(false),
+  /** A lower header in LiveEditor, for more room for the note. Its controls and their order stay. */
+  liveEditorCompactHeader: z.boolean().default(false),
   /** LiveEditor editor font family. `.catch` (not `.default`) so a MISSING *or*
    * unknown id self-heals to the default rather than rejecting the whole payload. */
   liveEditorFontFamily: z
