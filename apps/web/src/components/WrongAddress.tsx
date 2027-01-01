@@ -138,36 +138,56 @@ export function WrongAddress({
             </div>
           )}
         </div>
-        <div
-          className={cn(
-            'space-y-2 border-t pt-6 type-body',
-            words.length > 0 && !isSignedIn && 'hidden',
-          )}
-        >
-          {isMounted ? (
-            // The button with the words opens this very search, so it has to stand here, and need not show twice.
-            <div className={cn('space-y-2', words.length > 0 && 'hidden')}>
-              <p>Or look for it in the help:</p>
-              <HelpSearch />
-            </div>
-          ) : (
-            <p>
-              <Link href="/help" className={LINK_CLASS}>
-                Look for it in the help
-              </Link>
-            </p>
-          )}
-          {isSignedIn ? (
-            <p>
-              Is it a finished line?{' '}
-              <Link href="/home#journal" className={LINK_CLASS}>
-                Search your Journal
-              </Link>
-            </p>
-          ) : null}
-        </div>
+        <HelpBelow isOfferedAbove={words.length > 0} isSignedIn={isSignedIn} />
       </div>
     </SiteMessage>
+  )
+}
+
+/**
+ * The search of the help below a wrong address, and the Journal for somebody who is signed in.
+ *
+ * {@link WrongAddress} ends with it. Before the scripts run, or without them, a link to the help stands in its place.
+ * @param isOfferedAbove - {@link SearchForWords} stands above it. That button opens this very search, so the search has
+ * to stand on the page, and need not show twice.
+ * @example <HelpBelow isOfferedAbove={false} isSignedIn={false} />
+ */
+function HelpBelow({
+  isOfferedAbove,
+  isSignedIn,
+}: {
+  isOfferedAbove: boolean
+  isSignedIn: boolean
+}) {
+  const isMounted = useMounted()
+  return (
+    <div
+      className={cn(
+        'space-y-2 border-t pt-6 type-body',
+        isOfferedAbove && !isSignedIn && 'hidden',
+      )}
+    >
+      {isMounted ? (
+        <div className={cn('space-y-2', isOfferedAbove && 'hidden')}>
+          <p>Or look for it in the help:</p>
+          <HelpSearch />
+        </div>
+      ) : (
+        <p>
+          <Link href="/help" className={LINK_CLASS}>
+            Look for it in the help
+          </Link>
+        </p>
+      )}
+      {isSignedIn ? (
+        <p>
+          Is it a finished line?{' '}
+          <Link href="/home#journal" className={LINK_CLASS}>
+            Search your Journal
+          </Link>
+        </p>
+      ) : null}
+    </div>
   )
 }
 

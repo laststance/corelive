@@ -105,5 +105,8 @@ apps/desktop/build/icons/
 # Local 1Password references remain private developer configuration.
 .env.*.1password
 
+# What a failed E2E test of the website leaves
+apps/web/e2e/failures/
+
 # What a failed E2E test leaves
 apps/desktop/e2e/failures/
