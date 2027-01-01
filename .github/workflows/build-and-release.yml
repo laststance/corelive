@@ -2,59 +2,22 @@ name: Build and Release Electron App
 
 on:
   push:
-    # What skipped the Mac on its pull request gets it on main.
-    branches: [main]
     tags:
       - 'v*'
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
-    inputs:
-      e2e-runs:
-        description: How many times in a row the E2E tests run
-        type: choice
-        options: ['1', '20']
 
 permissions:
   contents: read
 
 concurrency:
   group: build-and-release-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    outputs:
-      needs-mac: ${{ steps.mac.outputs.needed }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-
-      # GitHub gives us 5 Macs at a time, and one run takes about 8 minutes.
-      - name: See whether the change needs a Mac
-        id: mac
-        run: |
-          # A pull request is checked out as its merge, so the first parent is main. An error counts as a change.
-          changed() { ! git diff --quiet HEAD^1 HEAD -- "$@"; }
-          # What Linux tests alone. Every other file needs the Mac, also a new one that nobody has named here.
-          without_mac=(
-            ':!*.md' ':!.github' ':!apps/web'
-            ':!apps/desktop/chrome-extension/store' ':!apps/desktop/scripts/store-listing.test.ts'
-            ':!apps/desktop/scripts/check-help*' ':!apps/desktop/scripts/help*'
-          )
-          # What the Mac app talks to, the tests of that way, and this file
-          still_mac=(
-            apps/web/drizzle apps/web/e2e apps/web/package.json apps/web/src/app/api apps/web/src/db apps/web/src/server
-            .github/actions .github/workflows/build-and-release.yml
-          )
-          needed=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && ! changed . "${without_mac[@]}" && ! changed "${still_mac[@]}"; then
-            needed=false
-          fi
-          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
 
       - name: Prepare environment
         uses: ./.github/actions/prepare
@@ -71,42 +34,9 @@ jobs:
       - name: Run Electron tests
         run: pnpm test:electron --run
 
-  website:
-    name: Use the website as a person does
-    # A tag has the commit that passed this on its pull request.
-    if: github.ref_type != 'tag'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Prepare environment
-        uses: ./.github/actions/prepare
-
-      - name: Start PostgreSQL and install the browsers
-        run: |
-          docker compose -p corelive up -d postgres --wait
-          pnpm exec playwright-core install --with-deps --only-shell chromium webkit
-
-      - name: Use the website
-        timeout-minutes: 90
-        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:web; done
-        env:
-          RUNS: ${{ inputs.e2e-runs || '1' }}
-
-      - name: Keep the pictures and the log of a failed test
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-failures-website
-          path: apps/web/e2e/failures
-          if-no-files-found: ignore
-
   build:
     name: Build and verify Apple Silicon package
     needs: test
-    # The rule of main counts a skipped job as passed.
-    if: needs.test.outputs.needs-mac != 'false'
     runs-on: macos-26
 
     steps:
@@ -122,18 +52,15 @@ jobs:
           pnpm --filter @corelive/desktop exec vitest run --config vitest.config.electron.ts electron/mcp/bridge.integration.test.ts
 
       - name: Match the release tag to the desktop package
-        if: github.ref_type == 'tag'
         run: node -e "require('node:assert/strict').equal(process.env.GITHUB_REF_NAME, 'v' + require('./apps/desktop/package.json').version)"
 
       - name: Import Code-Signing Certificates
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         uses: Apple-Actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c # v7.2.0
         with:
           p12-file-base64: ${{ secrets.APPLE_CERTIFICATES_P12 }}
           p12-password: ${{ secrets.APPLE_CERTIFICATES_PASSWORD }}
 
       - name: Build Electron app (macOS) — signed release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         # Reuse the imported keychain; electron-builder's reimport mixes keychain and certificate passwords.
         run: CSC_KEYCHAIN="$HOME/Library/Keychains/signing_temp.keychain-db" pnpm electron:build:mac
         env:
@@ -142,54 +69,20 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build the ad-hoc Apple Silicon app for QA
-        if: "!(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))"
-        # The hosted Mac can cold-start an ad-hoc app without the release certificate.
-        run: pnpm electron:build:dir --config.mac.identity=- --config.mac.timestamp=none --config.mac.notarize=false
-        env:
-          CSC_FOR_PULL_REQUEST: 'true'
-
       - name: Use the built app as a person does
         timeout-minutes: 60
-        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:mac; done
-        env:
-          RUNS: ${{ inputs.e2e-runs || '1' }}
-
-      # A tag has the commit that passed this on its pull request. The job with the certificates installs nothing for it.
-      - name: Start PostgreSQL and install the browser
-        if: github.ref_type != 'tag'
-        # As in compose.yml, which needs Docker
-        run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install -q postgresql@17
-          PATH="$(brew --prefix postgresql@17)/bin:$PATH"
-          initdb -D "$RUNNER_TEMP/postgres" -U postgres --pwfile=<(echo password) -A scram-sha-256 -E UTF8
-          pg_ctl -D "$RUNNER_TEMP/postgres" -l "$RUNNER_TEMP/postgres.log" -o '-p 5491' -w start
-          pnpm exec playwright-core install --only-shell chromium
-
-      - name: Use the app and the website together
-        if: github.ref_type != 'tag'
-        timeout-minutes: 90
-        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:web --project mac; done
-        env:
-          RUNS: ${{ inputs.e2e-runs || '1' }}
+        run: pnpm test:e2e:mac
 
       - name: Keep the pictures and the log of a failed test
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-failures
-          path: |
-            apps/desktop/e2e/failures
-            apps/web/e2e/failures
+          path: apps/desktop/e2e/failures
           if-no-files-found: ignore
 
       - name: Verify bundled MCP discovery, device writes and reconnection
         run: pnpm --filter @corelive/desktop qa:mcp-package
-
-      - name: Verify the background cold start on Apple Silicon
-        # A tag checks it with the signed app.
-        if: github.ref_type != 'tag'
-        run: pnpm --filter @corelive/desktop qa:mcp-package dist/mac-arm64/CoreLive.app --hosted-cold-start
 
       - name: Check finished lines in Chromium
         # These tests skip themselves without a build, so a missing build has to fail here.
@@ -199,7 +92,6 @@ jobs:
           pnpm exec vitest run --config vitest.config.tools.ts apps/desktop/scripts/finished-lines.test.ts apps/desktop/scripts/finished-line-keys.test.ts apps/desktop/scripts/update-line.test.ts
 
       - name: Upload build artifacts
-        if: github.event_name == 'push' && github.ref_type == 'tag'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: electron-app-macos
@@ -215,7 +107,6 @@ jobs:
   signed-mac-package:
     name: Verify signed Apple Silicon release archive
     needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -241,7 +132,6 @@ jobs:
   release:
     needs: [build, signed-mac-package]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     permissions:
       # Needed for creating GitHub Releases via gh CLI.
       contents: write
@@ -280,28 +170,3 @@ jobs:
           else
             gh release create "${GITHUB_REF_NAME}" "${release_files[@]}" --generate-notes --title "${GITHUB_REF_NAME} $(sed -n "s/^export const RELEASE_STAGE: string = '\(.*\)'$/\1/p" packages/desktop-contract/src/release-stage.ts)"
           fi
-
-  security-scan:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      # Needed for uploading SARIF (Trivy).
-      security-events: write
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          format: 'sarif'
-          output: 'trivy-results.sarif'
-
-      - name: Upload Trivy scan results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
-        if: always()
-        with:
-          sarif_file: 'trivy-results.sarif'

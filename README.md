@@ -96,7 +96,7 @@ A failure prints what the test expected and what it saw. `apps/web/e2e/failures`
 
 `pnpm test:e2e:mac` starts the built CoreLive with an empty home folder, presses keys, and reads what the windows, the files and the menu show. It builds the app first when the code is newer. Nothing appears on the screen, and your own CoreLive and its notes stay untouched.
 
-CI runs it, and the project `mac`, on each push to `main` and on each pull request that can change the Mac app. GitHub gives us 5 Macs at a time, so a pull request that changes only pages of the website or only texts in Markdown does not take one. The step “See whether the change needs a Mac” in `.github/workflows/build-and-release.yml` decides it.
+CI runs it, and the project `mac`, on each push to `main` and on each pull request that can change the Mac app. GitHub gives us 5 Macs at a time, so a pull request that changes only pages of the website or only texts in Markdown does not take one. The job “See whether the change needs a Mac” in `.github/workflows/e2e.yml` decides it.
 
 To run one test, name a part of its title: `pnpm test:e2e:mac -t "quit right after typing"`.
 
@@ -104,7 +104,7 @@ A failure prints what the test expected and what it saw. `apps/desktop/e2e/failu
 
 When a version changes what CoreLive saves, run `pnpm --filter @corelive/desktop e2e:older-version <version>` after its release. It lets the published app write some notes, and keeps the files for the test of an update.
 
-To see whether a test of the Mac app or of the website fails by chance, start the workflow `Build and Release Electron App` by hand with `e2e-runs` set to 20.
+To see whether a test of the Mac app or of the website fails by chance, start the workflow `E2E` by hand with `runs` set to 20.
 
 ### Release the Mac app
 
@@ -112,6 +112,6 @@ To see whether a test of the Mac app or of the website fails by chance, start th
 2. Open a pull request with both, and merge it when its checks have passed. `main` takes no direct push.
 3. Run `git tag -a v<version> -m "CoreLive v<version>"`, and push the tag.
 
-The `Build and Release Electron App` workflow signs, notarizes, checks, and publishes the app.
+The `Build and Release Electron App` workflow runs only for a tag. It signs, notarizes, checks, and publishes the app.
 
 `PRODUCT.md` says what CoreLive is for. `DESIGN.md` says how it looks. `AGENTS.md` holds the rules for coding agents.
