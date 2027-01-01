@@ -12,10 +12,7 @@ test.each([
   ['/hana@example.com', 'not shown here, because it can be private'],
   ['/call-the-doctor', 'not shown here, because it can be private'],
   ['/journ@l', 'not shown here, because it can be private\nNear to: /home'],
-  [
-    '/skil-tree',
-    'not shown here, because it can be private\nNear to: /skill-tree',
-  ],
+  ['/skil-tree', 'not shown here, because it can be private\nNear to: /exp'],
   ['/home/Call%20the%20doctor', '/home/…'],
 ])('the report about "%s" says: %s', (pathname, written) => {
   // Arrange

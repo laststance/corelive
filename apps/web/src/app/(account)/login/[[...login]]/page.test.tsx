@@ -1,25 +1,39 @@
 /**
- * @fileoverview Login redirect pin. A `/skill-tree` visitor who signs in must land back
- * on `/skill-tree`; with `fallbackRedirectUrl` the env-level force URL (`/home`) won,
+ * @fileoverview Login redirect pin. A `/exp` visitor who signs in must land back
+ * on `/exp`; with `fallbackRedirectUrl` the env-level force URL (`/home`) won,
  * so the round trip silently dropped them on the dashboard. `forceRedirectUrl`
  * makes the proxy's `redirect_url` deterministic — and still `/home` without it.
  */
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
+import { hydrateRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import LoginPage from './page'
 
 const { signInProps } = vi.hoisted(() => ({
-  signInProps: { current: null as Record<string, unknown> | null },
+  signInProps: {
+    current: null as Record<string, unknown> | null,
+    /** Each destination that the form was ever given. */
+    all: [] as unknown[],
+  },
 }))
 
+// The form of Clerk, which has the steps that ours does not know. Ours is tested in `SignInForm.test.tsx`.
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/login/factor-two',
+  useRouter: () => ({ push: vi.fn() }),
+}))
 vi.mock('@clerk/nextjs', () => ({
   // Capture what the page hands Clerk's <SignIn>; the widget itself is not under test. Its stand-in is only a look.
   SignIn: ({ fallback: _, ...props }: Record<string, unknown>) => {
     signInProps.current = props
+    if (!signInProps.all.includes(props.forceRedirectUrl))
+      signInProps.all.push(props.forceRedirectUrl)
     return <div data-testid="sign-in" />
   },
   useUser: () => ({ user: null, isLoaded: true }),
+  ClerkFailed: () => null,
 }))
 
 vi.mock('@/components/auth/ElectronLoginForm', () => ({
@@ -32,27 +46,51 @@ vi.mock('@/components/auth/ElectronLoginForm', () => ({
  * @param search - Query string including the leading `?`, or `''`.
  * @returns Nothing.
  * @example
- * visitLogin('?redirect_url=/skill-tree')
+ * visitLogin('?redirect_url=/exp')
  */
 function visitLogin(search: string): void {
-  window.history.replaceState(null, '', `/login${search}`)
+  window.history.replaceState(null, '', `/login/factor-two${search}`)
 }
 
 beforeEach(() => {
   signInProps.current = null
+  signInProps.all = []
 })
 
 describe('login page post-sign-in destination', () => {
-  test('sends a /skill-tree visitor back to /skill-tree after signing in', () => {
+  // Value: protects=the Mac app gets the sign-in that it waits for; fails_when=Clerk's form keeps the start address of the prepared page, which knows no destination yet; no_claim=the steps of Clerk's form.
+  test('a page that is loaded anew gives the asked destination to Clerk’s form from the beginning', async () => {
+    // Arrange: the server prepares one page for everybody.
+    visitLogin('?redirect_url=%2Foauth%2Fcallback%3Fstate%3Dabc')
+    const prepared = renderToString(<LoginPage />)
+    signInProps.current = null
+    const place = document.createElement('div')
+    place.append(
+      ...new DOMParser().parseFromString(prepared, 'text/html').body.childNodes,
+    )
+    document.body.append(place)
+
+    // Act
+    const root = await act(async () =>
+      Promise.resolve(hydrateRoot(place, <LoginPage />)),
+    )
+
+    // Assert
+    expect(signInProps.all).toEqual(['/oauth/callback?state=abc'])
+    act(() => root.unmount())
+    place.remove()
+  })
+
+  test('sends a /exp visitor back to /exp after signing in', () => {
     // Arrange
-    visitLogin('?redirect_url=/skill-tree')
+    visitLogin('?redirect_url=/exp')
 
     // Act
     render(<LoginPage />)
 
     // Assert: a FORCE redirect, so the env force URL cannot override it.
     expect(screen.getByTestId('sign-in')).toBeInTheDocument()
-    expect(signInProps.current).toEqual({ forceRedirectUrl: '/skill-tree' })
+    expect(signInProps.current).toEqual({ forceRedirectUrl: '/exp' })
   })
 
   test('preserves the journal destination for a signed-out visitor following an empty search link', () => {

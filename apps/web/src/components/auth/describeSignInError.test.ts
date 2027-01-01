@@ -29,7 +29,17 @@ test.each([
   ],
   [
     'Disk is full',
-    'Sign-in did not work. Press the button to try again. Reason: Disk is full',
+    'Something happened that we did not expect (Disk is full). Press the button to try again.',
+  ],
+  ['Unknown', 'Press the button to try again.'],
+  // What the browser page sends when somebody gives up there.
+  [
+    'access_denied',
+    'You stopped it in the browser. Press the button to start again.',
+  ],
+  [
+    'fetch failed: ECONNRESET',
+    'There was no connection. Check it, then press the button again.',
   ],
 ])('"%s" tells the person what to do', (reason, sentence) => {
   // Act

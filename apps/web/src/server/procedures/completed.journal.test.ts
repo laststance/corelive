@@ -369,6 +369,51 @@ describeIfDb('completed.journal (permanent win journal)', () => {
     })
   })
 
+  test('finds a line by all of its typed words, in any order and with anything between them', async () => {
+    // Arrange
+    const owner = freshClerkId()
+    await seedCompletedRowAt(
+      owner,
+      'prod QA drizzle 10:41:14',
+      new Date('2026-05-14T09:00:00Z'),
+    )
+    await seedTodoCompletionAt(
+      owner,
+      'DRIZZLE 50% on\r\nprod, λόγος',
+      new Date('2026-05-15T09:00:00Z'),
+    )
+    await seedCompletedRowAt(
+      owner,
+      'prod without the other word',
+      new Date('2026-05-16T09:00:00Z'),
+    )
+    const find = async (search: string) => {
+      const { entries, total } = await call(
+        getJournal,
+        { search },
+        authContext(owner),
+      )
+      return { total, titles: entries.map(({ title }) => title) }
+    }
+
+    // Act / Assert
+    expect(await find('prod drizzle')).toEqual({
+      total: 2,
+      titles: ['DRIZZLE 50% on\r\nprod, λόγος', 'prod QA drizzle 10:41:14'],
+    })
+    // An ideographic space, as a Japanese keyboard types it.
+    expect(await find('10:41\u3000Prod')).toEqual({
+      total: 1,
+      titles: ['prod QA drizzle 10:41:14'],
+    })
+    expect(await find('ΛΌΓΟΣ  0% drizzle')).toEqual({
+      total: 1,
+      titles: ['DRIZZLE 50% on\r\nprod, λόγος'],
+    })
+    expect(await find('prod % without')).toEqual({ total: 0, titles: [] })
+    expect(await find('prod unicorn')).toEqual({ total: 0, titles: [] })
+  })
+
   test('matches Greek sigma and final sigma without changing the returned title', async () => {
     // Arrange
     const owner = freshClerkId()

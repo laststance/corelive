@@ -15,7 +15,7 @@ import { installSignInWindow } from './signInWindow'
 /** Views the fixture renders; the list is shared with `--help` in `qa-dashboard.ts`. */
 const VIEWS = [
   'home',
-  'skill-tree',
+  'exp',
   'appearance',
   'sign-in-window',
   'error',
@@ -43,7 +43,7 @@ if (view === 'sign-in-window') installSignInWindow(parameters)
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider attribute="data-theme" defaultTheme="system" enableSystem>
     <QueryClientProvider client={query}>
-      {(view === 'home' || view === 'skill-tree' || view === 'appearance') &&
+      {(view === 'home' || view === 'exp' || view === 'appearance') &&
         installHomeFixture(parameters).element}
       {view === 'sign-in-window' && <LoginShell />}
       {(view === 'error' || view === 'global-error') && <ErrorPage />}

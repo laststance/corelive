@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronDown, CircleHelp } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { match } from 'ts-pattern'
 
 import { useReturnFocus } from '@/app/(account)/(main)/home/_components/useReturnFocus'
@@ -33,12 +33,12 @@ export const DAY_LEVELS = [
 const OPEN_HELP_EVENT = 'corelive-open-help'
 
 /** What the page shows that is open; `failure` is a page that did not open. */
-export type HelpSubject = 'days' | 'skills' | 'settings' | 'failure'
+export type HelpSubject = 'days' | 'exp' | 'settings' | 'failure'
 
 /** The article of the full help about each page. */
 const ARTICLES: Record<HelpSubject, { href: string; name: string }> = {
   days: { href: '/help/dashboard', name: 'More about the Dashboard' },
-  skills: { href: '/help/skill-tree', name: 'More about Skill Tree' },
+  exp: { href: '/help/exp', name: 'More about EXP+' },
   settings: { href: '/help/account', name: 'More about your account' },
   failure: {
     href: '/help/page-does-not-open',
@@ -67,12 +67,14 @@ function HelpGroup({
   )
 }
 
+/** Where the Help starts: at its top, at the list of keys, or at the open answer to "Why do my lines not arrive?". */
+type HelpPart = 'top' | 'keys' | 'arrival'
+
 /**
- * Opens the Help of the page from a control that stands elsewhere: the account menu, and Settings.
- * @param part - `keys` starts at the list of keys.
+ * Opens the Help of the page from a control that stands elsewhere: the account menu, Settings, and Today.
  * @example openHelp('keys')
  */
-export function openHelp(part: 'top' | 'keys' = 'top'): void {
+export function openHelp(part: HelpPart = 'top'): void {
   window.dispatchEvent(new CustomEvent(OPEN_HELP_EVENT, { detail: part }))
 }
 
@@ -83,21 +85,6 @@ const KEYS = [
     action: 'Search your finished lines, on the Dashboard',
     isSingle: true,
     isAboutDays: true,
-  },
-  {
-    keys: ['↑', '↓'],
-    action: 'Go from line to line in a list',
-    isAboutSkills: true,
-  },
-  {
-    keys: ['Shift'],
-    action: 'Hold it to check all lines in between',
-    isAboutSkills: true,
-  },
-  {
-    keys: ['⌘', 'Enter'],
-    action: 'Add the checked lines to the skill',
-    isAboutSkills: true,
   },
   { keys: ['?'], action: 'Open Help', isSingle: true },
   { keys: ['⌘', 'B'], action: 'Show or hide the sidebar' },
@@ -127,18 +114,24 @@ const KEYS = [
 ] as const
 
 /** One question; its answer opens below it, so that all questions fit on the screen.
+ * @param ref - The question, for a control that leads to it.
  * @example <HelpTopic question="What is a finished line?">A line that you finished.</HelpTopic>
  */
 export function HelpTopic({
+  ref,
   question,
   children,
 }: {
+  ref?: Ref<HTMLElement>
   question: string
   children: ReactNode
 }) {
   return (
     <details className="group border-b">
-      <summary className="pointer-coarse:min-h-11 -mx-2 flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-2 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary
+        ref={ref}
+        className="pointer-coarse:min-h-11 -mx-2 flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-2 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+      >
         <h4>{question}</h4>
         <ChevronDown
           aria-hidden="true"
@@ -163,13 +156,9 @@ function KeyList({ about }: { about: HelpSubject }) {
     <dl className="divide-y">
       {KEYS.filter((entry) =>
         match(about)
-          .with('days', () => !('isAboutSkills' in entry))
-          .with('skills', () => !('isAboutDays' in entry))
-          .with('settings', () => true)
-          .with(
-            'failure',
-            () => !('isAboutDays' in entry) && !('isAboutSkills' in entry),
-          )
+          .with('days', 'settings', () => true)
+          // EXP+ and a page that did not open have no heatmap and no search.
+          .with('exp', 'failure', () => !('isAboutDays' in entry))
           .exhaustive(),
       ).map(({ keys, action, ...rest }) => (
         <div
@@ -178,9 +167,6 @@ function KeyList({ about }: { about: HelpSubject }) {
         >
           <dt>
             {action}
-            {about === 'settings' && 'isAboutSkills' in rest
-              ? ', in Skill Tree'
-              : null}
             {'isSingle' in rest && !areSingleKeysOn ? (
               <span className="text-muted-foreground"> (off)</span>
             ) : null}
@@ -218,14 +204,14 @@ export function PageHelp({
   const [isOpen, setIsOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const keysRef = useRef<HTMLHeadingElement>(null)
-  const startsAtKeys = useRef(false)
+  const arrivalRef = useRef<HTMLElement>(null)
+  const startPart = useRef<HelpPart>('top')
   const returnFocus = useReturnFocus(buttonRef)
   const isTouch = useIsCoarsePointer()
   useSingleKey('?', () => setIsOpen(true))
   useInitialEffect(() => {
     const open = (event: Event): void => {
-      startsAtKeys.current =
-        event instanceof CustomEvent && event.detail === 'keys'
+      startPart.current = (event as CustomEvent<HelpPart>).detail
       setIsOpen(true)
     }
     window.addEventListener(OPEN_HELP_EVENT, open)
@@ -278,11 +264,20 @@ export function PageHelp({
           {...returnFocus}
           onOpenAutoFocus={(event) => {
             returnFocus.onOpenAutoFocus()
-            if (!startsAtKeys.current) return
-            startsAtKeys.current = false
+            const start = match(startPart.current)
+              .with('top', () => null)
+              .with('keys', () => keysRef.current)
+              .with('arrival', () => arrivalRef.current)
+              .exhaustive()
+            startPart.current = 'top'
+            if (!start) return
             event.preventDefault()
-            keysRef.current?.focus()
-            keysRef.current?.scrollIntoView({ block: 'start' })
+            // Who was led to a question wants its answer, not one more press.
+            const topic = start.closest('details')
+            topic?.setAttribute('open', '')
+            start.focus()
+            if (topic) topic.scrollIntoView({ block: 'nearest' })
+            else start.scrollIntoView({ block: 'start' })
           }}
           className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
         >
@@ -323,7 +318,10 @@ export function PageHelp({
                 press Connect this Mac. The text, time and category of each
                 finished line are sent. Your notes and files stay on the Mac.
               </HelpTopic>
-              <HelpTopic question="Why do my lines not arrive?">
+              <HelpTopic
+                ref={arrivalRef}
+                question="Why do my lines not arrive?"
+              >
                 Look at Settings ▸ Account in CoreLive on your Mac. It says
                 whether the Mac is connected, and Sync details lists what waits.
                 Lines of a Mac without a connection arrive when it is back.

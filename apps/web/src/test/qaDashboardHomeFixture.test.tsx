@@ -248,7 +248,7 @@ test('single-line searches find fixture entries with line breaks in their origin
   ])
 })
 
-test.each(['ΛΌΓΟΣ', 'λόγοσ'])(
+test.each(['ΛΌΓΟΣ', 'λόγοσ', 'λόγοσ copy'])(
   'journal search %s finds the title with a final sigma',
   async (search) => {
     // Arrange
@@ -295,9 +295,9 @@ test('the Journal link preserves search, category, and the active QA modes', asy
     'href',
     '/settings?activity=empty&delete=pending&view=appearance',
   )
-  expect(screen.getByRole('link', { name: 'Skill Tree' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'EXP+' })).toHaveAttribute(
     'href',
-    '/skill-tree?activity=empty&delete=pending&view=skill-tree',
+    '/exp?activity=empty&delete=pending&view=exp',
   )
 })
 

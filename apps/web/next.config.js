@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url'
 
 import { codeInspectorPlugin } from 'code-inspector-plugin'
 
+import addressNames from './src/app/known-address/names.json' with { type: 'json' }
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const codeInspectorInjectTargets = [
   path.join(
@@ -14,6 +16,9 @@ const codeInspectorInjectTargets = [
   ),
 ]
 const isProductionBuild = process.env.NODE_ENV === 'production'
+/** Names of this page are no reason to open it at once; `WrongAddress` asks. Whoever wants to sign out does not
+ * expect Settings. */
+const PAGE_TO_ASK_ABOUT = '/settings#account'
 
 /**
  * Builds shared code-inspector options for Next.js dev bundlers.
@@ -38,7 +43,7 @@ const nextConfig = {
   transpilePackages: ['@corelive/desktop-contract', '@corelive/live-editor'],
   images: { unoptimized: true },
   /**
-   * Sends earlier Electron clients to the current sign-in window.
+   * Sends earlier Electron clients to the current sign-in window, and old addresses to their new ones.
    * @example (await nextConfig.redirects())[0].destination // '/login-shell'
    */
   async redirects() {
@@ -48,6 +53,9 @@ const nextConfig = {
         destination: '/login-shell',
         permanent: true,
       },
+      // EXP+ has taken the place of Skill Tree. CoreLive for Mac 0.36.0 and older opens the first one.
+      { source: '/skill-tree', destination: '/exp', permanent: true },
+      { source: '/help/skill-tree', destination: '/help/exp', permanent: true },
       {
         // The address above a reference page looks as if it had a page of its own.
         source: '/help/reference',
@@ -55,6 +63,26 @@ const nextConfig = {
         permanent: false,
       },
     ]
+  },
+  /**
+   * Sends an address that is a name we know, whatever its capital letters, to `app/known-address`, which leads to
+   * the page. `fallback` comes after all pages. A rule in `redirects` comes before them and ignores capital letters,
+   * so it would lead `/download` to itself, and it would hand on the query of a foreign address.
+   * @example (await nextConfig.rewrites()).fallback[0].destination // '/known-address/:name'
+   */
+  async rewrites() {
+    const names = Object.entries(addressNames)
+      .filter(([, page]) => page !== PAGE_TO_ASK_ABOUT)
+      // In a rule, a plus would repeat the letter before it.
+      .map(([name]) => name.slice(1).replace('+', '\\+'))
+    return {
+      fallback: [
+        {
+          source: `/:name(${names.join('|')})`,
+          destination: '/known-address/:name',
+        },
+      ],
+    }
   },
   // Stable in Next.js 16 — auto-memoizes components via babel-plugin-react-compiler.
   reactCompiler: true,

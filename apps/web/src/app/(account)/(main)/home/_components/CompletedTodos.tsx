@@ -27,7 +27,7 @@ import {
   JOURNAL_ELEMENT_ID,
   JOURNAL_SEARCH_ELEMENT_ID,
 } from '@/lib/showJournal'
-import { toLocalDayKey } from '@/lib/toLocalDayKey'
+import { splitSearchWords } from '@/lib/splitSearchWords'
 import { resolveCompletedJournalDateRange } from '@/lib/utils/resolveCompletedJournalDateRange'
 import {
   CompletedJournalSearchSchema,
@@ -42,6 +42,7 @@ import {
 import { CopyLinesButton } from './CopyLinesButton'
 import { describeDayCount } from './describeDayCount'
 import { describeScope } from './describePeriod'
+import { groupEntriesByDay } from './groupEntriesByDay'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
 import { INLINE_BUTTON_CLASS } from './inlineButton'
 import {
@@ -75,6 +76,10 @@ const EMPTY_SHOWS_ALL_AFTER_MS = 1_000
 
 /** Stands for a journal that begins with the newest line. */
 const NO_ROWS: ReadonlySet<string> = new Set()
+
+/** What a search without a result looked at, and what not. */
+const SEARCHED_TEXT =
+  'The search reads the words of the lines, not the names of categories.'
 
 /** Connects the search field with the reason why its text cannot be searched. */
 const SEARCH_ERROR_ID = 'journal-search-error'
@@ -256,17 +261,26 @@ function JournalEmpty({
         <p className="text-sm text-muted-foreground">
           {match({
             hasSearch: search !== '',
+            hasManyWords: splitSearchWords(search).length > 1,
             hasScope: scope !== '',
             isEmptyCategory,
           })
+            .with(
+              { hasManyWords: true, hasScope: true },
+              () => `No line ${scope} has all of these words: “${search}”.`,
+            )
+            .with(
+              { hasManyWords: true },
+              () =>
+                `No line has all of these words: “${search}”. ${SEARCHED_TEXT}`,
+            )
             .with(
               { hasSearch: true, hasScope: true },
               () => `“${search}” is not ${scope}.`,
             )
             .with(
               { hasSearch: true },
-              () =>
-                `“${search}” is in no line. The search reads the words of the lines, not the names of categories.`,
+              () => `“${search}” is in no line. ${SEARCHED_TEXT}`,
             )
             .with(
               { isEmptyCategory: true },
@@ -342,7 +356,7 @@ function JournalFailure({
   )
 }
 
-/** What stands below the last loaded row: more on the way, a retry, or the end.
+/** What stands below the last loaded row: more on the way, a retry, a lost connection, or the end.
  * @param pagination - Loads the next page when the mark at the end comes into view.
  * @param isLong - Whether there was more than one page, so that the end is worth a word.
  * @example <JournalEnd pagination={pagination} isLong isFiltered={false} />
@@ -363,6 +377,11 @@ function JournalEnd({
     requestNextPage,
     needsRetry,
   } = pagination
+  // The request for the next page is kept until then, so nobody has to press anything.
+  const offlineNotice =
+    hasNextPage && fetchStatus === 'paused'
+      ? 'Older lines load when you are back online.'
+      : null
   return (
     <>
       {isFetchingNextPage ? (
@@ -380,7 +399,7 @@ function JournalEnd({
           <p role="status" className="text-sm text-muted-foreground">
             {isFetchingNextPage
               ? 'Loading more finished lines…'
-              : 'More finished lines could not load.'}
+              : (offlineNotice ?? 'More finished lines could not load.')}
           </p>
           <Button
             type="button"
@@ -392,6 +411,14 @@ function JournalEnd({
             Retry loading more
           </Button>
         </div>
+      ) : null}
+      {offlineNotice && !needsRetry ? (
+        <p
+          role="status"
+          className="p-4 text-center text-sm text-muted-foreground"
+        >
+          {offlineNotice}
+        </p>
       ) : null}
       {/* Intersection observer target */}
       {hasNextPage ? <div ref={observerRef} className="h-1" /> : null}
@@ -457,25 +484,6 @@ function JournalDay({
       </div>
     </div>
   )
-}
-
-/**
- * Groups journal entries under the local calendar day they were completed on, newest day first.
- * {@link CompletedTodosContent} calls it for the pages loaded so far.
- * @param entries - Loaded entries, newest first.
- * @returns Pairs of a YYYY-MM-DD day and its entries.
- * @example groupEntriesByDay(entries) // => [['2026-12-30', [entry]], ['2026-12-29', [entry, entry]]]
- */
-function groupEntriesByDay(
-  entries: DayDetailTask[],
-): [day: string, entries: DayDetailTask[]][] {
-  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const entriesByDay = new Map<string, DayDetailTask[]>()
-  for (const entry of entries) {
-    const day = toLocalDayKey(entry.completedAt, browserZone)
-    entriesByDay.set(day, [...(entriesByDay.get(day) ?? []), entry])
-  }
-  return [...entriesByDay].sort(([left], [right]) => right.localeCompare(left))
 }
 
 /**

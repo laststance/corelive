@@ -6,6 +6,7 @@ import { Download } from 'lucide-react'
 import { useRef } from 'react'
 import { match } from 'ts-pattern'
 
+import { openHelp } from '@/app/(account)/(main)/_components/PageHelp'
 import { MacDownloadLink } from '@/components/MacDownloadLink'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
@@ -20,15 +21,20 @@ import { getLocalDay } from '@/lib/getLocalDay'
 import { getHeatmapIntensityFromCount } from '@/lib/heatmap-intensity'
 import { isFocusFree } from '@/lib/isFocusFree'
 import { orpc } from '@/lib/orpc/client-query'
+import { shiftIsoDate } from '@/lib/shiftIsoDate'
 import { getUnfilteredCompletedJournalInput } from '@/lib/utils/getUnfilteredCompletedJournalInput'
 
 import { describeDayCount } from './describeDayCount'
 import { FinishedLineRow } from './FinishedLineRow'
 import { getDayState } from './getDayState'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
+import { INLINE_BUTTON_CLASS } from './inlineButton'
 
 /** More lines would push the year below the first screen; the day dialog has them all. */
 const SHOWN_LINES = 5
+
+/** A Mac that is silent for longer than this may not be connected any more. */
+const SILENT_MAC_DAYS = 7
 
 /** The way from an account without any finished line to the first one.
  * {@link TodaySection} shows it in place of today's lines.
@@ -96,7 +102,7 @@ export function TodaySection({
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const isLoaded = journal.data !== undefined
-  const isOutdated = journal.isError || journal.isPaused
+  const isOutdated = journal.isError || today.isOffline
   /** Asks again, and keeps the keyboard in this section when the button goes away. */
   const retry = async (button: HTMLButtonElement): Promise<void> => {
     if (journal.isFetching) return
@@ -130,7 +136,7 @@ export function TodaySection({
             <time dateTime={day}>
               {formatCalendarDay(day, 'longWithWeekday')}
             </time>
-            {journal.isPaused && lines.length > 0 ? (
+            {today.isOffline && lines.length > 0 ? (
               // In the place of the sentence below, so nothing moves.
               <span role="status" className="max-sm:block">
                 <span aria-hidden="true" className="max-sm:hidden">
@@ -177,7 +183,7 @@ export function TodaySection({
         .with({ isLoaded: true, hasLines: true }, () => (
           <>
             <TodayCount count={count} isExact={isCountExact} />
-            {isOutdated && !journal.isPaused ? (
+            {isOutdated && !today.isOffline ? (
               <TodayUnavailable
                 journal={journal}
                 hasLines
@@ -206,6 +212,7 @@ export function TodaySection({
         .with({ isOutdated: true }, () => (
           <TodayUnavailable
             journal={journal}
+            isOffline={today.isOffline}
             isEverything={onRetryAll !== undefined}
             onRetry={(button) => void retry(button)}
           />
@@ -261,12 +268,16 @@ export function useToday(activity: ReturnType<typeof useHeatmapData>) {
     lastDay: newest[0] ? getLocalDay(newest[0].completedAt) : null,
     lastReceivedAt: activity.lastReceivedAt,
     isYearLoading: activity.isLoading,
+    // A refresh asks for the year first and for the journal only when the year has changed, so without a
+    // connection the year knows it, and Activity says it in the same moment.
+    isOffline: activity.isPaused || journal.isPaused,
     isNewAccount:
       newestPage?.total === 0 && activity.hasData && activity.total === 0,
   }
 }
 
-/** Says when the newest line arrived, so an empty evening can be told from a Mac that sent nothing.
+/** Says when the newest line arrived, so an empty evening can be told from a Mac that sent nothing. After
+ * {@link SILENT_MAC_DAYS} it leads to the answer in Help.
  * @param at - ISO time of the server.
  * @param day - Today, whose date does not need to be named.
  * @example <LastReceived at="2026-12-31T06:52:00.000Z" day="2026-12-31" />
@@ -283,6 +294,19 @@ function LastReceived({ at, day }: { at: string; day: string }) {
       </span>
       Your Mac last sent a line {receivedDay === day ? 'at ' : 'on '}
       <time dateTime={at}>{`${prefix}${formatClockTime(instant)}`}</time>
+      {receivedDay < shiftIsoDate(day, -SILENT_MAC_DAYS) ? (
+        <>
+          {'. '}
+          <Button
+            type="button"
+            variant="link"
+            className={INLINE_BUTTON_CLASS}
+            onClick={() => openHelp('arrival')}
+          >
+            Why do my lines not arrive?
+          </Button>
+        </>
+      ) : null}
     </span>
   )
 }
@@ -361,25 +385,28 @@ function OpenDay({
 }
 
 /** Today could not be read, now or for as long as the browser is offline.
+ * @param isOffline - The browser has no connection, and the page asks again by itself when it is back.
  * @param hasLines - Lines from the last answer are on screen below.
  * @param isEverything - Nothing else on the page could load either.
  * @example <TodayUnavailable journal={journal} onRetry={retry} />
  */
 function TodayUnavailable({
   journal,
+  isOffline = false,
   hasLines = false,
   isEverything = false,
   onRetry,
 }: {
   journal: Pick<
     ReturnType<typeof useToday>['journal'],
-    'isPaused' | 'isFetching' | 'error' | 'errorUpdateCount' | 'errorUpdatedAt'
+    'isFetching' | 'error' | 'errorUpdateCount' | 'errorUpdatedAt'
   >
+  isOffline?: boolean
   hasLines?: boolean
   isEverything?: boolean
   onRetry: (button: HTMLButtonElement) => void
 }) {
-  if (journal.isPaused)
+  if (isOffline)
     return (
       <p role="status" className="text-sm text-muted-foreground">
         You are offline. Today shows up when you are back online.

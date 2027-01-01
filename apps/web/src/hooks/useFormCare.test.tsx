@@ -265,10 +265,10 @@ test('leaving a field of the sign-up form says which rule is broken, until it is
   // Assert
   expect(username.parentElement).toHaveAttribute(
     'data-hint',
-    'Use 4 or more letters or digits.',
+    'Use 4 or more letters, digits, - or _.',
   )
   expect(username).toHaveAccessibleDescription(
-    'Use 4 or more letters or digits.',
+    'Use 4 or more letters, digits, - or _.',
   )
 
   // Act
@@ -637,7 +637,7 @@ test('a rule stands below its field, is broken, and stands there again after the
 
   // Assert
   expect(username).toHaveAccessibleDescription(
-    'Use 4 or more letters or digits.',
+    'Use 4 or more letters, digits, - or _.',
   )
   expect(username).toBeInvalid()
 

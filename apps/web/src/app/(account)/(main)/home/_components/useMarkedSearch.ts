@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { splitSearchWords } from '@/lib/splitSearchWords'
 
 /** Name of the marks; `layout.css` gives them their color with `::highlight()`. */
 const HIGHLIGHT_NAME = 'journal-search'
@@ -21,8 +22,13 @@ export function useMarkedSearch(
 ): void {
   useCycleEffect(() => {
     const journal = journalRef.current
-    const words = search.trim().toLowerCase()
-    if (!journal || !words || typeof CSS === 'undefined' || !CSS.highlights)
+    const words = splitSearchWords(search.toLowerCase())
+    if (
+      !journal ||
+      words.length === 0 ||
+      typeof CSS === 'undefined' ||
+      !CSS.highlights
+    )
       return
 
     const mark = (): void => {
@@ -33,15 +39,17 @@ export function useMarkedSearch(
         const letters = text.data.toLowerCase()
         // A letter that changes its length in lower case would move every mark after it.
         if (letters.length !== text.data.length) continue
-        for (
-          let start = letters.indexOf(words);
-          start !== -1;
-          start = letters.indexOf(words, start + words.length)
-        ) {
-          const range = new Range()
-          range.setStart(text, start)
-          range.setEnd(text, start + words.length)
-          ranges.push(range)
+        for (const word of words) {
+          for (
+            let start = letters.indexOf(word);
+            start !== -1;
+            start = letters.indexOf(word, start + word.length)
+          ) {
+            const range = new Range()
+            range.setStart(text, start)
+            range.setEnd(text, start + word.length)
+            ranges.push(range)
+          }
         }
       }
       CSS.highlights.set(HIGHLIGHT_NAME, new Highlight(...ranges))

@@ -30,7 +30,7 @@ const RouteError = function RouteError(props: PageFailureProps) {
   const isMounted = useMounted()
   const isSignedIn = isMounted && mayBeSignedIn(document.cookie)
   /** The frame of the signed-in pages can fail too, and then this page stands in for them. */
-  const isDashboard = /^\/(?:home|settings|skill-tree)\b/.test(pathname)
+  const isDashboard = /^\/(?:exp|home|settings)\b/.test(pathname)
 
   return (
     <div ref={pageRef}>

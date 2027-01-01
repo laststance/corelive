@@ -14,7 +14,7 @@ let stopWaiting = (): void => undefined
  * leaves the way free for the pressed one. Only one press waits: whoever goes elsewhere has changed their mind, and
  * may be writing there by the time the connection is back.
  * @param name - The words of the link, or null when it has opened or nothing waits any more.
- * @example setWaitingPress('“Skill Tree”')
+ * @example setWaitingPress('“EXP+”')
  */
 export function setWaitingPress(name: string | null): void {
   stopWaiting()
@@ -25,7 +25,7 @@ export function setWaitingPress(name: string | null): void {
 }
 
 /** Reads the name of the link that waits, or null.
- * @example readWaitingPress() // => '“Skill Tree”'
+ * @example readWaitingPress() // => '“EXP+”'
  */
 export const readWaitingPress = (): string | null => waiting
 
@@ -35,6 +35,16 @@ export const readWaitingPress = (): string | null => waiting
 export function subscribeToWaitingPress(onChange: () => void): () => void {
   listeners.add(onChange)
   return (): void => void listeners.delete(onChange)
+}
+
+/** Gives up the link that waits, because somebody has chosen something else since.
+ * Next.js holds a page for it, and lets go as soon as the address is written anew, also when it is the same one.
+ * @example giveUpWaitingPress() // "Try again" on a failed page
+ */
+export function giveUpWaitingPress(): void {
+  if (waiting === null) return
+  setWaitingPress(null)
+  window.history.replaceState(null, '', window.location.href)
 }
 
 /** Opens a page in a new document as soon as the website answers, and says meanwhile that it waits.

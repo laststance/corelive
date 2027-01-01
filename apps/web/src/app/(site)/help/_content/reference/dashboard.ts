@@ -30,8 +30,8 @@ export const DASHBOARD: ReferencePage = {
           text: 'Jumps to the list of your finished lines.',
         },
         {
-          name: 'Skill Tree',
-          text: 'Opens the page that sorts your finished lines into skills.',
+          name: 'EXP+',
+          text: 'Opens the page that shows your categories with their finished lines, and what today added.',
         },
         {
           name: 'A category in the list',
@@ -83,7 +83,7 @@ export const DASHBOARD: ReferencePage = {
             'What do the colors mean?',
             'Is something missing or broken?',
             'Search all help',
-            'More about Skill Tree',
+            'More about EXP+',
             'More about your account',
             'What do the numbers beside the categories count?',
             'What does the ring in some days mean?',
@@ -93,13 +93,12 @@ export const DASHBOARD: ReferencePage = {
             'What does Search look at?',
             'How do I add a second Mac?',
             'What happens when I delete the account?',
-            'What is Skill Tree?',
+            'What is EXP+?',
             'What is Year in review?',
-            'What is a skill?',
-            'Where do the skills come from?',
-            'How do lines get into a skill?',
-            'Why do some lines stay without a skill?',
-            'How do I change a skill?',
+            'What does EXP+ show?',
+            'Which category does a line count in?',
+            'What does +2 today mean?',
+            'How do I change a category?',
             'What do the colors of the circles mean?',
             'Can I take that back?',
             'Where are the settings of LiveEditor?',
@@ -158,6 +157,10 @@ export const DASHBOARD: ReferencePage = {
           name: 'Year in review',
           covers: ['Year in review', 'New: Year in review'],
           text: 'Shows how many lines you finished in the year, on how many days, and your largest categories. It is beside “Activity” in December, and in January for the year before. “New” stands before it until you open it once.',
+        },
+        {
+          name: 'Why do my lines not arrive?',
+          text: 'Appears when your Mac has sent no line for more than 7 days. It opens the answer in **Help**.',
         },
         {
           name: 'Open that day',
@@ -252,7 +255,7 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'The search field',
           covers: ['Search finished lines'],
-          text: 'Finds finished lines by a word in them. Click **Search** to start, or choose a period or a category.',
+          text: 'Finds finished lines by the words in them. If you type several words, it finds the lines that have all of them, in any order. Click **Search** to start, or choose a period or a category.',
         },
         {
           name: 'All time',
@@ -347,7 +350,6 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Create',
-          covers: ['Create', 'Add'],
           text: 'Makes the category.',
         },
         {
@@ -412,7 +414,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Delete account',
-          text: 'Deletes the account with the finished lines, categories and skills in it. First you type a word to confirm. What is on your Macs stays there.',
+          text: 'Deletes the account with the finished lines, categories and everything else in it. First you type a word to confirm. What is on your Macs stays there.',
         },
         {
           name: 'The field in that window',
@@ -441,125 +443,42 @@ export const DASHBOARD: ReferencePage = {
       ],
     },
     {
-      title: 'Skill Tree',
-      text: 'This page sorts your finished lines into skills.',
+      title: 'EXP+',
+      text: 'This page shows how many lines you have finished in each category, and what today added.',
       entries: [
         {
-          name: 'Make a skill for each category',
-          text: 'Appears while you have no skills. It makes one for every category.',
+          name: 'finished lines today',
+          also: ['finished line today'],
+          text: 'Opens the day with these lines.',
         },
         {
-          name: 'finished lines without a skill',
-          also: ['finished line without a skill'],
-          text: 'Opens the list of these lines. The button says how many there are.',
-        },
-        { name: 'Add skill', text: 'Makes a new skill.' },
-        {
-          name: 'Add all by category',
-          text: 'Puts each finished line without a skill into the skill of its category: the one with its name, or the one that started from it and got another name. If there is none, the skill of the category above counts.',
-        },
-        {
-          name: 'Undo add all',
-          text: 'Takes the lines out of the skills again. It leaves lines alone that you moved since.',
-        },
-        {
-          name: 'A skill',
+          name: 'A category',
           covers: [],
-          text: 'Opens its finished lines. Its color is stronger when it has more of them.',
-          fromData: [
-            'SkillNodeCircle.tsx: node.name',
-            'SkillMenu.tsx: skill.name',
-          ],
+          text: 'Opens its finished lines, the newest ones first. Its circle has a stronger color when it has more of them, and a ring when one is from today.',
+          fromData: ['CategoryCircle.tsx: category.name'],
         },
-      ],
-    },
-    {
-      title: 'An open skill',
-      entries: [
         {
-          name: 'A line in the skill',
+          name: 'Edit category',
+          text: 'Opens the form of the category: its name, its color, its place, and the way to delete it.',
+        },
+        {
+          name: 'Open in Journal',
+          text: 'Shows the lines of this category in the journal, where you can search them and choose a period.',
+        },
+        { name: 'Add category', text: 'Opens the form for a new category.' },
+        {
+          name: 'A finished line in the list',
           covers: [],
-          text: 'Check it, and then press one of the buttons above.',
-          fromData: ['NodePopover.tsx: todoTextById.get(todoId)'],
-        },
-        { name: 'Check all', text: 'Checks all lines of the skill.' },
-        { name: 'Uncheck all', text: 'Checks none of them.' },
-        {
-          name: 'Move to…',
-          covers: ['Move to…', 'Move to another skill'],
-          text: 'Moves the checked lines to another skill. The small button beside a line moves only that one.',
+          text: 'Has its time, and the category inside this one that it stands in.',
         },
         {
-          name: 'New skill…',
-          text: 'Is at the end of the list of skills. The new skill gets the lines that you move.',
-        },
-        {
-          name: 'Take out',
-          covers: ['Take out', 'Take out of'],
-          text: 'Takes the checked lines out of the skill. They are not deleted.',
-        },
-        {
-          name: 'Add lines',
-          text: 'Opens the list of lines without a skill, with this skill chosen.',
-        },
-        { name: 'Rename', text: 'Changes the name of the skill.' },
-        { name: 'Move', text: 'Puts the skill inside another one.' },
-        {
-          name: 'Inside',
-          text: 'The skill that holds this one.',
-          choices: ['On its own'],
-          isOnlyPrompt: true,
-          fromData: ['SkillNameDialog.tsx: n.name'],
-        },
-        {
-          name: 'Remove',
-          covers: ['Remove', 'Remove skill'],
-          text: 'Removes the skill. Its lines have no skill again, and the skills inside it stand on their own.',
-        },
-      ],
-    },
-    {
-      title: 'Finished lines without a skill',
-      entries: [
-        {
-          name: 'The search field',
-          covers: ['Search finished lines without a skill'],
-          text: 'Finds a line by a word in it or by its category.',
-        },
-        {
-          name: 'A line in the list',
-          covers: [],
-          text: 'Check it, or drag it onto a skill with the mouse. Hold [[⇧]] to check all lines in between.',
-          fromData: ['UnassignedTaskRow.tsx: task.text'],
-        },
-        {
-          name: 'Uncheck',
-          text: 'Unchecks all lines. The button says how many are checked.',
-        },
-        {
-          name: 'Skill',
-          text: 'The skill that gets the checked lines.',
-          choices: ['New skill…'],
-          isOnlyPrompt: true,
-          fromData: ['UnassignedTasksPanel.tsx: skill.name'],
-        },
-        {
-          name: 'Add a skill first',
-          text: 'Appears while you have no skills. It makes one.',
-        },
-        {
-          name: 'Add finished lines',
-          covers: ['Add finished lines', 'Add finished line'],
-          text: 'Puts the checked lines into the skill.',
-        },
-        { name: 'Show more', text: 'Loads older lines.' },
-        {
-          name: 'Search again',
-          text: 'Appears when the search did not work.',
+          name: 'Show more',
+          also: ['Loading…'],
+          text: 'Loads 50 older lines. Beside it stands how many of all lines are there.',
         },
         {
           name: '✕ on the list',
-          covers: ['Close finished lines without a skill'],
+          covers: ['Close'],
           text: 'Closes the list.',
         },
       ],
@@ -576,13 +495,14 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'Retry',
           covers: [
+            'Retry',
             'Retry activity',
             'Retry all',
             'Retry categories',
             'Retry day details',
             'Retry journal',
             'Retry loading more',
-            'Retry Skill Tree',
+            'Retry EXP+',
             'Retry today',
           ],
           text: 'Loads again what could not be loaded.',
@@ -593,7 +513,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Go to Dashboard',
-          covers: ['Go to Dashboard', 'Go to Skill Tree', 'Start page'],
+          covers: ['Go to Dashboard', 'Go to EXP+', 'Start page'],
           text: 'Leaves a page that could not be shown.',
         },
         {

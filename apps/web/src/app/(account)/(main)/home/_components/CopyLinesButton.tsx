@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client'
 import { Copy } from 'lucide-react'
 import { useState } from 'react'
 import { match, P } from 'ts-pattern'
@@ -10,21 +11,31 @@ import type { DayDetailTask } from '@/server/schemas/completed'
 import { describeDayCount } from './describeDayCount'
 import { INLINE_BUTTON_CLASS } from './inlineButton'
 
+/** A number of lines that are copied, or what stands in the way. */
+type CopyState =
+  'idle' | 'copying' | 'refused' | 'unreachable' | 'failed' | number
+
 /** Puts lines that still have to be read into the clipboard.
  *
- * Safari takes them only from a promise that is handed over in the press itself.
- * @returns How many lines there are.
- * @example await copyLater(async () => collectLines(fetchPage, show))
+ * Safari takes them only from a promise that is handed over in the press itself. Lines that do not come make the
+ * clipboard fail too, so they are asked for the reason first.
+ * @returns How many lines there are, or who failed: the browser, the connection, or the server with its answer.
+ * @example await copyLater(async () => collectLines(fetchPage, show)) // => 12
  */
 async function copyLater(
   readTasks: () => Promise<readonly DayDetailTask[]>,
-): Promise<number> {
+): Promise<CopyState> {
   const tasks = readTasks()
   const text = tasks.then(
     (lines) => new Blob([formatLinesAsText(lines)], { type: 'text/plain' }),
   )
-  await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
-  return (await tasks).length
+  const [writing, reading] = await Promise.allSettled([
+    navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]),
+    text,
+  ])
+  if (reading.status === 'rejected')
+    return reading.reason instanceof ORPCError ? 'failed' : 'unreachable'
+  return writing.status === 'fulfilled' ? (await tasks).length : 'refused'
 }
 
 /**
@@ -32,7 +43,7 @@ async function copyLater(
  *
  * {@link DayDetailDialog} gives it the lines of a day, and {@link CompletedTodos} a way to read all lines of the
  * view, also the ones that are not loaded yet. The text has the same form as the file from Settings.
- * A browser can refuse the clipboard, and then the button says so.
+ * A browser can refuse the clipboard, and the connection can be gone. The button says which of them it was.
  * @param tasks - The lines, newest first, or how to get them.
  * @param isInline - Underlined words beside the number of the lines, and no button with a border.
  * @example <CopyLinesButton tasks={data.tasks} />
@@ -44,10 +55,7 @@ export function CopyLinesButton({
   tasks: readonly DayDetailTask[] | (() => Promise<readonly DayDetailTask[]>)
   isInline?: boolean
 }) {
-  /** A number of lines that are copied, or what stands in the way. */
-  const [state, setState] = useState<'idle' | 'copying' | 'failed' | number>(
-    'idle',
-  )
+  const [state, setState] = useState<CopyState>('idle')
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -67,7 +75,7 @@ export function CopyLinesButton({
               setState(tasks.length)
             }
           } catch {
-            setState('failed')
+            setState('refused')
           }
         }}
       >
@@ -84,10 +92,19 @@ export function CopyLinesButton({
           .with('idle', () => null)
           .with('copying', () => 'Copying…')
           .with(P.number, (count) => `${describeDayCount(count)} copied.`)
-          .with('failed', () =>
-            typeof tasks === 'function'
-              ? 'That did not work. Nothing was copied. Try again.'
-              : 'The browser did not allow it. Select the lines and copy them.',
+          .with(
+            'refused',
+            () =>
+              'The browser did not allow it. Select the lines and copy them.',
+          )
+          .with(
+            'unreachable',
+            () =>
+              'CoreLive could not reach the server. Check your connection. Nothing was copied.',
+          )
+          .with(
+            'failed',
+            () => 'That did not work. Nothing was copied. Try again.',
           )
           .exhaustive()}
       </p>

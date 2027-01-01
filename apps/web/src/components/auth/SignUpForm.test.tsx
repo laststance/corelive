@@ -1,0 +1,602 @@
+import { ClerkAPIResponseError } from '@clerk/nextjs/errors'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { SignUpForm } from './SignUpForm'
+
+/** Plays the object of Clerk that holds one sign-up. Each test says what the next call answers. */
+const signUp = vi.hoisted(() => ({
+  id: 0,
+  status: 'missing_requirements',
+  emailAddress: null as string | null,
+  missingFields: [] as string[],
+  create: vi.fn(),
+  update: vi.fn(),
+  authenticateWithRedirect: vi.fn(),
+  finalize: vi.fn(),
+  verifications: {
+    sendEmailCode: vi.fn(),
+    verifyEmailCode: vi.fn(),
+    emailAddress: { status: null as string | null },
+    externalAccount: { error: null as { code: string } | null },
+  },
+}))
+vi.mock('@clerk/nextjs', () => ({
+  useSignUp: () => ({ signUp }),
+  useUser: () => ({ isLoaded: true, user: null }),
+  useClerk: () => ({ loaded: true, client: { signUp } }),
+  ClerkFailed: () => null,
+}))
+
+const WORKED = { error: null }
+/** Plays an answer that says nothing new: it only puts new objects into the one of Clerk, as each answer does; see
+ * `authAnswers.ts`. */
+const answerTheSame = async (): Promise<typeof WORKED> => {
+  const { verifications } = signUp
+  verifications.emailAddress = { ...verifications.emailAddress }
+  return Promise.resolve(WORKED)
+}
+const work = async (): Promise<typeof WORKED> => {
+  signUp.id += 1
+  const { verifications } = signUp
+  verifications.emailAddress = { ...verifications.emailAddress }
+  return Promise.resolve(WORKED)
+}
+const onDone = vi.fn()
+const onLeave = vi.fn()
+
+/** Makes the answer of a server that refuses fields.
+ * @example refuse(['form_identifier_exists', 'username']) */
+const refuse = (...mistakes: [code: string, param: string][]) => ({
+  error: new ClerkAPIResponseError('No', {
+    data: mistakes.map(([code, param]) => ({
+      code,
+      message: 'Words of the server',
+      meta: { param_name: param },
+    })),
+    status: 422,
+  }),
+})
+
+/** Shows the form, as `/sign-up` does. */
+function show({ isAfterGoogle = false } = {}): void {
+  render(
+    <SignUpForm
+      nextPath="/home"
+      googleReturn="/sign-up/sso-callback?redirect_url=%2Fhome"
+      isAfterGoogle={isAfterGoogle}
+      macState={null}
+      names={{}}
+      signInHref="/login"
+      onDone={onDone}
+      onLeave={onLeave}
+    />,
+  )
+}
+
+beforeEach(() => {
+  signUp.status = 'missing_requirements'
+  signUp.missingFields = []
+  signUp.emailAddress = null
+  signUp.verifications.emailAddress.status = null
+  for (const call of [
+    signUp.create,
+    signUp.update,
+    signUp.authenticateWithRedirect,
+    signUp.verifications.sendEmailCode,
+    signUp.verifications.verifyEmailCode,
+  ])
+    call.mockReset().mockImplementation(work)
+  signUp.finalize
+    .mockReset()
+    .mockImplementation(
+      async ({ navigate }: { navigate: (going: object) => void }) => {
+        navigate({ session: {}, decorateUrl: (url: string) => url })
+        return Promise.resolve(WORKED)
+      },
+    )
+  onDone.mockReset()
+  onLeave.mockReset()
+  window.history.replaceState(null, '', '/sign-up')
+})
+afterEach(() => vi.useRealTimers())
+
+// Value: protects=an account needs an address that belongs to the person; fails_when=the account is finished without the code, or the code goes to another address than the one that is shown; no_claim=the email itself.
+test('the account is finished by the code that went to the address', async () => {
+  // Arrange
+  signUp.verifications.verifyEmailCode.mockImplementation(async () => {
+    signUp.status = 'complete'
+    return work()
+  })
+  const user = userEvent.setup()
+  show()
+  expect(screen.getByText('Step 1 of 2')).toBeVisible()
+
+  // Act: nobody has to think of a username.
+  await user.type(screen.getByLabelText('Email address'), 'hana.k@example.com')
+  await user.type(screen.getByLabelText('Password'), 'my secret words')
+  expect(screen.getByLabelText('Username')).toHaveValue('hana_k')
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+  // Assert
+  expect(signUp.create).toHaveBeenCalledExactlyOnceWith({
+    emailAddress: 'hana.k@example.com',
+    username: 'hana_k',
+    password: 'my secret words',
+  })
+  expect(
+    await screen.findByRole('heading', { name: 'Check your email' }),
+  ).toBeVisible()
+  expect(screen.getByText('Step 2 of 2')).toBeVisible()
+  expect(screen.getByText('hana.k@example.com')).toBeVisible()
+  expect(onDone).not.toHaveBeenCalled()
+
+  // Act
+  await user.type(screen.getByLabelText('Code with 6 digits'), '424242')
+
+  // Assert
+  expect(signUp.verifications.verifyEmailCode).toHaveBeenCalledExactlyOnceWith({
+    code: '424242',
+  })
+  expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
+})
+
+test('a username of one’s own is never replaced by a suggestion', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show()
+
+  // Act
+  await user.type(screen.getByLabelText('Username'), 'moon')
+  await user.type(screen.getByLabelText('Email address'), 'hana.k@example.com')
+
+  // Assert
+  expect(screen.getByLabelText('Username')).toHaveValue('moon')
+})
+
+test('broken rules are said at their fields, each once, and nothing is sent', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show()
+  await user.type(screen.getByLabelText('Email address'), 'hana@')
+  await user.clear(screen.getByLabelText('Username'))
+  await user.type(screen.getByLabelText('Username'), 'ab')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+  // Assert
+  expect(screen.getByLabelText('Email address')).toHaveAccessibleDescription(
+    'The part after @ is missing. Example: name@example.com',
+  )
+  expect(screen.getByLabelText('Username')).toHaveAccessibleDescription(
+    'Use 4 or more letters, digits, - or _.',
+  )
+  expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+    'Type a password with 8 or more characters.',
+  )
+  expect(
+    screen.getAllByText('Type a password with 8 or more characters.'),
+  ).toHaveLength(1)
+  expect(screen.getByLabelText('Email address')).toHaveFocus()
+  expect(signUp.create).not.toHaveBeenCalled()
+})
+
+test('two refused fields are both named, and a taken username gets another one with one press', async () => {
+  // Arrange
+  signUp.create.mockResolvedValue(
+    refuse(
+      ['form_identifier_exists', 'username'],
+      ['form_password_pwned', 'password'],
+    ),
+  )
+  const user = userEvent.setup()
+  show()
+  await user.type(screen.getByLabelText('Email address'), 'hana.k@example.com')
+  await user.type(screen.getByLabelText('Password'), 'password1')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+  // Assert: the keyboard is in the first of them.
+  expect(screen.getByLabelText('Username')).toHaveFocus()
+  expect(screen.getByText(/Someone else has this username\./)).toBeVisible()
+  expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+    'This password is known as stolen. Choose another.',
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Try hana_k2' }))
+
+  // Assert
+  expect(screen.getByLabelText('Username')).toHaveValue('hana_k2')
+  expect(screen.queryByText(/Someone else has this username\./)).toBeNull()
+  expect(screen.getByLabelText('Password')).toBeInvalid()
+})
+
+test('an address that has an account leads to the sign-in', async () => {
+  // Arrange
+  signUp.create.mockResolvedValue(
+    refuse(['form_identifier_exists', 'email_address']),
+  )
+  const user = userEvent.setup()
+  show()
+  await user.type(screen.getByLabelText('Email address'), 'hana.k@example.com')
+  await user.type(screen.getByLabelText('Password'), 'my secret words')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+  // Assert
+  expect(screen.getByLabelText('Email address')).toHaveAccessibleDescription(
+    'This address already has an account. Sign in instead',
+  )
+  expect(screen.getByRole('link', { name: 'Sign in instead' })).toHaveAttribute(
+    'href',
+    '/login',
+  )
+})
+
+test('a code that did not leave is said, and a new one can be sent at once', async () => {
+  // Arrange
+  signUp.verifications.sendEmailCode.mockResolvedValueOnce({
+    error: new TypeError('Failed to fetch'),
+  })
+  const user = userEvent.setup()
+  show()
+  await user.type(screen.getByLabelText('Email address'), 'hana.k@example.com')
+  await user.type(screen.getByLabelText('Password'), 'my secret words')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', {
+      name: 'We cannot tell whether a code was sent',
+    }),
+  ).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('There was no answer.')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Send a code' }))
+
+  // Assert
+  expect(await screen.findByText(/^We sent a code to/)).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Send a new code' }),
+  ).toHaveAttribute('aria-disabled', 'true')
+})
+
+test('after Google only the username is missing', async () => {
+  // Arrange
+  signUp.missingFields = ['username']
+  signUp.emailAddress = 'hana.k@example.com'
+  signUp.update.mockImplementation(async () => {
+    signUp.status = 'complete'
+    return work()
+  })
+  const user = userEvent.setup()
+  show({ isAfterGoogle: true })
+  expect(screen.queryByLabelText('Password')).toBeNull()
+  expect(screen.queryByRole('button', { name: /Google/ })).toBeNull()
+
+  expect(screen.getByText('hana.k@example.com')).toBeVisible()
+
+  // Act: the name is suggested here too.
+  expect(screen.getByLabelText('Username')).toHaveValue('hana_k')
+  await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+  // Assert
+  expect(signUp.update).toHaveBeenCalledExactlyOnceWith({ username: 'hana_k' })
+  expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
+})
+
+test('the step after Google sends somebody who was not there to the beginning', () => {
+  // Act
+  show({ isAfterGoogle: true })
+
+  // Assert
+  expect(onLeave).toHaveBeenCalledExactlyOnceWith('/sign-up')
+})
+
+// Value: protects=nobody waits for an account that was never begun; fails_when=Clerk reports no error for a lost request, and the page goes on to the code; no_claim=how a request gets lost.
+test('a sign-up without any answer stays on its first step', async () => {
+  // Arrange: no error, and nothing has changed either.
+  signUp.create.mockImplementation(async () => Promise.resolve(WORKED))
+  const user = userEvent.setup()
+  show()
+  await user.type(screen.getByLabelText('Email address'), 'hana.k@example.com')
+  await user.type(screen.getByLabelText('Password'), 'my secret words')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'There was no answer. Check your connection, then try again.',
+  )
+  expect(screen.getByText('Step 1 of 2')).toBeVisible()
+  expect(signUp.verifications.sendEmailCode).not.toHaveBeenCalled()
+})
+
+test('a reload in the step of the code comes back to that step', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/sign-up#next')
+  signUp.emailAddress = 'hana.k@example.com'
+  signUp.verifications.emailAddress.status = 'unverified'
+
+  // Act
+  show()
+
+  // Assert
+  expect(screen.getByText('Step 2 of 2')).toBeVisible()
+  expect(screen.getByText('hana.k@example.com')).toBeVisible()
+})
+
+test('a rule gets its check mark as soon as it is kept', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show()
+  const field = screen.getByLabelText('Password')
+  expect(field).toHaveAccessibleDescription(
+    '8 or more characters. Known stolen ones are refused.',
+  )
+
+  // Act
+  await user.type(field, 'long enough')
+
+  // Assert
+  expect(field).toHaveAccessibleDescription(
+    'Done: 8 or more characters. Known stolen ones are refused.',
+  )
+})
+
+/** Types an address and a password, and presses "Continue". */
+async function enter(): Promise<void> {
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('Email address'), 'hana.k@example.com')
+  await user.type(screen.getByLabelText('Password'), 'my secret words')
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+}
+
+// Value: protects=somebody can always finish an account that they have begun; fails_when=an answer that says the same as the one before counts as none, so the form says "There was no answer" for good; no_claim=the values that Clerk changes.
+test('the same data, sent once more after the way back from the code, go on to the code', async () => {
+  // Arrange: the sign-up is made, and its code did not leave.
+  signUp.verifications.sendEmailCode.mockImplementationOnce(async () =>
+    Promise.resolve(WORKED),
+  )
+  show()
+  await enter()
+  await screen.findByRole('heading', {
+    name: 'We cannot tell whether a code was sent',
+  })
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Change the address' }),
+  )
+
+  // Act: Clerk knows all of this already.
+  signUp.create.mockImplementation(answerTheSame)
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'Check your email' }),
+  ).toBeVisible()
+})
+
+// Value: protects=a page never says that a code left when nobody knows; fails_when="Stop waiting" while the code is sent leads to "We sent a code"; no_claim=whether the email comes all the same.
+test('a stopped wait for the code stays on the form, and says nothing about a code', async () => {
+  // Arrange
+  signUp.verifications.sendEmailCode.mockReturnValue(
+    new Promise(() => undefined),
+  )
+  show()
+  fireEvent.input(screen.getByLabelText('Email address'), {
+    target: { value: 'hana.k@example.com' },
+  })
+  fireEvent.input(screen.getByLabelText('Password'), {
+    target: { value: 'my secret words' },
+  })
+  vi.useFakeTimers()
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+
+  // Assert
+  expect(screen.getByText('Step 1 of 2')).toBeVisible()
+  expect(screen.queryByText(/We sent a code/)).toBeNull()
+  expect(screen.getByLabelText('Email address')).toHaveValue(
+    'hana.k@example.com',
+  )
+})
+
+// Value: protects=an account that is made can be entered; fails_when=the code is asked for again after it was right, which Clerk refuses for good; no_claim=why the session did not come.
+test('a right code is not asked for again when only the last step got lost', async () => {
+  // Arrange
+  signUp.verifications.verifyEmailCode.mockImplementation(async () => {
+    signUp.status = 'complete'
+    return work()
+  })
+  signUp.finalize.mockImplementationOnce(async () => Promise.resolve(WORKED))
+  show()
+  await enter()
+
+  // Act
+  await userEvent.type(
+    await screen.findByLabelText('Code with 6 digits'),
+    '424242',
+  )
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'Your account is ready' }),
+  ).toBeVisible()
+  expect(onDone).not.toHaveBeenCalled()
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+  // Assert
+  expect(signUp.verifications.verifyEmailCode).toHaveBeenCalledTimes(1)
+  expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
+})
+
+test('Google opens with a sign-up of its own after the form was sent', async () => {
+  // Arrange
+  signUp.create.mockResolvedValue(
+    refuse(['form_identifier_exists', 'email_address']),
+  )
+  signUp.authenticateWithRedirect.mockImplementation(async () => {
+    signUp.verifications.externalAccount = { error: null }
+    return Promise.resolve()
+  })
+  show()
+  await enter()
+
+  // Act
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Continue with Google' }),
+  )
+
+  // Assert
+  expect(signUp.authenticateWithRedirect).toHaveBeenCalledExactlyOnceWith({
+    strategy: 'oauth_google',
+    redirectUrl: '/sign-up/sso-callback?redirect_url=%2Fhome',
+    redirectUrlComplete: '/home',
+  })
+  expect(screen.queryByText(/There was no answer/)).toBeNull()
+})
+
+// Value: protects=a name that the page has written itself is never called wrong; fails_when=the empty field was marked, and the suggestion that fills it stays red; no_claim=whether the name is free.
+test('a suggested username takes the reason of the empty field away', async () => {
+  // Arrange
+  show()
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(screen.getByLabelText('Username')).toBeInvalid()
+
+  // Act
+  await userEvent.type(
+    screen.getByLabelText('Email address'),
+    'hana.k@example.com',
+  )
+
+  // Assert
+  expect(screen.getByLabelText('Username')).toHaveValue('hana_k')
+  expect(screen.getByLabelText('Username')).toBeValid()
+})
+
+// Value: protects=the same, when already the answer about the code got lost; fails_when=the refusal stands there as a mistake of the person, who can do nothing about it; no_claim=what the new page shows.
+test('a code that Clerk has taken already loads the page anew instead of being refused', async () => {
+  // Arrange
+  const reload = vi
+    .spyOn(window.location, 'reload')
+    .mockImplementation(() => undefined)
+  signUp.verifications.verifyEmailCode
+    .mockImplementationOnce(async () => Promise.resolve(WORKED))
+    .mockResolvedValueOnce(refuse(['client_state_invalid', '']))
+  show()
+  await enter()
+  await userEvent.type(
+    await screen.findByLabelText('Code with 6 digits'),
+    '424242',
+  )
+  await screen.findByRole('alert')
+  expect(reload).not.toHaveBeenCalled()
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
+
+  // Assert
+  expect(reload).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText(/That did not work/)).toBeNull()
+  reload.mockRestore()
+})
+
+test('a code that the service refuses to send was not sent', async () => {
+  // Arrange
+  signUp.verifications.sendEmailCode.mockResolvedValueOnce(
+    refuse(['too_many_requests', '']),
+  )
+  show()
+
+  // Act
+  await enter()
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'No code was sent yet' }),
+  ).toBeVisible()
+})
+
+// Value: protects=the check mark and the button say the same; fails_when=a space at the end of a password counts for the mark and not for the press; no_claim=the rules of the service.
+test('a space in a password is a character', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show()
+  await user.type(screen.getByLabelText('Email address'), 'hana.k@example.com')
+  await user.type(screen.getByLabelText('Password'), 'abcdefg ')
+  expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(
+    /^Done:/,
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+  // Assert
+  expect(signUp.create).toHaveBeenCalledExactlyOnceWith({
+    emailAddress: 'hana.k@example.com',
+    username: 'hana_k',
+    password: 'abcdefg ',
+  })
+})
+
+test('a step after Google that asks for more than a username goes to the form of Clerk', () => {
+  // Arrange
+  signUp.missingFields = ['phone_number']
+
+  // Act
+  show({ isAfterGoogle: true })
+
+  // Assert
+  expect(onLeave).toHaveBeenCalledExactlyOnceWith(
+    '/sign-up/continue?form=service',
+  )
+})
+
+test('a reload after the account was made offers only the sign-in', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/sign-up#next')
+  signUp.status = 'complete'
+
+  // Act
+  show()
+
+  // Assert
+  expect(
+    screen.getByRole('heading', { name: 'Your account is ready' }),
+  ).toBeVisible()
+  expect(screen.queryByLabelText('Password')).toBeNull()
+})
+
+// Value: protects=somebody who said no at Google knows why they are back; fails_when=the form stands there as if nothing had happened; no_claim=what Google says.
+test('a no at Google is explained on the sign-up too', () => {
+  // Arrange
+  signUp.verifications.externalAccount = {
+    error: { code: 'oauth_access_denied' },
+  }
+
+  // Act
+  show()
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Google did not sign you in, because you or Google said no.',
+  )
+  expect(signUp.create).not.toHaveBeenCalled()
+  signUp.verifications.externalAccount = { error: null }
+})

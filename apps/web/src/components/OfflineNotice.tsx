@@ -2,7 +2,14 @@
 
 import { usePathname } from 'next/navigation'
 import { useOffline } from 'next/offline'
-import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import { match } from 'ts-pattern'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useIsOffline } from '@/hooks/useIsOffline'
@@ -13,7 +20,7 @@ import {
 } from '@/lib/waitingPress'
 
 /** Finds the page of this website that a click asks for in this tab.
- * @example findPressedPage(event) // => the link "Skill Tree", or null for a link to another website
+ * @example findPressedPage(event) // => the link "EXP+", or null for a link to another website
  */
 function findPressedPage(event: MouseEvent): HTMLAnchorElement | null {
   const link =
@@ -35,7 +42,8 @@ function findPressedPage(event: MouseEvent): HTMLAnchorElement | null {
  * Next.js keeps such a press until the connection is back (`experimental.useOffline`), and nothing on the page
  * would show that. Next.js also notices a network without a way to the website, which the browser calls online. The
  * layouts of the Dashboard, of the public pages and of the two forms render it, and {@link SiteMessage}. A failed
- * page says in its own words that there is no connection, so there only a press is worth the notice.
+ * page says in its own words that there is no connection, so there only a press is worth the notice. It also steps back
+ * while EXP+ has a message with Undo at the same edge, and EXP+ says itself that its numbers are the last ones.
  * @example <OfflineNotice />
  */
 export function OfflineNotice() {
@@ -47,6 +55,10 @@ export function OfflineNotice() {
     readWaitingPress,
     () => null,
   )
+  const [hadNoNetwork, setHadNoNetwork] = useState(hasNoNetwork)
+  // Only a network that was gone can be back, so a link that waits remembers it.
+  if (hadNoNetwork !== hasNoNetwork && (hasNoNetwork || waiting === null))
+    setHadNoNetwork(hasNoNetwork)
   /** The last pressed link. Its own request can be the first one that finds no way. */
   const pressed = useRef<string | null>(null)
   const notePress = useEffectEvent((event: MouseEvent): void => {
@@ -65,6 +77,10 @@ export function OfflineNotice() {
   useCycleEffect(() => {
     if (isOffline && pressed.current !== null) setWaitingPress(pressed.current)
   }, [isOffline])
+  // Nothing waits any more, so the next loss of the connection does not bring the old press back.
+  useCycleEffect(() => {
+    if (waiting === null) pressed.current = null
+  }, [waiting])
   // The page has opened: now, or at once because the browser had it already.
   useCycleEffect(
     () => (): void => {
@@ -82,12 +98,23 @@ export function OfflineNotice() {
     >
       {waiting !== null ? (
         <p className="type-small rounded-md border bg-card px-4 py-2 text-card-foreground shadow-md">
-          {isOffline
-            ? `${waiting} opens when the connection is back.`
-            : `The connection is back. ${waiting} opens now.`}
+          {match({ isOffline, hasNoNetwork, hadNoNetwork })
+            .with(
+              { hasNoNetwork: true },
+              () => `${waiting} opens when the connection is back.`,
+            )
+            .with(
+              { isOffline: true },
+              () => `${waiting} opens when this website answers.`,
+            )
+            .with(
+              { hadNoNetwork: true },
+              () => `The connection is back. ${waiting} opens now.`,
+            )
+            .otherwise(() => `${waiting} opens now.`)}
         </p>
       ) : isOffline ? (
-        <p className="type-small group-has-data-page-failure/page:hidden rounded-md border bg-card px-4 py-2 text-card-foreground shadow-md">
+        <p className="type-small group-has-data-page-failure/page:hidden group-has-data-page-news/page:hidden rounded-md border bg-card px-4 py-2 text-card-foreground shadow-md">
           {hasNoNetwork
             ? 'You are offline. Some pages open only when the connection is back.'
             : 'This website does not answer right now. Some pages open only when it does.'}

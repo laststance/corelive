@@ -7,60 +7,126 @@ import { REPORT_URL } from '@/lib/constants/help'
 const LINK_CLASS =
   'rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-/** Where a person needs help: one of the two forms, a page that the Mac app opened in the browser, or the window of the Mac app. */
-type HelpTopicName = 'sign-in' | 'sign-up' | 'browser' | 'window'
+/** Where a person needs help: a step of the two forms, a page that the Mac app opened in the browser, or the window
+ * of the Mac app. */
+export type HelpTopicName =
+  | 'sign-in'
+  | 'sign-up'
+  | 'code-sign-in'
+  | 'code-new-browser'
+  | 'code-sign-up'
+  | 'new-password'
+  | 'browser'
+  | 'window'
 
-const BLOCKED = {
-  question: 'The form does not appear.',
-  answer:
-    'A blocker in the browser stops it. Allow cookies and scripts for this site, then reload the page.',
+interface HelpTopic {
+  title: string
+  items: { question: string; answer: string }[]
 }
-const NO_CODE = {
-  question: 'The code does not arrive.',
-  answer:
-    'Look into the spam folder. A new code is one press away after half a minute.',
+
+/** The questions about a code. Only the one about the mailbox has another answer for each code.
+ * @example codeHelp('Press “Change the address”, and take one that you can open.')
+ */
+function codeHelp(withoutMailbox: string): HelpTopic {
+  return {
+    title: 'No code, or it does not work?',
+    items: [
+      {
+        question: 'The code does not arrive.',
+        answer:
+          'Look into the spam folder. Then send a new code, which is possible every half minute.',
+      },
+      {
+        question: 'The code is refused.',
+        answer:
+          'Only the newest code works. If you asked for more than one, take it from the last email.',
+      },
+      { question: 'I cannot open this mailbox.', answer: withoutMailbox },
+    ],
+  }
 }
+
+/** Opens and heads the help in the window of the Mac app, which has no room for a folded line. */
+export const WINDOW_HELP_TITLE = 'Trouble signing in?'
 
 /** What stops people most often, with what helps. */
-const ANSWERS: Record<
-  HelpTopicName,
-  { title: string; items: { question: string; answer: string }[] }
-> = {
+const ANSWERS: Record<HelpTopicName, HelpTopic> = {
   'sign-in': {
-    title: 'Forgot your password, or trouble signing in?',
+    title: 'Trouble signing in?',
     items: [
       {
         question: 'I forgot my password.',
         answer:
-          'Press “Forgot password?”. It stands beside the password, after your address and Continue. An account made with Google has no password: use Continue with Google.',
+          'Type your address, and press “Forgot password?”. We send you a code, and then you set a new one.',
+      },
+      {
+        question: 'I never had a password.',
+        answer:
+          'An account made with Google has none. Press “Continue with Google”, or press “Email me a code”.',
       },
       {
         question: 'I forgot which address I used.',
         answer:
           'On your Mac, CoreLive ▸ Settings ▸ Account shows it. Or search your mail for the code that we sent when you made the account.',
       },
-      BLOCKED,
-      NO_CODE,
+      {
+        question: 'The buttons do nothing.',
+        answer:
+          'A blocker in the browser stops them. Allow cookies and scripts for this site, then reload the page.',
+      },
     ],
   },
   'sign-up': {
     title: 'Questions about the account?',
     items: [
       {
-        question: 'Do I need an account?',
+        question: 'What leaves my Mac?',
         answer:
-          'No. CoreLive for Mac works without one. The account shows your finished lines in the browser too.',
+          'Nothing, until you press “Connect this Mac” in CoreLive ▸ Settings ▸ Account. Then your finished lines come here, the earlier ones too, with their times and the names of your categories.',
       },
       {
-        question: 'What happens to my account later?',
+        question: 'What stays on my Mac?',
         answer:
-          'In Settings you can download every finished line as text, change the address and the password, and delete the account.',
+          'The text of your notes and files. A file that you opened has a category with its name, and that name comes here.',
       },
-      NO_CODE,
+      {
+        question: 'What is the username for?',
+        answer:
+          'You can sign in with it in place of the address. Nobody else sees it, and you can change it later.',
+      },
+      {
+        question: 'Can I leave again?',
+        answer:
+          'Yes. In Settings you can download every finished line as text, and delete the account.',
+      },
+    ],
+  },
+  'code-sign-in': codeHelp(
+    'Go back, and use your password. “Continue with Google” works too, when your Google account has the same address.',
+  ),
+  'code-new-browser': codeHelp(
+    'A browser in which you signed in before asks for no code. “Continue with Google” works too, when your Google account has the same address.',
+  ),
+  'code-sign-up': codeHelp(
+    'Press “Change the address”, and take one that you can open.',
+  ),
+  'new-password': {
+    title: 'Questions about the new password?',
+    items: [
+      {
+        question: 'Why was my password refused?',
+        answer:
+          'It needs 8 or more characters. One that stands in a public list of stolen passwords is refused too, because others try those first. Choose one that you use nowhere else.',
+      },
+      {
+        question: 'What happens to CoreLive on my Mac?',
+        answer:
+          'It works on, and keeps every finished line. To send them here again, sign in there once more in Settings ▸ Account.',
+      },
     ],
   },
   window: {
-    title: 'Trouble signing in?',
+    title: WINDOW_HELP_TITLE,
     items: [
       {
         question: 'The browser does not open.',
@@ -68,19 +134,19 @@ const ANSWERS: Record<
           'Open your browser yourself, then press the button again. macOS uses the browser that is set in System Settings ▸ Desktop & Dock.',
       },
       {
-        question: 'My account has a password and not Google.',
-        answer:
-          'Sign in at corelive.app in your browser first. Then press the button here.',
-      },
-      {
         question: 'The browser took the wrong account.',
         answer:
-          'Sign out at corelive.app in the browser. Then press the button here again.',
+          'Press “Cancel”, and then the button again. The browser asks which account you want.',
       },
       {
         question: 'Do I need an account?',
         answer:
           'No. Close this window and go on writing. The account shows your finished lines in the browser too.',
+      },
+      {
+        question: 'Something else?',
+        answer:
+          'In CoreLive, choose Help ▸ Documentation, and look for “account”.',
       },
     ],
   },
@@ -95,34 +161,58 @@ const ANSWERS: Record<
       {
         question: 'I want to use another account.',
         answer:
-          'Sign out of CoreLive Dashboard in this browser first. Then press the button in CoreLive again.',
-      },
-      {
-        question: 'My account has a password and not Google.',
-        answer:
-          'Sign in at corelive.app in this browser. Then press the button in CoreLive again.',
+          'Press the button in CoreLive once more. This browser then asks which account you want.',
       },
     ],
   },
 }
 
+/** The questions of a topic with their answers.
+ * @example <HelpAnswers topic="window" />
+ */
+export function HelpAnswers({ topic }: { topic: HelpTopicName }) {
+  return (
+    <dl className="space-y-3">
+      {ANSWERS[topic].items.map(({ question, answer }) => (
+        <div key={question}>
+          <dt className="font-medium text-foreground">{question}</dt>
+          <dd>{answer}</dd>
+        </div>
+      ))}
+      {/* The window of the Mac app opens no links. */}
+      {topic === 'window' ? null : (
+        <div>
+          <dt className="font-medium text-foreground">Something else?</dt>
+          <dd>
+            <a
+              href={REPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center ${LINK_CLASS}`}
+            >
+              Write to us on GitHub
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </dd>
+          <dd>
+            You need an account there, and everybody can read it. Leave out your
+            password and your address.
+          </dd>
+        </div>
+      )}
+    </dl>
+  )
+}
+
 /**
- * Answers for people who cannot sign in, in place, because they cannot reach the Help of the Dashboard.
- * {@link AuthFrame} shows it below the forms, and {@link OAuthError} on a failed browser page.
- * @param topic - The page that it stands on.
+ * Answers for people who cannot sign in, in place and folded, because they cannot reach the Help of the Dashboard.
+ * {@link AuthStep} shows it below each form, and the browser pages of the Mac app's sign-in below their message.
+ * @param topic - The step that it stands on.
  * @example <SignInHelp topic="sign-in" />
  */
 export function SignInHelp({ topic }: { topic: HelpTopicName }) {
-  const { title, items } = ANSWERS[topic]
   return (
-    <details
-      className="group scroll-mt-4"
-      onToggle={({ currentTarget }) => {
-        // The window of the Mac app is low, so an opened answer would stand below its edge.
-        if (currentTarget.open && topic === 'window')
-          void currentTarget.scrollIntoView({ block: 'start' })
-      }}
-    >
+    <details className="group">
       <summary
         className={`pointer-coarse:min-h-11 inline-flex cursor-pointer list-none items-center gap-1 ${LINK_CLASS} [&::-webkit-details-marker]:hidden`}
       >
@@ -130,36 +220,11 @@ export function SignInHelp({ topic }: { topic: HelpTopicName }) {
           aria-hidden="true"
           className="size-4 group-open:rotate-90"
         />
-        {title}
+        {ANSWERS[topic].title}
       </summary>
-      <dl className="mt-3 space-y-3">
-        {items.map(({ question, answer }) => (
-          <div key={question}>
-            <dt className="font-medium text-foreground">{question}</dt>
-            <dd>{answer}</dd>
-          </div>
-        ))}
-        {/* The window of the Mac app opens no links. */}
-        {topic === 'window' ? null : (
-          <div>
-            <dt className="font-medium text-foreground">Something else?</dt>
-            <dd>
-              <a
-                href={REPORT_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center ${LINK_CLASS}`}
-              >
-                Write to us on GitHub
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </dd>
-            <dd>
-              Leave out your password and your address. Everybody can read it.
-            </dd>
-          </div>
-        )}
-      </dl>
+      <div className="mt-3">
+        <HelpAnswers topic={topic} />
+      </div>
     </details>
   )
 }

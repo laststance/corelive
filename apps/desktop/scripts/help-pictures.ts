@@ -166,7 +166,7 @@ async function makePicture(
       if (typeof window !== 'string') return window.drawing
       if (
         window === 'dashboard' ||
-        window === 'skill-tree' ||
+        window === 'exp' ||
         window === 'appearance' ||
         window === 'sign-in-window'
       )

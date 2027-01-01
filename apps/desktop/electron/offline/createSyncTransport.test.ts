@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { mcpAccountFailure } from '../mcp/historyAuthority'
 import { readAccountFrames } from '../mcp/historyStream'
 
 import {
@@ -38,6 +39,51 @@ test('the actual oRPC client sends a memory-only bearer to the canonical API and
   controller.abort()
   expect(init?.signal?.aborted).toBe(true)
 })
+
+// Value: protects=an agent hears that nothing was saved after EXP+ took the place of Skill Tree; fails_when=the answer
+// of the server turns into an account that cannot be reached or a change that may have been saved; no_claim=the server,
+// whose own test checks that it answers like this (rpcTransport.test.ts).
+test.each([
+  {
+    answer: 'the refusal that the server gives since EXP+',
+    response: () =>
+      Response.json(
+        {
+          json: {
+            defined: false,
+            code: 'NOT_FOUND',
+            message:
+              'Skill Tree is gone. EXP+ counts each finished line in its category.',
+          },
+        },
+        { status: 404 },
+      ),
+    failure: { code: 'record-unavailable', definiteRefusal: true },
+  },
+  {
+    answer: 'a procedure that the server does not have',
+    response: () => new Response('Not found', { status: 404 }),
+    failure: { code: 'account-unavailable', definiteRefusal: false },
+  },
+])(
+  'a call about skills that gets $answer ends as $failure.code',
+  async ({ response, failure }) => {
+    // Arrange
+    const client = createMcpAccountClient(
+      'https://corelive.app',
+      'test-token',
+      async () => response(),
+    )
+
+    // Act
+    const call = client.skillTree
+      .assignTask({ nodeId: 3, todoId: 42 })
+      .catch((error: unknown) => mcpAccountFailure(error, true))
+
+    // Assert
+    expect(await call).toMatchObject(failure)
+  },
+)
 
 test('whoami asks the account.whoami procedure with the bearer and returns the verified identity', async () => {
   // Arrange

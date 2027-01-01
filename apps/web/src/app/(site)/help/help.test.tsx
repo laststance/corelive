@@ -33,8 +33,8 @@ import HelpPage from './page'
 import { GET as getSearchData } from './search.json/route'
 
 // Without Next, a picture has no size, and the page decides by it where the list of parts stands.
-vi.mock('./_pictures/skill-tree-light.webp', () => ({
-  default: { src: '/skill-tree-light.webp', width: 2208, height: 1240 },
+vi.mock('./_pictures/exp-light.webp', () => ({
+  default: { src: '/exp-light.webp', width: 2208, height: 1240 },
 }))
 
 vi.mock('../download/latestMacRelease', () => ({
@@ -107,7 +107,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(53)
+  expect(pages).toHaveLength(54)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -404,7 +404,8 @@ test('every long article has a list that leads to each of them', async () => {
     'page-does-not-open': 'What fits',
     remove: 'On this page',
     'report-a-problem': 'On this page',
-    'skill-tree': 'On this page',
+    'sign-in': 'What fits',
+    exp: 'On this page',
     'theme-and-text': 'On this page',
     'what-it-leaves-out': 'What fits',
     'window-is-gone': 'What fits',
@@ -701,7 +702,7 @@ test('the menu page shows the keys beside the items', async () => {
   ).toEqual(['⌘command', 'S'])
 })
 
-test('the tool page has an example request for each tool, and says which ones only read', () => {
+test('the tool page has an example request for each tool that works, and says which ones only read', () => {
   // Act
   show('/help/reference/agent-tools', AgentToolsPage())
 
@@ -720,7 +721,20 @@ test('the tool page has an example request for each tool, and says which ones on
   expect(document.getElementById('edit_draft')).toHaveTextContent(
     'Careful: CoreLive keeps no copy of the old text.',
   )
-  expect(screen.getAllByText('Example:')).toHaveLength(102)
+  expect(screen.getAllByText('Example:')).toHaveLength(98)
+  expect(
+    [
+      'read_skill_tree',
+      'list_unassigned_skill_tasks',
+      'assign_task_to_skill',
+      'remove_skill_assignment',
+    ].map((name) => document.getElementById(name)?.textContent),
+  ).toEqual([
+    expect.stringContaining('No longer works'),
+    expect.stringContaining('No longer works'),
+    expect.stringContaining('No longer works'),
+    expect.stringContaining('No longer works'),
+  ])
 })
 
 test('the page of keys starts with the key that finishes a line', () => {
@@ -821,7 +835,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(47)
+  expect(listArticles()).toHaveLength(48)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -841,8 +855,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 47 questions, 6 lists, 281 names of screens and menus, 102 tools and 29 keys.
-  expect(entries).toHaveLength(465)
+  // 48 questions, 6 lists, 264 names of screens and menus, 102 tools and 28 keys.
+  expect(entries).toHaveLength(448)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',

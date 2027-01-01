@@ -86,7 +86,6 @@ vi.mock('@/hooks/useCategoryMutations', () => ({
     createMutation: { mutateAsync: create, isPending: false },
   }),
 }))
-vi.mock('@/hooks/useCategorySync', () => ({ useCategorySync: (): void => {} }))
 vi.mock('@/hooks/useClerkQueryReady', () => ({
   useClerkQueryReady: () => true,
 }))

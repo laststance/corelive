@@ -2,10 +2,10 @@ import { ORPCError, os } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { z } from 'zod'
 
+import { ExpView } from '@/app/(account)/(main)/exp/ExpView'
 import { DashboardContent } from '@/app/(account)/(main)/home/_components/DashboardContent'
 import MainLayout from '@/app/(account)/(main)/layout'
 import SettingsPage from '@/app/(account)/(main)/settings/page'
-import { SkillTreeView } from '@/app/(account)/(main)/skill-tree/SkillTreeView'
 import {
   CATEGORY_DELETE_NOT_FOUND_REASON,
   CreateCategorySchema,
@@ -19,7 +19,6 @@ import { createAccount, type FixtureCategory } from './accountFixture'
 import { createActivityFixture } from './activityFixture'
 import { createAppearanceFixture } from './appearanceFixture'
 import { installFixtureHistoryNotifications } from './navigation'
-import { createSkillTreeFixture } from './skillTreeFixture'
 
 /** Synthetic user id shared by every seeded category; never a real account. */
 const SYNTHETIC_USER_ID = 1
@@ -88,10 +87,10 @@ function toDeleteMode(value: string | null): DeleteMode {
 
 /**
  * Picks the page that the shared layout shows for `?view=`.
- * @example renderPage('skill-tree') // => <SkillTreeView />
+ * @example renderPage('exp') // => <ExpView />
  */
 function renderPage(view: string | null): React.ReactNode {
-  if (view === 'skill-tree') return <SkillTreeView />
+  if (view === 'exp') return <ExpView />
   if (view === 'appearance') return <SettingsPage />
   return <DashboardContent />
 }
@@ -296,7 +295,6 @@ export function installHomeFixture(parameters: URLSearchParams): {
     },
     completed: activity.completed,
     dashboardAppearance: createAppearanceFixture(),
-    skillTree: createSkillTreeFixture(categories, parameters),
   }
   const handler = new RPCHandler(router)
   const realFetch = window.fetch

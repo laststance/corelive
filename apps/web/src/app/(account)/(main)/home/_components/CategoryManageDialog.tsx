@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, Plus } from 'lucide-react'
 import { useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
+import { match, P } from 'ts-pattern'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -27,6 +28,7 @@ import {
   useCategoryDraft,
 } from '@/lib/categoryNotice'
 import { orpc } from '@/lib/orpc/client-query'
+import { cn } from '@/lib/utils'
 import type { CategoryWithCount } from '@/server/schemas/category'
 
 import { CategoryCreationForm } from './CategoryCreationForm'
@@ -39,7 +41,9 @@ interface CategoryManageDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** The button that opens it. Safari gives a pressed button no focus, so nothing else knows where to go back. */
-  openerRef?: RefObject<HTMLButtonElement | null>
+  openerRef?: RefObject<HTMLElement | null>
+  /** Shows the form of one category, or of a new one, in place of the list. The window then closes with the form. */
+  only?: number | 'new'
 }
 
 /** The one form that is open: a category, or a new one. Each has a number, because the same one can be opened again
@@ -100,7 +104,7 @@ function CategoryRow({
  *
  * The sidebar opens it with "Manage categories". One form is open at a time, and a change that is not saved
  * is never thrown away by a press on something else, by Escape or by the cross. It does not change where
- * the Mac app writes.
+ * the Mac app writes. EXP+ opens it with `only`, for the category that a person has pressed there.
  * @example
  * <CategoryManageDialog open onOpenChange={setOpen} />
  */
@@ -108,6 +112,7 @@ export function CategoryManageDialog({
   open,
   onOpenChange,
   openerRef,
+  only,
 }: CategoryManageDialogProps) {
   const ready = useClerkQueryReady()
   const queryClient = useQueryClient()
@@ -117,7 +122,18 @@ export function CategoryManageDialog({
   })
   const categories = data?.categories ?? []
   const hierarchy = createCategoryHierarchy(categories)
-  const [form, setForm] = useState<OpenForm | null>(null)
+  const [form, setForm] = useState<OpenForm | null>(() => {
+    if (only === undefined) return null
+    return only === 'new'
+      ? { kind: 'create', requestId: 0, parentId: null }
+      : { kind: 'edit', requestId: 0, id: only }
+  })
+  const shown =
+    only === undefined
+      ? hierarchy.ordered
+      : hierarchy.ordered.filter(
+          ({ id }) => form?.kind === 'edit' && form.id === id,
+        )
   /** The category that the question is about. It is remembered, so that the question stays when another tab was faster. */
   const [deleting, setDeleting] = useState<CategoryWithCount | null>(null)
   const nextRequestId = useRef(0)
@@ -127,15 +143,22 @@ export function CategoryManageDialog({
   const returnFocus = useReturnFocus(openerRef)
   const [isAskedToFinish, setIsAskedToFinish] = useState(false)
 
+  /** Takes the open form away. With `only` there is nothing else in the window, so it fades out with the form. */
+  const leaveForm = (): void => {
+    setIsAskedToFinish(false)
+    if (only === undefined) setForm(null)
+    else onOpenChange(false)
+  }
+
   const isGone = (id: number): boolean =>
     !categories.some((category) => category.id === id)
-  const editedId = form?.kind === 'edit' ? form.id : null
+  const editedId = open && form?.kind === 'edit' ? form.id : null
   const isEditedGone = editedId !== null && isGone(editedId)
   useUpdateEffect(() => {
     if (!isEditedGone) return
     // Our own question says what became of it. Else it was deleted in another tab or on a Mac.
     if (deleting !== null) return
-    setForm(null)
+    leaveForm()
     setCategoryNotice(queryClient, {
       text: 'This category is no longer available.',
     })
@@ -165,8 +188,7 @@ export function CategoryManageDialog({
     requestId,
   }: Extract<OpenForm, { kind: 'edit' }>): void => {
     if (formRef.current?.requestId !== requestId) return
-    setIsAskedToFinish(false)
-    flushSync(() => setForm(null))
+    flushSync(leaveForm)
     document.querySelector<HTMLElement>(`[data-edit-category="${id}"]`)?.focus()
   }
   /** Closes whatever form is open and goes back to where it was opened. */
@@ -175,13 +197,11 @@ export function CategoryManageDialog({
       closeEditor(form)
       return
     }
-    setIsAskedToFinish(false)
-    flushSync(() => setForm(null))
+    flushSync(leaveForm)
     newButtonRef.current?.focus()
   }
   const close = (): void => {
-    setIsAskedToFinish(false)
-    setForm(null)
+    leaveForm()
     forgetPlainNotice(queryClient)
     onOpenChange(false)
   }
@@ -196,6 +216,15 @@ export function CategoryManageDialog({
       >
         <DialogContent
           {...returnFocus}
+          onCloseAutoFocus={(event) => {
+            if (only === undefined) {
+              returnFocus.onCloseAutoFocus(event)
+              return
+            }
+            // The page that opened one form knows where to go on, for example at the new category.
+            event.preventDefault()
+            openerRef?.current?.focus()
+          }}
           ref={contentRef}
           onEscapeKeyDown={(event) => {
             if (event.isComposing || event.keyCode === 229) {
@@ -209,19 +238,47 @@ export function CategoryManageDialog({
           }}
           // Only the list scrolls; the header and the button below it stay in view. A phone and a short
           // window have no room for that, so there the whole dialog scrolls.
-          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-y-auto max-sm:grid-rows-[auto_auto_auto] sm:max-w-md [@media(max-height:36rem)]:grid-rows-[auto_auto_auto]"
+          className={cn(
+            'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md',
+            only === undefined
+              ? 'grid-rows-[auto_minmax(0,1fr)_auto] max-sm:grid-rows-[auto_auto_auto] [@media(max-height:36rem)]:grid-rows-[auto_auto_auto]'
+              : 'grid-rows-[auto_auto]',
+          )}
         >
           <DialogHeader>
-            <DialogTitle>Manage categories</DialogTitle>
+            <DialogTitle>
+              {match({ only, form })
+                .with({ only: P.nullish }, () => 'Manage categories')
+                .with({ form: { kind: 'create' } }, ({ form: { parentId } }) =>
+                  describeNewCategory(
+                    categories.find(({ id }) => id === parentId),
+                  ),
+                )
+                .otherwise(() => 'Edit category')}
+            </DialogTitle>
             <DialogDescription>
-              Press a category to change it. A finished line is never deleted
-              with its category.
+              {match({ only, form })
+                .with(
+                  { only: P.nullish },
+                  () =>
+                    'Press a category to change it. A finished line is never deleted with its category.',
+                )
+                .with(
+                  { form: { kind: 'create' } },
+                  () => 'It shows up everywhere, also on your Macs.',
+                )
+                .otherwise(
+                  () =>
+                    'A change shows up everywhere, also on your Macs. A finished line is never deleted with its category.',
+                )}
             </DialogDescription>
             <CategoryNoticeLine className="pt-2 text-left" />
           </DialogHeader>
           <div
             // Room for the focus ring, which a scrolling box cuts at its edge.
             className="-m-1 scroll-p-1 space-y-4 overflow-y-auto p-1"
+            // A new category alone in the window has its form below.
+            hidden={only !== undefined && form?.kind === 'create'}
           >
             {isPending && (
               <p className="text-sm text-muted-foreground">
@@ -245,16 +302,19 @@ export function CategoryManageDialog({
               </div>
             )}
             <ul>
-              {hierarchy.ordered.map((category) => (
+              {shown.map((category) => (
                 <li
                   key={category.id}
-                  className={category.parentId ? 'pl-5' : undefined}
+                  className={
+                    category.parentId && only === undefined ? 'pl-5' : undefined
+                  }
                 >
                   {form?.kind === 'edit' && form.id === category.id ? (
                     <CategoryEditor
                       category={category}
                       categories={categories}
                       isAskedToFinish={isAskedToFinish}
+                      isAlone={only !== undefined}
                       key={form.requestId}
                       onClose={() => closeEditor(form)}
                       onAddSubcategory={
@@ -291,14 +351,23 @@ export function CategoryManageDialog({
               ))}
             </ul>
           </div>
-          <div className="border-t pt-4">
+          {/* The form of one category has its own buttons. */}
+          <div
+            className={cn(
+              'border-t pt-4',
+              only !== undefined && 'border-t-0 pt-0',
+            )}
+            hidden={only !== undefined && form?.kind !== 'create'}
+          >
             {form?.kind === 'create' ? (
               <div className="space-y-3">
-                <h3 className="wrap-anywhere text-sm font-semibold">
-                  {describeNewCategory(
-                    categories.find(({ id }) => id === form.parentId),
-                  )}
-                </h3>
+                {only === undefined ? (
+                  <h3 className="wrap-anywhere text-sm font-semibold">
+                    {describeNewCategory(
+                      categories.find(({ id }) => id === form.parentId),
+                    )}
+                  </h3>
+                ) : null}
                 <CategoryCreationForm
                   key={form.requestId}
                   categories={categories}
@@ -306,11 +375,16 @@ export function CategoryManageDialog({
                   autoFocus
                   draftRef={draftRef}
                   isAskedToFinish={isAskedToFinish}
+                  isAlone={only !== undefined}
                   onCancel={() => {
                     draftRef.current = null
                     closeForm()
                   }}
                   onCreated={() => {
+                    if (only !== undefined) {
+                      leaveForm()
+                      return
+                    }
                     // A form opened while this one was saving keeps what the person typed there.
                     flushSync(() =>
                       setForm((current) => (current === form ? null : current)),
@@ -345,6 +419,13 @@ export function CategoryManageDialog({
             setDeleting((current) =>
               current?.id === deleting.id ? null : current,
             )
+            // There is nothing left to show of it. A form that was opened meanwhile stays.
+            if (
+              isDeleted &&
+              only !== undefined &&
+              formRef.current?.kind === 'edit'
+            )
+              onOpenChange(false)
             if (isDeleted)
               setForm((current) =>
                 current?.kind === 'edit' && current.id === deleting.id

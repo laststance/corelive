@@ -322,9 +322,9 @@ The first text that names a place in Settings has a quiet line below it that say
 
 A wrong address and a failed page stand in the frame of the website (`SiteMessage`), so the start page, Help and the sign-in are where they always are. A failed page of the Dashboard stands beside the sidebar. `global-error.tsx` draws the name and the message in the same measures by hand, because the styles and the router may be what failed.
 
-The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, so nothing moves. A wrong address offers the page that was probably meant, and the search of the help.
+The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, so nothing moves. An address that is a name we know, such as `/signup` or `/Download`, opens its page at once (`app/known-address`). Any other wrong address offers the page that was probably meant, and the search of the help.
 
-Without a connection every error page waits, and opens by itself when the website answers (`useRecovery`). Once somebody has gone on to another page, nothing opens behind their back. A pressed link of Next.js and a result of the help search wait too, and `OfflineNotice` says at the lower edge of the window which one. A plain link, such as one to a place in another article, still ends on the error page of the browser.
+Without a connection every error page waits, and opens by itself when the website answers (`useRecovery`). Once somebody has gone on to another page, nothing opens behind their back. A pressed link of Next.js and a result of the help search wait too, and `OfflineNotice` says at the lower edge of the window which one. Only one thing opens: while a link waits, the failed page promises nothing, and **Try again** gives the link up. A plain link, such as one to a place in another article, still ends on the error page of the browser.
 
 ### Steps, pictures and troubles in the help
 
@@ -352,15 +352,15 @@ Where 53 weeks have no room beside each other, they stand in bands below each ot
 
 **Your year** in LiveEditor draws the same heatmap in a small window. The weeks wrap into bands, so the whole year is there at 320px without sideways scrolling. The legend says how many lines each color stands for, and the lines of the open day stand below the grid. The view shows this Mac only, and says so when an account is connected.
 
-### The Skill Tree
+### EXP+
 
-A skill is one row: a circle, its name, and the number of its finished lines. The skills below another one hang on a branch from its circle. The groups fill the width in columns, one on a phone and three on a wide screen, so no skill is ever outside the screen.
+The page shows the categories with their finished lines. A category is one row: a circle, its name, what today added, and the number of its lines. Its subcategories hang on a branch from its circle, and it counts their lines too, like in the sidebar. The groups fill the width in columns, one on a phone and three on a wide screen, so no category is ever outside the screen.
 
-The circle has the color of the heatmap, because it counts the same lines: 0, 1–14, 15–29, 30–49, and 50 or more. The key below the tree says so. The steps have no names, and nothing happens when a skill reaches one.
+The circle has the color of the heatmap, because it counts the same lines: 0, 1–19, 20–99, 100–299, and 300 or more. The key below the circles says so. The steps have no names, and nothing happens when a category reaches one.
 
-Skills start as a copy of the categories. The page says so in one sentence and invites a person to rename them to what they got better at.
+"+2 today" stands in ink beside the total, because it is the news of the page, and the circle gets the ink ring that today has in the heatmap. It is never "+0": a category without a line from today says nothing. In a column of less than 20rem it stands below the total, so that the name keeps its room. The line above the circles gives the sum of the day, in H3, and opens the day with these lines, as on the Dashboard. On a day without a line it says "No finished line from today yet.", which is also true when a Mac has not sent its lines. One message stands there at a time, and when today cannot load, it says so, because a missing number would look like a day without work.
 
-Every change says what it did, with Undo beside it, in the list where it was made, and on the page once that list is closed. The message takes the place of the sentence that stands there, so nothing moves. Adding all lines by category keeps its Undo after later changes. A skill counts the lines of the skills inside it too, like a category does in the sidebar. A line that leaves a skill goes back to the lines without one, and is never deleted.
+A press on a category opens its lines beside it, under their days, with the check mark that a finished line has everywhere. A window under 1024px of width or 540px of height has no room beside a row, so they open in a dialog there, like a day. **Edit category** opens the form of this category from "Manage categories", alone in its window, so a category has one editor.
 
 ### Categories
 
@@ -371,6 +371,18 @@ Every change says what it did, with **Undo** beside it: in the window, and at th
 ### Charts
 
 Bars are neutral, so that only the days have warm color. The dot of a category keeps the color that a person chose for it.
+
+### The sign-in and the sign-up
+
+One column of at most 400px, and from 1024px a drawing of an evening beside it. Every step has the same parts from top to bottom: what to do (H2), one sentence, the form, and one folded line of help for this very step. Nothing else stands on the page.
+
+The address and the password stand on one screen. A rule stands below its field from the start and gets a check mark when it is kept. What only the service can check, such as a stolen password, never gets one. The reason for a refusal takes its place. What is said about the whole form stands below the button, and about Google below the button for Google, so no button moves. Nothing is said to be sent before the service has answered. What the service has taken is never asked for again: when only the last answer is lost, a step without a field says what is done, such as "Your new password is saved", and offers the sign-in. A button is never off because of a mistake: a press says what is missing. Every code has the same step, whatever it is for.
+
+The forms are ours (`components/auth/`), on the calls that Clerk documents. Only a step that they do not know shows Clerk's own form (`ClerkSteps.tsx`).
+
+### The sign-in window of the Mac app
+
+300 by 400px. The strip at the top moves the window and never scrolls away. The window says what it is for, and that CoreLive works without an account. What comes after the sign-in is said after it. **Not now** and Escape close it. Its help takes the whole window, with **Back** at the top. While it waits for the browser, a ribbon in the color of the theme runs, and with reduced motion it stands still.
 
 ### The move to Applications
 
