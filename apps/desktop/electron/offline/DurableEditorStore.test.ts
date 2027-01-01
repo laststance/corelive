@@ -189,7 +189,8 @@ async function createFixture(
     })
     return {
       ready: async (): Promise<void> =>
-        vi.waitFor(() => expect(release).toBeDefined()),
+        // The worker reads the files first, which took more than a second on a busy Mac.
+        vi.waitFor(() => expect(release).toBeDefined(), { timeout: 10_000 }),
       release: () => release?.(),
     }
   }

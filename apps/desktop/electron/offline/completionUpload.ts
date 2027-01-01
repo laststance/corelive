@@ -61,9 +61,13 @@ export function uploadKind(
   if (entries.some((entry) => entry.operation.revision === completion.revision))
     return null
   // The writer decides about a conflict first, also when an edit was made while the refused one was under way.
+  // An Undo after that is the decision, unless the refused one was the Undo itself.
   if (
-    !completion.cancelled &&
-    entries.some((entry) => entry.failure === 'conflict')
+    entries.some(
+      ({ failure, operation }) =>
+        failure === 'conflict' &&
+        (!completion.cancelled || operation.kind === 'cancel'),
+    )
   )
     return null
   const hasUncertain = entries.some((entry) => entry.state === 'sent')

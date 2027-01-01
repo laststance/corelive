@@ -115,11 +115,16 @@ function wireOperation(
       const destinationId = server(operation.destinationLocalId)
       if (typeof own !== 'number' || typeof destinationId !== 'number')
         return null
+      const { expected } = operation
+      const parentId = server(expected?.parentLocalId ?? null)
+      // A category that came back has a new id here. The next merge says again what this Mac knew.
+      if (parentId === undefined) return null
       return {
         operationId: operation.operationId,
         type: 'delete',
         serverId: own,
         destinationId,
+        ...(expected && { expected: { name: expected.name, parentId } }),
       }
     }
     case 'renameSet': {

@@ -1827,7 +1827,7 @@ describe('a category that is made again with the name of an old one (#370)', () 
     })
   })
 
-  test('a deletion still goes where it was sent when the website gives the old one the name of the new one', async () => {
+  test('a new category keeps its note when the website gives its name to the old one, whose deletion is on its way', async () => {
     // Arrange: the deletion waits for Home, and the new Work is on its way when Projects is renamed.
     const fx = await startSynced([
       remoteCategory(1, 'General', { isDefault: true }),
@@ -1862,17 +1862,17 @@ describe('a category that is made again with the name of an old one (#370)', () 
     await sendPending(fx.service, fx.dashboard, accountId)
     await runUntilSettled(fx.service, fx.dashboard, accountId)
 
-    // Assert
+    // Assert: somebody gave the old one a name, so it stays (#364). The Mac asks about the new one.
     const state = await fx.file.read()
     expect(noteOf(state, again)).toBe('Call Ada')
-    expect(fx.dashboard.deletions().at(-1)).toEqual({
-      sourceId: 2,
-      destinationId: state.binding?.serverCategoryIds[home],
+    expect(noteOf(state, home)).toBe('Water the plants')
+    expect(dashboardPaths(fx.dashboard)).toEqual({
+      General: 'blue',
+      Home: 'green',
+      Work: 'blue',
     })
-    expect(Object.keys(dashboardPaths(fx.dashboard)).sort()).toEqual([
-      'General',
-      'Home',
-      'Work',
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { id: `${again}:name`, type: 'name-taken' },
     ])
   })
 
@@ -2973,6 +2973,41 @@ describe('a category that is deleted here and changed elsewhere (#364)', () => {
     expect(localPaths(await fx.file.read())).toEqual(
       dashboardPaths(fx.dashboard),
     )
+  })
+
+  test.for<[string, 'the answer' | 'the request']>([
+    ['right before the request arrives', 'the answer'],
+    ['while the request is on its way for hours', 'the request'],
+  ])('comes back when it gets another name %s', async ([, lost]) => {
+    // Arrange: the Mac has read the list, and sends the deletion.
+    const fx = await startWithDeletion()
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    if (lost === 'the request') {
+      fx.dashboard.setOffline(true)
+      await sendPending(fx.service, fx.dashboard, accountId)
+      fx.dashboard.setOffline(false)
+    }
+    fx.dashboard.webRename(2, 'Garden')
+
+    // Act
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(dashboardPaths(fx.dashboard)).toEqual({
+      General: 'blue',
+      Garden: 'blue',
+      Home: 'blue',
+    })
+    const state = await fx.file.read()
+    expect(localPaths(state)).toEqual(dashboardPaths(fx.dashboard))
+    expect(state.drafts[general]?.rows).toMatchObject([{ text: 'Milk' }])
+    expect((await fx.service.syncDetails()).history).toMatchObject([
+      { kind: 'reverted', categoryPath: 'Garden', field: 'delete' },
+    ])
   })
 
   test('comes back beside a new one that has its old name', async () => {

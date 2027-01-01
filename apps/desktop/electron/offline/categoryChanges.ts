@@ -195,7 +195,13 @@ function toOperation(
         expected: { parentLocalId: there.parentLocalId },
       }
     case 'delete':
-      return { operationId, type: 'delete', localId, destinationLocalId: value }
+      return {
+        operationId,
+        type: 'delete',
+        localId,
+        destinationLocalId: value,
+        expected: { name: there.name, parentLocalId: there.parentLocalId },
+      }
   }
 }
 

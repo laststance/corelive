@@ -499,6 +499,215 @@ describeIfDb('offline completion synchronization', () => {
     })
   })
 
+  test.for<[string, { categoryId?: 'elsewhere'; completedAt?: number }]>([
+    ['moved', { categoryId: 'elsewhere' }],
+    ['corrected', { completedAt: recordedAt - 3_600_000 }],
+  ])(
+    'a late Undo keeps a line that another Mac has %s meanwhile, and asks (#364)',
+    async ([, change]) => {
+      // Arrange
+      const account = await createAccount()
+      const elsewhere = await call(
+        createCategory,
+        { name: 'Elsewhere' },
+        account.context,
+      )
+      const create = createOperation(account.categoryId)
+      const edit: CompletionSyncOperation = {
+        ...create,
+        operationId: randomUUID(),
+        revision: 2,
+        expectedRemoteRevision: 1,
+        kind: change.categoryId ? 'relocate' : 'correctTime',
+        categoryId: change.categoryId ? elsewhere.id : create.categoryId,
+        completedAt: change.completedAt ?? create.completedAt,
+      }
+      await call(syncApply, { operations: [create, edit] }, account.context)
+
+      // Act
+      const { receipts } = await call(
+        syncApply,
+        {
+          operations: [
+            {
+              ...create,
+              operationId: randomUUID(),
+              kind: 'cancel',
+              revision: 2,
+              expectedRemoteRevision: 1,
+            },
+          ],
+        },
+        account.context,
+      )
+
+      // Assert
+      expect(receipts).toMatchObject([
+        {
+          status: 'rejected',
+          reason: 'conflict',
+          projection: {
+            cancelled: false,
+            revision: 2,
+            categoryId: edit.categoryId,
+            completedAt: edit.completedAt,
+          },
+        },
+      ])
+      expect(
+        await db
+          .select({ title: completedTable.title })
+          .from(completedTable)
+          .where(eq(completedTable.userId, account.userId)),
+      ).toEqual([{ title: 'Repeated work' }])
+    },
+  )
+
+  test('a late Undo takes the line back when only the deletion of its category has moved it, also twice (#364)', async () => {
+    // Arrange: the line goes from one category to the next, and then to the first one.
+    const account = await createAccount()
+    const [first, second] = [
+      await call(createCategory, { name: 'First' }, account.context),
+      await call(createCategory, { name: 'Second' }, account.context),
+    ]
+    const create = createOperation(first.id)
+    await call(syncApply, { operations: [create] }, account.context)
+    for (const [id, targetCategoryId] of [
+      [first.id, second.id],
+      [second.id, account.categoryId],
+    ] as const)
+      await call(deleteCategory, { id, targetCategoryId }, account.context)
+
+    // Act
+    const { receipts } = await call(
+      syncApply,
+      {
+        operations: [
+          {
+            ...create,
+            operationId: randomUUID(),
+            kind: 'cancel',
+            revision: 2,
+            expectedRemoteRevision: 1,
+          },
+        ],
+      },
+      account.context,
+    )
+
+    // Assert
+    expect(receipts).toMatchObject([
+      { status: 'applied', projection: { cancelled: true } },
+    ])
+  })
+
+  test('an Undo takes the line back when the answer to its finish got lost (#364)', async () => {
+    // Arrange: the Mac does not know that the website has the line.
+    const account = await createAccount()
+    const create = createOperation(account.categoryId)
+    await call(syncApply, { operations: [create] }, account.context)
+
+    // Act
+    const { receipts } = await call(
+      syncApply,
+      {
+        operations: [
+          {
+            ...create,
+            operationId: randomUUID(),
+            kind: 'cancel',
+            revision: 2,
+            expectedRemoteRevision: 0,
+          },
+        ],
+      },
+      account.context,
+    )
+
+    // Assert
+    expect(receipts).toMatchObject([
+      { status: 'applied', projection: { cancelled: true } },
+    ])
+  })
+
+  test('an Undo takes the line back when this Mac has moved it, before it knew that the finish had arrived (#364)', async () => {
+    // Arrange
+    const account = await createAccount()
+    const elsewhere = await call(
+      createCategory,
+      { name: 'Elsewhere' },
+      account.context,
+    )
+    const create = createOperation(account.categoryId)
+
+    // Act: the finish goes up again with the Undo.
+    const { receipts } = await call(
+      syncApply,
+      {
+        operations: [
+          create,
+          {
+            ...create,
+            operationId: randomUUID(),
+            kind: 'cancel',
+            revision: 3,
+            expectedRemoteRevision: 0,
+            categoryId: elsewhere.id,
+          },
+        ],
+      },
+      account.context,
+    )
+
+    // Assert
+    expect(receipts).toMatchObject([
+      { status: 'applied' },
+      { status: 'applied', projection: { cancelled: true } },
+    ])
+  })
+
+  test('an Undo takes the line back after moves that only this Mac has made, when one of them goes up again with it (#364)', async () => {
+    // Arrange: the move to Home broke off. Then the line went to Garden, and was undone.
+    const account = await createAccount()
+    const [home, garden] = [
+      await call(createCategory, { name: 'Home' }, account.context),
+      await call(createCategory, { name: 'Garden' }, account.context),
+    ]
+    const create = createOperation(account.categoryId)
+    await call(syncApply, { operations: [create] }, account.context)
+    const later = { ...create, expectedRemoteRevision: 1 }
+
+    // Act
+    const { receipts } = await call(
+      syncApply,
+      {
+        operations: [
+          {
+            ...later,
+            operationId: randomUUID(),
+            kind: 'relocate',
+            revision: 2,
+            categoryId: home.id,
+          },
+          {
+            ...later,
+            operationId: randomUUID(),
+            kind: 'cancel',
+            revision: 4,
+            categoryId: garden.id,
+          },
+        ],
+      },
+      account.context,
+    )
+
+    // Assert
+    expect(receipts).toMatchObject([
+      { status: 'applied', projection: { revision: 2 } },
+      { status: 'applied', projection: { cancelled: true } },
+    ])
+  })
+
   test('a sync identity cannot adopt or cancel a legacy imported completion', async () => {
     // Arrange
     const account = await createAccount()
