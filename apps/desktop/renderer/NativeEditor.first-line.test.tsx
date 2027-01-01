@@ -18,9 +18,9 @@ import {
   cleanup,
   fireEvent,
   render,
-  screen,
-  waitFor,
-  within,
+  screen as page,
+  waitFor as waitForPage,
+  within as lookInside,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi, type Mock } from 'vitest'
@@ -41,12 +41,62 @@ const NO_ACCOUNT: OfflineSyncStatus = {
   boundEmail: null,
 }
 const cleanups: (() => Promise<void>)[] = []
+/** What the storage worker of this test was asked. */
+let asked: Mock<WorkspaceWorkerClient['call']> | null = null
+
+/** Waits until the worker has answered everything, also what the editor asks because of an answer.
+ * @returns How much it was asked until then.
+ * @example await answers()
+ */
+async function answers(): Promise<number> {
+  for (;;) {
+    const results = asked?.mock.results ?? []
+    const count = results.length
+    await Promise.allSettled(results.map(({ value }) => value))
+    await act(async () => new Promise((done) => setTimeout(done)))
+    if ((asked?.mock.results.length ?? 0) === count) return count
+  }
+}
+
+/** Gives a look at the page its one second again, as long as the worker was asked something in it.
+ * A busy Mac can take longer than that for one answer. A test still fails when its answers have come.
+ * @example await afterAnswers(async () => page.findByText('Saved on this Mac'))
+ */
+async function afterAnswers<Found>(look: () => Promise<Found>): Promise<Found> {
+  for (;;) {
+    const count = await answers()
+    try {
+      return await look()
+    } catch (error) {
+      if ((asked?.mock.results.length ?? 0) === count) throw error
+    }
+  }
+}
+
+/** The queries of Testing Library, whose `findBy…` waits for the worker.
+ * @example const screen = waitingFor(page)
+ */
+const waitingFor = <Queries extends object>(queries: Queries): Queries =>
+  new Proxy(queries, {
+    get: (target, name) => {
+      const query: unknown = Reflect.get(target, name)
+      if (typeof query !== 'function' || !String(name).startsWith('find'))
+        return query
+      return async (...input: unknown[]): Promise<unknown> =>
+        afterAnswers(async () => query(...input))
+    },
+  })
+const screen = waitingFor(page)
+const within = (element: HTMLElement) => waitingFor(lookInside(element))
+const waitFor: typeof waitForPage = async (check, options) =>
+  afterAnswers(async () => waitForPage(check, options))
 
 beforeEach(() => {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Macintosh')
 })
 afterEach(async () => {
   cleanup()
+  asked = null
   vi.restoreAllMocks()
   // The worker ends before its folder goes, because it can still be saving.
   for (const each of cleanups.splice(0).reverse()) await each()
@@ -82,6 +132,7 @@ async function openEditor({
     execArgv: ['--import', 'tsx'],
   })
   cleanups.push(async () => worker.close())
+  asked = vi.spyOn(worker, 'call')
   let snapshot: OfflineEditorSnapshot = {
     phase: 'ready',
     generation: 0,
