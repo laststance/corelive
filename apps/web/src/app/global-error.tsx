@@ -332,7 +332,16 @@ const GlobalError = function GlobalError({
   const name = (
     <>
       {/* When the picture is missing too, the name is enough. */}
-      <img src={appIcon.src} alt="" width={28} height={28} style={iconStyle} />
+      <img
+        src={appIcon.src}
+        alt=""
+        width={28}
+        height={28}
+        style={iconStyle}
+        onError={({ currentTarget }) => {
+          currentTarget.style.display = 'none'
+        }}
+      />
       <span>
         CoreLive{' '}
         {RELEASE_STAGE ? (
@@ -378,7 +387,7 @@ const GlobalError = function GlobalError({
                 {/* Only the signed-in pages can hold changes of finished lines. */}
                 {/^\/(?:exp|home|settings)\b/.test(pathname)
                   ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'
-                  : 'CoreLive on your Mac still works.'}
+                  : 'CoreLive for Mac works without this website.'}
               </p>
             </div>
             <div style={actionsStyle}>
@@ -412,9 +421,10 @@ const GlobalError = function GlobalError({
             {state === 'failed' ? (
               <div style={noteStyle} className="ge-text ge-note">
                 <p style={lineStyle}>
-                  Does it keep failing? Open this address in a private window.
-                  If it works there, an extension of your browser can be the
-                  cause.
+                  Does it keep failing?{' '}
+                  {lastTry?.result === 'silent'
+                    ? 'The website may be down for everybody, and then only waiting helps.'
+                    : 'Open this address in a private window. If it works there, an extension of your browser can be the cause.'}
                 </p>
                 <p style={lineStyle}>
                   <a

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { formatClockTime } from '@/lib/formatClockTime'
 import { whenSiteAnswers } from '@/lib/siteAnswers'
 
 import { useIsOffline } from './useIsOffline'
@@ -188,7 +189,7 @@ export function describeNext(
   const promise = (text: string): string => (isLinkWaiting ? '' : text)
   if (state === 'returning') return promise('The page opens in a moment.')
   // With seconds, because two tries can follow each other fast.
-  const time = new Date(lastTry?.at ?? 0).toLocaleTimeString('en-GB')
+  const time = formatClockTime(new Date(lastTry?.at ?? 0), true)
   if (state === 'offline')
     return `${lastTry?.result === 'offline' ? `Still no connection at ${time}. ` : ''}${promise('This page opens by itself when the connection is back.')}`
   if (lastTry === null || lastTry.result === 'offline') return null

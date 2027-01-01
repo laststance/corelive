@@ -158,7 +158,7 @@ export function PageFailureText({
       <p>
         {hasLines
           ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'
-          : 'CoreLive on your Mac still works.'}
+          : 'CoreLive for Mac works without this website.'}
       </p>
     </div>
   )
@@ -248,8 +248,8 @@ export function PageFailureNote({
 
   return (
     <div className="space-y-1">
-      {/* Without a connection everybody knows why. */}
-      {isOffline ? null : <p>Does it keep failing?</p>}
+      {/* Without a connection everybody knows why. The line stays, so the link below it does not move. */}
+      <p>{isOffline ? '\u00a0' : 'Does it keep failing?'}</p>
       <p className="flex flex-wrap gap-x-4">
         <Link
           href={`/help/page-does-not-open${isOffline ? '#you-are-offline' : '#this-page-could-not-open'}`}

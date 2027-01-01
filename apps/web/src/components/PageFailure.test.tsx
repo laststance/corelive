@@ -198,7 +198,7 @@ test('a try without any answer ends, and the button can be pressed again', async
   )
   expect(
     screen.getByText(
-      /^Last try at \d\d:\d\d:\d\d\. It takes longer than usual\.$/,
+      /^Last try at \d{1,2}:\d\d:\d\d( [AP]M)?\. It takes longer than usual\.$/,
     ),
   ).toBeVisible()
 })
