@@ -348,9 +348,12 @@ describe('ElectronOAuthButtons', () => {
     button.blur()
     await screen.findByRole('alert')
 
-    // Assert
-    expect(
-      screen.getByRole('button', { name: /continue in your browser/i }),
-    ).toHaveFocus()
+    // Assert: React draws the message first and moves the focus right after it. A person never sees the time between,
+    // but this test can look into it on a busy machine.
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /continue in your browser/i }),
+      ).toHaveFocus(),
+    )
   })
 })
