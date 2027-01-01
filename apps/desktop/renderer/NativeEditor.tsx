@@ -150,6 +150,12 @@ function LowerEdge({
   )
 }
 
+/** What the keys without a letter do to a text that is typed before its note is open. */
+const EARLY_EDITS: Record<string, ((text: string) => string) | undefined> = {
+  Backspace: (text) => text.slice(0, -1),
+  Enter: (text) => `${text}\n`,
+}
+
 /** Leaves out the answers of the note above it: they are no news in Details, unless the note had no line to show them in.
  * @example feedbackOverNote(feedback, settings.liveEditorShowStatusBar)
  */
@@ -321,10 +327,8 @@ function PreparedEditor({
     { title: VIEW_TITLES[view], onLeave: () => showNote() },
     () => store.getSnapshot().isLeavingNote,
     (key) => {
-      early.current =
-        key === 'Backspace'
-          ? early.current.slice(0, -1)
-          : early.current + (key === 'Enter' ? '\n' : key)
+      const edit = EARLY_EDITS[key]
+      early.current = edit ? edit(early.current) : early.current + key
     },
   )
   /** Closes a view. "Back to note" means writing on. */
