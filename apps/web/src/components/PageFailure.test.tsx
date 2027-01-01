@@ -1,12 +1,18 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import RouteError from '@/app/error'
+import { setWaitingPress } from '@/lib/waitingPress'
 
 vi.mock('@/lib/logger', () => ({ log: { error: vi.fn(), warn: vi.fn() } }))
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  window.sessionStorage.clear()
+})
 
 // Value: protects=a page that never arrived is not blamed on CoreLive; fails_when=a lost connection reads like a fault of the page; no_claim=every message that browsers use.
 test.each([
@@ -16,7 +22,7 @@ test.each([
     'Failed to load chunk /_next/static/chunks/a.js',
     'The connection was lost while it loaded.',
   ],
-  ['items is not iterable', 'Something went wrong while it loaded.'],
+  ['items is not iterable', 'CoreLive had a problem on this page.'],
 ])('a page that failed with "%s" says: %s', (message, sentence) => {
   // Act
   render(<RouteError error={new Error(message)} retry={vi.fn()} />)
@@ -55,9 +61,22 @@ test('"Try again" loads the page anew after a lost script, and not without a con
   // Assert
   expect(reload).not.toHaveBeenCalled()
 
-  // Act
+  // Act: the network is there a moment before the website answers.
+  vi.useFakeTimers()
+  const fetchPage = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError('Not yet'))
+    .mockResolvedValue(new Response())
+  vi.stubGlobal('fetch', fetchPage)
   online.mockReturnValue(true)
   fireEvent(window, new Event('online'))
+  await vi.advanceTimersByTimeAsync(1_000)
+
+  // Assert: a new document would be the error page of the browser now.
+  expect(reload).not.toHaveBeenCalled()
+
+  // Act
+  await vi.advanceTimersByTimeAsync(2_000)
 
   // Assert: the page comes back by itself.
   expect(reload).toHaveBeenCalledTimes(1)
@@ -76,4 +95,350 @@ test('a failure of the server is not blamed on the connection', () => {
   expect(screen.getByRole('alert')).toHaveTextContent(
     'CoreLive had a problem. It is not your connection.',
   )
+})
+
+// Value: protects=the page says what is true now and no press ends on the error page of the browser; fails_when=the connection is read only when the page is drawn, or a try without one opens a new document; no_claim=what the browser calls offline.
+test('a failed page notices that the connection goes, waits, and opens by itself when it is back', async () => {
+  // Arrange
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Offline')))
+  const reload = vi
+    .spyOn(window.location, 'reload')
+    .mockImplementation(() => undefined)
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+  const retry = vi.fn()
+  render(
+    <RouteError
+      error={Object.assign(new Error('Server'), { digest: '1234567' })}
+      retry={retry}
+    />,
+  )
+  expect(screen.getByRole('link', { name: 'Start page' })).toBeVisible()
+
+  // Act
+  online.mockReturnValue(false)
+  fireEvent(window, new Event('offline'))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'You are offline. This page opens by itself when the connection is back.',
+  )
+  expect(screen.getByRole('alert')).not.toHaveTextContent(
+    'It is not your connection.',
+  )
+  expect(screen.queryByRole('link', { name: 'Start page' })).toBeNull()
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+  // Assert
+  expect(await screen.findByText(/^Still no connection at /)).toBeVisible()
+  expect(retry).not.toHaveBeenCalled()
+  expect(reload).not.toHaveBeenCalled()
+
+  // Act
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response()))
+  online.mockReturnValue(true)
+  fireEvent(window, new Event('online'))
+
+  // Assert
+  await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+  vi.unstubAllGlobals()
+  window.sessionStorage.clear()
+})
+
+// Value: protects=the page does not blame itself for a server that nobody reaches; fails_when=a try that got no answer still says "It is not your connection."; no_claim=why nothing answers.
+test('a try that reaches no server says that the website does not answer', async () => {
+  // Arrange
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Down')))
+  render(
+    <RouteError
+      error={Object.assign(new Error('Server'), { digest: '1234567' })}
+      retry={vi.fn()}
+    />,
+  )
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await act(async () => vi.advanceTimersByTimeAsync(10_000))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'This website does not answer right now.',
+  )
+  expect(screen.getByRole('alert')).not.toHaveTextContent(
+    'It is not your connection.',
+  )
+})
+
+// Value: protects=a try always ends; fails_when=an answer that never comes leaves the button on "Trying…" for good, as in Safari, or a page that is only slow is called failed; no_claim=a page that comes back later.
+test('a try without any answer ends, and the button can be pressed again', async () => {
+  // Arrange
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response()))
+  render(<RouteError error={new Error('Never again')} retry={vi.fn()} />)
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+  // Assert
+  expect(screen.getByRole('button', { name: 'Trying…' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  )
+
+  // Act
+  await act(async () => vi.advanceTimersByTimeAsync(10_000))
+
+  // Assert
+  expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute(
+    'aria-disabled',
+    'false',
+  )
+  expect(
+    screen.getByText(
+      /^Last try at \d\d:\d\d:\d\d\. It takes longer than usual\.$/,
+    ),
+  ).toBeVisible()
+})
+
+test('the browser tab names the failure as long as it stands there, and the open page after it', async () => {
+  // Arrange
+  const page = render(
+    <RouteError error={new Error('broken')} retry={vi.fn()} />,
+  )
+
+  // Act
+  document.title = 'Help | CoreLive'
+
+  // Assert
+  await waitFor(() =>
+    expect(document.title).toBe('This page could not open | CoreLive'),
+  )
+
+  // Act: the page that the title belongs to is open now.
+  page.unmount()
+
+  // Assert
+  expect(document.title).toBe('Help | CoreLive')
+})
+
+// Value: protects=somebody whose page came back by itself and failed again knows that it was tried; fails_when=the new document looks like a first failure; no_claim=the reload itself.
+test('a page that was loaded again and fails again says so', () => {
+  // Arrange
+  window.sessionStorage.setItem('corelive.tried', `${Date.now()} /`)
+  window.history.replaceState(null, '', '/')
+  const age = vi.spyOn(performance, 'now').mockReturnValue(900)
+
+  // Act
+  const page = render(
+    <RouteError error={new Error('Still broken')} retry={vi.fn()} />,
+  )
+
+  // Assert
+  expect(screen.getByText(/It failed again\./)).toBeVisible()
+  page.unmount()
+
+  // Act: a later visit has nothing to do with it.
+  const later = render(
+    <RouteError error={new Error('Still broken')} retry={vi.fn()} />,
+  )
+
+  // Assert
+  expect(screen.queryByText(/It failed again\./)).toBeNull()
+  later.unmount()
+
+  // Act: the try helped, and the page worked for a while.
+  window.sessionStorage.setItem('corelive.tried', `${Date.now()} /`)
+  age.mockReturnValue(20_000)
+  render(<RouteError error={new Error('Still broken')} retry={vi.fn()} />)
+
+  // Assert
+  expect(screen.queryByText(/It failed again\./)).toBeNull()
+})
+
+// Value: protects=a page that waits keeps its promise to open by itself; fails_when=the questions end while the website is down; no_claim=how long a website is down.
+test('a page that said that the website does not answer opens when it does', async () => {
+  // Arrange
+  vi.useFakeTimers()
+  const reload = vi
+    .spyOn(window.location, 'reload')
+    .mockImplementation(() => undefined)
+  const website = vi.fn().mockRejectedValue(new TypeError('Down'))
+  vi.stubGlobal('fetch', website)
+  render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
+  fireEvent(window, new Event('online'))
+  await act(async () => vi.advanceTimersByTimeAsync(60_000))
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'This website does not answer right now. This page opens by itself when it does.',
+  )
+
+  // Act
+  website.mockResolvedValue(new Response())
+  await act(async () => vi.advanceTimersByTimeAsync(15_000))
+
+  // Assert
+  expect(reload).toHaveBeenCalledTimes(1)
+})
+
+// Value: protects=two ways back never open the page twice, or without a connection; fails_when=a press while the connection returns leaves the other questions running; no_claim=the order of the answers.
+test('a press while the connection comes back opens the page once, and not after it went again', async () => {
+  // Arrange
+  const reload = vi
+    .spyOn(window.location, 'reload')
+    .mockImplementation(() => undefined)
+  const answers: (() => void)[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation(
+      async () =>
+        new Promise<Response>((resolve) => {
+          answers.push(() => resolve(new Response()))
+        }),
+    ),
+  )
+  render(
+    <RouteError error={new Error('Loading chunk 12 failed')} retry={vi.fn()} />,
+  )
+
+  // Act
+  fireEvent(window, new Event('online'))
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  answers.forEach((answer) => answer())
+
+  // Assert
+  await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+
+  // Act
+  answers.length = 0
+  fireEvent(window, new Event('online'))
+  fireEvent(window, new Event('offline'))
+  answers.forEach((answer) => answer())
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0)
+  })
+
+  // Assert
+  expect(reload).toHaveBeenCalledTimes(1)
+})
+
+// Value: protects=the keyboard keeps its place; fails_when=the way out goes while it has the focus, and the next Tab starts at the top of the page; no_claim=the order of the buttons.
+test('the keyboard goes to "Try again" when the way out goes away under it', () => {
+  // Arrange
+  render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
+  screen.getByRole('link', { name: 'Start page' }).focus()
+
+  // Act
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  fireEvent(window, new Event('offline'))
+
+  // Assert
+  expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus()
+})
+
+// Value: protects=the page that somebody pressed comes before the one that failed; fails_when=the failed page loads itself and takes the pressed one away; no_claim=that Next.js opens it.
+test('a link that waits goes before the failed page', async () => {
+  // Arrange
+  const reload = vi
+    .spyOn(window.location, 'reload')
+    .mockImplementation(() => undefined)
+  const website = vi.fn().mockResolvedValue(new Response())
+  vi.stubGlobal('fetch', website)
+  render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
+  setWaitingPress('“Help”')
+
+  // Act
+  fireEvent(window, new Event('online'))
+  await waitFor(() => expect(website).toHaveBeenCalled())
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0)
+  })
+
+  // Assert
+  expect(reload).not.toHaveBeenCalled()
+  setWaitingPress(null)
+})
+
+// Value: protects=no way out leads to the error page of the browser; fails_when=a website that does not answer still offers its start page; no_claim=why nothing answers.
+test('a website that does not answer has no way out to another of its pages', async () => {
+  // Arrange
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Down')))
+  render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
+  expect(screen.getByRole('link', { name: 'Start page' })).toBeVisible()
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(screen.queryByRole('link', { name: 'Start page' })).toBeNull(),
+  )
+  vi.unstubAllGlobals()
+})
+
+// Value: protects=the page somebody went on to is never loaded anew under their hands; fails_when=a late answer of the website still opens the page that failed before; no_claim=how long an answer takes.
+test.each([
+  [
+    'the connection came back',
+    (): void => void fireEvent(window, new Event('online')),
+  ],
+  [
+    'a press on "Try again"',
+    (): void =>
+      void fireEvent.click(screen.getByRole('button', { name: 'Try again' })),
+  ],
+])(
+  'a failed page that somebody has left opens nothing any more: %s',
+  async (_, begin) => {
+    // Arrange: the website has not answered yet.
+    const reload = vi
+      .spyOn(window.location, 'reload')
+      .mockImplementation(() => undefined)
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const website = Promise.withResolvers<Response>()
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(website.promise))
+    const retry = vi.fn()
+    const page = render(<RouteError error={new Error('Gone')} retry={retry} />)
+    begin()
+
+    // Act
+    page.unmount()
+    website.resolve(new Response())
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0)
+    })
+
+    // Assert
+    expect(reload).not.toHaveBeenCalled()
+    expect(retry).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  },
+)
+
+// Value: protects=a page that waits says so only as long as it is likely; fails_when=“opens in a moment” stands there for good while the website is down; no_claim=the exact seconds.
+test('a connection without the website ends in the truth and in a button', async () => {
+  // Arrange
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Down')))
+  render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
+
+  // Act
+  fireEvent(window, new Event('online'))
+  await act(async () => vi.advanceTimersByTimeAsync(1_000))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'The connection is back. The page opens in a moment.',
+  )
+
+  // Act
+  await act(async () => vi.advanceTimersByTimeAsync(20_000))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'This website does not answer right now.',
+  )
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
 })

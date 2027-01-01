@@ -597,6 +597,31 @@ export const DASHBOARD: ReferencePage = {
           text: 'Leaves a page that could not be shown.',
         },
         {
+          name: 'What you can do',
+          covers: [
+            'What you can do',
+            'What can I do when a page does not open?',
+            'Are my finished lines safe?',
+            'More about a page that does not open',
+          ],
+          text: 'Explains on a page that could not be shown what helps, and what is safe.',
+        },
+        {
+          name: 'The links around a page that could not be shown',
+          covers: [
+            'CoreLive',
+            'Download',
+            'Sign in',
+            'Questions',
+            'All versions',
+            'Source code',
+            'Report a problem',
+            'Laststance.io',
+            'Skip to the text',
+          ],
+          text: 'When the Dashboard itself could not open, the message has the header and the footer of the website. They lead to the public pages.',
+        },
+        {
           name: 'Write to us on GitHub',
           covers: ['Write to us on GitHub', 'Report it on GitHub'],
           text: 'Opens a new report in the public list of problems.',

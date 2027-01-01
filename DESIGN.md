@@ -308,6 +308,14 @@ In the list of all pages, each topic opens and closes, and only the topic of the
 
 The first text that names a place in Settings has a quiet line below it that says how Settings opens (`settingsHint.ts` adds it). **Open it in full size** is only below a picture that is drawn smaller than it is.
 
+### Error pages
+
+A wrong address and a failed page stand in the frame of the website (`SiteMessage`), so the start page, Help and the sign-in are where they always are. A failed page of the Dashboard stands beside the sidebar. `global-error.tsx` draws the name and the message in the same measures by hand, because the styles and the router may be what failed.
+
+The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, so nothing moves. A wrong address offers the page that was probably meant, and the search of the help.
+
+Without a connection every error page waits, and opens by itself when the website answers (`useRecovery`). Once somebody has gone on to another page, nothing opens behind their back. A pressed link of Next.js and a result of the help search wait too, and `OfflineNotice` says at the lower edge of the window which one. A plain link, such as one to a place in another article, still ends on the error page of the browser.
+
 ### Steps, pictures and troubles in the help
 
 A number on a picture is the number of the step that names this control, and every control that a step names and the picture shows has its number. A step that asks for another window has a small picture of its own below its text. Windows of CoreLive, CoreLive Dashboard and Chrome are real. Windows of Finder, Safari and macOS are drawn (`drawings.ts`), because a real one would show somebody's Mac, and the line below says "A drawing."

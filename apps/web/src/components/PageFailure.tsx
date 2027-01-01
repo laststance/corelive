@@ -2,14 +2,26 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useRef, useState, useTransition } from 'react'
-import { match } from 'ts-pattern'
+import { useRef, useState } from 'react'
 
+import { STANDALONE_LINK_CLASS } from '@/app/(site)/_components/textLink'
 import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
+import { useUpdateEffect } from '@/hooks/use-update-effect'
+import {
+  describeFailure,
+  describeLastTry,
+  useRecovery,
+  type Recovery,
+} from '@/hooks/useRecovery'
 import { createReportUrl } from '@/lib/createReportUrl'
+import { isConnectionError } from '@/lib/isConnectionError'
+import { forgetTry, isAfterTry, noteTry } from '@/lib/lastTry'
 import { log } from '@/lib/logger'
+import { readWaitingPress } from '@/lib/waitingPress'
+
+import { PAGE_FAILURE_TITLE } from './failureTitles'
 
 /** What an error file of Next.js receives. */
 export interface PageFailureProps {
@@ -23,193 +35,262 @@ export interface PageFailureProps {
 const SAME_FAILURE_MS = 30_000
 
 /** The last press of "Try again". React removes the error page while it tries, so no state of it stays. */
-let lastTry: { message: string; at: number } | null = null
+let lastPress: { message: string; pathname: string; at: number } | null = null
+/** Looks for the focus after a page came back; a failure that comes back instead stops it. */
+let focusTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Everything that the parts of an error page need to know. */
+interface PageFailure {
+  recovery: Recovery
+  /** `connection`: a part of the page got lost on its way. `server`: the server answered with the failure. */
+  cause: 'connection' | 'server' | 'unknown'
+}
 
 /**
- * Logs a failed page and tells what its error page has to say.
+ * Logs a failed page and follows it until it opens.
  * The error page beside the sidebar and the one for all other pages call it.
- * @returns A ref for the element around the title, what is known about the cause, and the state of "Try again".
- * @example const { titleRef, hasFailedAgain, isTrying, tryAgain } = usePageFailure({ error, retry })
+ * @returns A ref for the element around the page, and what {@link PageFailureText} and
+ * {@link PageFailureActions} need.
+ * @example const { pageRef, failure } = usePageFailure({ error, retry })
  */
 export function usePageFailure(
   { error, retry }: PageFailureProps,
   product: 'CoreLive' | 'CoreLive Dashboard' = 'CoreLive Dashboard',
 ) {
-  const titleRef = useRef<HTMLDivElement>(null)
-  const [isTrying, startTrying] = useTransition()
-  const [hasFailedAgain] = useState(
-    () =>
-      lastTry?.message === error.message &&
-      Date.now() - lastTry.at < SAME_FAILURE_MS,
-  )
+  const pageRef = useRef<HTMLDivElement>(null)
+  const isConnectionLost = isConnectionError(error)
+  const recovery = useRecovery({
+    open: () => {
+      // The browser remembers a script that did not arrive as failed, so only a new document asks for it again.
+      if (isConnectionLost) {
+        noteTry()
+        window.location.reload()
+        return
+      }
+      lastPress = {
+        message: error.message,
+        pathname: window.location.pathname,
+        at: Date.now(),
+      }
+      retry()
+    },
+    asksFirst: isConnectionLost,
+    hasFailedAgain: () =>
+      isAfterTry() ||
+      (lastPress?.message === error.message &&
+        lastPress.pathname === window.location.pathname &&
+        Date.now() - lastPress.at < SAME_FAILURE_MS),
+    // Nothing of this page can have arrived without a connection, so the whole document is fetched again. A link
+    // that somebody pressed meanwhile is the better page to open, and Next.js does that.
+    reopen: () => {
+      if (readWaitingPress() !== null) return
+      noteTry()
+      window.location.reload()
+    },
+  })
 
   useCycleEffect(() => {
     log.error('Page boundary caught a client error:', error)
   }, [error])
   // The page that had the focus is gone. Its successor starts at the title, and the text below announces itself.
+  // After a try that did not help, the button is where somebody goes on.
   useInitialEffect(() => {
-    document.title = `This page could not open | ${product}`
-    titleRef.current
-      ?.querySelector<HTMLElement>('[data-message-title]')
+    clearTimeout(focusTimer)
+    forgetTry()
+    pageRef.current
+      ?.querySelector<HTMLElement>(
+        recovery.lastTry === null ? '[data-message-title]' : '[data-try-again]',
+      )
       ?.focus()
+    return (): void => {
+      // The page is back, and the button that brought it is gone with the keyboard's place.
+      focusTimer = setTimeout(focusPage)
+    }
   })
+  useInitialEffect(() => keepTitle(`${PAGE_FAILURE_TITLE} | ${product}`))
 
-  const isConnectionLost = isConnectionError(error)
-  useCycleEffect(() => {
-    if (!isConnectionLost) return
-    const reload = (): void => window.location.reload()
-    window.addEventListener('online', reload)
-    return (): void => window.removeEventListener('online', reload)
-  }, [isConnectionLost])
+  const failure: PageFailure = {
+    recovery,
+    cause: isConnectionLost
+      ? 'connection'
+      : // Only the server gives an error its code.
+        error.digest !== undefined
+        ? 'server'
+        : 'unknown',
+  }
+  return { pageRef, failure }
+}
 
-  return {
-    titleRef,
-    isConnectionLost,
-    // Only the server gives an error its code.
-    isServerError: error.digest !== undefined,
-    isTrying,
-    hasFailedAgain,
-    tryAgain: (): void => {
-      if (isTrying) return
-      // The browser remembers a script that did not arrive as failed. Only a new document asks again.
-      // Without a connection it would get the error page of the browser, so that waits for `online`.
-      if (isConnectionLost && navigator.onLine) {
-        window.location.reload()
-        return
-      }
-      lastTry = { message: error.message, at: Date.now() }
-      startTrying(() => retry())
-    },
+/** Keeps the name of the failure in the browser tab while the error page stands there. Next.js writes the title of
+ * the lost page late, over ours, and the one of the next page a moment before ours goes away.
+ * @returns Gives the last title that was not ours back.
+ * @example keepTitle('This page could not open | CoreLive')
+ */
+function keepTitle(title: string): () => void {
+  let other = document.title
+  const write = (): void => {
+    if (document.title === title) return
+    other = document.title
+    document.title = title
+  }
+  write()
+  const observer = new MutationObserver(write)
+  observer.observe(document.head, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  })
+  return (): void => {
+    write()
+    observer.disconnect()
+    document.title = other
   }
 }
 
-/** Recognizes a page or a part of it that never arrived, as far as the browser tells.
- * @example isConnectionError(new TypeError('Failed to fetch')) // => true
+/** Puts the keyboard at the page that came back, when it stands nowhere.
+ * @example setTimeout(focusPage)
  */
-function isConnectionError(error: Error): boolean {
-  return (
-    (typeof navigator !== 'undefined' && !navigator.onLine) ||
-    error.name === 'ChunkLoadError' ||
-    /failed to fetch|load failed|networkerror|loading chunk|\bload chunk/i.test(
-      error.message,
-    )
-  )
+function focusPage(): void {
+  if (document.activeElement !== document.body) return
+  document
+    .querySelector<HTMLElement>('main[tabindex], #main-content, #content')
+    ?.focus({ preventScroll: true })
 }
 
 /** What a failed page says; it promises nothing about a change that was on its way.
- * @example <PageFailureText hasFailedAgain={false} isConnectionLost={false} isServerError />
+ * @param hasLines - Whether the page can hold changes of finished lines.
+ * @example <PageFailureText failure={failure} />
  */
 export function PageFailureText({
-  hasFailedAgain,
-  isConnectionLost,
-  isServerError = false,
+  failure: { recovery, cause },
   hasLines = true,
 }: {
-  hasFailedAgain: boolean
-  isConnectionLost: boolean
-  /** Whether the server failed; then it is certain that the connection works. */
-  isServerError?: boolean
-  /** Whether the page can hold changes of finished lines. */
+  failure: PageFailure
   hasLines?: boolean
 }) {
   return (
-    <div role="alert" className="space-y-2">
+    <div role="alert" data-page-failure className="space-y-2">
+      <p>{describeFailure(recovery, cause)}</p>
       <p>
-        {match({ isConnectionLost, isServerError })
-          .with(
-            { isConnectionLost: true },
-            () =>
-              'The connection was lost while it loaded. Check your connection, then try again.',
-          )
-          .with(
-            { isServerError: true },
-            () => 'CoreLive had a problem. It is not your connection.',
-          )
-          .otherwise(() => 'Something went wrong while it loaded.')}
-        {hasFailedAgain ? ' It failed again.' : null}
-        {hasFailedAgain && !isConnectionLost
-          ? ' The other pages may still work.'
-          : null}
+        {hasLines
+          ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'
+          : 'If you use CoreLive on your Mac, it goes on working.'}
       </p>
-      {hasLines ? (
-        <p>
-          A failed page does not delete finished lines. If you just changed
-          something, check it when the page is back.
-        </p>
-      ) : null}
     </div>
   )
 }
 
-/** "Try again" and the way to a page that works. After a second failure the way out comes first.
+/** "Try again" and the way to a page that works, and below them what came of the last try. After a second failure
+ * the way out comes first. Without a connection it is not there, because it would lead to the error page of the
+ * browser.
  * @param exits - Pages to go to, the best one first. The first that did not fail is offered.
- * @example <PageFailureActions isTrying={false} hasFailedAgain={false} onTryAgain={tryAgain} exits={[{ href: '/home', label: 'Go to Dashboard' }]} />
+ * @example <PageFailureActions failure={failure} exits={[{ href: '/home', label: 'Go to Dashboard' }]} />
  */
 export function PageFailureActions({
-  isTrying,
-  hasFailedAgain,
-  onTryAgain,
+  failure: { recovery },
   exits,
 }: {
-  isTrying: boolean
-  hasFailedAgain: boolean
-  onTryAgain: () => void
+  failure: PageFailure
   exits: readonly { href: string; label: string }[]
 }) {
   const pathname = usePathname()
   // The page that failed is no way out.
   const exit = exits.find(({ href }) => href !== pathname) ?? exits[0]
+  const { state, isTrying, lastTry, tryAgain } = recovery
+  // A website that does not answer has no other page either.
+  const hasWayOut = state === 'failed' && lastTry?.result !== 'silent'
+  const isExitFirst = hasWayOut && lastTry?.result === 'again'
+  const tryRef = useRef<HTMLButtonElement>(null)
+  // The way out can go while the keyboard stands on it.
+  useUpdateEffect(() => {
+    if (!hasWayOut && document.activeElement === document.body)
+      tryRef.current?.focus()
+  }, [hasWayOut])
   return (
     <>
-      <Button
-        type="button"
-        variant={hasFailedAgain ? 'outline' : 'default'}
-        aria-disabled={isTrying}
-        onClick={onTryAgain}
-      >
-        {isTrying ? 'Trying…' : 'Try again'}
-      </Button>
-      {exit ? (
-        <Button asChild variant={hasFailedAgain ? 'default' : 'outline'}>
-          {/* A new document also replaces a broken router and an old bundle. */}
-          <a href={exit.href}>{exit.label}</a>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          ref={tryRef}
+          type="button"
+          data-try-again
+          variant={isExitFirst ? 'outline' : 'default'}
+          aria-disabled={isTrying}
+          onClick={tryAgain}
+          // Both words fit, so the button beside it stays where it is.
+          className="min-w-24"
+        >
+          {isTrying ? 'Trying…' : 'Try again'}
         </Button>
-      ) : null}
+        {exit && hasWayOut ? (
+          <Button asChild variant={isExitFirst ? 'default' : 'outline'}>
+            {/* A new document also replaces a broken router and an old bundle. */}
+            <a href={exit.href}>{exit.label}</a>
+          </Button>
+        ) : null}
+      </div>
+      <p
+        role="status"
+        // On a phone the sentence needs two lines.
+        className="type-small mt-3 min-h-5 text-pretty text-muted-foreground max-sm:min-h-10"
+      >
+        {describeLastTry(recovery, 'The other pages may still work.')}
+      </p>
     </>
   )
 }
 
-/** Where to tell somebody, with the code that finds this failure in the log of the server.
- * @example <PageFailureNote digest="1234567" />
+/** Where help is, and where to tell somebody, with the code that finds this failure in the log of the server.
+ * @param isOffline - A lost connection is nothing to report.
+ * @example <PageFailureNote digest="1234567" isOffline={false} />
  */
-export function PageFailureNote({ digest }: { digest?: string }) {
+export function PageFailureNote({
+  digest,
+  isOffline,
+}: {
+  digest?: string
+  isOffline: boolean
+}) {
   const pathname = usePathname()
   const [failedAt] = useState(() => new Date().toISOString())
 
   return (
-    <p>
-      Does it keep failing?{' '}
-      <Link
-        href={createReportUrl('A page could not open', {
-          Page: pathname,
-          Time: failedAt,
-          Code: digest,
-        })}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        Report it on GitHub
-        <span className="sr-only"> (opens in a new tab)</span>
-      </Link>
-      , where everybody can read it
-      {digest ? (
-        <>
-          . Code: <code className="select-all font-mono">{digest}</code>
-        </>
-      ) : (
-        '.'
+    <div className="space-y-1">
+      <p>Does it keep failing?</p>
+      <p className="flex flex-wrap gap-x-4">
+        <Link
+          href={`/help/page-does-not-open${isOffline ? '#you-are-offline' : '#this-page-could-not-open'}`}
+          className={`text-foreground ${STANDALONE_LINK_CLASS}`}
+        >
+          What you can do
+        </Link>
+        {isOffline ? null : (
+          <Link
+            href={createReportUrl('A page could not open', {
+              Page: pathname,
+              Time: failedAt,
+              Code: digest,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`text-foreground ${STANDALONE_LINK_CLASS}`}
+          >
+            Report it on GitHub
+            <span className="sr-only"> (opens in a new tab)</span>
+          </Link>
+        )}
+      </p>
+      {isOffline ? null : (
+        <p>
+          You need an account there, and everybody can read the report.
+          {digest ? (
+            <>
+              {' '}
+              It has this code:{' '}
+              <code className="select-all font-mono">{digest}</code>
+            </>
+          ) : null}
+        </p>
       )}
-    </p>
+    </div>
   )
 }

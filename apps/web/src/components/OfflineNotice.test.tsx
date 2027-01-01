@@ -1,0 +1,103 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { OfflineNotice } from './OfflineNotice'
+
+const address = vi.hoisted(() => ({ pathname: '/help' }))
+vi.mock('next/navigation', () => ({ usePathname: () => address.pathname }))
+
+/** Plays a connection that goes or comes back. */
+function setOnline(isOnline: boolean): void {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(isOnline)
+  fireEvent(window, new Event(isOnline ? 'online' : 'offline'))
+}
+
+beforeEach(() => {
+  address.pathname = '/help'
+})
+afterEach(() => vi.restoreAllMocks())
+
+// Value: protects=somebody without a connection knows it; fails_when=the notice stays away, or stays when the connection is back; no_claim=what the browser calls offline.
+test('the notice about a lost connection comes and goes with the connection', () => {
+  // Arrange
+  render(<OfflineNotice />)
+  expect(screen.queryByText(/You are offline/)).toBeNull()
+
+  // Act
+  setOnline(false)
+
+  // Assert
+  expect(
+    screen.getByText(
+      'You are offline. Some pages open only when the connection is back.',
+    ),
+  ).toBeVisible()
+
+  // Act
+  setOnline(true)
+
+  // Assert
+  expect(screen.queryByText(/You are offline/)).toBeNull()
+})
+
+// Value: protects=a press without a connection does not look dead; fails_when=the notice does not name the pressed link, or keeps it after the page has opened; no_claim=that Next.js keeps the press, which QA covers.
+test('a pressed link is named until its page opens', () => {
+  // Arrange
+  const show = () => (
+    <>
+      <a href="/skill-tree" onClick={(event) => event.preventDefault()}>
+        Skill Tree
+      </a>
+      <OfflineNotice />
+    </>
+  )
+  const { rerender } = render(show())
+  setOnline(false)
+
+  // Act
+  fireEvent.click(screen.getByRole('link', { name: 'Skill Tree' }))
+
+  // Assert
+  expect(
+    screen.getByText('“Skill Tree” opens when the connection is back.'),
+  ).toBeVisible()
+
+  // Act
+  setOnline(true)
+
+  // Assert
+  expect(
+    screen.getByText('The connection is back. “Skill Tree” opens now.'),
+  ).toBeVisible()
+
+  // Act
+  address.pathname = '/skill-tree'
+  act(() => rerender(show()))
+
+  // Assert
+  expect(screen.queryByText(/opens/)).toBeNull()
+})
+
+test.each([
+  ['another website', 'https://github.com/laststance/corelive'],
+  ['a place on the same page', '/help#questions'],
+])('a link to %s waits for nothing', (_, href) => {
+  // Arrange
+  window.history.replaceState(null, '', '/help')
+  render(
+    <>
+      <a href={href} onClick={(event) => event.preventDefault()}>
+        A link
+      </a>
+      <OfflineNotice />
+    </>,
+  )
+  setOnline(false)
+
+  // Act
+  fireEvent.click(screen.getByRole('link', { name: 'A link' }))
+
+  // Assert
+  expect(screen.queryByText(/opens when/)).toBeNull()
+  window.history.replaceState(null, '', '/')
+})
