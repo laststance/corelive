@@ -248,7 +248,7 @@ test('single-line searches find fixture entries with line breaks in their origin
   ])
 })
 
-test.each(['ΛΌΓΟΣ', 'λόγοσ'])(
+test.each(['ΛΌΓΟΣ', 'λόγοσ', 'λόγοσ copy'])(
   'journal search %s finds the title with a final sigma',
   async (search) => {
     // Arrange
