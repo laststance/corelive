@@ -64,9 +64,9 @@ assertLocalDatabaseForOnlineCommands()
  * `scripts/local-db-port.cjs`.
  *
  * Never run `drizzle-kit push` or `pull` against this schema. Their live-database introspection skips
- * every index that backs a foreign key, so it cannot see `SkillNode_skillTreeId_id_key` (the target of
- * both composite `NodeEdge` foreign keys) and always plans to drop and re-add those keys and to
- * re-create that index, which fails with 42P07 halfway through, because `push` runs its plan without a
+ * every index that backs a foreign key, so it cannot see `Category_id_userId_key` (the target of the
+ * composite `Category_parent_owner_fkey`) and always plans to drop and re-add that key and to re-create
+ * that index, which fails with 42P07 halfway through, because `push` runs its plan without a
  * transaction. Schema changes go through `db:generate` → committed SQL → `db:migrate`.
  */
 export default defineConfig({

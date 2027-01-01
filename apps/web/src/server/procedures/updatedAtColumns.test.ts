@@ -9,8 +9,6 @@ import { db } from '@/db'
 import {
   categoryTable,
   completedTable,
-  skillNodeTable,
-  skillTreeTable,
   todoTable,
   userTable,
 } from '@/db/schema'
@@ -24,7 +22,7 @@ import {
 import { describeIfDb } from './describeIfDb'
 
 /**
- * Real-database guard for the seven `updatedAt` columns. The previous ORM's `@updatedAt`
+ * Real-database guard for the `updatedAt` columns. The previous ORM's `@updatedAt`
  * stamped them client-side on every write; drizzle only does that where the schema
  * says `$onUpdate`, and a missing one is silent (the column just stays stale). Each
  * test first parks `updatedAt` at a far-past sentinel, runs the real write path, and
@@ -105,7 +103,6 @@ afterEach(async () => {
       .from(userTable)
       .where(eq(userTable.clerkId, clerkId))
     if (!user) continue
-    await db.delete(skillTreeTable).where(eq(skillTreeTable.userId, user.id))
     await db.delete(completedTable).where(eq(completedTable.userId, user.id))
     await db.delete(todoTable).where(eq(todoTable.userId, user.id))
     await db.delete(categoryTable).where(eq(categoryTable.userId, user.id))
@@ -186,63 +183,28 @@ describeIfDb('updatedAt columns advance on write (real PostgreSQL)', () => {
     expect(movedCompleted!.updatedAt).toEqual(STALE_UPDATED_AT)
   })
 
-  test('advances User, SkillTree and SkillNode updatedAt on a direct update, covering the tables no procedure edits today', async () => {
+  test('advances User updatedAt on a direct update, which no procedure does today', async () => {
     // Arrange
     const clerkId = freshClerkId()
     await call(listCategories, undefined, authContext(clerkId))
     const user = await readUser(clerkId)
-    const [tree] = await db
-      .insert(skillTreeTable)
-      .values({ userId: user.id, name: 'Earlier tree' })
-      .returning({ id: skillTreeTable.id })
-    const [node] = await db
-      .insert(skillNodeTable)
-      .values({ skillTreeId: tree!.id, name: 'Repair', x: 0, y: 0 })
-      .returning({ id: skillNodeTable.id })
-    const nodeId = node!.id
     await db
       .update(userTable)
       .set({ updatedAt: STALE_UPDATED_AT })
       .where(eq(userTable.id, user.id))
-    await db
-      .update(skillTreeTable)
-      .set({ updatedAt: STALE_UPDATED_AT })
-      .where(eq(skillTreeTable.id, tree!.id))
-    await db
-      .update(skillNodeTable)
-      .set({ updatedAt: STALE_UPDATED_AT })
-      .where(eq(skillNodeTable.id, nodeId))
 
     // Act
     await db
       .update(userTable)
       .set({ bio: 'now with a bio' })
       .where(eq(userTable.id, user.id))
-    await db
-      .update(skillTreeTable)
-      .set({ name: 'Renamed tree' })
-      .where(eq(skillTreeTable.id, tree!.id))
-    await db
-      .update(skillNodeTable)
-      .set({ name: 'Renamed node' })
-      .where(eq(skillNodeTable.id, nodeId))
 
     // Assert
     const [userRow] = await db
       .select()
       .from(userTable)
       .where(eq(userTable.id, user.id))
-    const [treeRow] = await db
-      .select()
-      .from(skillTreeTable)
-      .where(eq(skillTreeTable.id, tree!.id))
-    const [nodeRow] = await db
-      .select()
-      .from(skillNodeTable)
-      .where(eq(skillNodeTable.id, nodeId))
     expectStampedJustNow(userRow!.updatedAt)
-    expectStampedJustNow(treeRow!.updatedAt)
-    expectStampedJustNow(nodeRow!.updatedAt)
   })
 
   test('fills updatedAt on insert for tables whose column has no database default', async () => {

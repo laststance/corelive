@@ -15,10 +15,6 @@ import {
   completionSyncStateTable,
   dashboardAppearanceTable,
   deletedAccountTable,
-  nodeAssignmentTable,
-  nodeEdgeTable,
-  skillNodeTable,
-  skillTreeTable,
   syncReceiptTable,
   todoTable,
   userTable,
@@ -50,7 +46,7 @@ function signInAsNewAccount() {
   }
 }
 
-/** Fills every table that can hold something of an account, nested categories and skills included. */
+/** Fills every table that can hold something of an account, nested categories included. */
 async function useAccount(clerkId: string): Promise<number> {
   const one = <Row>(rows: Row[]): Row => rows[0]!
   const now = new Date('2026-12-31T08:00:00Z')
@@ -66,12 +62,9 @@ async function useAccount(clerkId: string): Promise<number> {
       .values({ name: 'Website', userId, parentId: categoryId })
       .returning(),
   )
-  const { id: todoId } = one(
-    await db
-      .insert(todoTable)
-      .values({ text: 'Fix the lamp', userId, categoryId: subcategoryId })
-      .returning(),
-  )
+  await db
+    .insert(todoTable)
+    .values({ text: 'Fix the lamp', userId, categoryId: subcategoryId })
   const { id: completedId } = one(
     await db
       .insert(completedTable)
@@ -111,27 +104,6 @@ async function useAccount(clerkId: string): Promise<number> {
     sourceId: categoryId + 1_000_000,
     destinationId: categoryId,
   })
-  const { id: skillTreeId } = one(
-    await db
-      .insert(skillTreeTable)
-      .values({ userId, name: 'My skills' })
-      .returning(),
-  )
-  const nodes = await db
-    .insert(skillNodeTable)
-    .values([
-      { skillTreeId, name: 'Repair', x: 0, y: 0 },
-      { skillTreeId, name: 'Write', x: 1, y: 0 },
-    ])
-    .returning()
-  await db.insert(nodeEdgeTable).values({
-    skillTreeId,
-    fromNodeId: nodes[0]!.id,
-    toNodeId: nodes[1]!.id,
-  })
-  await db
-    .insert(nodeAssignmentTable)
-    .values({ nodeId: nodes[0]!.id, todoId, todoText: 'Fix the lamp' })
   return userId
 }
 
@@ -191,7 +163,6 @@ describeIfDb('account.delete', () => {
       CompletionSyncReceipt: 0,
       CompletionSyncState: 0,
       DashboardAppearance: 0,
-      SkillTree: 0,
       Todo: 0,
     })
     expect(
