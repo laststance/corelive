@@ -266,6 +266,50 @@ test('a category cannot move to a place where its name is taken', async () => {
   expect(sent).toEqual([])
 })
 
+// Value: protects=a move or a new name while an agent changes the same category; fails_when=the form judges the old name or the old place, which Save would not send; no_claim=none beyond protects.
+test('a category that got another name since can move to where its old name is taken', async () => {
+  // Arrange: “Books” is in Reading too
+  const { sent, done, change, user } = openForm({
+    kind: 'edit',
+    categoryId: LIST[3]!.id,
+  })
+  act(() => change(LIST[3]!.id, { name: 'Trips' }))
+
+  // Act
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Inside' }),
+    'Reading',
+  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(sent).toMatchObject([
+    { type: 'categoryReparent', parentId: READING.id },
+  ])
+  expect(done).toHaveBeenCalledOnce()
+})
+
+test('a new name is refused in the place to which the category was moved since', async () => {
+  // Arrange: an agent moves “Work” into Reading, which has “Books”
+  const { sent, change, user } = openForm({
+    kind: 'edit',
+    categoryId: WORK.id,
+  })
+  act(() => change(WORK.id, { parentId: READING.id }))
+  const field = screen.getByRole('textbox', { name: 'Name' })
+
+  // Act
+  await user.clear(field)
+  await user.type(field, 'books')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'There is a category called Books in there already.',
+  )
+  expect(sent).toEqual([])
+})
+
 test('somebody can change only the capitals of a category', async () => {
   // Arrange
   const { sent, done, user } = openForm({ kind: 'edit', categoryId: WORK.id })

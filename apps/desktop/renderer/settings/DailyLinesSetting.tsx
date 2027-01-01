@@ -6,13 +6,15 @@ import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy
 import { uniqueTaskLines } from '@corelive/live-editor/checkbox-lines'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
-import { useId, useRef, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import { z } from 'zod'
 
 import { categoryRefusalCopy } from '../editor/categoryCopy'
 import { SelectField } from '../SelectField'
 
 import { describeUnsaved } from './describeUnsaved'
+import { useStayAtEscape } from './hooks/useStayAtEscape'
+import { useSettingsSectionSelected } from './SettingsNavigation'
 import { useSettings } from './SettingsProvider'
 
 const STORAGE_KEY = 'corelive-daily-lines'
@@ -76,21 +78,20 @@ export function DailyLinesSetting({
   const [edited, setEdited] = useState(readEdited)
   const [message, setMessage] = useState<Message | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const isSelected = useSettingsSectionSelected('Daily lines')
   const isReady = snapshot.phase === 'ready'
-  const savedText = isReady ? snapshot.dailyLines.lines.join('\n') : ''
+  const saved = isReady ? snapshot.dailyLines : { categoryId: null, lines: [] }
+  const savedText = saved.lines.join('\n')
   // The mark in the list of sections also counts for a list from before the restart.
   useCycleEffect(() => {
     if (isReady && edited.text !== null) onChanged?.(edited.text !== savedText)
     // Later changes say so themselves.
   }, [isReady])
-  // The note does not exist yet, so there is nothing to add lines to.
-  if (snapshot.phase !== 'ready') return null
 
-  const live = snapshot.categories.filter(
+  const live = (isReady ? snapshot.categories : []).filter(
     (category) => !category.removed && !category.historical,
   )
   const { ordered, paths } = createCategoryHierarchy(live)
-  const saved = snapshot.dailyLines
   /** The id when the category is still there: it can be deleted while the form is open. */
   const ifLive = (id: string | null | undefined): string | undefined =>
     live.find((category) => category.id === id)?.id
@@ -101,6 +102,11 @@ export function DailyLinesSetting({
   const text = edited.text ?? savedText
   const categoryId = ifLive(edited.categoryId) ?? savedCategoryId
   const isChanged = text !== savedText || categoryId !== savedCategoryId
+  const explain = useCallback(() => setMessage({ kind: 'waits' }), [])
+  // Escape would put the window away, and the lines would look saved.
+  useStayAtEscape(isReady && isSelected && isChanged, explain)
+  // The note does not exist yet, so there is nothing to add lines to.
+  if (!isReady) return null
 
   /** Takes over what the writer changed, and says whether it still differs from what is saved.
    * @example edit({ text: 'Take the vitamins' })
@@ -196,18 +202,6 @@ export function DailyLinesSetting({
     <form
       className="space-y-3"
       aria-label="Daily lines"
-      onKeyDown={(event) => {
-        if (
-          event.key !== 'Escape' ||
-          event.nativeEvent.isComposing ||
-          !isChanged
-        )
-          return
-        // It would put the window away, and the lines would look saved.
-        event.preventDefault()
-        event.stopPropagation()
-        setMessage({ kind: 'waits' })
-      }}
       onSubmit={(event) => {
         event.preventDefault()
         void save()

@@ -302,39 +302,6 @@ test('after the category of the saved lines is deleted, the message names the on
   )
 })
 
-// Value: protects=lines that somebody believes to be saved; fails_when=Escape puts the window away without a word, or keeps it although nothing waits; no_claim=that the page then closes the window, which ElectronSettingsPage.test.tsx covers.
-test('Escape with unsaved lines says what to press first, and goes on when nothing waits', async () => {
-  // Arrange
-  const user = userEvent.setup()
-  const wentOn = vi.fn()
-  await renderWithSettings(
-    // The page listens around the sections.
-    <div onKeyDown={(event) => event.key === 'Escape' && wentOn()}>
-      <DailyLinesSetting />
-    </div>,
-    { categories: CATEGORIES },
-  )
-  await user.type(screen.getByRole('textbox', { name: 'Daily lines' }), 'Run')
-
-  // Act
-  await user.keyboard('{Escape}')
-
-  // Assert
-  expect(
-    screen.getByText(
-      'This form has a change that is not saved. Press Save or Cancel first.',
-    ),
-  ).toBeVisible()
-  expect(wentOn).not.toHaveBeenCalled()
-
-  // Act
-  await user.click(screen.getByRole('button', { name: 'Cancel' }))
-  await user.keyboard('{Escape}')
-
-  // Assert
-  expect(wentOn).toHaveBeenCalledOnce()
-})
-
 // Value: protects=saving the list after its category was deleted; fails_when=the form shows one category and sends the deleted one, which is refused; no_claim=where main puts the lines.
 test('a chosen category that is deleted meanwhile gives way to the default one', async () => {
   // Arrange

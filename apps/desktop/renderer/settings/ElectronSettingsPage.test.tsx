@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import '@testing-library/jest-dom/vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { ElectronSettingsPage } from './ElectronSettingsPage'
@@ -1077,6 +1077,50 @@ test('every setting of the list stands once in its section, and every row is in 
       .sort(),
   )
 })
+
+// Value: protects=a change that somebody believes to be saved; fails_when=Escape puts the window away without a word, also when the keyboard is not in the form, or keeps it although nothing waits; no_claim=the forms of a dialog.
+test.each([
+  {
+    place: 'Daily lines',
+    change: async (user: UserEvent): Promise<void> =>
+      user.type(screen.getByRole('textbox', { name: 'Daily lines' }), 'Run'),
+    message:
+      'This form has a change that is not saved. Press Save or Cancel first.',
+  },
+  {
+    place: 'Categories',
+    change: async (user: UserEvent): Promise<void> => {
+      await user.click(screen.getByRole('button', { name: 'New category' }))
+      await user.type(screen.getByLabelText('Name'), 'Reading')
+    },
+    message:
+      'This form has a change that is not saved. Press Create or Cancel first.',
+  },
+])(
+  'Escape anywhere in $place keeps a window with unsaved changes and says why',
+  async ({ place, change, message }) => {
+    // Arrange
+    const user = userEvent.setup()
+    const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+    await user.click(screen.getByRole('button', { name: place }))
+    await change(user)
+    await user.click(screen.getByRole('heading', { name: place }))
+
+    // Act
+    await user.keyboard('{Escape}')
+
+    // Assert
+    expect(screen.getByText(message)).toBeVisible()
+    expect(fake.api.settings.close).not.toHaveBeenCalled()
+
+    // Act: from another section nothing stands in the way, and the change is kept
+    await user.click(screen.getByRole('button', { name: 'General' }))
+    await user.keyboard('{Escape}')
+
+    // Assert
+    expect(fake.api.settings.close).toHaveBeenCalledOnce()
+  },
+)
 
 // Value: protects=the name that somebody just typed; fails_when=Escape throws it away, or puts the window away instead of closing an empty form; no_claim=none beyond protects.
 test('Escape closes an untouched category form, and leaves one with a change open', async () => {

@@ -190,23 +190,27 @@ export function CategoryManagementPanel({
 
   /** Finds the category that has the typed name in the chosen place, whatever its capitals, like the website.
    * Two such names can be there already, for example from another Mac. So a name and a place that the writer
-   * left alone are never refused. The workspace itself only refuses the same capitals.
+   * left alone are never refused. The workspace itself only refuses the same capitals. What the writer left
+   * alone can also have changed elsewhere since, and Save keeps that.
    * @example const taken = findTaken() // => the category “General” for a new “general”
    */
   const findTaken = (): ManagedCategory | undefined => {
     const fold = (text: string): string =>
       normalizeCategoryName(text).toLowerCase()
-    const isLeftAlone =
+    const isNameKept =
       targetId !== null &&
-      normalizeCategoryName(name) === normalizeCategoryName(shown.name) &&
-      chosenParentId === shown.parentId
-    if (isLeftAlone) return undefined
+      normalizeCategoryName(name) === normalizeCategoryName(shown.name)
+    const isPlaceKept = targetId !== null && chosenParentId === shown.parentId
+    if (isNameKept && isPlaceKept) return undefined
+    const nextName = (isNameKept && target?.name) || name
+    const nextParentId =
+      isPlaceKept && target ? target.parentId : chosenParentId
     return live.find(
       (category) =>
         // A try without an answer can have made this very category.
         category.id !== (targetId ?? newId) &&
-        category.parentId === chosenParentId &&
-        fold(category.name) === fold(name),
+        category.parentId === nextParentId &&
+        fold(category.name) === fold(nextName),
     )
   }
 
@@ -349,7 +353,7 @@ export function CategoryManagementPanel({
     const taken = findTaken()
     if (taken) {
       setError({
-        text: nameTakenCopy(taken.name, chosenParentId),
+        text: nameTakenCopy(taken.name, taken.parentId),
         isName: true,
       })
       nameField.current?.focus()
