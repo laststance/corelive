@@ -158,11 +158,21 @@ export const isAskedFor = (
  * The place for Clerk's check for a person. Clerk finds it by its name, so only one may have the name at a time: the
  * one at the pressed button.
  * @param isHere - Whether the press that needs it belongs to the button beside it.
+ * @param className - The room around the check, which Clerk sets for a place above the button.
  * @example <ProofPlace isHere={asks.pressed === 'google'} asks={asks} />
  */
-export function ProofPlace({ isHere, asks }: { isHere: boolean; asks: Asks }) {
+export function ProofPlace({
+  isHere,
+  asks,
+  className,
+}: {
+  isHere: boolean
+  asks: Asks
+  className?: string
+}) {
   return (
     <div
+      className={className}
       id={isHere ? 'clerk-captcha' : undefined}
       // The check can come after somebody has stopped.
       hidden={!isHere || asks.asking === null}
@@ -209,16 +219,20 @@ export function GoogleChoice({
           </span>
         ) : null}
       </AuthButton>
-      <ProofPlace isHere={asks.pressed === 'google'} asks={asks} />
+      <ProofPlace
+        isHere={asks.pressed === 'google'}
+        asks={asks}
+        className="mb-0! *:mt-2"
+      />
       <AuthMessage
         presses={GOOGLE}
         label="Continue with Google"
         buttonRef={buttonRef}
         reason={reason}
         asks={asks}
-        className="mt-1.5 min-h-5"
+        className="mt-1 min-h-5"
       />
-      <div className="mt-0.5 mb-6 flex items-center gap-3 type-small text-muted-foreground">
+      <div className="mt-1.5 mb-5 flex items-center gap-3 type-small text-muted-foreground">
         <span className="h-px flex-1 bg-border" />
         or
         <span className="h-px flex-1 bg-border" />
