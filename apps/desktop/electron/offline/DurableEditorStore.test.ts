@@ -1644,6 +1644,103 @@ test('a refusal that nobody knows by name still says that the writing is saved',
   })
 })
 
+/** Finishes the first line of a note and asks for its Undo, whose answer waits until the test lets it go.
+ * @example const { store, answer, undoing } = await undoWithLateAnswer('Call Ada')
+ */
+async function undoWithLateAnswer(text: string) {
+  const fixture = await createFixture(text)
+  const { store, host } = fixture
+  await store.completeAt(0)
+  const { id } = store.lastFinish()!
+  const apply = host.command
+  let answer = (): void => undefined
+  const isAllowed = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  const command = vi.fn(apply).mockImplementationOnce(async (...sent) => {
+    const result = await apply(...sent)
+    await isAllowed
+    return result
+  })
+  host.command = command
+  const undoing = store.undo(id)
+  await vi.waitFor(() => expect(command).toHaveBeenCalledOnce())
+  return { ...fixture, answer, undoing }
+}
+
+// Value: protects=a line that somebody takes back and goes on writing in at once; fails_when=the letters bring back its mark, and the line is struck without a record; no_claim=where the caret is, which finished-lines.test.ts has.
+test.each([
+  ['Call Ada', '- [x] Call dear Ada', 'Call dear Ada'],
+  ['- [ ] Call Ada', '- [x] Call dear Ada', '- [ ] Call dear Ada'],
+  ['  Call Ada', '- [x] Call dear Ada', '  Call dear Ada'],
+  ['  - [ ] Call Ada', '  - [x] Call dear Ada', '  - [ ] Call dear Ada'],
+])(
+  'letters that come into %j before Undo has answered are in the open line',
+  async (line, written, opened) => {
+    // Arrange
+    const { store, worker, answer, undoing } = await undoWithLateAnswer(
+      `${line}\nLater`,
+    )
+    const place = written.indexOf('dear')
+
+    // Act: letter by letter, as they are typed.
+    for (let count = 1; count <= 'dear '.length; count++)
+      store.edit(`${written.slice(0, place + count)}Ada\nLater`, {
+        start: place + count - 1,
+        end: place + count - 1,
+      })
+    answer()
+    await undoing
+    await store.flush()
+
+    // Assert
+    expect(store.getSnapshot().text).toBe(`${opened}\nLater`)
+    const { draft } = await worker.call('draft', { categoryId: CATEGORY_ONE })
+    expect(draft.rows.map(({ text }) => text)).toEqual([opened, 'Later'])
+    expect(draft.rows.some(({ completionId }) => completionId)).toBe(false)
+  },
+)
+
+// Value: protects=a word of an input method; fails_when=the answer to Undo takes the mark away in the middle of the word, and the browser ends it there; no_claim=the input methods of macOS.
+test('the answer to Undo waits for the end of a word of an input method', async () => {
+  // Arrange
+  const { store, answer, undoing } = await undoWithLateAnswer('Call Ada')
+  store.setComposing(true)
+  store.edit('- [x] Call にAda', { start: 11, end: 11 })
+
+  // Act
+  answer()
+  await undoing
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('- [x] Call にAda')
+
+  // Act
+  store.edit('- [x] Call 日本Ada', { start: 11, end: 12 })
+  store.setComposing(false)
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('Call 日本Ada')
+})
+
+// Value: protects=the next line after a finished one; fails_when=an Undo leaves the note as if nothing had been finished, and the next thing goes into the struck line; no_claim=the new line itself, which the text field writes.
+test('after Undo, writing at the end of another finished line still starts a new one', async () => {
+  // Arrange
+  const { store } = await createFixture('Tea\nBread')
+  await store.completeAt(0)
+  await store.completeAt('- [x] Tea\n'.length)
+  const undoing = store.undo(store.lastFinish()!.id)
+  const isAfterFinishMeanwhile = store.isAfterFinish()
+
+  // Act
+  await undoing
+
+  // Assert
+  expect(isAfterFinishMeanwhile).toBe(false)
+  expect(store.isAfterFinish()).toBe(true)
+  expect(store.getSnapshot().text).toBe('- [x] Tea\nBread')
+})
+
 // Value: protects=the time of a line whose long title was cut inside an emoji by an older version; fails_when=the title is asked before the row, so that an equal line above gets the time; no_claim=how new titles are cut, see liveEditorUtils.test.ts.
 test('"Finish again" finds its own row when the title ends with half an emoji', async () => {
   // Arrange

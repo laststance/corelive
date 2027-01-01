@@ -9,6 +9,7 @@
 ### Fixed
 
 - ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
+- Letters that you type into a line right after you took its finish back stay in the open line. Before, they could bring its check mark back while CoreLive was still busy: the line looked finished and was in no list any more ([#407](https://github.com/laststance/corelive/issues/407)).
 
 ## [0.37.0] - 2027-01-01
 

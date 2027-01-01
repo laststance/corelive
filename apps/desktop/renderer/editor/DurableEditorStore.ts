@@ -22,6 +22,7 @@ import {
   applyDraftEdits,
   diffDraftRows,
   editDraftRows,
+  openWrittenRow,
   remapEditorSelection,
   type DraftEdit,
 } from './draftEdits'
@@ -40,6 +41,8 @@ type Buffer = {
   finishedVersion: number
   acknowledged: number
   edits: DraftEdit[]
+  /** Lines that main has opened again, whose rows are still to come; see {@link DurableEditorStore} `acceptDraft`. */
+  opened: OfflineCompletion[]
   selection: EditorSelection
   selectionInputVersion: number
   composing: boolean
@@ -95,6 +98,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
     'This record changed. Close the dialog and review its latest details.',
 }
 const EMPTY_SELECTION: EditorSelection = { start: 0, end: 0, direction: 'none' }
+/** The version of a note in which the last thing was no finish. */
+const NOT_FINISHED = -1
 const rowsText = (rows: DraftRow[]): string =>
   rows.map((row) => row.text).join('\n')
 
@@ -766,11 +771,17 @@ export class DurableEditorStore {
       )
       this.reopened.push(finish)
     }
+    const buffer = this.current
+    const finishedVersion = buffer?.finishedVersion ?? NOT_FINISHED
+    // Until the answer, whoever goes on writing at the end means the line that opens, and not the next one.
+    if (buffer && finish) buffer.finishedVersion = NOT_FINISHED
     const accepted = await this.command({
       type: 'undo',
       commandId: crypto.randomUUID(),
       completionId,
     })
+    if (buffer?.finishedVersion === NOT_FINISHED)
+      buffer.finishedVersion = finishedVersion
     if (!accepted && finish) {
       this.reopened = this.reopened.filter((each) => each !== finish)
       this.finishedSinceTyping.push(finish)
@@ -970,11 +981,21 @@ export class DurableEditorStore {
             }
           : null)
       this.written = written
-      if (written?.undone) this.undone.set(written.undone.id, written.undone)
-      // The mark above an open word of an input method would cut the word in two, so it waits for its end.
-      // A command that comes next needs the new note now.
+      if (written?.undone) {
+        this.undone.set(written.undone.id, written.undone)
+        for (const item of this.buffers)
+          if (
+            item.ownerId === buffer.ownerId &&
+            item.categoryId === written.categoryId
+          )
+            item.opened.push(written.undone)
+      }
+      // A mark that comes or goes before an open word of an input method would cut the word in two, so it waits for
+      // its end. A command that comes next needs the new note now.
       const isWordOpen =
-        command.type === 'complete' && buffer.composing && this.queued === 1
+        (command.type === 'complete' || command.type === 'undo') &&
+        buffer.composing &&
+        this.queued === 1
       if (written && !isWordOpen) this.acceptWrittenDraft(pending, written)
       if (result.workspace) this.acceptView(pending, result.workspace)
       this.acceptNotice(pending)
@@ -1294,6 +1315,7 @@ export class DurableEditorStore {
         finishedVersion: 0,
         acknowledged: 0,
         edits: [],
+        opened: [],
         selection: { start, end, direction: 'none' },
         selectionInputVersion: 0,
         composing: false,
@@ -1344,6 +1366,8 @@ export class DurableEditorStore {
     buffer.categoryId = record.categoryId
     buffer.base = record.draft
     buffer.edits = buffer.edits.filter((edit) => edit.version > acknowledged)
+    for (const undone of buffer.opened.splice(0))
+      buffer.edits = openWrittenRow(buffer.edits, undone)
     buffer.rows = applyDraftEdits(record.draft.rows, buffer.edits)
     if (rowsText(previous) !== rowsText(buffer.rows)) {
       buffer.selection = remapEditorSelection(

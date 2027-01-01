@@ -715,6 +715,136 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     expect(await countRecords(words)).toBe(1)
   })
 
+  // Value: protects=a line that somebody takes back and goes on writing in at once; fails_when=the letters bring back its mark without a record, or start another line; no_claim=how long main takes to answer.
+  describe('letters that come before the answer to Undo are in the open line', () => {
+    /** Finishes a line between two others, and lets main answer late from now on. */
+    const finishAndWaitLong = async (words: string): Promise<void> => {
+      await editor.write(`One\n${words}\nLast`)
+      await editor.finish(words)
+      await waitForSave()
+      await editor.control({ delay: 400 })
+    }
+    const pressUndo = async (): Promise<void> =>
+      editor.page
+        .locator('footer')
+        .getByRole('button', { name: /Undo/ })
+        .click()
+
+    test.each<
+      [
+        what: string,
+        undo: () => Promise<void>,
+        write: (start: number) => Promise<void>,
+        after: string,
+      ]
+    >([
+      [
+        'typed between its words after Undo below the note',
+        pressUndo,
+        async (start): Promise<void> => {
+          await editor.select(start + 'Call '.length)
+          await editor.page.keyboard.type('dear ')
+        },
+        'Call dear Ada',
+      ],
+      [
+        'typed between its words after Command+Z',
+        async (): Promise<void> => editor.press('Meta+z'),
+        async (start): Promise<void> => {
+          await editor.select(start + 'Call '.length)
+          await editor.page.keyboard.type('dear ')
+        },
+        'Call dear Ada',
+      ],
+      [
+        'typed at its end after Command+Z',
+        async (): Promise<void> => editor.press('Meta+z'),
+        async (): Promise<void> => editor.page.keyboard.type(' and Bob'),
+        'Call Ada and Bob',
+      ],
+      [
+        'taken away at its end',
+        async (): Promise<void> => editor.press('Meta+z'),
+        async (): Promise<void> => editor.press('Backspace', 'Backspace'),
+        'Call A',
+      ],
+      [
+        'written with a line break between them',
+        async (): Promise<void> => editor.press('Meta+z'),
+        async (start): Promise<void> => {
+          await editor.select(start + 'Call'.length)
+          await editor.press('Enter')
+          await editor.page.keyboard.type('Bob')
+        },
+        'Call\nBob Ada',
+      ],
+      [
+        'joined with the next line',
+        async (): Promise<void> => editor.press('Meta+z'),
+        async (): Promise<void> => editor.press('Delete'),
+        'Call AdaLast',
+      ],
+      [
+        'written with an input method',
+        async (): Promise<void> => editor.press('Meta+z'),
+        async (start): Promise<void> => {
+          await editor.select(start + 'Call '.length)
+          await editor.session.send('Input.imeSetComposition', {
+            text: 'に',
+            selectionStart: 1,
+            selectionEnd: 1,
+          })
+          await editor.page.waitForTimeout(600)
+          await editor.session.send('Input.imeSetComposition', {
+            text: 'にほん',
+            selectionStart: 3,
+            selectionEnd: 3,
+          })
+          await editor.session.send('Input.insertText', { text: '日本' })
+        },
+        'Call 日本Ada',
+      ],
+    ])('when they are %s', async (_what, undo, write, after) => {
+      // Arrange
+      const before = (await editor.titles()).length
+      await finishAndWaitLong('Call Ada')
+
+      // Act
+      await undo()
+      await write('One\n- [x] '.length)
+      await editor.page.waitForTimeout(600)
+      await editor.control({ delay: 0 })
+      await waitForSave()
+
+      // Assert
+      expect(await editor.text()).toBe(
+        after.endsWith('Last') ? `One\n${after}` : `One\n${after}\nLast`,
+      )
+      expect((await tiedRows()).some(Boolean)).toBe(false)
+      expect((await editor.titles()).length).toBe(before)
+    })
+
+    test('and a finished line beside it keeps its mark and its record', async () => {
+      // Arrange
+      await editor.write('Water the plants\nCall Ada')
+      await editor.finish('Water the plants')
+      await editor.finish('Call Ada')
+      await waitForSave()
+      await editor.control({ delay: 400 })
+
+      // Act: Command+Z takes back "Call Ada", and the letters go into the line above it.
+      await editor.press('Meta+z')
+      await editor.select('- [x] Water the '.length)
+      await editor.page.keyboard.type('red ')
+      await editor.page.waitForTimeout(600)
+      await editor.control({ delay: 0 })
+      await waitForSave()
+
+      // Assert
+      expect(await editor.text()).toBe('- [x] Water the red plants\nCall Ada')
+    })
+  })
+
   // Value: protects=a word of an input method that is open while the line above it is finished; fails_when=the mark is written into the note at once, and Chromium ends the word in the middle; no_claim=the input methods of macOS.
   test('a Japanese word that is begun before the answer to Command+Return is whole on the next line', async () => {
     // Arrange

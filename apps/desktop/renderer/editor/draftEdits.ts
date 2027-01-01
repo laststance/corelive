@@ -1,4 +1,5 @@
 import type { DraftRow } from '@corelive/desktop-contract/offline-workspace'
+import type { OfflineCompletion } from '@corelive/desktop-contract/offline-workspace-v2'
 
 import type { EditorSelection } from './editorInput'
 import { createLineRemapper, type TextEditRange } from './rowIdentity'
@@ -156,6 +157,33 @@ export function applyDraftEdits(
     )
   }
   return rows
+}
+
+/** Opens the row that somebody wrote in while the Undo of its finish was on its way.
+ *
+ * The letters went into the finished line, so they bring a row with its mark. {@link applyDraftEdits} would put
+ * that row in the place of the one that Undo has opened, and the line would stay struck without a record.
+ * @param edits - What main does not have yet.
+ * @param undone - The record that Undo opened, with the row as it was before it was finished.
+ * @returns The edits, with the mark taken out of the row that came out of the finished one.
+ * @example openWrittenRow(edits, { lineId, rawText: 'Call Ada' }) // '- [x] Call dear Ada' => 'Call dear Ada'
+ */
+export function openWrittenRow(
+  edits: readonly DraftEdit[],
+  { lineId, rawText }: Pick<OfflineCompletion, 'lineId' | 'rawText'>,
+): DraftEdit[] {
+  const [, indent = '', box = ''] =
+    /^([ \t]*)(- \[[ x]\] )?/.exec(rawText) ?? []
+  // Each letter gives the row a new id, so the next edit names the one of the edit before.
+  let id = lineId
+  return edits.map((edit) => {
+    const [first, ...rest] = edit.inserted
+    const mark = first ? /^([ \t]*)- \[x\] /.exec(first.text) : null
+    if (edit.removedIds[0] !== id || !first || !mark) return edit
+    id = first.id
+    const text = (mark[1] || indent) + box + first.text.slice(mark[0].length)
+    return { ...edit, inserted: [{ ...first, text }, ...rest] }
+  })
 }
 
 /** Maps live caret/selection through acknowledged row changes, retaining the actual occurrence when possible.
