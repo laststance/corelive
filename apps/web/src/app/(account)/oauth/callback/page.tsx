@@ -41,6 +41,17 @@ type CallbackStatus =
   | 'error'
   | 'return-error'
 
+/** Says why the page could not hand the sign-in over. The browser's own words for a lost request are for programmers.
+ * @example describeReturnFailure(new TypeError('Failed to fetch')) // => 'There was no answer. Check your connection, then try again.'
+ */
+function describeReturnFailure(failure: unknown): string {
+  if (failure instanceof TypeError)
+    return 'There was no answer. Check your connection, then try again.'
+  return failure instanceof Error
+    ? failure.message
+    : 'You are signed in, but CoreLive did not open yet. Please try again.'
+}
+
 /**
  * Requests a fresh native sign-in ticket for the automatic callback or explicit browser retry.
  * Keeps the short-lived return URL out of DOM attributes and logs.
@@ -152,7 +163,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         errorDescription,
       })
       setErrorMessage(
-        'The sign-in was stopped or refused. You can try it here once more, or go back to CoreLive.',
+        `${isStoppedByChoice(error) ? 'The sign-in was stopped' : 'The sign-in was refused'}. You can try it here once more, or go back to CoreLive.`,
       )
       return
     }
@@ -199,11 +210,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         setStatus(
           err instanceof Error && err.cause === 401 ? 'error' : 'return-error',
         )
-        setErrorMessage(
-          err instanceof Error
-            ? err.message
-            : 'You are signed in, but CoreLive did not open yet. Please try again.',
-        )
+        setErrorMessage(describeReturnFailure(err))
       }
     }
 
@@ -239,11 +246,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         setStatus('success')
       })
       .catch((retryError: unknown) => {
-        setErrorMessage(
-          retryError instanceof Error
-            ? retryError.message
-            : 'You are signed in, but CoreLive did not open yet. Please try again.',
-        )
+        setErrorMessage(describeReturnFailure(retryError))
         setStatus(
           retryError instanceof Error && retryError.cause === 401
             ? 'error'
@@ -278,11 +281,16 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
             }
           >
             <p className="text-foreground">
-              Is this Mac new for your account? Then one step is left: in
-              CoreLive, open Settings ▸ Account, and press{' '}
-              <span className="font-medium">Connect this Mac</span>. Nothing is
-              sent before that. A Mac that was connected before goes on by
-              itself.
+              {returnRefreshed
+                ? 'It is ready again. Press Open CoreLive.'
+                : 'CoreLive should be open now, and you can close this tab. If it did not open, press the button.'}
+            </p>
+            <p>
+              Is this Mac new for your account? Then press{' '}
+              <span className="font-medium text-foreground">
+                Connect this Mac
+              </span>{' '}
+              in CoreLive, in Settings ▸ Account. Nothing is sent before that.
             </p>
             {email ? (
               <p className="wrap-anywhere">
@@ -291,11 +299,6 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
                 this is not yours, sign out in CoreLive ▸ Settings ▸ Account.
               </p>
             ) : null}
-            <p>
-              {returnRefreshed
-                ? 'It is ready again. Press Open CoreLive.'
-                : 'CoreLive should be open now, and you can close this tab. If it did not open, press the button.'}
-            </p>
           </AuthNotice>
         ))
         .with('error', 'return-error', (failure) => (

@@ -1706,6 +1706,8 @@ export const TOPICS: readonly Topic[] = [
         question: 'How do I add a page from Chrome?',
         answer:
           'Add the CoreLive extension once. Then click its button on a page you read, and the page is in your finished lines of today.',
+        before:
+          'The page is a finished line like every other. An AI agent that you connect to CoreLive can read these lines too, and may send them to the company that runs its model.',
         stepsTitle: 'Add the extension once',
         steps: [
           'In CoreLive, open **Settings ▸ Chrome**. If it asks you to move CoreLive first, click **Move to Applications** in **Settings ▸ Application**. CoreLive opens again, and you open **Settings ▸ Chrome** once more.',
@@ -1767,7 +1769,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Click **Connect** in **Settings ▸ AI agents**. Then the agent can read and change your notes and finished lines.',
         before:
-          'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust.',
+          'A connected agent can read and change your notes, finished lines (also those from Chrome), categories and settings, and may send what it reads to the company that runs its model. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust.',
         stepsTitle: 'Connect an agent',
         steps: [
           '[Make a copy of your writing](/help/copy-of-my-writing), so that you can go back to it.',
@@ -1847,7 +1849,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Add one entry to its file `mcp.json`, and restart Cursor. Then it can read and change your notes and finished lines.',
         before:
-          'CoreLive does not ask before each step of an agent, and it keeps no copy of a note that an agent replaces. [Copy your writing](/help/copy-of-my-writing) first.',
+          'Cursor can then also read the lines that you added from Chrome, and may send what it reads to the company that runs its model. CoreLive does not ask before each step of an agent, and it keeps no copy of a note that an agent replaces. [Copy your writing](/help/copy-of-my-writing) first.',
         steps: [
           {
             text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',

@@ -67,6 +67,7 @@ import {
 } from './effectiveCategory'
 import { forgetInArchive, forgetInWorkspace } from './forgetAccount'
 import { keepRows } from './keepRows'
+import { hasLostNote, mendReferences } from './mendReferences'
 import { fromRetired, isUndoable, toRetired } from './retiredCompletion'
 import { applySyncDetailAction, buildSyncDetails } from './syncDetails'
 import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
@@ -638,6 +639,37 @@ export class WorkspaceService {
     })
     this.archiving = run.catch(() => undefined)
     return run
+  }
+
+  /**
+   * Repairs a file that names a category that is gone, before anything reads the open note.
+   *
+   * The storage thread calls it when CoreLive opens. A file in which nothing is missing is not written.
+   * @throws Storage errors, when the file before the current one could have a lost note and cannot be read now.
+   * @example await service.mendFile()
+   */
+  async mendFile(): Promise<void> {
+    const state = await this.file.read()
+    if (mendReferences(state) === state) return
+    const previous = await this.file
+      .previewRecoveryInfo()
+      .catch((error: unknown) => {
+        // One that is not there or is damaged has nothing to save. Any other error is worth another try.
+        if (error instanceof WorkspaceFileError) return null
+        throw error
+      })
+    if (previous && hasLostNote(state, previous.workspace))
+      // The current file stays beside it under another name. The sync asks for its answers again.
+      await this.file.restoreRecovery((recovered) => ({
+        ...mendReferences(recovered),
+        revision: state.revision + 1,
+        checkpoint: null,
+      }))
+    else
+      await this.file.update((current) => ({
+        ...mendReferences(current),
+        revision: current.revision + 1,
+      }))
   }
 
   /**

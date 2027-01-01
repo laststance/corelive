@@ -47,11 +47,13 @@ async function createFixture(
   text = 'First\nSecond',
   clear = false,
   removedCategories: number[] = [],
+  rowIds: readonly string[] = [],
 ) {
   const directory = await mkdtemp(join(tmpdir(), 'corelive-editor-store-'))
   await initializeDeviceWorkspace(directory, {
     categoryCount: 2,
     notes: { 1: text, 2: 'Destination writing' },
+    rowIds: { 1: rowIds },
     removedCategories,
     settings: { liveEditorClearOnComplete: clear, liveEditorClearDelayMs: 0 },
   })
@@ -1666,6 +1668,27 @@ test('"Finish again" finds its own row when the title ends with half an emoji', 
   // Assert
   expect(result).toBe('finished')
   expect(store.getSnapshot().text).toBe(`${words}\n- [x] ${words}`)
+})
+
+// Value: protects=a line in a note that CoreLive 0.37.0 or older wrote after another app had changed its file; fails_when=two lines share an identity and the first letter deletes one of them; no_claim=how such a file came to be, see keepRows.test.ts.
+test('the first letter deletes no line when an older CoreLive left two lines with one identity', async () => {
+  // Arrange
+  const twice = randomUUID()
+  const { store, worker } = await createFixture(
+    'X\nC\nA\nX\nB',
+    false,
+    [],
+    [twice, randomUUID(), randomUUID(), twice, randomUUID()],
+  )
+
+  // Act
+  store.edit('X\nC\nA\nX\nB!', { start: 9, end: 9 })
+  await store.flush()
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('X\nC\nA\nX\nB!')
+  const { draft } = await worker.call('draft', { categoryId: CATEGORY_ONE })
+  expect(draft.rows.map((row) => row.text)).toEqual(['X', 'C', 'A', 'X', 'B!'])
 })
 
 // Value: protects=an old line and its time; fails_when=new words in its row reach the record after it went into the archive, and "Finish again" gives the time to an equal line; no_claim=when lines are archived, see WorkspaceArchive.test.ts.

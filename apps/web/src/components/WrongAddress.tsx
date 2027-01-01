@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import { SiteMessage } from '@/app/(site)/_components/SiteMessage'
 import { STANDALONE_LINK_CLASS } from '@/app/(site)/_components/textLink'
 import { HelpSearch } from '@/app/(site)/help/_components/HelpSearch'
+import { openHelpSearch } from '@/app/(site)/help/_components/openHelpSearch'
 import { findClosest, readWords } from '@/app/(site)/help/_content/findClosest'
 import names from '@/app/known-address/names.json'
 import { Button } from '@/components/ui/button'
@@ -16,7 +17,13 @@ import { createReportUrl } from '@/lib/createReportUrl'
 import { mayBeSignedIn } from '@/lib/mayBeSignedIn'
 import { cn } from '@/lib/utils'
 
+import { LinkWait } from './LinkWait'
+
 const LINK_CLASS = `text-foreground ${STANDALONE_LINK_CLASS}`
+
+/** A filled button whose words can be longer than a phone is wide, such as a question of the help. */
+export const LONG_BUTTON_CLASS =
+  'relative h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal wrap-anywhere'
 
 /**
  * Says that an address has no page, and offers the page that the person most likely meant.
@@ -60,6 +67,10 @@ export function WrongAddress({
       label: article.title,
       needsAccount: false,
     })
+  const typedWords = isMounted ? readWords(pathname) : []
+  const isNear = meant ?? (isInHelp && findClosest(typedWords, pages))
+  /** What the search of the help gets, when nothing better can be offered. */
+  const words = isNear ? [] : typedWords
   const cameByLink = isMounted && cameFromThisSite()
 
   return (
@@ -102,12 +113,9 @@ export function WrongAddress({
             <div>
               Did you look for this?
               <div className="mt-4 flex flex-wrap gap-2 text-foreground">
-                <Button
-                  asChild
-                  // A question of the help can be longer than a phone is wide.
-                  className="h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal"
-                >
+                <Button asChild className={LONG_BUTTON_CLASS}>
                   <Link href={`${meant.href}${meant.place ?? ''}`}>
+                    <LinkWait />
                     {meant.needsAccount && !isSignedIn
                       ? `Sign in to open ${meant.label}`
                       : meant.label}
@@ -123,15 +131,20 @@ export function WrongAddress({
             <div>
               {wantsToLeave
                 ? 'You are signed out in this browser.'
-                : 'Check it for a typing mistake. If a link brought you here, the link may be old.'}
+                : 'Check the address for a typing mistake. If a link brought you here, the link may be old.'}
               <div className="mt-4 flex flex-wrap gap-2 text-foreground">
-                <WrongAddressExits isFirst />
+                <SearchForWords words={words} />
+                <WrongAddressExits isFirst={words.length === 0} />
               </div>
             </div>
           )}
         </div>
         <div className="space-y-2 border-t pt-6 type-body">
-          <p className="noscript:hidden">Or look for it in the help:</p>
+          <p className="noscript:hidden">
+            {words.length > 0
+              ? 'Or look for something else in the help:'
+              : 'Or look for it in the help:'}
+          </p>
           <HelpSearch />
           <p className="hidden noscript:block">
             <Link href="/help" className={LINK_CLASS}>
@@ -149,6 +162,31 @@ export function WrongAddress({
         </div>
       </div>
     </SiteMessage>
+  )
+}
+
+/**
+ * Opens the search of the help with the words of a wrong address, so that nobody types them twice.
+ *
+ * {@link WrongAddress} and `WrongHelpAddress` show it when no page is near enough to offer. `HelpSearch` listens, so
+ * it has to stand on the page too.
+ * @param words - What `readWords` found in the address. Without one there is no button.
+ * @example <SearchForWords words={['forgot', 'password']} />
+ */
+export function SearchForWords({ words }: { words: readonly string[] }) {
+  const query = words.join(' ')
+  return query === '' ? null : (
+    <Button
+      type="button"
+      className={LONG_BUTTON_CLASS}
+      onClick={({ currentTarget }) => {
+        // Safari does not do it, and the closed search returns to where the keyboard was.
+        currentTarget.focus()
+        openHelpSearch(query)
+      }}
+    >
+      Search for “{query}”
+    </Button>
   )
 }
 
@@ -173,12 +211,15 @@ export function WrongAddressExits({
   return (
     <>
       {isSignedIn && hasDashboard ? null : (
-        <Button asChild variant={isFirst ? 'default' : 'outline'}>
-          {isSignedIn ? (
-            <Link href="/home">Go to Dashboard</Link>
-          ) : (
-            <Link href="/">Start page</Link>
-          )}
+        <Button
+          asChild
+          variant={isFirst ? 'default' : 'outline'}
+          className="relative"
+        >
+          <Link href={isSignedIn ? '/home' : '/'}>
+            <LinkWait />
+            {isSignedIn ? 'Go to Dashboard' : 'Start page'}
+          </Link>
         </Button>
       )}
       {isMounted && cameFromThisSite() ? (
@@ -240,7 +281,8 @@ function countAllowed(name: string): number {
  * @example findNearestPage('/setings') // => { href: '/settings', label: 'Settings', … }
  */
 export function findNearestPage(pathname: string): NearPage | undefined {
-  const typed = pathname.toLowerCase().replace(/\/+$/, '')
+  // A copied address can bring a space along, which the browser writes like this.
+  const typed = pathname.toLowerCase().replace(/(?:\/|%20|%c2%a0)+$/, '')
   const near = Object.entries(names)
     .map(([name, page]) => ({
       page,

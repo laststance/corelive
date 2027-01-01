@@ -103,10 +103,11 @@ describe('GlobalError (root-layout error boundary)', () => {
 
     // Assert
     expect(
-      await screen.findByText(
-        'This website does not answer right now. This page opens by itself when it does.',
-      ),
+      await screen.findByText('This website does not answer right now.'),
     ).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /This page opens by itself when the website answers\.$/,
+    )
     expect(reload).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute(
       'aria-disabled',
@@ -228,7 +229,10 @@ describe('GlobalError (root-layout error boundary)', () => {
 
     // Assert
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'The connection is back. The page opens in a moment.',
+      'The connection is back.',
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The page opens in a moment.',
     )
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
   })

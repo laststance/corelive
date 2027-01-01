@@ -17,6 +17,7 @@
 - The first finished line leads to **Your year**, where it is.
 - **⋯** and **Help ▸ Keyboard Shortcuts** list the same keys, with ⌘ return first.
 - The menu of categories starts on the category that is open.
+- **Settings ▸ AI agents** says that a connected agent also reads the lines that you added from Chrome, and may send what it reads to the company that runs its model.
 
 ### Fixed
 
@@ -24,6 +25,14 @@
 - Letters that you type after you close ⋯ or the menu of categories go into the note again, at the same place. Before, they were lost, and a space opened the menu again.
 - **Undo** in Details says when it had to write your words in a new line, because the note no longer had the line as you finished it.
 - When the page of LiveEditor breaks down while you look at it, it comes back by itself. Before, the window stayed gray.
+- When another app moves the lines of a file that a note is linked to, every line stays. Before, one of two lines with the same words could go away with the next letter that you typed, and then from the file with ⌘S.
+
+## [0.37.1] - 2027-01-01
+
+### Fixed
+
+- When you deleted a category and made a new one with the same name while your Mac was offline, the new one went away with its note at the next sync. Now it keeps its note and its finished lines. The same is true when you gave the old one another name.
+- After that, CoreLive could not open your notes any more. The same happened when the website deleted the category that was open into one that you had deleted on your Mac. CoreLive opens your notes again now, with General. All other notes and all finished lines are there. The note of the category that went away is only there when you closed CoreLive right after it happened: then the category is back, with its note.
 
 ## [0.37.0] - 2027-01-01
 

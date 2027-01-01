@@ -31,6 +31,8 @@ import {
 } from './completionUpload'
 import { draftTextPage } from './draftTextPage'
 import { finishedDay, finishedYear } from './finishedLines'
+import { mendReferences } from './mendReferences'
+import { separateRows } from './separateRows'
 import { openRecoveryCopyCount } from './syncDetails'
 import {
   workspaceView,
@@ -69,7 +71,7 @@ const file = new AtomicWorkspaceFile({
     // The worker accepts only the device workspace (D1).
     if (state.ownerId !== DEVICE_OWNER_ID)
       throw new WorkspaceFileError('invalid')
-    return state
+    return separateRows(state)
   },
   // Commands change a few entries; only those are re-validated (#216 perf gate).
   validateChange: validateWorkspaceChange,
@@ -137,8 +139,10 @@ async function finishDueWork(): Promise<WorkspaceView> {
  */
 async function openWorkspace(): Promise<WorkspaceView> {
   try {
+    await service.mendFile()
     return await finishDueWork()
   } catch {
+    // Without an open note this throws too. Then the recovery page with "Retry" comes, and nothing is written over.
     return view(await file.read())
   }
 }
@@ -402,18 +406,19 @@ async function dispatchHistory(
       return exportWriting()
     case 'previewRecovery': {
       const preview = await file.previewRecoveryInfo()
+      const workspace = mendReferences(preview.workspace)
       return {
-        workspace: view(preview.workspace),
+        workspace: view(workspace),
         savedAt: preview.savedAt,
-        notes: previewNotes(preview.workspace),
-        otherTextCount: countOtherTexts(preview.workspace),
-        finishedLines: previewFinishedLines(preview.workspace),
+        notes: previewNotes(workspace),
+        otherTextCount: countOtherTexts(workspace),
+        finishedLines: previewFinishedLines(workspace),
       }
     }
     case 'recover':
       return view(
         await file.restoreRecovery((current) => ({
-          ...current,
+          ...mendReferences(current),
           revision: current.revision + 1,
           // A previous file generation cannot prove that a retained queued operation was never sent later.
           checkpoint: null,
