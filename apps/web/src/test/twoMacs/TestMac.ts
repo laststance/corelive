@@ -41,8 +41,10 @@ type Connection =
   | 'online'
   /** The request never arrives. */
   | 'offline'
-  /** The server does its part, and the Mac does not hear of it. */
+  /** The server does what the Mac asks for, and the Mac does not hear of it. */
   | 'answers get lost'
+  /** The Mac can read, and its changes never arrive. */
+  | 'changes get lost'
 
 /** Without the ids that a command always gets: tests name what a person does. */
 type Act<Command> = Command extends unknown ? Omit<Command, 'commandId'> : never
@@ -52,6 +54,8 @@ type Input<Type extends keyof WorkspaceWorkerCalls> =
 
 export class TestMac {
   connection: Connection = 'online'
+  /** How many requests have asked the server to change something. */
+  changeRequests = 0
   readonly service: WorkspaceService
 
   private constructor(
@@ -86,6 +90,11 @@ export class TestMac {
     )
     await mac.service.file.initialize(buildDeviceWorkspace())
     return mac
+  }
+
+  /** Quits CoreLive and opens it again with the same files. */
+  restart(): TestMac {
+    return new TestMac(this.person, this.directory)
   }
 
   async throwAway(): Promise<void> {
@@ -172,6 +181,14 @@ export class TestMac {
     })
   }
 
+  /** The categories that the list at the top left shows. */
+  async categories(): Promise<string[]> {
+    const { categories } = await this.read()
+    return categories
+      .filter((category) => !category.removed && !category.historical)
+      .map((category) => category.name)
+  }
+
   /** The text of a note, as the editor shows it. */
   async note(category: string): Promise<string> {
     const { drafts } = await this.read()
@@ -183,6 +200,28 @@ export class TestMac {
   /** What "Sync details" lists in Settings. */
   async syncDetails() {
     return buildSyncDetails(await this.read())
+  }
+
+  /** The person presses "Try again" in "Sync details" for each category that the server did not take. */
+  async tryAgain(): Promise<void> {
+    for (const { id, type } of (await this.syncDetails()).rows)
+      if (type === 'digest-mismatch')
+        await this.act({
+          type: 'syncDetailAction',
+          rowId: id,
+          action: 'try-again',
+        })
+  }
+
+  /** The person gives the subcategory that stops a deletion another name in "Sync details". */
+  async renameBlockingChild(name: string): Promise<void> {
+    const { rows } = await this.syncDetails()
+    await this.act({
+      type: 'syncDetailAction',
+      rowId: rows.find(({ type }) => type === 'delete-blocked')!.id,
+      action: 'choose-another-name',
+      name,
+    })
   }
 
   /** Runs the sync loop until nothing changes on this Mac any more.
@@ -256,9 +295,16 @@ export class TestMac {
   }
 
   private readonly fetch: typeof fetch = async (input, init) => {
-    if (this.connection === 'offline') throw new TypeError('Failed to fetch')
-    const response = await this.person.answer(new Request(input, init))
-    if (this.connection === 'answers get lost')
+    const request = new Request(input, init)
+    const isChange = request.url.endsWith('/syncApply')
+    if (isChange) this.changeRequests++
+    if (
+      this.connection === 'offline' ||
+      (isChange && this.connection === 'changes get lost')
+    )
+      throw new TypeError('Failed to fetch')
+    const response = await this.person.answer(request)
+    if (isChange && this.connection === 'answers get lost')
       throw new TypeError('Failed to fetch')
     return response
   }

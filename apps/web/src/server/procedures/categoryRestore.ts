@@ -138,7 +138,7 @@ async function restoreLines(
  * @returns The own name when it is free; 30 characters at most.
  * @example findFreeName(categories, 'Work', null) // => 'Work 2'
  */
-export function findFreeName(
+function findFreeName(
   categories: Parameters<typeof validateCategoryAction<number>>[0],
   ownName: string,
   parentId: number | null,

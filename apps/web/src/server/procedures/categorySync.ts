@@ -35,7 +35,6 @@ import { runTransaction } from '@/db/transaction'
 import { authMiddleware } from '@/server/middleware/auth'
 
 import { lockCategoryOwner, removeCategoryInTransaction } from './category'
-import { findFreeName } from './categoryRestore'
 import {
   digestOperation,
   findStoredReceipt,
@@ -47,12 +46,12 @@ type CategoryOutcome = z.infer<typeof CategorySyncOutcomeSchema>
 type CategoryRow = typeof categoryTable.$inferSelect
 
 /**
- * How new a category of the same name has to be for a `create` to join it.
+ * How new a category has to be for a `create` with its name to join it.
  *
- * A Mac reads the list before it sends and joins equal names itself. So it cannot know a category that another
- * Mac or the website has just made, and it does know an older one: then the person wants a second one.
+ * A Mac reads the list right before it sends, and joins equal names itself. So it can miss only a category
+ * that another Mac or the website has made since then.
  */
-const JUST_MADE_MS = 30_000
+const JUST_MADE_MS = 10_000
 
 /** Whether two categories have the same name and the same place. */
 function hasSamePath(
@@ -242,16 +241,16 @@ async function writeValidatedEdit(
 /**
  * Applies a `create`: validates the parent, adopts a same-path twin that is new, or inserts the category.
  *
- * With an older twin the person has deleted or renamed that one on the Mac, and the server does not have this
- * yet or has refused it. Adopted, the new category would go away with the old one and take its note along.
- * So it gets the next free name, "Work 2", and the Mac asks for "Work" again as soon as the name is free.
+ * An older twin is one that the person has deleted or renamed on the Mac, and that is still here because the
+ * deletion was refused or comes later. The Mac would put the new category into the deleted one, and the note
+ * would be gone. With `digest-mismatch` every released Mac keeps the category and offers "Try again".
  *
  * @param tx - Transaction that owns the account lock.
  * @param userId - Owner account.
  * @param operation - The create operation.
  * @param rows - The owner's categories read under the lock.
  * @param byId - `rows` indexed by id.
- * @returns `applied`, `adopted` (D4), `invalid-parent` or `forbidden`.
+ * @returns `applied`, `adopted` (D4), `digest-mismatch`, `invalid-parent` or `forbidden`.
  * @example await mutateCreate(tx, user.id, operation, rows, byId)
  */
 async function mutateCreate(
@@ -270,38 +269,35 @@ async function mutateCreate(
   const name = normalizeCategoryName(operation.name)
   // Adopt a same-path category instead of failing the unique index (D4 create).
   const twin = rows.find((row) => hasSamePath(row, operation))
-  const adopted = (category: CategoryRow): CategoryOutcome =>
-    outcome(id, {
+  if (twin && Date.now() - twin.createdAt.getTime() > JUST_MADE_MS)
+    return outcome(id, { result: 'digest-mismatch' })
+  if (twin)
+    return outcome(id, {
       result: 'adopted',
-      serverId: category.id,
+      serverId: twin.id,
       current: {
-        name: category.name,
-        color: category.color as CategoryOutcomeColor,
-        parentId: category.parentId,
+        name: twin.name,
+        color: twin.color as CategoryOutcomeColor,
+        parentId: twin.parentId,
       },
     })
-  if (twin && Date.now() - twin.createdAt.getTime() < JUST_MADE_MS)
-    return adopted(twin)
-  const freeName = twin ? findFreeName(rows, name, operation.parentId) : name
   const verdict = validateCategoryAction(rows, {
     type: 'create',
-    name: freeName,
+    name,
     parentId: operation.parentId,
   })
   if (!verdict.ok) return outcome(id, { result: 'forbidden' })
   const [created] = await tx
     .insert(categoryTable)
     .values({
-      name: freeName,
+      name,
       color: operation.color,
       parentId: operation.parentId,
       userId,
     })
-    .returning()
+    .returning({ id: categoryTable.id })
   if (!created) throw new Error('category.syncApply create returned no row')
-  return twin
-    ? adopted(created)
-    : outcome(id, { result: 'applied', serverId: created.id })
+  return outcome(id, { result: 'applied', serverId: created.id })
 }
 
 /**
