@@ -11,7 +11,7 @@ type WorkspaceCommandReason =
   | 'conflict-unavailable'
   // The two versions of a task have to be compared before it can change.
   | 'conflict-open'
-  // Local category refusals (C5): never a storage failure.
+  // Local category refusals: never a storage failure.
   | CategoryRefusal
 
 /**
@@ -19,7 +19,7 @@ type WorkspaceCommandReason =
  *
  * Thrown inside the disk transaction by {@link WorkspaceService} and the category modules;
  * the worker maps it to `{ ok: false, reason, detail }` so the renderer can tell a refusal
- * from a storage failure (C5).
+ * from a storage failure.
  *
  * @example
  * ```ts
@@ -29,7 +29,7 @@ type WorkspaceCommandReason =
 export class WorkspaceCommandError extends Error {
   constructor(
     readonly reason: WorkspaceCommandReason,
-    /** Extra copy input, e.g. the child name of an EA8 promotion clash. */
+    /** Extra copy input, e.g. the name of a child that would meet its own name at the top level after a delete. */
     readonly detail?: string,
   ) {
     super(`Workspace command: ${reason}`)

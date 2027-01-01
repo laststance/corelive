@@ -180,7 +180,7 @@ describe('OAuthManager initiator targeting', () => {
   })
 
   test('pushes the sign-in ticket to the initiating window with no main-window fallback', () => {
-    // Arrange: a login-window-initiated flow (id 11); no main window exists (T18).
+    // Arrange: a login-window-initiated flow (id 11); no main window exists.
     const oauthManager = new OAuthManager(
       createWindowManagerMock() as never,
       null,
@@ -204,7 +204,7 @@ describe('OAuthManager initiator targeting', () => {
 
   test('leaves an initiator-less ticket in the PULL store with no push, so a surviving panel claims it on mount', () => {
     // Arrange: a cold-boot OAuth callback arrives before any panel painted, so
-    // there is no live initiator to push to and the main window is retired (T18).
+    // there is no live initiator to push to and no main window.
     const oauthManager = new OAuthManager(
       createWindowManagerMock() as never,
       null,

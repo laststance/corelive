@@ -349,7 +349,7 @@ describeIfDb('offline completion synchronization', () => {
     ).toHaveLength(1)
   })
 
-  // Regression: /ship Step 11 rerun (Codex adversarial) 2026-11-03 — a Mac that deleted a category
+  // Regression: a Mac that deleted a category
   // relocated its records to the same destination the server's delete chose, and every one conflicted.
   test('a stale move to where a category delete already put the record is accepted instead of conflicting', async () => {
     // Arrange
@@ -392,7 +392,7 @@ describeIfDb('offline completion synchronization', () => {
     })
   })
 
-  // Regression: /ship exception review (Codex adversarial) 2026-11-03 — accepting a stale move behind
+  // Regression: accepting a stale move behind
   // a newer dashboard revision handed back a projection that hid an Undo made while the move was sent.
   test('a stale move that matches the dashboard but is behind a newer dashboard edit still requires a decision', async () => {
     // Arrange

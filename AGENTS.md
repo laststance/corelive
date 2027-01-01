@@ -4,7 +4,7 @@
 
 ## Finish what you find
 
-Resolve every TODO that you find in the current pull request, also when it is outside the original task. Do not move it to a `TODOS.md`, a memory, or an issue. A review comment that calls it out of scope is no reason to postpone it.
+Resolve every TODO that you find in the current pull request, also when it is outside the original task. Do not move it to a list, a memory, or an issue. A review comment that calls it out of scope is no reason to postpone it.
 
 ## Leave the owner's Mac alone
 
@@ -32,6 +32,7 @@ Resolve every TODO that you find in the current pull request, also when it is ou
 - Search for an existing component, hook, or type before you add one.
 - Use `unknown`, never `any`.
 - Document a reusable function with its purpose, its callers, its failures, and an example. Refer to symbols with `{@link Symbol}`.
+- A comment says the reason itself. It may name an Issue, but never a point of a plan or a review, because nobody can look that up. `pnpm check:comments` finds most of them, and every file name that does not exist.
 - Name a test by the behavior that breaks. Write the expected value in full. Use Arrange, Act, and Assert. Use `toBeVisible()` for things on the screen.
 
 ## Accounts and secrets

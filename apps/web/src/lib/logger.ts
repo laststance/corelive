@@ -131,7 +131,7 @@ const logger = createLogger()
  * @returns Child logger with module context
  *
  * @example
- * // In lib/actions/todoSync.ts
+ * // In the module that syncs the settings
  * const log = createModuleLogger('todoSync')
  * log.info({ userId }, 'Settings updated')
  * // Output: { "level": "info", "module": "todoSync", "userId": "123", "msg": "Settings updated" }

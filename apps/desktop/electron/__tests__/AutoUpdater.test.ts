@@ -601,7 +601,7 @@ describe('AutoUpdater download progress', () => {
 
   test('creates a passive native window on download-progress, sized to the primary display', () => {
     // Arrange: constructing AutoUpdater wires its `download-progress`
-    // listener as a side effect; no main window exists (retired T18), so the
+    // listener as a side effect; no main window exists, so the
     // progress window is always positioned against the primary display.
     new AutoUpdater()
 

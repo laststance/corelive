@@ -236,7 +236,7 @@ export class WindowStateManager {
    * Validate individual window state.
    *
    * LiveEditor lives outside `windowConfig` because its dimensions are tracked
-   * in the dedicated `liveEditor` section (per LiveEditor plan D1) — the window
+   * in the dedicated `liveEditor` section — the window
    * always remembers its bounds, so we still apply persisted x/y/w/h.
    */
   private validateWindowState(

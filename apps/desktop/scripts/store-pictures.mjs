@@ -39,10 +39,11 @@ const browser = await chromium.launch()
  * @returns The picture as an address for `<img>`.
  * @example await takeWindow(url, { width: 340, height: 352 }, async (page) => page.keyboard.type('Hi'))
  */
-async function takeWindow(url, viewport, prepare) {
+async function takeWindow(url, viewport, prepare, colorScheme = 'light') {
   const context = await browser.newContext({
     viewport,
     deviceScaleFactor: 2,
+    colorScheme,
     timezoneId: afternoon,
   })
   await context.addInitScript(installChromeStandIn, {
@@ -58,23 +59,25 @@ async function takeWindow(url, viewport, prepare) {
 }
 
 /** Opens the small window of the extension on the page. */
-async function takePopup(prepare = async () => {}) {
+async function takePopup(colorScheme) {
   const popup = await startPopup()
   try {
     return await takeWindow(
       popup.url,
-      { width: 340, height: 360 },
+      { width: 340, height: 400 },
       async (page) => {
         await page.getByRole('button', { name: 'Add to finished' }).waitFor()
         await page.waitForTimeout(500)
-        await prepare(page)
         // Chrome makes the small window as large as its content.
         const { width, height } = await page.evaluate(() => {
           const box = document.body.getBoundingClientRect()
           return { width: Math.ceil(box.width), height: Math.ceil(box.height) }
         })
+        // A window that is higher than its picture would be cut without a word.
+        if (height * 2 > 760) throw new Error(`The popup is ${height} px high`)
         return { x: 0, y: 0, width, height }
       },
+      colorScheme,
     )
   } finally {
     popup.stop()
@@ -271,10 +274,7 @@ try {
   await drawScreenshot('4-what-it-takes.png', {
     title: 'It takes only the title and the address.',
     text: '<p>And only when you press the button.</p>',
-    window: await takePopup(async (page) => {
-      await page.getByRole('button', { name: 'Add to finished' }).click()
-      await page.getByText('Added to Reading.').waitFor()
-    }),
+    window: await takePopup('dark'),
     width: 680,
   })
 

@@ -9,7 +9,7 @@
 # Required GitHub Secrets:
 #   - DATABASE_URL: Production PostgreSQL connection string
 #
-# The one-time previous-ORM cutover is complete. Read-only ledger/schema checks
+# Read-only ledger/schema checks
 # run before and after each migration; a missing or inconsistent ledger fails
 # safely before application tables can be recreated.
 #

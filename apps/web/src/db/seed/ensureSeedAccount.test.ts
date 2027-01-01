@@ -14,8 +14,8 @@ import { SEED_USER_CLERK_ID } from './seedUser'
 
 /**
  * Real-database coverage for the account both seeds (`pnpm db:seed`, `pnpm seed:dev`)
- * attach their data to. The previous ORM's `upsert` calls became
- * `ON CONFLICT (clerkId) DO NOTHING` and `ON CONFLICT (name, userId) DO UPDATE`;
+ * attach their data to. They write with
+ * `ON CONFLICT (clerkId) DO NOTHING` and `ON CONFLICT (name, userId) WHERE parentId IS NULL DO UPDATE`;
  * a conflict target that matches no unique index fails only at run time, so the
  * re-run path is exercised against the real indexes here.
  *

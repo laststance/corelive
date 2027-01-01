@@ -25,7 +25,7 @@ import {
 } from './benchmark-offline-fixture'
 
 const COMMAND = 'benchmark:offline'
-/** The size the merge gate (D1: p95 <= 100 ms) is measured at. */
+/** The size that has to stay at p95 <= 100 ms: five years with 20 completions a day. */
 const GATE_COMPLETIONS = 36_500
 const DEFAULT_SIZES = [3_650, 10_000, GATE_COMPLETIONS]
 const PROFILES: BenchmarkProfile[] = ['attached', 'local-only']
@@ -156,7 +156,7 @@ async function measureSize(
   const autosave: number[] = []
   try {
     let view = await worker.call('open', null)
-    // The idle roll that keeps the keep-path snapshot bounded (D1 size budget); not timed.
+    // The idle roll that keeps the keep-path snapshot bounded; not timed.
     await worker.call('archive', null)
     for (let sample = 0; sample < WARMUP_SAMPLES + MEASURED_SAMPLES; sample++) {
       // Autosave: edit one short line of the draft.
@@ -244,7 +244,7 @@ async function measureSize(
  *
  * The workspace is the local-only fixture with the account just bound, rolled into the archive
  * the way the idle roll does, then drained by {@link SyncLoop} against an in-process fake
- * dashboard that applies every operation. Measures the "minutes, not hours" claim of #216 D1.
+ * dashboard that applies every operation. Measures how long the first upload takes (#216).
  *
  * @param root - Temp directory owned by this invocation.
  * @param completions - Fixture size.

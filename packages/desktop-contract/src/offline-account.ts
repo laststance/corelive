@@ -1,14 +1,14 @@
 /**
- * Account attachment contracts for the account-optional desktop editor (#216 D2, D3, DA3, DA4, DX6).
+ * Account attachment contracts for the account-optional desktop editor (#216).
  *
- * The Settings preload (step 5) and the main-process controller share these shapes. They carry
- * names and counts only, never credentials, cookie values or writing text (DX7 redaction).
+ * The Settings preload and the main-process controller share these shapes.
+ * They never carry credentials, cookie values or writing text.
  *
  * @module offline-account
  */
 import { z } from 'zod'
 
-/** Result of {@link SignOutResult} producers: `signOutDevice()` (C23, DX6). */
+/** Result of `signOutDevice()` in the main process: what a sign-out on this Mac ended with. */
 export const SignOutResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('signed-out') }),
   z.object({
@@ -25,7 +25,7 @@ export const SignOutResultSchema = z.discriminatedUnion('status', [
 export type SignOutResult = z.infer<typeof SignOutResultSchema>
 
 /**
- * DA3 states: A never attached, B attached, C bound but signed out, D another account signed in.
+ * `signed-out`: bound to an account, without its session. `other-account`: bound to one, signed in with another.
  * `account-deleted`: bound to an account that is gone, so another one can be connected.
  */
 export type AccountState =
@@ -36,28 +36,28 @@ export type AccountState =
   | 'account-deleted'
 
 /**
- * Progress of a Settings-initiated sign-in (DA6, DX7): `in-progress` while the login window is
+ * Progress of a Settings-initiated sign-in: `in-progress` while the login window is
  * open, `unreachable` after `SIGNIN_PAGE_UNREACHABLE`, otherwise `idle`.
  */
 export type SignInProgress = 'idle' | 'in-progress' | 'unreachable'
 
-/** Result of asking main to start a sign-in (DA6): offline never opens the login window. */
+/** Result of asking main to start a sign-in: offline never opens the login window. */
 export type SignInStartResult = { status: 'opened' } | { status: 'offline' }
 
-/** What Settings ▸ Account renders (X1, DA3, DA4). */
+/** What Settings ▸ Account renders. */
 export interface AccountStatus {
   state: AccountState
   boundEmail: string | null
-  /** The verified email of a different signed-in account (state D). */
+  /** The email of a different signed-in account (`other-account`), as the server knows it. */
   signedInEmail: string | null
   waitingCount: number
-  /** "Needs a look" rows on the Sync details page; the DA3 link shows only when above 0. */
+  /** "Needs a look" rows on the Sync details page; Settings shows the number when it is above 0. */
   needsALookCount: number
   lastSyncedAt: number | null
-  /** The first-connect prompt (EA2b); both actions must echo the prompt ID. */
+  /** The first-connect prompt; both actions must echo the prompt ID. */
   pendingConnect: { displayEmail: string; promptId: string } | null
-  /** First-upload progress after Connect (DA4). */
+  /** First-upload progress after Connect. */
   firstUpload: { state: 'uploading' | 'done'; count: number } | null
-  /** The login window's progress, owned by main's sign-in coordinator (DA6). */
+  /** The login window's progress, owned by main's sign-in coordinator. */
   signIn: SignInProgress
 }

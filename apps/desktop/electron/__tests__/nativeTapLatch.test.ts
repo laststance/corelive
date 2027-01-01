@@ -115,7 +115,7 @@ describe('nativeTapLatch', () => {
   test('treats a permission/IO stat error as SET, not absent (fail-safe over re-bricking)', () => {
     // Arrange: statSync fails with a NON-ENOENT error (e.g. permission/IO). The
     // old existsSync collapsed this to "false" (not armed) and would re-brick;
-    // statSync lets us treat the ambiguity as armed instead (codex #2).
+    // statSync lets us treat the ambiguity as armed instead.
     vi.spyOn(fs, 'statSync').mockImplementation(() => {
       throw Object.assign(new Error('EACCES: permission denied'), {
         code: 'EACCES',
@@ -129,7 +129,7 @@ describe('nativeTapLatch', () => {
   test('rolls back and returns false when a real IO error breaks the directory fsync', () => {
     // Arrange: the temp write + atomic rename succeed, but flushing the directory
     // metadata hits a real IO error, so the rename may not be crash-durable. arm()
-    // must refuse (return false) AND leave no unconfirmed marker behind (codex #1).
+    // must refuse (return false) AND leave no unconfirmed marker behind.
     let fsyncCallCount = 0
     vi.spyOn(fs, 'fsyncSync').mockImplementation(() => {
       fsyncCallCount += 1
@@ -150,7 +150,7 @@ describe('nativeTapLatch', () => {
   test('still arms when the filesystem cannot fsync a directory (EINVAL is benign)', () => {
     // Arrange: some filesystems reject directory fsync outright — that is NOT a
     // durability failure of our write, so the lone-modifier feature must keep
-    // working there: arm() still succeeds and the marker persists (codex #1).
+    // working there: arm() still succeeds and the marker persists.
     let fsyncCallCount = 0
     vi.spyOn(fs, 'fsyncSync').mockImplementation(() => {
       fsyncCallCount += 1

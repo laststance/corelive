@@ -205,6 +205,14 @@ test.each([
     problems: ['No text of the help says “Add as note”'],
   },
   {
+    title:
+      'more words in a button of the Chrome extension, in a tag of their own',
+    file: 'apps/desktop/chrome-extension/popup.html',
+    from: '        Add to finished\n      </button>',
+    to: '        Add to finished <strong>and share</strong>\n      </button>',
+    problems: ['No text of the help says “Add to finished and share”'],
+  },
+  {
     title: 'another key in the Dashboard',
     file: 'apps/web/src/hooks/useKeyboardNav.ts',
     from: "event.key === 'j' || event.key === 'ArrowRight'",

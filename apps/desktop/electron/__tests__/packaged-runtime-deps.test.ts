@@ -25,7 +25,7 @@ const packageJson = JSON.parse(
 const dependencies = packageJson.dependencies ?? {}
 
 describe('packaged Electron bundles the leaf deps electron-builder+pnpm would drop', () => {
-  // `ms` is REQUIRED at runtime: debug/src/common.js calls require('ms'), and
+  // `ms` is REQUIRED at runtime: the package `debug` calls require('ms'), and
   // the chain is debug <- builder-util-runtime <- electron-updater. With `ms`
   // absent from the asar, electron-updater throws MODULE_NOT_FOUND at load time,
   // so the WHOLE auto-update mechanism dies — silently, because the failure is

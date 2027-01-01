@@ -76,7 +76,7 @@ function isPgDatabaseError(error: Error): boolean {
  * @param error - Error whose `stack` to reduce.
  * @returns The frame lines, or `undefined` when there are none or the header cannot be located.
  * @example
- * framesOnly(failedQuery) // => '    at fn (file.ts:1:1)'
+ * framesOnly(failedQuery) // => '    at fn (<file>:1:1)'
  */
 function framesOnly(error: Error): string | undefined {
   const { stack, message } = error

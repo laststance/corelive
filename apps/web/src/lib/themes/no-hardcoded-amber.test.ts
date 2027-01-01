@@ -120,7 +120,7 @@ function selectorsPerLine(lines: string[]): string[] {
  * @param content - File text.
  * @returns every hit with its line, literal and fix hint.
  * @example
- * scanSource('a.tsx', 'color: oklch(0.56 0.16 50)') // => [{ path: 'a.tsx', line: 1, literal: 'oklch(0.56 0.16 50)', ... }]
+ * scanSource('LoginShell.tsx', 'color: oklch(0.56 0.16 50)') // => [{ path: 'LoginShell.tsx', line: 1, literal: 'oklch(0.56 0.16 50)', ... }]
  */
 function scanSource(path: string, content: string): AmberHit[] {
   const lines = content.split('\n')

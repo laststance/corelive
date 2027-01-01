@@ -227,7 +227,7 @@ export class DeepLinkManager {
     )
     // A deep link decides its own visibility in {@link handleDeepLink} (an OAuth
     // callback must not pre-surface LiveEditor); a plain relaunch just surfaces
-    // LiveEditor, or the login window while signed out.
+    // LiveEditor.
     if (urlArg) {
       this.handleDeepLink(urlArg)
       return
@@ -430,7 +430,7 @@ export class DeepLinkManager {
    * Handle create task action — surfaces the desktop LiveEditor panel, the only
    * task-writing surface. It adds NO reveal of its own: {@link DeepLinkManager.handleDeepLink}
    * already calls {@link DeepLinkManager.ensureWindowVisible} once for every non-OAuth link, which
-   * shows the panel (or the login window while signed out). NO task is created
+   * shows the panel. NO task is created
    * (the user types it in LiveEditor). The link's `title`/`description`/
    * `priority`/`dueDate` params are intentionally dropped: LiveEditor is a
    * free-text editor with no fields to seed.
@@ -519,7 +519,7 @@ export class DeepLinkManager {
   }
 
   /**
-   * Surface the app for a non-OAuth deep link: LiveEditor, or the login window while signed out ({@link WindowManager.restoreFromTray} decides).
+   * Surface the app for a non-OAuth deep link: it opens LiveEditor ({@link WindowManager.restoreFromTray}).
    * @returns Nothing; a no-op until the WindowManager exists.
    * @example
    * this.ensureWindowVisible()
@@ -529,8 +529,6 @@ export class DeepLinkManager {
       return
     }
 
-    // Main window retired (T18): surface LiveEditor, or the login window while
-    // signed out (WindowManager decides).
     this.windowManager.restoreFromTray()
   }
 

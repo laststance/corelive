@@ -22,9 +22,8 @@ import {
 import { describeIfDb } from './describeIfDb'
 
 /**
- * Real-database guard for the `updatedAt` columns. The previous ORM's `@updatedAt`
- * stamped them client-side on every write; drizzle only does that where the schema
- * says `$onUpdate`, and a missing one is silent (the column just stays stale). Each
+ * Real-database guard for the `updatedAt` columns. When an update names no value,
+ * drizzle stamps them only where the schema says `$onUpdate`. An update without it is silent: the column just stays stale. Each
  * test first parks `updatedAt` at a far-past sentinel, runs the real write path, and
  * asserts the column now holds the moment of the write (a stamp shifted by a
  * time-zone offset, or left stale, would miss the window).

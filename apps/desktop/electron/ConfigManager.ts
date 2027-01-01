@@ -56,7 +56,7 @@ interface WindowConfig {
 /**
  * LiveEditor window/feature configuration.
  *
- * Persisted locally per-device (D1 decision in LiveEditor plan). `notes` is a
+ * Persisted in config.json of this Mac. `notes` is a
  * `Record<categoryId-as-string, text>` because JSON object keys must be
  * strings — the renderer stringifies the numeric categoryId before reading.
  */
@@ -136,7 +136,7 @@ interface BehaviorConfig {
   hideAppIcon: boolean
   /**
    * macOS: show the tray (menu-bar) icon. Persisted here so the choice survives a restart
-   * (the bundled Settings window has no renderer-side store to re-push it, #216 D5). Default `true`.
+   * (the bundled Settings window has no renderer-side store to re-push it, #216). Default `true`.
    */
   showInMenuBar: boolean
   checkForUpdates: boolean

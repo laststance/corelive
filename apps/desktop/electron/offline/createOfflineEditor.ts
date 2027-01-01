@@ -43,7 +43,7 @@ export function createOfflineEditor(
       config.get<Record<string, string>>('liveEditor.notes', {}),
     requestFlush: async (generation) => ipc.flush(generation),
     releaseEditorBarrier: () => ipc.shown(),
-    // D3 step 4 always targets the default session; no partition exists anywhere (C3).
+    // The windows that can hold a sign-in use the default session, so this is the one to clear.
     endLocalSession: async () =>
       endLocalSession({
         session: session.defaultSession,

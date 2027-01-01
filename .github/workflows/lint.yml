@@ -27,6 +27,10 @@ jobs:
       # Fails when a setting, menu item, button or agent tool has no help on the website.
       - name: Check that the help is complete
         run: pnpm check:help
+      # Fails when a comment or a document names a missing file, or a label of a plan that nobody can look up.
+      # Files that wait for other work stand in a list in the script.
+      - name: Check the comments and the documents
+        run: pnpm check:comments
       # They also keep the parts that the website and the app share apart from the rest of the app.
       - name: Test the scripts and the borders between the packages
         run: pnpm test:tools
