@@ -183,7 +183,7 @@ function describeOldValues(
   after: Extract<CategoryUndo, { kind: 'edit' }>['after'],
 ): string {
   return match(Object.keys(before))
-    .with(['name'], () => `${after.name} is called ${name} again.`)
+    .with(['name'], () => `${after.name ?? 'It'} is called ${name} again.`)
     .with(['color'], () => `${name} has its old color again.`)
     .with(['parentId'], () => `${name} is in its old place again.`)
     .otherwise(() => `${name} is as it was before.`)

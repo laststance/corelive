@@ -45,11 +45,9 @@ export function MacSettings() {
             .with({ lastReceivedAt: P.string }, ({ lastReceivedAt: at }) => {
               const received = new Date(at)
               // The day and the time each stay on one line.
-              const [day, time] = [
-                formatCalendarDay(getLocalDay(received)),
-                formatClockTime(received),
-              ].map((part) => part.replaceAll(' ', '\u00a0'))
-              return `Your Mac last sent a line on ${day}, ${time}.`
+              const day = formatCalendarDay(getLocalDay(received))
+              const time = formatClockTime(received)
+              return `Your Mac last sent a line on ${day.replaceAll(' ', '\u00a0')}, ${time.replaceAll(' ', '\u00a0')}.`
             })
             .with(
               { hasData: true },

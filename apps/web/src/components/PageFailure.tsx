@@ -273,8 +273,10 @@ export function PageFailureNote({
 
   return (
     <div className="space-y-1">
-      {/* Without a connection everybody knows why. The line stays, so the link below it does not move. */}
-      <p>{isOffline ? '\u00a0' : 'Does it keep failing?'}</p>
+      {/* Without a connection everybody knows why. A line stands there all the same, so the link below it does not move. */}
+      <p>
+        {isOffline ? 'Until the connection is back:' : 'Does it keep failing?'}
+      </p>
       <p className="flex flex-wrap gap-x-4">
         <Link
           href={`/help/page-does-not-open#${part}`}
