@@ -25,8 +25,11 @@ jobs:
           - name: dead-code
             command: dead-code
             args: ''
-          - name: dupes
-            command: dupes
+          - name: architecture
+            command: architecture
+            args: ''
+          - name: duplication
+            command: duplication
             args: ''
           - name: health
             command: health
@@ -37,4 +40,4 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/prepare
       - name: Analyze repository
-        run: pnpm exec fallow ${{ matrix.command }} ${{ matrix.args }} --fail-on-issues --no-cache --format compact
+        run: pnpm exec fallow ${{ matrix.command }} ${{ matrix.args }} --fail-on-findings --no-cache --format compact

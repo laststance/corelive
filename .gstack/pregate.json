@@ -101,7 +101,7 @@
       "when": [
         ".fallowrc.jsonc"
       ],
-      "command": "pnpm fallow:dead-code && pnpm fallow:dupes && pnpm fallow:health",
+      "command": "pnpm fallow:dead-code && pnpm fallow:architecture && pnpm fallow:duplication && pnpm fallow:health",
       "fix": "Resolve reported code health findings without weakening thresholds."
     }
   ],

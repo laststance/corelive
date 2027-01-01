@@ -79,11 +79,8 @@ import type { SystemTrayManager as SystemTrayManagerType } from './SystemTrayMan
 import { createUiohookShortcutEngine } from './uiohookEngine'
 import { applyShortcutRebind } from './utils/applyShortcutRebind'
 import { resolveRemoteDebuggingPort } from './utils/debugMode'
+import { isNavigationAllowed } from './utils/isNavigationAllowed'
 import { isSameAccelerator } from './utils/isSameAccelerator'
-import {
-  isTrustedDashboardNavigation,
-  isTrustedClerkHandshake,
-} from './utils/isTrustedDashboardNavigation'
 import { loadUiohook } from './utils/loadUiohook'
 import { openConfigFile } from './utils/openConfigFile'
 import { readUpdateHudThemePreference } from './utils/readUpdateHudThemePreference'
@@ -148,6 +145,8 @@ applyDevUserData(app)
  * These affect security policies, performance optimizations, and debugging features.
  */
 const isDev = process.env.NODE_ENV === 'development'
+/** CoreLive Dashboard of this run: the local Next.js server in development, the website in a packaged app. */
+const DASHBOARD_URL = isDev ? 'http://localhost:4991' : 'https://corelive.app'
 const mainDirectory = fileURLToPath(new URL('.', import.meta.url))
 
 // Register before app readiness so the bundled renderer has a secure, separate origin.
@@ -745,9 +744,7 @@ async function createWindow(background = false): Promise<void> {
    * Critical initialization phase - these must complete before showing window.
    * Order matters here due to dependencies between managers.
    */
-  const criticalInit = async (): Promise<{
-    dashboardUrl: string
-  }> => {
+  const criticalInit = async (): Promise<void> => {
     // Initialize configuration manager
     configManager = new ConfigManager()
 
@@ -765,14 +762,9 @@ async function createWindow(background = false): Promise<void> {
     // Initialize window state manager
     windowStateManager = new WindowStateManager(configManager)
 
-    // Development uses the local Next.js server; packaged builds use the Dashboard.
-    const dashboardUrl = isDev
-      ? 'http://localhost:4991'
-      : 'https://corelive.app'
-
     // Initialize window manager with server URL and managers
     windowManager = new WindowManager(
-      dashboardUrl,
+      DASHBOARD_URL,
       configManager,
       windowStateManager,
     )
@@ -811,8 +803,6 @@ async function createWindow(background = false): Promise<void> {
       await mcpOwner
     }
     if (!background) windowManager.openStartupPanel()
-
-    return { dashboardUrl }
   }
 
   // Deferred initialization - happens after the startup panel is opened
@@ -877,9 +867,6 @@ async function createWindow(background = false): Promise<void> {
     }
   }
 
-  // Run critical initialization directly. Its return value (dashboardUrl) is no
-  // longer consumed here now that the Electron main window is retired (T18);
-  // criticalInit still wires up the renderer origin internally.
   await criticalInit()
 
   // Run deferred initialization
@@ -1800,40 +1787,23 @@ app.on('before-quit', (event) => {
 })
 
 /**
- * Decides whether a window's web contents may navigate or redirect to a URL.
+ * Finds the test of the one document that a bundled window shows.
  *
- * Exists so the `will-navigate` / `will-redirect` guard in the
- * `web-contents-created` handler stays flat: external documents must never
- * inherit the native preload capabilities of the bundled or login windows.
+ * The navigation guard below calls it for every navigation. Windows are recognized by identity, not by their address.
  *
  * @param contents - The web contents attempting to navigate.
- * @param navigationUrl - The destination URL.
- * @param isMainFrame - `false` for iframe requests reported by redirect events.
- * @returns `true` when the navigation may proceed, `false` when it must be blocked.
+ * @returns The test for LiveEditor or Settings, or `null` for a window that shows the website.
  * @example
- * isNavigationAllowed(editorContents, 'https://evil.example/') // => false
+ * ownDocumentTest(editorContents) // => isLocalEditorDocument
  */
-function isNavigationAllowed(
+function ownDocumentTest(
   contents: WebContents,
-  navigationUrl: string,
-  isMainFrame: boolean | undefined,
-): boolean {
-  // Each bundled window may only stay on its own document (D5, EA16): identity, then exact path.
-  if (contents === windowManager?.getLiveEditorWindow()?.webContents) {
-    return isLocalEditorDocument(navigationUrl)
-  }
-  if (contents === windowManager?.getSettingsWindow()?.webContents) {
-    return isLocalSettingsDocument(navigationUrl)
-  }
-  // Redirect events include iframe requests; Clerk's isolated frames do not receive preload APIs.
-  if (isMainFrame === false) return true
-  const dashboardOrigin =
-    windowManager?.getDashboardOrigin() ??
-    (isDev ? 'http://localhost:4991' : 'https://corelive.app')
-  return (
-    isTrustedDashboardNavigation(navigationUrl, dashboardOrigin) ||
-    isTrustedClerkHandshake(navigationUrl, dashboardOrigin)
-  )
+): ((url: string) => boolean) | null {
+  if (contents === windowManager?.getLiveEditorWindow()?.webContents)
+    return isLocalEditorDocument
+  if (contents === windowManager?.getSettingsWindow()?.webContents)
+    return isLocalSettingsDocument
+  return null
 }
 
 /**
@@ -1905,7 +1875,12 @@ app.on('web-contents-created', (_event, contents: WebContents) => {
     _isInPlace?: boolean,
     isMainFrame?: boolean,
   ): void => {
-    if (!isNavigationAllowed(contents, navigationUrl, isMainFrame)) {
+    const allowed = isNavigationAllowed(navigationUrl, {
+      isOwnDocument: ownDocumentTest(contents),
+      isMainFrame,
+      dashboardOrigin: windowManager?.getDashboardOrigin() ?? DASHBOARD_URL,
+    })
+    if (!allowed) {
       event.preventDefault()
     }
   }
