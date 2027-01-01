@@ -1,4 +1,5 @@
 import {
+  FINISH_MARK_LENGTH,
   isAtFinishedEnd,
   isOpenLine,
   lineAtCaret,
@@ -60,6 +61,8 @@ export function useEditorInput(options: {
   isNotesOnly?: boolean
   /** Whether nothing was typed since the last finish or since the note opened. */
   isAfterFinish?: () => boolean
+  /** Whether the line that ends at the caret is being finished. Its mark comes with the answer. */
+  isFinishingAt?: (caret: number) => boolean
   /** Check marks cover the "- [x] " of finished lines, so nobody can mean a click between those letters. */
   hasCheckMarks?: boolean
   onSelection?: (selection: EditorSelection) => void
@@ -85,22 +88,33 @@ export function useEditorInput(options: {
    * the line, so their letters stay in it. The browser inserts the line break itself, so that its
    * undo history and the store see it like a typed one.
    * @param field - The note, just before new letters arrive.
+   * @param length - How many letters arrive; an input method does not tell before.
    * @param text - Text that goes in together with the line break.
    * @returns Whether a new line was started.
    * @example leaveFinishedLine(textarea)
    */
   const leaveFinishedLine = (
     field: HTMLTextAreaElement,
+    length = 1,
     text = '',
   ): boolean => {
     const { value, selectionStart, selectionEnd } = field
+    if (options.isNotesOnly || selectionStart !== selectionEnd) return false
+    const isFinishing = options.isFinishingAt?.(selectionStart) === true
+    const isFinished =
+      options.isAfterFinish?.() === true &&
+      isAtFinishedEnd(value, selectionStart)
+    if (!isFinishing && !isFinished) return false
+    const { maxLength } = field
+    // The letters take the last places of the note, and a line break would push one of them out.
+    if (maxLength - value.length === length) return false
+    // The mark of the line above comes later and needs its place too, or the note could not be saved.
     if (
-      options.isNotesOnly ||
-      selectionStart !== selectionEnd ||
-      !options.isAfterFinish?.()
+      isFinishing &&
+      maxLength >= 0 &&
+      value.length + FINISH_MARK_LENGTH + 1 + length > maxLength
     )
       return false
-    if (!isAtFinishedEnd(value, selectionStart)) return false
     // Without the place of the edit, rows with the same text would lose their finished mark.
     pendingEdit.current = { start: selectionStart, end: selectionEnd }
     document.execCommand('insertText', false, `\n${text}`)
@@ -125,7 +139,7 @@ export function useEditorInput(options: {
     const field = event.currentTarget
     const start = field.selectionStart
     const isWhole = text.length > 1
-    const isLeft = leaveFinishedLine(field, isWhole ? text : '')
+    const isLeft = leaveFinishedLine(field, text.length, isWhole ? text : '')
     // The new line stands for the space that somebody types between two things.
     if (isLeft && (isWhole || text.trim() === '')) event.preventDefault()
     else capture(event)
@@ -168,8 +182,8 @@ export function useEditorInput(options: {
       onPaste: (event: ClipboardEvent<HTMLTextAreaElement>): void => {
         settleCaret.current?.()
         // A picture on the clipboard writes nothing into the note.
-        if (event.clipboardData.getData('text/plain') !== '')
-          leaveFinishedLine(event.currentTarget)
+        const { length } = event.clipboardData.getData('text/plain')
+        if (length > 0) leaveFinishedLine(event.currentTarget, length)
         capture(event)
       },
       onCut: capture,

@@ -1,7 +1,7 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
-import { rowAt } from '@corelive/live-editor/checkbox-lines'
+import { FINISH_MARK_LENGTH, rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
 import { Button } from '@corelive/live-editor/ui/button'
@@ -354,6 +354,7 @@ function PreparedEditor({
     value: state.text,
     isNotesOnly,
     isAfterFinish: () => store.isAfterFinish(),
+    isFinishingAt: (caret) => store.isFinishingAt(caret),
     hasCheckMarks: !isNotesOnly && !settings.liveEditorClearOnComplete,
     onChange: (text, range) => {
       // Whoever writes has read the answer to the last key.
@@ -626,7 +627,10 @@ function PreparedEditor({
 
   return (
     <SharedEditorSurface
-      noteMaxLength={getDraftInputLimit(workspace.draft)}
+      noteMaxLength={
+        getDraftInputLimit(workspace.draft) -
+        (state.isMarkDue ? FINISH_MARK_LENGTH : 0)
+      }
       windowOptions={
         <WindowOptions
           windowSettings={windowSettings}

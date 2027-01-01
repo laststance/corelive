@@ -1961,6 +1961,29 @@ export class WorkspaceService {
     }
   }
 
+  /**
+   * Refuses an Undo that would write a line a second time.
+   *
+   * With "Clear finished lines" off, a finished line stays until the writer takes it out. After a split and a
+   * join, or a cut and a paste, no row has its record any more. A finished row with the same words and without
+   * a record can be that line, also in another note. Nobody can tell, so notes and record stay as they are.
+   * @throws {@link WorkspaceCommandError} `invalid-row`
+   * @example this.requireKnownLine(state, completion)
+   */
+  private requireKnownLine(
+    state: OfflineWorkspace,
+    completion: OfflineCompletion,
+  ): void {
+    if (state.preferences.settings.liveEditorClearOnComplete) return
+    const text = checkedText(completion.rawText)
+    const rows = Object.values(state.drafts).flatMap((draft) => draft.rows)
+    if (
+      rows.every((row) => row.completionId !== completion.id) &&
+      rows.some((row) => !row.completionId && row.text === text)
+    )
+      throw new WorkspaceCommandError('invalid-row')
+  }
+
   /** Applies the undo command inside the account's durable transaction.
    * @example this.undoCompletion(state, command)
    */
@@ -1983,6 +2006,8 @@ export class WorkspaceService {
       this.hasOpenConflict(state, completion)
     )
       this.keepAlternative(state, completion, completion.remote.title)
+
+    this.requireKnownLine(state, completion)
 
     const draft = this.noteOf(state, completion)
 

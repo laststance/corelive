@@ -47,6 +47,7 @@ function exactSplice(
 }
 
 /** Maps one row in constant time after the shared edit's offsets have been computed.
+ * A row that the edit only touches at its start or end can have got other text; the caller compares it.
  * @example mapExactRow(2, 10, 15, splice)
  */
 function mapExactRow(
@@ -55,14 +56,8 @@ function mapExactRow(
   end: number,
   splice: ExactSplice,
 ): number | null {
-  if (splice.range.end < start) return index + splice.newlineDelta
-  if (splice.range.end === start)
-    return !splice.removed.endsWith('\n') || splice.inserted.endsWith('\n')
-      ? index + splice.newlineDelta
-      : null
-  if (splice.range.start > end) return index
-  if (splice.range.start === end)
-    return splice.inserted.startsWith('\n') ? index : null
+  if (splice.range.end <= start) return index + splice.newlineDelta
+  if (splice.range.start >= end) return index
   return null
 }
 

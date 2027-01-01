@@ -5,6 +5,7 @@ import type {
 } from '@corelive/desktop-contract/offline-workspace'
 import type {
   OfflineCommandResult,
+  OfflineCompletion,
   OfflineDraftRecord,
   OfflineEditorSnapshot,
   WorkspaceCommand,
@@ -65,6 +66,8 @@ export interface DurableEditorSnapshot {
   save: 'saved' | 'saving' | 'failed'
   error: string | null
   busy: boolean
+  /** Somebody writes on while a line is being finished. The mark of that line still needs its place in the note. */
+  isMarkDue: boolean
   exitPending: boolean
   unsavedCategoryCount: number
   selection: EditorSelection
@@ -104,18 +107,10 @@ interface FinishTime {
   timezone: string
 }
 
-/** A finished line as Details, Your year and the note list it, for a second finish after Undo. */
+/** A finished line that Details, Your year or the note can open again. Its record tells everything else. */
 export interface UndoneLine {
   id: string
   title: string | null
-  /** The words as they were typed. The title can have another name from CoreLive Dashboard. */
-  rawText?: string
-  /** The row that had the words; it is a new one after the line had cleared away. */
-  lineId?: string
-  completedAt: number
-  timezone?: string | null
-  /** Where the line was listed, which can differ from the note with its text. */
-  categoryId?: string | null
 }
 
 /** A line that was finished in this window, for Command+Z. */
@@ -123,21 +118,19 @@ interface FinishedHere extends UndoneLine {
   noteId: string
 }
 
-/**
- * Finds the open row that Undo gave its words back, for {@link DurableEditorStore.finishAgain}.
- * Its own row comes first, then the exact words, then the title: two rows can have the same title.
- * @example findRow(rows, line)?.id
+/** Finds the open row that Undo gave its words back. Another row can have the same words, and an agent can
+ * have given this one others, so nothing else will do.
+ * @example findOpenedRow(rows, undone)?.id
  */
-function findRow(rows: DraftRow[], line: UndoneLine): DraftRow | undefined {
-  const open = rows.filter(({ completionId }) => completionId === undefined)
-  return (
-    open.find(({ id }) => id === line.lineId) ??
-    open.find(({ text }) => text === line.rawText) ??
-    open.find(
-      ({ text }) =>
-        normalizeCompletedTitle(getKeepLineIntent(text, 0)?.title ?? '') ===
-        line.title,
-    )
+function findOpenedRow(
+  rows: DraftRow[],
+  undone: OfflineCompletion,
+): DraftRow | undefined {
+  return rows.find(
+    ({ id, text, completionId }) =>
+      id === undone.lineId &&
+      text === undone.rawText &&
+      completionId === undefined,
   )
 }
 
@@ -156,6 +149,7 @@ export class DurableEditorStore {
     save: 'saved',
     error: null,
     busy: false,
+    isMarkDue: false,
     exitPending: false,
     unsavedCategoryCount: 0,
     selection: EMPTY_SELECTION,
@@ -174,7 +168,8 @@ export class DurableEditorStore {
   private deferred: Extract<OfflineEditorSnapshot, { phase: 'ready' }> | null =
     null
   private readonly uncertain = new Map<string, PendingCommand>()
-  private readonly completing = new Set<string>()
+  /** The rows whose finish has no answer yet, each with the version of its note when it was asked for. */
+  private readonly completing = new Map<string, number>()
   private tail: Promise<unknown> = Promise.resolve()
   private queued = 0
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -190,6 +185,8 @@ export class DurableEditorStore {
   private exitRequestId: string | null = null
   /** The note that the last accepted command wrote; {@link undo} reads it. */
   private written: OfflineDraftRecord | null = null
+  /** The records that Undo opened in this window as its answers had them, for {@link finishAgain}. */
+  private readonly undone = new Map<string, OfflineCompletion>()
   /** File saves that wait for the end of a composition. */
   private readonly compositionWaiters: (() => void)[] = []
 
@@ -352,7 +349,9 @@ export class DurableEditorStore {
         this.deferred = null
         this.receive(deferred)
       }
+      // A line that was finished meanwhile gets its mark now; see {@link send}.
       this.reconcileCurrent()
+      this.publish()
       this.scheduleAutosave()
     }
   }
@@ -464,7 +463,7 @@ export class DurableEditorStore {
       completedAt: Date.now(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }
-    this.completing.add(row.id)
+    this.completing.set(row.id, version)
     this.cancelAutosave()
     try {
       return await this.enqueue(async () => {
@@ -484,7 +483,12 @@ export class DurableEditorStore {
           )
         )
           return true
-        if (!buffer.base.rows.some((candidate) => candidate.id === row.id))
+        // An agent can have taken the row away meanwhile, or given it other words.
+        if (
+          !buffer.base.rows.some(
+            ({ id, text }) => id === row.id && text === row.text,
+          )
+        )
           return this.fail(
             buffer,
             'The line changed before it could be completed. Try again.',
@@ -594,6 +598,22 @@ export class DurableEditorStore {
     return this.current?.version === this.current?.finishedVersion
   }
 
+  /** Whether the caret is at the end of the line that is being finished, and nothing was typed since the key.
+   * Its mark comes with the answer, so {@link isAfterFinish} cannot tell it yet.
+   * @example if (store.isFinishingAt(field.selectionStart)) startNewLine()
+   */
+  isFinishingAt(caret: number): boolean {
+    if (!this.current) return false
+    const { rows, version } = this.current
+    const above = rowsText(rows).slice(0, caret).split('\n')
+    const row = rows[above.length - 1]
+    return (
+      row !== undefined &&
+      row.text === above.at(-1) &&
+      this.completing.get(row.id) === version
+    )
+  }
+
   /** Finds the line that Command+Z takes back, or null when the writer has typed since.
    * It works longer than the Undo button is shown, and only in the note that holds the line.
    * @example const line = store.lastFinish()
@@ -622,70 +642,73 @@ export class DurableEditorStore {
    * Finishes a line again after Undo, with the time and the category it had, so that it goes back to its day.
    *
    * "Finish again" beside the result of Undo calls it. The line can be in a note that is not open.
-   * Lines with the same words are equal, so any open one of them will do.
-   * @param line - The line as it was listed before Undo.
+   * The answer to Undo names the row and has the time and the category, which an agent can have corrected.
+   * @param line - The line that Undo opened.
    * @param noteId - The note that got its text, from {@link undo}.
    * @returns
    * - `finished`: as it was before Undo
    * - `in-note`: finished, but in the category of the note, because the other one refused it
-   * - `refused`: the line is no longer there or could not be saved
+   * - `refused`: the line is no longer there, has other words or could not be saved
    * @example await store.finishAgain(line, noteId)
    */
   async finishAgain(
-    line: UndoneLine,
+    { id }: Pick<UndoneLine, 'id'>,
     noteId: string,
   ): Promise<'finished' | 'in-note' | 'refused'> {
+    // Undo can still be on its way, and only its answer names the row.
+    await this.tail
+    const undone = this.undone.get(id)
+    if (!undone) return 'refused'
     const time = {
       completionId: crypto.randomUUID(),
-      completedAt: line.completedAt,
+      completedAt: undone.completedAt,
       timezone:
-        line.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+        undone.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
     }
     const isFinished =
       this.current?.categoryId === noteId
-        ? await this.finishRow(line, time)
-        : await this.finishRowElsewhere(line, time, noteId)
+        ? await this.finishRow(undone, time)
+        : await this.finishRowElsewhere(undone, time, noteId)
     if (!isFinished) return 'refused'
     // The text can stand in another note than the line belongs to, after "Change category".
     const isMoved =
-      !line.categoryId ||
-      line.categoryId === noteId ||
+      undone.categoryId === noteId ||
       (await this.command({
         type: 'moveCompletion',
         commandId: crypto.randomUUID(),
         completionId: time.completionId,
-        categoryId: line.categoryId,
+        categoryId: undone.categoryId,
       }))
     return isMoved ? 'finished' : 'in-note'
   }
 
   /** Finishes a row of the open note, for {@link finishAgain}.
-   * @example await this.finishRow(line, time)
+   * @example await this.finishRow(undone, time)
    */
   private async finishRow(
-    line: UndoneLine,
+    undone: OfflineCompletion,
     time: FinishTime,
   ): Promise<boolean> {
     const rows = this.current?.rows ?? []
-    const index = rows.findIndex(({ id }) => id === findRow(rows, line)?.id)
+    const row = findOpenedRow(rows, undone)
     return (
-      index >= 0 &&
-      this.completeAt(lineStartOffset(rowsText(rows), index), time)
+      row !== undefined &&
+      this.completeAt(lineStartOffset(rowsText(rows), rows.indexOf(row)), time)
     )
   }
 
   /** Finishes a row of a note that is not open, for {@link finishAgain}. Only the answer to Undo shows its rows.
-   * @example await this.finishRowElsewhere(line, time, noteId)
+   * @example await this.finishRowElsewhere(undone, time, noteId)
    */
   private async finishRowElsewhere(
-    line: UndoneLine,
+    undone: OfflineCompletion,
     time: FinishTime,
     noteId: string,
   ): Promise<boolean> {
     if (this.written?.categoryId !== noteId || this.isForNotes(noteId))
       return false
     const { rows, revision } = this.written.draft
-    const row = findRow(rows, line)
+    const row = findOpenedRow(rows, undone)
     if (!row) return false
     return this.command({
       type: 'complete',
@@ -950,7 +973,12 @@ export class DurableEditorStore {
             }
           : null)
       this.written = written
-      if (written) this.acceptWrittenDraft(pending, written)
+      if (written?.undone) this.undone.set(written.undone.id, written.undone)
+      // The mark above an open word of an input method would cut the word in two, so it waits for its end.
+      // A command that comes next needs the new note now.
+      const isWordOpen =
+        command.type === 'complete' && buffer.composing && this.queued === 1
+      if (written && !isWordOpen) this.acceptWrittenDraft(pending, written)
       if (result.workspace) this.acceptView(pending, result.workspace)
       this.acceptNotice(pending)
       this.acceptFinish(pending)
@@ -1143,9 +1171,6 @@ export class DurableEditorStore {
     this.finishedSinceTyping.push({
       id: command.completionId,
       title: noticeTitle ?? null,
-      lineId: command.rowId,
-      completedAt: command.completedAt,
-      timezone: command.timezone,
       noteId: command.categoryId,
     })
   }
@@ -1475,6 +1500,11 @@ export class DurableEditorStore {
           : 'saved',
       error: buffer?.error ?? null,
       busy: this.queued > 0,
+      isMarkDue:
+        buffer?.rows.some(({ id }) => {
+          const version = this.completing.get(id)
+          return version !== undefined && version !== buffer.version
+        }) ?? false,
       exitPending: this.exitRequestId !== null,
       unsavedCategoryCount: owned.filter(
         (item) => item.edits.length > 0 || item.saveFailed,
