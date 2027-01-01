@@ -2,7 +2,8 @@
  * Made-up lists of a Mac while another Mac changes the website too: before the sync, or between the list that this
  * Mac has read and its request (#412).
  *
- * `CATEGORY_LISTS=700` runs the lists 1 to 700 in place of the first 60, and prints how they end.
+ * `CATEGORY_LISTS=700` runs the lists 1 to 700 in place of the first 60. With `--silent=false`, it prints how they
+ * end.
  */
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
