@@ -39,6 +39,9 @@ const OAUTH_CALLBACK_ROUTE = '/oauth/sso-callback'
 /** Final route that creates the one-time Electron sign-in token. */
 const OAUTH_COMPLETE_ROUTE = '/oauth/callback'
 
+/** Stands there until it is known whether this browser is signed in. Nobody is being signed in yet. */
+const OPENING = <SignInProgress title="Opening the sign-in…" />
+
 const OAuthStartContent = function OAuthStartContent() {
   const searchParams = useSearchParams()
   const { isLoaded, user } = useUser()
@@ -62,7 +65,7 @@ const OAuthStartContent = function OAuthStartContent() {
     )
 
   const completeUrl = `${OAUTH_COMPLETE_ROUTE}?state=${encodeURIComponent(state)}`
-  if (!hasLoaded) return <SignInProgress />
+  if (!hasLoaded) return OPENING
   if ((user && !isSignedInHere) || isChanging)
     return (
       <KnownAccount
@@ -180,7 +183,7 @@ function KnownAccount({
  */
 const OAuthStartPage = function OAuthStartPage() {
   return (
-    <Suspense fallback={<SignInProgress />}>
+    <Suspense fallback={OPENING}>
       <OAuthStartContent />
     </Suspense>
   )

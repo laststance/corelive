@@ -141,7 +141,7 @@ const ANSWERS: Record<HelpTopicName, HelpTopic> = {
       {
         question: 'The browser took the wrong account.',
         answer:
-          'Press “Cancel”, and then the button again. The browser asks which account you want.',
+          'Press “Continue in your browser” once more, or “Open browser again”. The browser asks which account you want.',
       },
       {
         question: 'Do I need an account?',
