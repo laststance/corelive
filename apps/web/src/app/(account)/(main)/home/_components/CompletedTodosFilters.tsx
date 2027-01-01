@@ -44,6 +44,8 @@ interface CompletedTodosFiltersProps {
   categories: readonly CompletedFilterCategory[]
   period: CompletedPeriod
   categoryId: number | null
+  /** The address names a category that the account does not have. */
+  isCategoryGone?: boolean
   includeSubcategories?: boolean
   onIncludeSubcategoriesChange?: (include: boolean) => void
   customDateRange?: DateRange
@@ -80,6 +82,7 @@ export function CompletedTodosFilters({
   categories,
   period,
   categoryId,
+  isCategoryGone = false,
   includeSubcategories = true,
   onIncludeSubcategoriesChange,
   customDateRange,
@@ -232,7 +235,11 @@ export function CompletedTodosFilters({
       </Popover>
 
       <Select
-        value={categoryId === null ? ALL_CATEGORIES_VALUE : String(categoryId)}
+        value={match({ isCategoryGone, categoryId })
+          // Without a value, every entry of the list can be chosen, and the placeholder shows.
+          .with({ isCategoryGone: true }, () => '')
+          .with({ categoryId: null }, () => ALL_CATEGORIES_VALUE)
+          .otherwise(() => String(categoryId))}
         onValueChange={(nextCategory) => {
           if (nextCategory === ALL_CATEGORIES_VALUE) {
             onCategoryChange(null)
@@ -250,8 +257,11 @@ export function CompletedTodosFilters({
           className="max-w-full min-w-40"
           aria-label="Filter finished lines by category"
         >
-          <SelectValue>
-            {categoryId !== null && selectedCategory === undefined
+          <SelectValue placeholder="Category not found">
+            {/* The list of categories is still on its way. */}
+            {categoryId !== null &&
+            selectedCategory === undefined &&
+            !isCategoryGone
               ? 'Selected category'
               : undefined}
           </SelectValue>

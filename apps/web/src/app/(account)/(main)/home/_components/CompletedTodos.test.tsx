@@ -583,9 +583,10 @@ test('a removed category keeps other categories out of the journal until the use
   // Assert
   expect(
     screen.getByText(
-      'This category is unavailable. Choose another category or clear filters.',
+      'This category does not exist any more. Choose another one, or clear filters.',
     ),
   ).toBeVisible()
+  expect(category).toHaveTextContent('Category not found')
   expect(screen.queryByText('No finished line matches')).toBeNull()
   expect(journal).toHaveBeenCalledTimes(1)
 
@@ -1451,4 +1452,34 @@ test('a word that is typed and not sent yet shows what to press', async () => {
   // The keyboard stays where it pressed.
   expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus()
   client.clear()
+})
+
+// Value: protects=a link that names no category has a way on in the list too; fails_when=the list says "All categories" beside a Journal without lines, and choosing that does nothing; no_claim=a category that was deleted.
+test('from a link with a broken category, "All categories" in the list shows every line', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home?category=work')
+  journal.mockResolvedValue({ entries: [], total: 0 })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+  const category = screen.getByRole('combobox', {
+    name: 'Filter finished lines by category',
+  })
+  expect(category).toHaveTextContent('Category not found')
+  // Nobody knows whether there ever was one.
+  expect(
+    screen.getByText(
+      'This link has no valid category. Choose one, or clear filters.',
+    ),
+  ).toBeVisible()
+
+  // Act
+  await user.click(category)
+  await user.click(screen.getByRole('option', { name: 'All categories' }))
+
+  // Assert
+  expect(window.location.search).toBe('')
 })
