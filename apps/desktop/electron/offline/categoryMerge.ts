@@ -252,13 +252,15 @@ function mirrorServerDeletions(
   for (const [localId, serverId] of Object.entries(binding.serverCategoryIds)) {
     if (serverById.has(serverId)) continue
     const local = state.categories.find((category) => category.id === localId)
+    const chain = walkDeletionChain(serverId, next, serverById, serverToLocal)
     if (!local) {
-      // Deleted on both sides: the intent is satisfied.
+      // Deleted on both sides: the intent is satisfied. Older finished lines went where the dashboard's deletion sent
+      // them.
+      if (chain.local) binding.deletionReceipts[localId] = chain.local
       dropCategoryOperations(state, localId)
       dropBinding(binding, localId)
       continue
     }
-    const chain = walkDeletionChain(serverId, next, serverById, serverToLocal)
     let destination = chain.local
     if (!destination) {
       destination = state.categories.find(

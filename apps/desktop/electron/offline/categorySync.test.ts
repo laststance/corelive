@@ -4580,6 +4580,63 @@ describe('a category never leaves the lists (#384)', () => {
     })
   })
 
+  test('older lines go where another Mac has deleted their category, when this one had not sent its own deletion yet (#390)', async () => {
+    // Arrange: Home goes into Work, and Work into General. Elsewhere Work is renamed. The Mac reads that, and the
+    // connection breaks. Then another Mac deletes Home into Garden.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Home'),
+      remoteCategory(3, 'Work'),
+      remoteCategory(4, 'Garden'),
+    ])
+    const [general, home, work] = [1, 2, 3].map(fx.localOf) as [
+      string,
+      string,
+      string,
+    ]
+    await deleteInto(fx, [home, work], [work, general])
+    fx.dashboard.webRename(3, 'Jobs')
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.webDelete(2, 4)
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(await findLinesOf(fx, [home, 2])).toEqual({
+      website: 'Garden',
+      mac: 'Garden',
+    })
+  })
+
+  test('older lines stay with the new category that took the place of their own, when the one in between comes back (#390)', async () => {
+    // Arrange: Home goes into Work, and Work into a new Home. Elsewhere Work is renamed.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Home'),
+      remoteCategory(3, 'Work'),
+    ])
+    const [home, work] = [2, 3].map(fx.localOf) as [string, string]
+    const again = categoryUuid(60)
+    await deleteInto(fx, [home, work])
+    await fx.add(again, { name: 'Home', parentId: null, text: 'Milk' })
+    await deleteInto(fx, [work, again])
+    fx.dashboard.webRename(3, 'Jobs')
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect((await fx.file.read()).binding?.serverCategoryIds[again]).toBe(2)
+    expect(await findLinesOf(fx, [home, 2])).toEqual({
+      website: 'Home',
+      mac: 'Home',
+    })
+  })
+
   test('older lines stand in a category that comes back after the answer to their deletion got lost (#390)', async () => {
     // Arrange: Home goes into Work, and only that answer is lost. Then Work goes into General, and elsewhere Work is
     // renamed.

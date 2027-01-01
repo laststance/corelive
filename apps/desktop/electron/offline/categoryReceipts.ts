@@ -565,6 +565,7 @@ function applyAdopted(
     for (const base of Object.values(binding.base))
       if (base.parentLocalId === holder) base.parentLocalId = operation.localId
     dropBinding(binding, holder)
+    binding.deletionReceipts[holder] = operation.localId
   } else {
     const isDuplicate = holder !== undefined && holder !== operation.localId
     const isOneOfItsOwn =
