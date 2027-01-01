@@ -88,9 +88,9 @@
     "check:help": "pnpm --filter @corelive/desktop exec tsx scripts/check-help.ts",
     "fallow:dead-code": "fallow dead-code --fail-on-findings --no-cache",
     "fallow:architecture": "fallow architecture --fail-on-findings --no-cache",
-    "fallow:duplication": "fallow duplication --fail-on-findings --no-cache",
+    "fallow:dupes": "fallow duplication --fail-on-findings --no-cache",
     "fallow:health": "fallow health --complexity --fail-on-findings --no-cache",
-    "validate": "pnpm build:assets && pnpm electron:build:ts && concurrently --kill-others-on-fail \"pnpm test\" \"pnpm test:tools\" \"pnpm test:packages\" \"pnpm test:electron\" \"pnpm lint\" \"pnpm build\" \"pnpm typecheck\" \"pnpm theme:check\" \"pnpm check:workspace\" \"pnpm sherif\" \"pnpm check:help\" \"pnpm fallow:dead-code\" \"pnpm fallow:architecture\" \"pnpm fallow:duplication\" \"pnpm fallow:health\"",
+    "validate": "pnpm build:assets && pnpm electron:build:ts && concurrently --kill-others-on-fail \"pnpm test\" \"pnpm test:tools\" \"pnpm test:packages\" \"pnpm test:electron\" \"pnpm lint\" \"pnpm build\" \"pnpm typecheck\" \"pnpm theme:check\" \"pnpm check:workspace\" \"pnpm sherif\" \"pnpm check:help\" \"pnpm fallow:dead-code\" \"pnpm fallow:architecture\" \"pnpm fallow:dupes\" \"pnpm fallow:health\"",
     "clean": "rimraf apps/web/.next apps/desktop/dist-electron apps/desktop/dist"
   }
 }

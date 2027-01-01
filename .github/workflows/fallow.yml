@@ -28,7 +28,7 @@ jobs:
           - name: architecture
             command: architecture
             args: ''
-          - name: duplication
+          - name: dupes
             command: duplication
             args: ''
           - name: health
