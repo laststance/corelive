@@ -20,6 +20,10 @@
 ### Fixed
 
 - After **Open note** in Details, Escape or **Back to note** no longer leads to the old note for a moment, where the next letter replaced what was selected.
+- Words that you type right after ⌘Return stand on the next line, also when the Mac is slow. Before, they could join the line that was just finished, and its mark went away.
+- ⇧⌘Z and **Finish again** finish the line that Undo opened, with its time and its category. Before, a line with the same words could get them when the keys came fast, and a time that an agent had corrected went back to the old one.
+- **Undo** in Details no longer writes a line a second time after you split and joined it, or cut and pasted it. When CoreLive cannot tell which line it is, it changes nothing and says so.
+- When you write on after a finished line and the note has no room for it, the note stays as it is. Before, an empty line took the last place.
 - The window of an update took the keys of somebody who was writing: letters were lost, and the return key downloaded the update and then restarted CoreLive.
 - On an account that may not change the Applications folder, macOS asked for a password at the end of the download, and the letters of somebody who was writing went into its field. It asks after the click on **Restart** now.
 - **Restart** comes only when macOS has unpacked the new version and checked it. Before, a restart a moment too early closed the note and waited.
