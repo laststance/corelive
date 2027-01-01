@@ -169,23 +169,6 @@ export class TestMac {
     })
   }
 
-  async renameCategory(name: string, to: string): Promise<void> {
-    await this.act({
-      type: 'categoryRename',
-      categoryId: await this.categoryId(name),
-      name: to,
-    })
-  }
-
-  /** Puts a main category into another one. */
-  async moveCategory(name: string, inside: string): Promise<void> {
-    await this.act({
-      type: 'categoryReparent',
-      categoryId: await this.categoryId(name),
-      parentId: await this.categoryId(inside),
-    })
-  }
-
   async deleteCategory(name: string, into: string): Promise<void> {
     await this.act({
       type: 'categoryDelete',
