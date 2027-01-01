@@ -5,7 +5,6 @@
 ### Added
 
 - When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
-
 - **Finish the Line** in the Edit menu, and **File ▸ New Line** (⌘N) puts the caret on a new line.
 - The search in **Details** also finds all lines of a category by its name, and it is always there.
 

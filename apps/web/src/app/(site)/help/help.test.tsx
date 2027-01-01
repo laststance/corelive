@@ -142,7 +142,7 @@ test('an article gives the answer in one sentence, then the steps, and then the 
     }),
   ).toBeVisible()
   expect(screen.getByText(/There is no time limit\./).textContent).toBe(
-    'Press ⌘command Z right after you finish it, or Undo below the note. Later, Undo is beside the line in Details. There is no time limit.',
+    'Click the line in the note, and Undo below the note. Right after you finish it, ⌘command Z does the same. There is no time limit.',
   )
   const article = screen.getByRole('article')
   expect(within(article).getAllByRole('listitem')[0]).toHaveTextContent(

@@ -29,12 +29,28 @@ export function CategoryMenu({
   onChoose: (categoryId: string) => Promise<void>
 } & ComponentProps<typeof Button>) {
   const [isOpen, setIsOpen] = useState(false)
+  /** A list can have a thousand rows, so a menu is only made for the row that somebody asks. */
+  const [isNeeded, setIsNeeded] = useState(false)
   // A category that only holds old lines is no place to go to, but a line can leave it.
   const places = categories.filter(
     ({ id, removed, historical, notesOnly }) =>
       !removed && !historical && (!notesOnly || id === currentId),
   )
   if (!places.some(({ id }) => id !== currentId)) return null
+  if (!isNeeded)
+    return (
+      <Button
+        {...button}
+        aria-haspopup="dialog"
+        aria-expanded={false}
+        onClick={() => {
+          setIsNeeded(true)
+          setIsOpen(true)
+        }}
+      >
+        Change category
+      </Button>
+    )
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>

@@ -86,8 +86,9 @@ function openDetails() {
 test('Change category opens on the category of the line, and moves it only to another one', async () => {
   // Arrange
   const { onMove, user } = openDetails()
-  const button = await screen.findByRole('button', { name: 'Change category' })
-  button.focus()
+  const button = async (): Promise<HTMLElement> =>
+    screen.findByRole('button', { name: 'Change category' })
+  ;(await button()).focus()
 
   // Act
   await user.keyboard('{Enter}')
@@ -109,7 +110,8 @@ test('Change category opens on the category of the line, and moves it only to an
   // Assert
   await waitFor(() => expect(screen.queryByRole('option')).toBeNull())
   expect(onMove).not.toHaveBeenCalled()
-  await waitFor(() => expect(button).toHaveFocus())
+  const sameButton = await button()
+  await waitFor(() => expect(sameButton).toHaveFocus())
 
   // Act
   await user.keyboard('{Enter}')

@@ -76,7 +76,7 @@ type FooterProps = {
   feedback: ActionFeedback | null
   onDismiss: () => void
   onSelect: (id: string) => Promise<void>
-  onUndo: (completion: UndoneLine) => Promise<void>
+  onUndo: (line: Pick<UndoneLine, 'id'>) => Promise<void>
   run: (
     operation: () => Promise<unknown>,
     outcome?: ActionOutcome,
@@ -185,7 +185,7 @@ export function NativeFooter(props: FooterProps) {
 const shortWords = (text: string): string =>
   text
     .replace(/^(Saved|Saving) on this Mac(…?)$/, '$1$2')
-    .replace(/^Your (?:writing|notes) stays? on this Mac$/, 'Stays here')
+    .replace(/^Your (?:writing|notes) stays? on this Mac$/, 'On this Mac')
     .replace(/ waits? to sync$/, ' to sync')
     .replace(/ this window back$/, ' it back')
     .replace(/ Sign in to sync\.$/, '')
@@ -386,7 +386,7 @@ function FirstFinish({ isShown, onYear }: Shown & Pick<FooterProps, 'onYear'>) {
       <span>{say('It is in ')}</span>
       <button
         type="button"
-        title="Your year, ⌘Y"
+        title="Your year"
         className="rounded underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onYear}
       >
@@ -439,7 +439,7 @@ function LineAction(props: StatusProps & Shown) {
       disabled={state.exitPending || (isFinished && state.busy)}
       onClick={(event) => {
         if (event.detail > 1) return
-        if (isFinished) void onUndo({ id: caretLine.id, title: null })
+        if (isFinished) void onUndo({ id: caretLine.id })
         else onFinishLine()
       }}
     >
@@ -535,7 +535,7 @@ export function NativeHeaderActions(props: FooterProps) {
           disabled={state.busy}
           onClick={() => {
             if (caretLine.kind === 'finished')
-              void props.onUndo({ id: caretLine.id, title: null })
+              void props.onUndo({ id: caretLine.id })
           }}
         >
           <Undo2 aria-hidden="true" />
