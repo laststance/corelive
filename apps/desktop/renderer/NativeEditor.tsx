@@ -605,6 +605,9 @@ function PreparedEditor({
     feedback,
     settings.liveEditorShowStatusBar,
   )
+  const hasSaveLine =
+    settings.liveEditorShowStatusBar &&
+    hasWritingStatus(view, viewFeedback, state)
   const today = workspace.today
   const emberContext = getEmberContext(today, online)
 
@@ -681,26 +684,26 @@ function PreparedEditor({
         // News about the app stands above the save line, which so keeps its place under the pointer. The Tab key
         // still reaches the save line first: Tab and Return finish a line, and must never restart CoreLive.
         <div className="flex shrink-0 flex-col-reverse">
-          {settings.liveEditorShowStatusBar && (
-            <>
-              {hasWritingStatus(view, viewFeedback, state) && (
-                <NativeFooter {...statusProps} />
-              )}
+          {hasSaveLine && <NativeFooter {...statusProps} />}
+          {/* A result of Details stands in the place of the save line. The news would fall down to it, under the
+              pointer that has just pressed there, so they wait until the save line is back. */}
+          <div hidden={settings.liveEditorShowStatusBar && !hasSaveLine}>
+            {settings.liveEditorShowStatusBar && (
               <MoveToApplicationsLine
                 api={api.place}
                 store={store}
                 main={main}
               />
-            </>
-          )}
-          {/* Neither save nor sync, and without it nobody who turned the status off would hear of an update. */}
-          <UpdateLine
-            api={api}
-            note={textarea}
-            hasStatusLine={settings.liveEditorShowStatusBar}
-            isUnsaved={state.save === 'failed' || retrying}
-            onGoOn={goOn}
-          />
+            )}
+            {/* Neither save nor sync, and without it nobody who turned the status off would hear of an update. */}
+            <UpdateLine
+              api={api}
+              note={textarea}
+              hasStatusLine={settings.liveEditorShowStatusBar}
+              isUnsaved={state.save === 'failed' || retrying}
+              onGoOn={goOn}
+            />
+          </div>
         </div>
       }
       details={

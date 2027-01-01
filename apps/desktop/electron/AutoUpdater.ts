@@ -28,6 +28,7 @@ import { autoUpdater } from 'electron-updater'
 import type { ProgressInfo, UpdateInfo } from 'electron-updater'
 
 import { log } from './logger'
+import { MCP_BACKGROUND_SWITCH } from './mcp/protocol'
 import {
   buildUpdateProgressWindowHtml,
   buildUpdateProgressWindowUpdateScript,
@@ -100,6 +101,32 @@ export function normalizeDownloadProgress(
   }
 }
 
+/** Waits for what Squirrel, the updater of macOS, says about a package.
+ * @throws What Squirrel has against it, such as its signature or a password that nobody gave.
+ * @example
+ * const answer = squirrelAnswer()
+ * squirrel.checkForUpdates()
+ * await answer
+ */
+async function squirrelAnswer(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stop = (): void => {
+      squirrel.off('update-downloaded', onTaken)
+      squirrel.off('error', onRefused)
+    }
+    const onTaken = (): void => {
+      stop()
+      resolve()
+    }
+    const onRefused = (error: Error): void => {
+      stop()
+      reject(error)
+    }
+    squirrel.on('update-downloaded', onTaken)
+    squirrel.on('error', onRefused)
+  })
+}
+
 // ============================================================================
 // Auto Updater Class
 // ============================================================================
@@ -117,8 +144,14 @@ export class AutoUpdater {
   /** The sentence that the person put away. */
   private dismissedMessage: string | null = null
 
-  /** From the press on Restart until CoreLive is gone or stays open. */
-  private isRestarting = false
+  /** The version that a download gets now: the last check can be newer than {@link update}. */
+  private foundVersion: string | null = null
+
+  /** The file of the running download is here. */
+  private hasArrived = false
+
+  /** One restart for every press, from the first one until CoreLive is gone or stays open. */
+  private restart: Promise<boolean> | null = null
 
   private isChecking = false
 
@@ -149,10 +182,13 @@ export class AutoUpdater {
    *   paints the Default theme following the OS (a throw also logs
    *   `UPDATE_HUD_THEME_READ_FAILED`). Defaults to "no theme known".
    * @param onUpdate - Runs when the version, its step or its sentence changed, but not for the progress.
+   * @param mayReplaceApp - Whether this account may change the app. If not, macOS asks for a password, and only
+   *   a press on Restart may bring that dialog.
    * @example
    * new AutoUpdater(prepareForQuit, true, () =>
    *   readUpdateHudThemePreference(offlineEditor?.controller.getSnapshot()),
    *   showUpdate,
+   *   mayReplaceApp,
    * )
    */
   constructor(
@@ -161,6 +197,7 @@ export class AutoUpdater {
     private readonly readThemePreference: () =>
       OfflinePreferences['theme'] | undefined = () => undefined,
     private readonly onUpdate: () => void = () => undefined,
+    private readonly mayReplaceApp: () => boolean = () => true,
   ) {
     this.downloadProgress = null
     this.updateProgressWindow = null
@@ -183,11 +220,26 @@ export class AutoUpdater {
   }
 
   /** Takes the next step of the update, and tells everybody who shows it.
-   * @example this.setUpdate({ version: '0.38.0', step: 'ready', message: 'CoreLive 0.38.0 is ready' })
+   * @example this.setUpdate(null)
    */
   private setUpdate(update: AppUpdate | null): void {
     this.update = update
     this.onUpdate()
+  }
+
+  /** Offers a version for the download.
+   * @example this.offer('0.38.0')
+   */
+  private offer(
+    version: string,
+    message = `CoreLive ${version} is available`,
+  ): void {
+    this.setUpdate({
+      version,
+      step: 'available',
+      message,
+      installsAtQuit: true,
+    })
   }
 
   /**
@@ -201,25 +253,20 @@ export class AutoUpdater {
 
     autoUpdater.on('update-available', (info: UpdateInfo) => {
       log.info('Update available', info)
+      this.foundVersion = info.version
+      // A check that began before the download has nothing to say about it.
+      if (this.isUnderWay()) return
       this.logUpdaterStatus('Update available')
-      // One that is on its way is finished first, and a known version keeps its sentence.
-      if (
-        this.update &&
-        (this.update.step !== 'available' ||
-          this.update.version === info.version)
-      )
-        return
-      this.setUpdate({
-        version: info.version,
-        step: 'available',
-        message: `CoreLive ${info.version} is available`,
-      })
+      // A known version keeps its sentence.
+      if (this.update?.version !== info.version) this.offer(info.version)
     })
 
     autoUpdater.on('update-not-available', (info: UpdateInfo) => {
       log.info('Update not available', info)
+      this.foundVersion = null
+      if (this.isUnderWay()) return
       this.logUpdaterStatus('Update not available')
-      if (this.update?.step === 'available') this.setUpdate(null)
+      if (this.update) this.setUpdate(null)
     })
 
     // Who asked for a check or a download gets the error from its promise. A known update stays as it is.
@@ -239,11 +286,9 @@ export class AutoUpdater {
       )
     })
 
-    // The file has arrived. Squirrel, the updater of macOS, unpacks it now and checks its signature.
     autoUpdater.on('update-downloaded', (info: UpdateInfo) => {
       log.info('Update downloaded', info)
-      // The library downloads what its last check found, which can be newer than what was pressed for.
-      if (this.update) this.update = { ...this.update, version: info.version }
+      this.hasArrived = true
       this.sendDownloadProgress({
         percent: UPDATE_PROGRESS_PERCENT_MAX,
         bytesPerSecond: this.downloadProgress?.bytesPerSecond ?? 0,
@@ -251,52 +296,6 @@ export class AutoUpdater {
         total: this.downloadProgress?.total ?? 0,
       })
     })
-    squirrel.on('update-downloaded', this.onPackageChecked)
-    squirrel.on('error', this.onSquirrelError)
-  }
-
-  /** Offers the restart. `quitAndInstall` of electron-updater waits for the same event, so from here on it works at once. */
-  private readonly onPackageChecked = (): void => {
-    this.clearDownloadProgress()
-    this.logUpdaterStatus('Update downloaded')
-    if (!this.update) return
-    const { version } = this.update
-    this.setUpdate({
-      version,
-      step: 'ready',
-      message: `CoreLive ${version} is ready`,
-    })
-  }
-
-  /** Squirrel could not take the package, or could not install it after the press on Restart. */
-  private readonly onSquirrelError = (error: Error): void => {
-    log.error('macOS refused the update:', error)
-    if (this.isRestarting) this.openAgain()
-    else this.failDownload()
-  }
-
-  /** Offers the download again, after the connection or the package was bad.
-   * @example this.failDownload()
-   */
-  private failDownload(): void {
-    if (this.update?.step !== 'downloading') return
-    const { version } = this.update
-    this.clearDownloadProgress()
-    this.logUpdaterStatus('Failed to download update')
-    this.setUpdate({
-      version,
-      step: 'available',
-      message: `CoreLive ${version} was not downloaded`,
-    })
-  }
-
-  /** Starts this version again when the new one could not be installed: the writing is saved and closed by now,
-   * so a note that stayed open would take no letter.
-   * @example this.openAgain()
-   */
-  private openAgain(): void {
-    app.relaunch()
-    app.quit()
   }
 
   /**
@@ -334,7 +333,7 @@ export class AutoUpdater {
     // Handle async rejection from electron-updater Promise
     void autoUpdater.checkForUpdatesAndNotify().catch((error) => {
       log.error('Failed to check for updates:', error)
-      this.logUpdaterStatus('Error in auto-updater')
+      if (!this.isUnderWay()) this.logUpdaterStatus('Error in auto-updater')
     })
   }
 
@@ -349,14 +348,15 @@ export class AutoUpdater {
   }
 
   /** Starts the download that somebody pressed for in LiveEditor or Settings, or that an agent asked for, exactly once.
-   * @returns False when no version waits for its download.
-   * @example updater.startAvailableDownload()
+   * @param version - The version that the person saw; an agent takes the one that is offered.
+   * @returns False when that version does not wait for its download.
+   * @example updater.startAvailableDownload('0.38.0')
    */
-  startAvailableDownload(): boolean {
-    if (this.update?.step !== 'available') return false
-    const { version } = this.update
+  startAvailableDownload(version = this.update?.version): boolean {
+    if (this.update?.step !== 'available' || this.update.version !== version)
+      return false
     this.setUpdate({
-      version,
+      ...this.update,
       step: 'downloading',
       message: `Downloading CoreLive ${version}…`,
     })
@@ -366,11 +366,51 @@ export class AutoUpdater {
       transferred: 0,
       total: 0,
     })
-    void autoUpdater.downloadUpdate().catch((error) => {
-      log.error('Failed to download update:', error)
-      this.failDownload()
-    })
+    this.logUpdaterStatus('Downloading update: 0%')
+    void this.fetchPackage().then(
+      () => {
+        this.clearDownloadProgress()
+        this.logUpdaterStatus('Update downloaded')
+        this.setUpdate({
+          version,
+          step: 'ready',
+          message: `CoreLive ${version} is ready`,
+          installsAtQuit: autoUpdater.autoInstallOnAppQuit,
+        })
+      },
+      (error: unknown) => {
+        log.error('Failed to download update:', error)
+        this.clearDownloadProgress()
+        this.logUpdaterStatus('Failed to download update')
+        // The next press downloads what the last check found, so the offer has to name that.
+        if (this.foundVersion === version)
+          this.offer(version, `CoreLive ${version} was not downloaded`)
+        else if (this.foundVersion) this.offer(this.foundVersion)
+        else this.setUpdate(null)
+      },
+    )
     return true
+  }
+
+  /** Downloads the package, and waits until Squirrel, the updater of macOS, has unpacked it and checked its signature.
+   * `quitAndInstall` of electron-updater waits for the same answer, so after it a restart installs at once.
+   * @throws When the connection breaks, or macOS refuses the package.
+   * @example await this.fetchPackage()
+   */
+  private async fetchPackage(): Promise<void> {
+    this.hasArrived = false
+    // Squirrel asks for the password while it takes the package, in a dialog that gets the letters of somebody who
+    // writes. Without the right to change the app, the package waits for the press on Restart.
+    autoUpdater.autoInstallOnAppQuit = this.mayReplaceApp()
+    const answer = autoUpdater.autoInstallOnAppQuit ? squirrelAnswer() : null
+    // It can come before the library is done, when nobody waits for it yet.
+    answer?.catch(() => undefined)
+    // Until this settles, electron-updater would hand out the same download again.
+    await autoUpdater.downloadUpdate().catch((error: unknown) => {
+      // After the file arrived, only a copy for the next download can go wrong here, and Squirrel has the last word.
+      if (!this.hasArrived) throw error
+    })
+    await answer
   }
 
   /** What the line of LiveEditor shows: the update, until its sentence was put away.
@@ -380,11 +420,12 @@ export class AutoUpdater {
     return this.update?.message === this.dismissedMessage ? null : this.update
   }
 
-  /** Puts the sentence of {@link getLine} away until CoreLive starts again. The next sentence is shown again.
-   * @example updater.dismissLine()
+  /** Puts a sentence of {@link getLine} away until CoreLive starts again. The next sentence is shown again.
+   * @param message - The one that the person saw. Another one may have come since the press.
+   * @example updater.dismissLine('CoreLive 0.38.0 is available')
    */
-  dismissLine(): void {
-    this.dismissedMessage = this.update?.message ?? null
+  dismissLine(message: string): void {
+    this.dismissedMessage = message
     this.onUpdate()
   }
 
@@ -569,7 +610,7 @@ export class AutoUpdater {
       }
     } catch (error) {
       log.error('Failed to manually check for updates:', error)
-      this.logUpdaterStatus('Error in auto-updater')
+      if (!this.isUnderWay()) this.logUpdaterStatus('Error in auto-updater')
       throw error
     } finally {
       this.isChecking = false
@@ -578,29 +619,73 @@ export class AutoUpdater {
 
   /**
    * Saves everything, then installs the update and opens CoreLive again.
-   * LiveEditor, Settings and agents call it.
+   * LiveEditor, Settings and agents call it. A second call gets the answer of the first one.
    * @returns False when CoreLive stays open, because no update is ready or the writing could not be saved.
    */
   async quitAndInstall(): Promise<boolean> {
-    if (this.update?.step !== 'ready' || this.isRestarting) return false
-    this.isRestarting = true
-    const isSaved = await this.beforeInstall().catch(() => false)
-    if (!isSaved) {
-      this.isRestarting = false
-      log.error('Could not safely prepare writing for the update restart')
+    if (this.update?.step === 'ready') this.restart = this.install(this.update)
+    return this.restart ?? false
+  }
+
+  /** Does the work of {@link quitAndInstall}.
+   * @example this.restart = this.install(this.update)
+   */
+  private async install(update: AppUpdate): Promise<boolean> {
+    this.setUpdate({
+      ...update,
+      step: 'restarting',
+      message: 'Restarting CoreLive…',
+    })
+    try {
+      if (!autoUpdater.autoInstallOnAppQuit) await this.askForPassword()
+      if (!(await this.beforeInstall()))
+        throw new Error('The writing could not be saved')
+    } catch (error) {
+      log.error('CoreLive stays open:', error)
+      this.restart = null
       this.setUpdate({
-        ...this.update,
+        ...update,
         message: 'CoreLive did not restart',
+        installsAtQuit: autoUpdater.autoInstallOnAppQuit,
       })
       return false
     }
+    // The writing is saved and closed by now, so a note that stayed open would take no letter. Whatever macOS
+    // answers, CoreLive has to start again.
+    squirrel.on('error', this.openAgain)
     try {
       autoUpdater.quitAndInstall()
     } catch (error) {
-      log.error('Failed to install the update:', error)
-      this.openAgain()
+      this.openAgain(error)
     }
     return true
+  }
+
+  /** Hands the package to Squirrel, which asks for the password while the note is still open.
+   * @throws When the person gives none, or macOS refuses the package.
+   * @example await this.askForPassword()
+   */
+  private async askForPassword(): Promise<void> {
+    const answer = squirrelAnswer()
+    squirrel.checkForUpdates()
+    await answer
+    // Squirrel has the package now, so the next press and the next quit need no password.
+    autoUpdater.autoInstallOnAppQuit = true
+  }
+
+  /** Opens this version again after the new one could not be installed, and with a window also when an agent had
+   * started it without one.
+   * @example squirrel.on('error', this.openAgain)
+   */
+  private readonly openAgain = (error: unknown): void => {
+    log.error('Failed to install the update:', error)
+    squirrel.off('error', this.openAgain)
+    app.relaunch({
+      args: process.argv
+        .slice(1)
+        .filter((argument) => argument !== MCP_BACKGROUND_SWITCH),
+    })
+    app.quit()
   }
 
   /**
@@ -611,7 +696,8 @@ export class AutoUpdater {
   getUpdateStatus(): UpdaterStatus {
     return {
       updateAvailable: this.update !== null,
-      updateDownloaded: this.update?.step === 'ready',
+      updateDownloaded:
+        this.update?.step === 'ready' || this.update?.step === 'restarting',
       downloadProgress: this.downloadProgress,
       isChecking: this.isChecking,
       message: this.statusMessage,
@@ -642,9 +728,6 @@ export class AutoUpdater {
     autoUpdater.removeAllListeners('error')
     autoUpdater.removeAllListeners('download-progress')
     autoUpdater.removeAllListeners('update-downloaded')
-    // Only its own: electron-updater listens to Squirrel too.
-    squirrel.off('update-downloaded', this.onPackageChecked)
-    squirrel.off('error', this.onSquirrelError)
 
     this.closeUpdateProgressWindow()
 

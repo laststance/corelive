@@ -16,7 +16,8 @@
  * @module electron/main
  */
 
-import { join } from 'node:path'
+import { accessSync, constants } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
@@ -535,6 +536,15 @@ function setupSecurity(): void {
 // Window Creation
 // ============================================================================
 
+/** Gives the menu and the agents the updater, also when they ask while CoreLive still starts.
+ * @returns Null where CoreLive cannot update itself.
+ * @example const updater = await readyUpdater()
+ */
+async function readyUpdater(): Promise<AutoUpdaterType | null> {
+  if (app.isPackaged && !autoUpdater) await updaterStartup
+  return autoUpdater
+}
+
 /** Tells LiveEditor and the menus what the updater knows now. Settings asks by itself while it is open.
  * {@link AutoUpdaterType} calls it at each step of an update.
  * @example new AutoUpdaterCls(prepareForQuit, foreground, readTheme, showUpdate)
@@ -550,6 +560,20 @@ function showUpdate(): void {
   const version = autoUpdater?.getUpdateStatus().update?.version ?? null
   menuManager?.showUpdate(version)
   systemTrayManager?.showUpdate(version, openUpdates)
+}
+
+/** Tells whether this account may change the app and its folder. Squirrel, the updater of macOS, has the same rule:
+ * otherwise it asks for a password.
+ * @example new AutoUpdaterCls(prepareForQuit, foreground, readTheme, showUpdate, mayReplaceApp)
+ */
+function mayReplaceApp(): boolean {
+  try {
+    for (const place of [bundle, dirname(bundle)])
+      accessSync(place, constants.W_OK)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Opens Settings at Updates, for the menus.
@@ -726,10 +750,7 @@ async function openMcpOwner(
     windows,
     config,
     menu: () => menuManager,
-    updater: async () => {
-      if (app.isPackaged && !autoUpdater) await updaterStartup
-      return autoUpdater
-    },
+    updater: readyUpdater,
     prepareQuit: prepareForQuit,
     needsMove,
   }
@@ -858,7 +879,7 @@ async function createWindow(background = false): Promise<void> {
       log.info('🔧 [DEFERRED] Loading MenuManager...')
       const MenuManagerCls = await lazyLoadManager.loadComponent('MenuManager')
       menuManager = new MenuManagerCls(
-        () => autoUpdater,
+        readyUpdater,
         () => offlineEditor?.noteFiles ?? null,
         () => offlineEditor?.ipc.openYear(),
         () => applicationsFolder?.offerMove() ?? false,
@@ -894,6 +915,7 @@ async function createWindow(background = false): Promise<void> {
                 offlineEditor?.controller.getSnapshot(),
               ),
             showUpdate,
+            mayReplaceApp,
           )
         } catch (autoUpdaterError) {
           log.error('❌ Failed to initialize AutoUpdater:', autoUpdaterError)
@@ -1581,7 +1603,7 @@ function setupIPCHandlers(): void {
 
   typedHandle(
     'updater-download',
-    () => autoUpdater?.startAvailableDownload() ?? false,
+    (_event, version) => autoUpdater?.startAvailableDownload(version) ?? false,
   )
 
   typedHandle('updater-quit-and-install', async () => {
@@ -1592,7 +1614,9 @@ function setupIPCHandlers(): void {
   })
 
   typedHandle('updater-line', () => autoUpdater?.getLine() ?? null)
-  typedHandle('updater-dismiss-line', () => autoUpdater?.dismissLine())
+  typedHandle('updater-dismiss-line', (_event, message) =>
+    autoUpdater?.dismissLine(message),
+  )
 
   typedHandle('updater-get-status', () => {
     if (autoUpdater) {
@@ -1603,7 +1627,11 @@ function setupIPCHandlers(): void {
       updateDownloaded: false,
       downloadProgress: null,
       isChecking: false,
-      message: null,
+      // "Check for Updates..." in the menu needs an answer also where there is no updater.
+      message:
+        app.isPackaged && app.isInApplicationsFolder()
+          ? null
+          : 'Update checks are available in the installed app.',
       update: null,
     }
   })
@@ -1695,8 +1723,9 @@ if (!gotTheLock) {
         // click must always surface something, so surface LiveEditor (or the
         // login window when signed out) via restoreFromTray. The startup pill is
         // retired with the main window (T18), so any visible window counts as real.
-        const isAnyRealWindowVisible = allWindows.some((window) =>
-          window.isVisible(),
+        // The window with the progress of an update cannot be used, so it does not count either.
+        const isAnyRealWindowVisible = allWindows.some(
+          (window) => window.isVisible() && window.isFocusable(),
         )
         if (!isAnyRealWindowVisible) {
           windowManager?.restoreFromTray()

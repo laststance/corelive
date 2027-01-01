@@ -36,7 +36,17 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
     editor = await openNotePage()
   }, 60_000)
   afterAll(async () => editor?.close())
-  afterEach(async () => editor.sendUpdate(null))
+  afterEach(async () => {
+    await editor.sendUpdate(null)
+    await waitUntilGone()
+  })
+
+  /** Waits until the line has given its place back to the note, after a short rest. */
+  const waitUntilGone = async (): Promise<void> => {
+    await editor.page
+      .getByRole('group', { name: 'Update', includeHidden: true })
+      .waitFor({ state: 'detached', timeout: 8000 })
+  }
 
   /** Finds the update, and waits until nobody has used LiveEditor for five seconds. */
   const showLine = async (): Promise<void> => {
@@ -79,12 +89,57 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
 
     // Act
     await editor.sendUpdate(null)
-    await editor.page.getByText('CoreLive 0.38.0 is available').waitFor({
-      state: 'detached',
-    })
+    await waitUntilGone()
 
     // Assert
     expect((await view()).height).toBe(before.height)
+  }, 20_000)
+
+  // Value: protects=the part of a long note that somebody looks at; fails_when=the note moves although its caret stays in sight, or jumps to a caret that its writer has scrolled away from.
+  test.each([
+    { name: 'the caret is in the first line', caret: 0, top: 0 },
+    { name: 'the caret is far below', caret: 400, top: 0 },
+    { name: 'the caret is far above', caret: 0, top: 300 },
+  ])(
+    'the note does not move when $name',
+    async ({ caret, top }) => {
+      // Arrange
+      await editor.write(
+        Array.from({ length: 60 }, (_, index) => `Line ${index + 1}`).join(
+          '\n',
+        ),
+      )
+      await editor.select(caret)
+      await editor.note.evaluate((field, place) => {
+        field.scrollTop = place
+      }, top)
+
+      // Act
+      await showLine()
+
+      // Assert
+      expect((await view()).top).toBe(top)
+    },
+    20_000,
+  )
+
+  // Value: protects=a word of the note under the ×; fails_when=the second half of a double-click selects it, so the next letter replaces it.
+  test('a double-click on × leaves the caret and the words alone', async () => {
+    // Arrange
+    await editor.write(
+      Array.from({ length: 60 }, () => 'word '.repeat(12)).join('\n'),
+    )
+    await showLine()
+    const [start, end] = await editor.caret()
+
+    // Act
+    await editor.page
+      .getByRole('button', { name: 'Dismiss update message' })
+      .dblclick({ delay: 60 })
+
+    // Assert
+    expect(await editor.caret()).toEqual([start, end])
+    await waitUntilGone()
   }, 20_000)
 
   test('a short note and the line of "Finish the line" keep their places', async () => {
@@ -144,6 +199,7 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
     }
     await type({})
     const undisturbed = await goBack()
+    const calls = (await editor.updateCalls()).length
 
     // Act
     await type({
@@ -157,7 +213,7 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
     expect(await editor.text()).toBe(LETTERS)
     expect(LETTERS).toHaveLength(200)
     expect((await view()).height).toBe(place.height)
-    expect(await editor.updateCalls()).toEqual([])
+    expect((await editor.updateCalls()).slice(calls)).toEqual([])
     expect(
       await editor.page.evaluate(() => document.activeElement?.tagName),
     ).toBe('TEXTAREA')
@@ -205,17 +261,32 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
     await editor.write('Call the dentist')
     await showLine()
     const calls = (await editor.updateCalls()).length
+    await editor.select(0, 4)
     await editor.page.getByRole('button', { name: 'Download' }).focus()
 
     // Act
-    for (let repeat = 0; repeat < 5; repeat++) {
+    for (const step of [
+      'failed',
+      'downloading',
+      'ready',
+      null,
+      null,
+    ] as const) {
       await editor.page.keyboard.down('Enter')
-      if (repeat === 2) await editor.sendUpdate('ready')
+      await editor.sendUpdate(step)
+      // The next repeat of a held key comes a moment later, when the step can be seen.
+      await editor.page.waitForTimeout(80)
     }
     await editor.page.keyboard.up('Enter')
 
-    // Assert
+    // Assert: the focus is back in the note, and what was selected there is still there.
     expect((await editor.updateCalls()).slice(calls)).toEqual(['download'])
+    expect(await editor.text()).toBe('Call the dentist')
+    await expect
+      .poll(async () =>
+        editor.page.evaluate(() => document.activeElement?.tagName),
+      )
+      .toBe('TEXTAREA')
   }, 20_000)
 
   test('a double-click on Download does not restart, also when the update is ready at once', async () => {
@@ -226,8 +297,8 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
     await editor.page.evaluate(() => {
       const { update } = window.liveEditorAPI!
       const { download } = update
-      update.download = async () => {
-        const isStarted = await download()
+      update.download = async (version) => {
+        const isStarted = await download(version)
         const fixture = window as unknown as {
           __offlineFixture: { update: { send: (step: string) => void } }
         }
@@ -249,7 +320,13 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
   }, 20_000)
 
   // Value: protects=a narrow window; fails_when=a sentence needs a third row or a button leaves the window; no_claim=the colors, which the design review looks at.
-  test.each(['available', 'downloading', 'ready', 'failed'] as const)(
+  test.each([
+    'available',
+    'downloading',
+    'ready',
+    'restarting',
+    'failed',
+  ] as const)(
     'at 320px the line is 40px high and whole, when the update is %s',
     async (step) => {
       // Arrange

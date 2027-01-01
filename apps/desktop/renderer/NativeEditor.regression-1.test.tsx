@@ -2032,6 +2032,53 @@ test('LiveEditor offers the move below the note when it runs outside Application
   expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
 })
 
+// Value: protects=a click beside a result of Details; fails_when=the line of the update falls down to the place of the save line, so that Restart or × stands where somebody has just pressed; no_claim=the place on the screen, which the pictures show.
+test('the update makes room for a result of Details, and comes back with the save line', async () => {
+  // Arrange
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  onTestFinished((): void => {
+    vi.useRealTimers()
+  })
+  const { host } = mountEditor(
+    'ready',
+    false,
+    false,
+    true,
+    'light',
+    LOCAL_ONLY_SYNC,
+    undefined,
+    false,
+    undefined,
+    {
+      version: '0.38.0',
+      step: 'ready',
+      message: 'CoreLive 0.38.0 is ready',
+      installsAtQuit: true,
+    },
+  )
+  host.export = async () => false
+  await screen.findByRole('textbox', { name: 'Write one thing' })
+  await act(async () => undefined)
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+  await act(async () => {
+    vi.advanceTimersByTime(5000)
+  })
+  expect(screen.getByRole('button', { name: 'Restart' })).toBeVisible()
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Export writing' }))
+  const result = await screen.findByRole('button', { name: 'Dismiss message' })
+
+  // Assert
+  expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull()
+
+  // Act
+  fireEvent.click(result)
+
+  // Assert
+  expect(screen.getByRole('button', { name: 'Restart' })).toBeVisible()
+})
+
 // Value: protects=an update that reaches everybody, and a Tab key that never leads from the note to a restart; fails_when=turning off "Show save and sync status" hides it, or its buttons come before "Finish the line"; no_claim=the rest of five seconds, see UpdateLine.test.tsx.
 test.each([true, false])(
   'an update is offered around the note, with the save status shown: %s',
@@ -2055,6 +2102,7 @@ test.each([true, false])(
         version: '0.38.0',
         step: 'ready',
         message: 'CoreLive 0.38.0 is ready',
+        installsAtQuit: true,
       },
     )
     await screen.findByRole('textbox', { name: 'Write one thing' })

@@ -115,6 +115,29 @@ test('lines that were not saved are still there after a restart, and go away wit
   expect(screen.getByRole('textbox', { name: 'Daily lines' })).toHaveValue('')
 })
 
+test('a category that was chosen but not saved leaves no mark after a restart', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const first = await renderWithSettings(<DailyLinesSetting />, {
+    categories: CATEGORIES,
+  })
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Add to' }),
+    'Work',
+  )
+
+  // Act
+  first.unmount()
+  const onChanged = vi.fn()
+  await renderWithSettings(<DailyLinesSetting onChanged={onChanged} />, {
+    categories: CATEGORIES,
+  })
+
+  // Assert
+  expect(onChanged).not.toHaveBeenCalledWith(true)
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+})
+
 test('the spaces before a line are saved with it', async () => {
   // Arrange
   const user = userEvent.setup()

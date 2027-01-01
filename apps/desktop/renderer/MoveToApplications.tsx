@@ -111,7 +111,7 @@ function OfferAfterFirstLine({
 }
 
 /** One sentence with its button. The empty status stays mounted, so a screen reader hears the sentence arrive.
- * {@link UpdateLine} shares it. Two rows of text fit in its height.
+ * {@link UpdateLine} shares it. Two rows of text fit in its height. Only null takes no place at all.
  * @example <Line message="CoreLive was already open." />
  */
 export function Line({
@@ -125,7 +125,7 @@ export function Line({
       {...props}
       className={cn(
         'flex items-center gap-3 pl-6 pr-2 font-sans text-[13px] text-muted-foreground',
-        message && 'min-h-10 border-t border-border py-0.5',
+        message !== null && 'min-h-10 border-t border-border py-0.5',
         className,
       )}
     >

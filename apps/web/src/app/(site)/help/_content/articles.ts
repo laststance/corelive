@@ -2255,11 +2255,11 @@ export const TOPICS: readonly Topic[] = [
         ],
         notes: [
           'Which version do you have? Press [[⌘,]] in CoreLive, and choose **Updates**. In an older CoreLive, choose **CoreLive ▸ About CoreLive**.',
-          'LiveEditor says it too, in a line below the note with the same two buttons. The line comes when you have not typed for a moment, and it never takes a key from you. Click × to put it away until CoreLive opens the next time.',
+          'LiveEditor says it too, in a line below the note with the same two buttons. The line comes when you have not typed for a moment, and it never takes a key from you. Click × to put it away. It comes again with its next news, or when CoreLive opens the next time.',
           '**CoreLive ▸ Check for Updates...** leads to the same page. When a new version is there, this item and the CoreLive icon in the menu bar name it.',
           'In CoreLive 0.36.0 and older, a window comes up and asks. Its buttons are __Download Now__, __Restart Now__ and __Later__. Look at the screen before you type on: the return key presses the blue button.',
           'If CoreLive is not in the Applications folder yet, it first offers to move there, because it can update itself only there. With **Not Now**, everything stays as it is.',
-          'Nothing is downloaded, and CoreLive never restarts, before you click. After the download, it also installs the new version when you quit.',
+          'Nothing is downloaded, and CoreLive never restarts, before you click. After the download, it also installs the new version when you quit. If your account may not change the Applications folder, only **Restart** installs it, and macOS asks for the password of an administrator.',
         ],
         picture: 'settings-updates',
         explains: [

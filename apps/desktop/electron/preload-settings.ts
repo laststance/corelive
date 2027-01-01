@@ -99,7 +99,7 @@ export function createSettingsBridge(): SettingsWindowAPI {
     place: createAppPlaceBridge(),
     updater: {
       checkForUpdates: async () => typedInvoke('updater-check-for-updates'),
-      download: async () => typedInvoke('updater-download'),
+      download: async (version) => typedInvoke('updater-download', version),
       quitAndInstall: async () => typedInvoke('updater-quit-and-install'),
       // A failed poll must reject so the renderer keeps its last successful snapshot; main's
       // error text stays out of the renderer and its logs.

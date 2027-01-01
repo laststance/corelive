@@ -5,7 +5,7 @@ import type { AppUpdate } from '@corelive/desktop-contract/app-update'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef } from 'react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { UpdateLine } from './UpdateLine'
 
@@ -20,16 +20,19 @@ const AVAILABLE: AppUpdate = {
   version: '0.38.0',
   step: 'available',
   message: 'CoreLive 0.38.0 is available',
+  installsAtQuit: true,
 }
 const DOWNLOADING: AppUpdate = {
   version: '0.38.0',
   step: 'downloading',
   message: 'Downloading CoreLive 0.38.0…',
+  installsAtQuit: true,
 }
 const READY: AppUpdate = {
   version: '0.38.0',
   step: 'ready',
   message: 'CoreLive 0.38.0 is ready',
+  installsAtQuit: true,
 }
 
 /** Shows the line beside a note, with main as the test wants it. The caret is in the note. */
@@ -183,6 +186,43 @@ test('a press on Download downloads once and leaves the caret in the note', asyn
   expect(note()).toHaveValue('x')
 })
 
+// Value: protects=the word under the ×; fails_when=the line is gone before the second half of a double-click, which then selects a word of the note, and the next letter replaces it.
+test('the place of the line stays for a moment after ×, and for as long as somebody types', async () => {
+  // Arrange
+  const { api, user, send } = await mountLine({ update: AVAILABLE })
+  await rest(5000)
+  const line = screen.getByRole('group', { name: 'Update' })
+
+  // Act
+  await user.click(button('Dismiss update message'))
+  await send(null)
+
+  // Assert
+  expect(api.dismiss).toHaveBeenCalledExactlyOnceWith(
+    'CoreLive 0.38.0 is available',
+  )
+  expect(line).toHaveClass('invisible', 'min-h-10')
+  await user.keyboard('on and on')
+  await rest(900)
+  expect(line).toHaveClass('min-h-10')
+  await rest(100)
+  expect(line).not.toHaveClass('min-h-10')
+})
+
+test('a press on × that began before the next sentence does not put that one away', async () => {
+  // Arrange
+  const { api, send } = await mountLine({ update: DOWNLOADING })
+  await rest(5000)
+
+  // Act
+  fireEvent.pointerDown(button('Dismiss update message'))
+  await send(READY)
+  fireEvent.click(button('Dismiss update message'), { detail: 1 })
+
+  // Assert
+  expect(api.dismiss).not.toHaveBeenCalled()
+})
+
 // Value: protects=a restart that nobody asked for; fails_when=the package is there at once and the second half of a double-click on Download lands on Restart.
 test('the second half of a double-click on Download does not restart CoreLive', async () => {
   // Arrange
@@ -256,13 +296,47 @@ test('the focus goes back to the note before Download turns into Restart', async
 
   // Act
   await send(READY)
-  await user.keyboard('{Enter}')
+  await user.keyboard('{Enter} ')
 
-  // Assert
+  // Assert: the focus waits beside the button, so another Tab reaches Restart.
   expect(api.download).toHaveBeenCalledTimes(1)
   expect(api.restart).not.toHaveBeenCalled()
+  expect(note()).toHaveValue('')
+  await user.tab()
+  expect(button('Restart')).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(api.restart).toHaveBeenCalledTimes(1)
+})
+
+// Value: protects=what is selected in the note, and a connection that is gone; fails_when=a held Return presses Download again after each failure, or replaces the selection once the focus is back in the note.
+test('a held key presses once, and does nothing in the note afterwards', async () => {
+  // Arrange
+  const { api, send } = await mountLine({ update: AVAILABLE })
+  await rest(5000)
+  button('Download').focus()
+
+  // Act
+  fireEvent.keyDown(button('Download'), { key: 'Enter' })
+  fireEvent.click(button('Download'), { detail: 0 })
+  await send(DOWNLOADING)
+  await send({ ...AVAILABLE, message: 'CoreLive 0.38.0 was not downloaded' })
+  const isRepeated = fireEvent.keyDown(button('Download'), {
+    key: 'Enter',
+    repeat: true,
+  })
+
+  // Assert: the browser presses the button only when nobody prevents it.
+  expect(isRepeated).toBe(false)
+  expect(api.download).toHaveBeenCalledExactlyOnceWith('0.38.0')
+
+  // Act: the server takes the version back, and the focus goes to the note.
+  await send(null)
+
+  // Assert
   expect(note()).toHaveFocus()
-  expect(note()).toHaveValue('\n')
+  expect(fireEvent.keyDown(note(), { key: 'Enter', repeat: true })).toBe(false)
+  fireEvent.keyUp(note(), { key: 'Enter' })
+  expect(fireEvent.keyDown(note(), { key: 'Enter', repeat: true })).toBe(true)
 })
 
 test('Restart asks main once, and a refused restart leads back to the note', async () => {
@@ -304,6 +378,23 @@ test('writing that is not saved puts the update away until it is saved', async (
   expect(
     screen.getByText('CoreLive 0.38.0 is ready').parentElement,
   ).not.toHaveClass('invisible')
+})
+
+test('after a refused restart the focus is where it was before the press', async () => {
+  // Arrange
+  const { api, user } = await mountLine({ update: READY })
+  api.restart.mockResolvedValueOnce(false)
+  await rest(5000)
+  const search = document.createElement('input')
+  document.body.append(search)
+  onTestFinished(() => search.remove())
+  search.focus()
+
+  // Act
+  await user.click(button('Restart'))
+
+  // Assert
+  expect(search).toHaveFocus()
 })
 
 test('the × puts the line away with the keyboard too, and the next step brings it back', async () => {

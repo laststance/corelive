@@ -124,7 +124,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Show save and sync status',
-          text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says when finished lines wait to be sent, and when you have to sign in again. If it is off, the line below the note is gone with its buttons, and **Undo** is a small arrow at the top. CoreLive still saves, and still tells you about a problem.',
+          text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says when finished lines wait to be sent, and when you have to sign in again. If it is off, the line below the note is gone with its buttons, and **Undo** is a small arrow at the top. CoreLive still saves, and still tells you about a problem and about a new version.',
           starts: 'On',
         },
         {

@@ -55,19 +55,20 @@ function formatUpdaterStatus(rawMessage: string): string {
 
 /** Adds to the sentence of LiveEditor what there is room for here.
  * @param hasFailed - The download that somebody asked for has just stopped.
- * @example describeUpdate({ version: '0.38.0', step: 'ready', message: 'CoreLive 0.38.0 is ready' }, false)
+ * @example describeUpdate({ version: '0.38.0', step: 'ready', message: 'CoreLive 0.38.0 is ready', installsAtQuit: true }, false)
  * // => 'CoreLive 0.38.0 is ready. It also installs when you quit CoreLive.'
  */
 function describeUpdate(
-  { step, message }: AppUpdate,
+  { step, message, installsAtQuit }: AppUpdate,
   hasFailed: boolean,
 ): string {
-  if (step === 'downloading') return message
+  // Both end with an ellipsis, because they are still going on.
+  if (step === 'downloading' || step === 'restarting') return message
   if (step === 'ready')
-    return `${message}. It also installs when you quit CoreLive.`
-  return hasFailed
-    ? `${message}. Check your connection, then download it again.`
-    : `${message}.`
+    return installsAtQuit
+      ? `${message}. It also installs when you quit CoreLive.`
+      : `${message}. macOS asks for a password when you click Restart.`
+  return hasFailed ? `${message}. Try again in a moment.` : `${message}.`
 }
 
 /**
@@ -94,9 +95,9 @@ export const AppUpdateSettings = function AppUpdateSettings({
     message: null,
     update: null,
   })
-  const checkButton = useRef<HTMLButtonElement>(null)
+  const status = useRef<HTMLParagraphElement>(null)
   const isChecking = manualCheckPending || updaterStatus.isChecking === true
-  const { updateDownloaded, downloadProgress, update } = updaterStatus
+  const { downloadProgress, update } = updaterStatus
   const isBusy = isChecking || downloadProgress !== null
   const statusMessage = isChecking
     ? formatUpdaterStatus('Checking for update...')
@@ -120,10 +121,10 @@ export const AppUpdateSettings = function AppUpdateSettings({
 
   // Clear an old action error only when native update work advances, not on identical polls.
   useUpdateEffect(() => {
-    if (updaterStatus.isChecking || downloadProgress || updateDownloaded) {
+    if (updaterStatus.isChecking || downloadProgress || update) {
       setActionError(null)
     }
-  }, [updaterStatus.isChecking, downloadProgress?.percent, updateDownloaded])
+  }, [updaterStatus.isChecking, downloadProgress?.percent, update?.message])
 
   useCycleEffect(() => {
     const updaterApi = window.settingsAPI?.updater
@@ -195,14 +196,14 @@ export const AppUpdateSettings = function AppUpdateSettings({
   }
 
   /** Starts the download and shows it at once, before the next poll.
-   * @example <UpdateButton onDownload={() => void handleDownload()} />
+   * @example await handleDownload('0.38.0')
    */
-  const handleDownload = async (): Promise<void> => {
+  const handleDownload = async (version: string): Promise<void> => {
     const updaterApi = window.settingsAPI?.updater
     if (!updaterApi) return
     setActionError(null)
     try {
-      await updaterApi.download()
+      await updaterApi.download(version)
       setUpdaterStatus(await updaterApi.getStatus())
     } catch (error: unknown) {
       log.error('Failed to start the download:', error)
@@ -256,7 +257,6 @@ export const AppUpdateSettings = function AppUpdateSettings({
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button
-          ref={checkButton}
           type="button"
           variant="outline"
           size="sm"
@@ -278,20 +278,23 @@ export const AppUpdateSettings = function AppUpdateSettings({
 
         {update ? (
           <UpdateButton
-            step={update.step}
-            onDownload={() => void handleDownload()}
+            update={update}
+            onDownload={() => void handleDownload(update.version)}
             onRestart={() => void handleRestartToUpdate()}
-            onLeave={() => checkButton.current?.focus()}
+            onLeave={() => status.current?.focus()}
           />
         ) : null}
       </div>
 
       {statusMessage ? (
         <p
+          ref={status}
+          // The focus waits here while Download turns into Restart.
+          tabIndex={-1}
           className={
             hasFailed
-              ? 'text-sm text-destructive'
-              : 'text-sm text-muted-foreground'
+              ? 'text-sm text-destructive outline-none'
+              : 'text-sm text-muted-foreground outline-none'
           }
           role={hasFailed ? 'alert' : 'status'}
         >

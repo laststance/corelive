@@ -391,7 +391,7 @@ What CoreLive has to say about itself stands in one line between the note and th
 When several things want to be said, this is the order:
 
 1. Writing that is not saved. The save line says it, with **Retry** and **Copy writing**. Until it is saved, the line of an update is empty. It keeps its height, so nothing moves.
-2. The save line: the result of what somebody just did, then **Undo**, then saving and sync.
+2. The save line: the result of what somebody just did, then **Undo**, then saving and sync. A result of Details or Your year stands in its place, and the news goes away until the save line is back.
 3. The Applications folder, because CoreLive cannot update from any other place.
 4. An update.
 
@@ -403,7 +403,7 @@ A CoreLive that runs from the DMG or from Downloads says so in one quiet sentenc
 
 ### An update
 
-"CoreLive 0.38.0 is available" has **Download**, and "CoreLive 0.38.0 is ready" has **Restart**, each with a × beside it. Settings ▸ Updates has the same sentences and buttons, and the menus name the version and lead there. The line comes when nobody has typed, dictated, scrolled or moved the pointer for 5 seconds, and the end of a long note stays in sight. × puts a sentence away until the next start; the next sentence is new news. A press with the pointer leaves the caret in the note. **Download** never turns into **Restart** under the focus or under a double-click. "Show save and sync status" does not hide the line, because an update is neither.
+"CoreLive 0.38.0 is available" has **Download**, and "CoreLive 0.38.0 is ready" has **Restart**, each with a × beside it. Settings ▸ Updates has the same sentences and buttons, and the menus name the version and lead there. The line takes its place when nobody has typed, dictated, scrolled or moved the pointer for 5 seconds, and gives it back after 1 second of rest, so the note never changes its height under somebody who writes. The caret stays in sight. × puts a sentence away until the next start; the next sentence is new news. A press with the pointer leaves the caret in the note. The first stop of the Tab key is the line and not a button, and a letter that is typed there goes to the note. **Download** never turns into **Restart** under the focus or under a press. Where macOS needs a password to change the app, it asks after the press on **Restart** and never before. "Show save and sync status" does not hide the line, because an update is neither.
 
 ### The window of the DMG
 

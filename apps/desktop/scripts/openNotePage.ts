@@ -68,7 +68,8 @@ export interface NotePage {
   control: (input: Record<string, unknown>) => Promise<void>
   /** Takes the next step of an update, as main does by itself. */
   sendUpdate: (
-    step: 'available' | 'downloading' | 'ready' | 'failed' | null,
+    step:
+      'available' | 'downloading' | 'ready' | 'restarting' | 'failed' | null,
   ) => Promise<void>
   /** What the line of the update asked main for, in order. */
   updateCalls: () => Promise<string[]>

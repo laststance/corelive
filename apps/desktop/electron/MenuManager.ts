@@ -58,10 +58,11 @@ export class MenuManager {
   private updateVersion: string | null = null
 
   constructor(
-    private readonly getUpdater: () => Pick<
+    /** Waits while CoreLive still starts; null where it cannot update itself. */
+    private readonly getUpdater: () => Promise<Pick<
       AutoUpdater,
       'manualCheckForUpdates'
-    > | null = () => null,
+    > | null> = async () => null,
     private readonly getNoteFiles: () => Pick<
       NoteFiles,
       'open' | 'save' | 'saveAs'
@@ -450,11 +451,11 @@ export class MenuManager {
     // From the DMG or from Downloads, CoreLive could not install what it finds.
     if (this.offerMove()) return
     this.openUpdates()
-    await this.getUpdater()
-      ?.manualCheckForUpdates()
-      .catch((error: unknown) =>
-        log.error('Failed to check for updates:', error),
-      )
+    try {
+      await (await this.getUpdater())?.manualCheckForUpdates()
+    } catch (error) {
+      log.error('Failed to check for updates:', error)
+    }
   }
 
   /**

@@ -4,7 +4,7 @@ import {
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
 import { uniqueTaskLines } from '@corelive/live-editor/checkbox-lines'
-import { useInitialEffect } from '@corelive/live-editor/hooks/use-initial-effect'
+import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
 import { useId, useRef, useState } from 'react'
 import { z } from 'zod'
@@ -15,7 +15,7 @@ import { SelectField } from '../SelectField'
 import { useSettings } from './SettingsProvider'
 
 const STORAGE_KEY = 'corelive-daily-lines'
-/** What the writer changed; null fields still follow the saved list. */
+/** What the writer changed; null fields still follow the saved list. A list belongs to the Mac, like the notes do. */
 const EditedSchema = z.object({
   text: z.string().nullable(),
   categoryId: z.string().nullable(),
@@ -73,10 +73,13 @@ export function DailyLinesSetting({
     text: string
   } | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const isReady = snapshot.phase === 'ready'
+  const savedText = isReady ? snapshot.dailyLines.lines.join('\n') : ''
   // The mark in the list of sections also counts for a list from before the restart.
-  useInitialEffect(() => {
-    if (edited !== UNCHANGED) onChanged?.(true)
-  })
+  useCycleEffect(() => {
+    if (isReady && edited.text !== null) onChanged?.(edited.text !== savedText)
+    // Later changes say so themselves.
+  }, [isReady])
   // The note does not exist yet, so there is nothing to add lines to.
   if (snapshot.phase !== 'ready') return null
 
@@ -85,7 +88,6 @@ export function DailyLinesSetting({
   )
   const { ordered, paths } = createCategoryHierarchy(live)
   const saved = snapshot.dailyLines
-  const savedText = saved.lines.join('\n')
   /** The id when the category is still there: it can be deleted while the form is open. */
   const ifLive = (id: string | null | undefined): string | undefined =>
     live.find((category) => category.id === id)?.id
@@ -106,7 +108,8 @@ export function DailyLinesSetting({
       next.text !== savedText || next.categoryId !== savedCategoryId
     setMessage(null)
     setEdited((current) => ({ ...current, ...change }))
-    keepEdited(isDifferent ? { ...edited, ...change } : UNCHANGED)
+    // Only words can be lost. A category is chosen again in a moment.
+    keepEdited(next.text === savedText ? UNCHANGED : { ...edited, ...change })
     onChanged?.(isDifferent)
   }
 

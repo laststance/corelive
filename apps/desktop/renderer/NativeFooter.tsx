@@ -11,6 +11,8 @@ import {
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
   useSyncExternalStore,
@@ -826,12 +828,14 @@ function FeedbackActions({
 export function DismissButton({
   label = 'Dismiss message',
   onDismiss,
-}: {
+  ...props
+}: ComponentProps<'button'> & {
   label?: string
-  onDismiss: () => void
+  onDismiss: (event: MouseEvent) => void
 }) {
   return (
     <Button
+      {...props}
       variant="ghost"
       size="icon"
       className="size-8 shrink-0"

@@ -26,16 +26,19 @@ const AVAILABLE: AppUpdate = {
   version: '1.3.0',
   step: 'available',
   message: 'CoreLive 1.3.0 is available',
+  installsAtQuit: true,
 }
 const DOWNLOADING: AppUpdate = {
   version: '1.3.0',
   step: 'downloading',
   message: 'Downloading CoreLive 1.3.0…',
+  installsAtQuit: true,
 }
 const READY: AppUpdate = {
   version: '1.3.0',
   step: 'ready',
   message: 'CoreLive 1.3.0 is ready',
+  installsAtQuit: true,
 }
 
 /**
@@ -488,7 +491,7 @@ describe('AppUpdateSettings', () => {
     await user.click(screen.getByRole('button', { name: 'Download' }))
 
     // Assert
-    expect(download).toHaveBeenCalledTimes(1)
+    expect(download).toHaveBeenCalledExactlyOnceWith('1.3.0')
     expect(quitAndInstallMock).not.toHaveBeenCalled()
   })
 
@@ -529,9 +532,75 @@ describe('AppUpdateSettings', () => {
 
     // Assert
     expect(quitAndInstallMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('status')).toHaveFocus()
+  })
+
+  test('says that macOS asks for a password where CoreLive cannot install by itself', async () => {
+    // Arrange
+    getStatusMock.mockResolvedValue({
+      updateAvailable: true,
+      updateDownloaded: true,
+      downloadProgress: null,
+      isChecking: false,
+      message: 'Update downloaded',
+      update: { ...READY, installsAtQuit: false },
+    })
+    installElectronAPI({
+      app: { getVersion: getVersionMock },
+      updater: {
+        checkForUpdates: checkForUpdatesMock,
+        quitAndInstall: quitAndInstallMock,
+        getStatus: getStatusMock,
+      },
+    })
+
+    // Act
+    render(<AppUpdateSettings />)
+
+    // Assert
     expect(
-      screen.getByRole('button', { name: 'Check for updates' }),
-    ).toHaveFocus()
+      await screen.findByText(
+        'CoreLive 1.3.0 is ready. macOS asks for a password when you click Restart.',
+      ),
+    ).toBeVisible()
+  })
+
+  // Value: protects=a version that was found after a check had failed; fails_when=the old error stays over it, because the later check was over between two looks of this page.
+  test('a version that is found later takes the place of an old error', async () => {
+    // Arrange
+    checkForUpdatesMock.mockResolvedValue(false)
+    installElectronAPI({
+      app: { getVersion: getVersionMock },
+      updater: {
+        checkForUpdates: checkForUpdatesMock,
+        quitAndInstall: quitAndInstallMock,
+        getStatus: getStatusMock,
+      },
+    })
+    const user = userEvent.setup()
+    render(<AppUpdateSettings />)
+    await screen.findByText("You're running CoreLive 1.2.3.")
+    await user.click(screen.getByRole('button', { name: 'Check for updates' }))
+    await screen.findByRole('alert')
+
+    // Act
+    getStatusMock.mockResolvedValue({
+      updateAvailable: true,
+      updateDownloaded: false,
+      downloadProgress: null,
+      isChecking: false,
+      message: 'Update available',
+      update: AVAILABLE,
+    })
+
+    // Assert
+    expect(
+      await screen.findByText(
+        'CoreLive 1.3.0 is available.',
+        {},
+        { timeout: 2500 },
+      ),
+    ).toBeVisible()
   })
 
   test('a download that stopped says what to do, and can be started again', async () => {
@@ -558,7 +627,7 @@ describe('AppUpdateSettings', () => {
 
     // Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'CoreLive 1.3.0 was not downloaded. Check your connection, then download it again.',
+      'CoreLive 1.3.0 was not downloaded. Try again in a moment.',
     )
     expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled()
   })

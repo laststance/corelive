@@ -177,10 +177,7 @@ describe('MenuManager builds the application menu without a main window', () => 
       saveAs: vi.fn(async () => undefined),
     }
     let files: typeof noteFiles | null = null
-    const menuManager = new MenuManager(
-      () => null,
-      () => files,
-    )
+    const menuManager = new MenuManager(undefined, () => files)
     menuManager.initialize(
       createStubWindowManager(),
       {} as unknown as ConfigManager,
@@ -377,7 +374,7 @@ test('the app menu names a version that was found and leads to its buttons in Se
   const openUpdates = vi.fn()
   const manualCheckForUpdates = vi.fn(async () => undefined)
   const menuManager = new MenuManager(
-    () => ({ manualCheckForUpdates }),
+    async () => ({ manualCheckForUpdates }),
     undefined,
     undefined,
     undefined,
@@ -415,11 +412,7 @@ test('the app menu names a version that was found and leads to its buttons in Se
 test('View ▸ Your Year opens the year', () => {
   // Arrange
   const openYear = vi.fn()
-  const menuManager = new MenuManager(
-    () => null,
-    () => null,
-    openYear,
-  )
+  const menuManager = new MenuManager(undefined, () => null, openYear)
   menuManager.initialize({} as WindowManager, {} as unknown as ConfigManager)
 
   // Act

@@ -119,8 +119,8 @@ export interface ElectronPanelsAPI {
 export interface ElectronUpdaterAPI {
   /** Check for updates */
   checkForUpdates: () => Promise<boolean>
-  /** Start the download of a version that was found */
-  download: () => Promise<boolean>
+  /** Start the download of the version that the person saw */
+  download: (version: string) => Promise<boolean>
   /** Quit and install update */
   quitAndInstall: () => Promise<boolean>
   /** Get current update status */

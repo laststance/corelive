@@ -70,9 +70,9 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
     place: createAppPlaceBridge(),
     update: {
       read: async () => typedInvoke('updater-line'),
-      download: async () => typedInvoke('updater-download'),
+      download: async (version) => typedInvoke('updater-download', version),
       restart: async () => typedInvoke('updater-quit-and-install'),
-      dismiss: async () => typedInvoke('updater-dismiss-line'),
+      dismiss: async (message) => typedInvoke('updater-dismiss-line', message),
       onChanged: (listener) =>
         subscribeToMain('updater-line-changed', listener),
     },

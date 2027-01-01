@@ -93,7 +93,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Dismiss update message',
-          text: 'The × beside **Download** and **Restart**. It puts the line away until CoreLive opens the next time.',
+          text: 'The × beside **Download** and **Restart**. It puts the line away. The line comes again with its next news, or when CoreLive opens the next time.',
         },
         {
           name: 'Keep line',

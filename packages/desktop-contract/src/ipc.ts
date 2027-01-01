@@ -377,15 +377,16 @@ export interface IPCChannels extends OfflineIPCChannels {
     request: void
     response: boolean
   }
-  /** Starts the download of a version that was found; false when there is none to download. */
-  'updater-download': { request: void; response: boolean }
+  /** Starts the download of the version that the person saw; false when it is not offered any more. */
+  'updater-download': { request: string; response: boolean }
   'updater-quit-and-install': {
     request: void
     response: boolean
   }
   /** What the line of LiveEditor shows; null also after the person has put it away. */
   'updater-line': { request: void; response: AppUpdate | null }
-  'updater-dismiss-line': { request: void; response: void }
+  /** Puts one sentence of the line away, by its words: another one may have come since the press. */
+  'updater-dismiss-line': { request: string; response: void }
   'updater-get-status': {
     request: void
     response: UpdaterStatus

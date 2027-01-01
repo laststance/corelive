@@ -41,6 +41,7 @@ const electronMocks = vi.hoisted(() => {
   const mockAutoUpdater = {
     logger: null as unknown,
     autoDownload: true,
+    autoInstallOnAppQuit: true,
     on: vi.fn((eventName: string, listener: MockListener) => {
       listeners[eventName] = [...(listeners[eventName] ?? []), listener]
       return mockAutoUpdater
@@ -78,6 +79,7 @@ const electronMocks = vi.hoisted(() => {
       for (const listener of squirrelListeners.get(eventName) ?? [])
         listener(...args)
     },
+    checkForUpdates: vi.fn(),
     forget: (): void => squirrelListeners.clear(),
   }
 
@@ -156,16 +158,22 @@ function findUpdate(version: string): void {
 }
 
 /** The package has arrived, and macOS has unpacked it and checked its signature.
- * @example finishDownload('0.38.0')
+ * @example await finishDownload('0.38.0')
  */
-function finishDownload(version: string): void {
+async function finishDownload(version: string): Promise<void> {
   electronMocks.mockAutoUpdater.emit('update-downloaded', { version })
   electronMocks.mockSquirrel.emit('update-downloaded')
+  await settle()
 }
+
+/** Lets the answers of the library and of macOS arrive. */
+const settle = async (): Promise<unknown> => vi.advanceTimersByTimeAsync(0)
 
 describe('AutoUpdater download progress', () => {
   beforeEach(() => {
     electronMocks.mockSquirrel.forget()
+    electronMocks.mockSquirrel.checkForUpdates.mockClear()
+    electronMocks.mockAutoUpdater.autoInstallOnAppQuit = true
     electronMocks.createdWindows.length = 0
     electronMocks.mockShowMessageBox.mockClear()
     electronMocks.mockShowMessageBox.mockResolvedValue({ response: 1 })
@@ -195,10 +203,10 @@ describe('AutoUpdater download progress', () => {
     onTestFinished(() => updater.cleanup())
     findUpdate('99.0.0')
     updater.startAvailableDownload()
-    finishDownload('99.0.0')
+    await finishDownload('99.0.0')
     const openUpdates = vi.fn()
     const menu = new MenuManager(
-      () => updater,
+      async () => updater,
       undefined,
       undefined,
       undefined,
@@ -229,7 +237,7 @@ describe('AutoUpdater download progress', () => {
     electronMocks.mockAutoUpdater.checkForUpdatesAndNotify.mockRejectedValueOnce(
       new Error('Offline'),
     )
-    const menu = new MenuManager(() => updater).createAppMenu()
+    const menu = new MenuManager(async () => updater).createAppMenu()
     const item = Array.isArray(menu.submenu)
       ? menu.submenu.find((entry) => entry.label === 'Check for Updates...')
       : undefined
@@ -248,7 +256,7 @@ describe('AutoUpdater download progress', () => {
     const offerMove = vi.fn(() => true)
     const openUpdates = vi.fn()
     const menu = new MenuManager(
-      () => null,
+      undefined,
       () => null,
       () => undefined,
       offerMove,
@@ -286,7 +294,7 @@ describe('AutoUpdater download progress', () => {
         return null
       },
     )
-    const menu = new MenuManager(() => updater).createAppMenu()
+    const menu = new MenuManager(async () => updater).createAppMenu()
     const item = Array.isArray(menu.submenu)
       ? menu.submenu.find((entry) => entry.label === 'Check for Updates...')
       : undefined
@@ -326,6 +334,7 @@ describe('AutoUpdater download progress', () => {
       version: '99.0.0',
       step: 'available',
       message: 'CoreLive 99.0.0 is available',
+      installsAtQuit: true,
     })
     expect(electronMocks.mockAutoUpdater.downloadUpdate).not.toHaveBeenCalled()
     expect(electronMocks.mockShowMessageBox).not.toHaveBeenCalled()
@@ -429,7 +438,7 @@ describe('AutoUpdater download progress', () => {
     const updater = new AutoUpdater()
     findUpdate('99.0.0')
     updater.startAvailableDownload()
-    finishDownload('99.0.0')
+    await finishDownload('99.0.0')
     electronMocks.mockAutoUpdater.checkForUpdatesAndNotify.mockClear()
 
     // Act
@@ -456,7 +465,7 @@ describe('AutoUpdater download progress', () => {
       })
       findUpdate('99.0.0')
       updater.startAvailableDownload()
-      finishDownload('99.0.0')
+      await finishDownload('99.0.0')
 
       // Act
       const restarted = await updater.quitAndInstall()
@@ -481,7 +490,7 @@ describe('AutoUpdater download progress', () => {
       async () => {
         findUpdate('99.0.0')
         updater.startAvailableDownload()
-        finishDownload('99.0.0')
+        await finishDownload('99.0.0')
         electronMocks.mockAutoUpdater.emit('error', new Error('Offline'))
         throw new Error('Offline')
       },
@@ -606,20 +615,16 @@ describe('AutoUpdater download progress', () => {
     )
   })
 
-  test('destroys the native progress window when the update is ready', () => {
+  test('destroys the native progress window when the update is ready', async () => {
     // Arrange: constructing AutoUpdater wires its listeners as a side effect.
-    new AutoUpdater()
-    electronMocks.mockAutoUpdater.emit('download-progress', {
-      percent: 42,
-      bytesPerSecond: 1024,
-      transferred: 42,
-      total: 100,
-      delta: 0,
-    })
+    const updater = new AutoUpdater()
+    onTestFinished(() => updater.cleanup())
+    findUpdate('1.2.4')
+    updater.startAvailableDownload()
     const progressWindow = getProgressWindow()
 
     // Act
-    finishDownload('1.2.4')
+    await finishDownload('1.2.4')
 
     // Assert
     expect(progressWindow.destroy).toHaveBeenCalledTimes(1)
@@ -651,6 +656,8 @@ describe('AutoUpdater download progress', () => {
 describe('AutoUpdater steps of an update', () => {
   beforeEach(() => {
     electronMocks.mockSquirrel.forget()
+    electronMocks.mockSquirrel.checkForUpdates.mockClear()
+    electronMocks.mockAutoUpdater.autoInstallOnAppQuit = true
     electronMocks.mockApp.relaunch.mockClear()
     electronMocks.mockApp.quit.mockClear()
     electronMocks.createdWindows.length = 0
@@ -720,7 +727,7 @@ describe('AutoUpdater steps of an update', () => {
     // Act
     findUpdate('0.38.0')
     updater.startAvailableDownload()
-    finishDownload('0.38.0')
+    await finishDownload('0.38.0')
     await updater.quitAndInstall()
     electronMocks.mockAutoUpdater.emit('error', new Error('Offline'))
 
@@ -741,6 +748,7 @@ describe('AutoUpdater steps of an update', () => {
     electronMocks.mockAutoUpdater.emit('update-downloaded', {
       version: '0.38.0',
     })
+    await settle()
 
     // Assert
     expect(updater.getUpdateStatus()).toMatchObject({
@@ -752,6 +760,7 @@ describe('AutoUpdater steps of an update', () => {
 
     // Act
     electronMocks.mockSquirrel.emit('update-downloaded')
+    await settle()
 
     // Assert
     expect(updater.getUpdateStatus()).toMatchObject({
@@ -768,8 +777,10 @@ describe('AutoUpdater steps of an update', () => {
     async (reason) => {
       // Arrange
       let breakDownload!: (error: Error) => void
+      let finishHandingOver!: () => void
       electronMocks.mockAutoUpdater.downloadUpdate.mockReturnValueOnce(
-        new Promise((_resolve, reject) => {
+        new Promise<void>((resolve, reject) => {
+          finishHandingOver = resolve
           breakDownload = reject
         }),
       )
@@ -781,13 +792,17 @@ describe('AutoUpdater steps of an update', () => {
       // Act
       if (reason === 'the connection breaks') {
         breakDownload(new Error('connection reset'))
-        await vi.advanceTimersByTimeAsync(0)
       } else {
         electronMocks.mockAutoUpdater.emit('update-downloaded', {
           version: '0.38.0',
         })
         electronMocks.mockSquirrel.emit('error', new Error('code signature'))
+        // The library has another copy of the file to make before it is done.
+        await settle()
+        expect(updater.startAvailableDownload()).toBe(false)
+        finishHandingOver()
       }
+      await settle()
 
       // Assert
       expect(updater.getUpdateStatus()).toMatchObject({
@@ -832,6 +847,7 @@ describe('AutoUpdater steps of an update', () => {
       version: '0.38.0',
       step: 'available',
       message: 'CoreLive 0.38.0 is available',
+      installsAtQuit: true,
     })
     expect(onUpdate).not.toHaveBeenCalled()
   })
@@ -852,37 +868,175 @@ describe('AutoUpdater steps of an update', () => {
     expect(updater.startAvailableDownload()).toBe(false)
   })
 
-  // Value: protects=the name of what gets installed; fails_when=a newer version was found while an older one was on its way, the older one failed, and the second download says the old name; no_claim=the library, which downloads what its last check found.
-  test('the version that is ready is the one that was downloaded', async () => {
+  // Value: protects=the name of what gets installed; fails_when=a check that was still running finds a newer version during a download, and the next press downloads that one under the old name, or a version that the server took back; no_claim=the library, which downloads what its last check found.
+  test.each([
+    { answer: '0.39.0', offered: 'CoreLive 0.39.0 is available' },
+    { answer: '0.38.0', offered: 'CoreLive 0.38.0 was not downloaded' },
+    { answer: null, offered: undefined },
+  ])(
+    'after a failed download CoreLive offers what the server has now: $answer',
+    async ({ answer, offered }) => {
+      // Arrange
+      const updater = new AutoUpdater()
+      onTestFinished(() => updater.cleanup())
+      findUpdate('0.38.0')
+      updater.startAvailableDownload()
+
+      // Act
+      if (answer) findUpdate(answer)
+      else
+        electronMocks.mockAutoUpdater.emit('update-not-available', {
+          version: '0.37.0',
+        })
+      expect(updater.getUpdateStatus()).toMatchObject({
+        message: 'Downloading update: 0%',
+        update: { message: 'Downloading CoreLive 0.38.0…' },
+      })
+      electronMocks.mockSquirrel.emit('error', new Error('code signature'))
+      await settle()
+
+      // Assert
+      expect(updater.getUpdateStatus().update?.message).toBe(offered)
+    },
+  )
+
+  test('a press for a version that is not offered any more downloads nothing', () => {
     // Arrange
     const updater = new AutoUpdater()
     onTestFinished(() => updater.cleanup())
     findUpdate('0.38.0')
-    updater.startAvailableDownload()
     findUpdate('0.39.0')
-    electronMocks.mockSquirrel.emit('error', new Error('code signature'))
 
     // Act
-    updater.startAvailableDownload()
-    finishDownload('0.39.0')
+    const isStarted = updater.startAvailableDownload('0.38.0')
 
     // Assert
-    expect(updater.getUpdateStatus().update).toEqual({
-      version: '0.39.0',
-      step: 'ready',
-      message: 'CoreLive 0.39.0 is ready',
+    expect(isStarted).toBe(false)
+    expect(electronMocks.mockAutoUpdater.downloadUpdate).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=the letters of somebody whose account may not change the app, as on a Mac of a school or after the move with a password; fails_when=macOS asks for the password as soon as the download ends, and the letters go into its field (seen in the virtual machine on 2027-01-01).
+  test('without the right to change the app, macOS is asked only after the press on Restart', async () => {
+    // Arrange
+    const beforeInstall = vi.fn(async () => true)
+    const updater = new AutoUpdater(
+      beforeInstall,
+      true,
+      undefined,
+      undefined,
+      () => false,
+    )
+    onTestFinished(() => updater.cleanup())
+    findUpdate('0.38.0')
+    updater.startAvailableDownload()
+
+    // Act: the file is here.
+    electronMocks.mockAutoUpdater.emit('update-downloaded', {
+      version: '0.38.0',
     })
+    await settle()
+
+    // Assert
+    expect(electronMocks.mockAutoUpdater.autoInstallOnAppQuit).toBe(false)
+    expect(electronMocks.mockSquirrel.checkForUpdates).not.toHaveBeenCalled()
+    expect(updater.getUpdateStatus().update).toEqual({
+      version: '0.38.0',
+      step: 'ready',
+      message: 'CoreLive 0.38.0 is ready',
+      installsAtQuit: false,
+    })
+
+    // Act: the person does not give the password.
+    const refused = updater.quitAndInstall()
+    await settle()
+    expect(electronMocks.mockSquirrel.checkForUpdates).toHaveBeenCalledOnce()
+    electronMocks.mockSquirrel.emit('error', new Error('cancelled'))
+
+    // Assert: nothing was closed, and the next press asks again.
+    await expect(refused).resolves.toBe(false)
+    expect(beforeInstall).not.toHaveBeenCalled()
+    expect(updater.getUpdateStatus().update?.message).toBe(
+      'CoreLive did not restart',
+    )
+
+    // Act
+    const allowed = updater.quitAndInstall()
+    await settle()
+    electronMocks.mockSquirrel.emit('update-downloaded')
+
+    // Assert
+    await expect(allowed).resolves.toBe(true)
+    expect(beforeInstall).toHaveBeenCalledOnce()
+    expect(electronMocks.mockAutoUpdater.quitAndInstall).toHaveBeenCalledOnce()
+  })
+
+  // Value: protects=one answer for one restart; fails_when=a second press or an agent hears that the restart failed while it goes on, or saving starts twice.
+  test('two presses on Restart are one restart, and the line says that it runs', async () => {
+    // Arrange
+    let finishSaving!: (isSaved: boolean) => void
+    const beforeInstall = vi.fn(
+      async () =>
+        new Promise<boolean>((resolve) => {
+          finishSaving = resolve
+        }),
+    )
+    const updater = new AutoUpdater(beforeInstall)
+    onTestFinished(() => updater.cleanup())
+    findUpdate('0.38.0')
+    updater.startAvailableDownload()
+    await finishDownload('0.38.0')
+
+    // Act
+    const presses = [updater.quitAndInstall(), updater.quitAndInstall()]
+    await settle()
+
+    // Assert
+    expect(updater.getUpdateStatus().update).toMatchObject({
+      step: 'restarting',
+      message: 'Restarting CoreLive…',
+    })
+    finishSaving(true)
+    await expect(Promise.all(presses)).resolves.toEqual([true, true])
+    expect(beforeInstall).toHaveBeenCalledOnce()
+    expect(electronMocks.mockAutoUpdater.quitAndInstall).toHaveBeenCalledOnce()
+  })
+
+  // Value: protects=a CoreLive that stays as it is while nothing was closed; fails_when=an error of macOS during the saving starts CoreLive again although the writing could not be saved.
+  test('an error of macOS while CoreLive still saves starts nothing again', async () => {
+    // Arrange
+    let finishSaving!: (isSaved: boolean) => void
+    const updater = new AutoUpdater(
+      async () =>
+        new Promise<boolean>((resolve) => {
+          finishSaving = resolve
+        }),
+    )
+    onTestFinished(() => updater.cleanup())
+    findUpdate('0.38.0')
+    updater.startAvailableDownload()
+    await finishDownload('0.38.0')
+
+    // Act
+    const restart = updater.quitAndInstall()
+    await settle()
+    electronMocks.mockSquirrel.emit('error', new Error('late'))
+    finishSaving(false)
+
+    // Assert
+    await expect(restart).resolves.toBe(false)
+    expect(electronMocks.mockApp.relaunch).not.toHaveBeenCalled()
+    expect(electronMocks.mockApp.quit).not.toHaveBeenCalled()
   })
 
   // Value: protects=the × of the line in LiveEditor; fails_when=the same sentence comes back before the next start, or the next step stays silent, or the menu and Settings lose the update too.
-  test('a sentence that was put away stays away until there is another one', () => {
+  test('a sentence that was put away stays away until there is another one', async () => {
     // Arrange
     const updater = new AutoUpdater()
     onTestFinished(() => updater.cleanup())
     findUpdate('0.38.0')
 
     // Act
-    updater.dismissLine()
+    updater.dismissLine('CoreLive 0.38.0 is available')
     findUpdate('0.38.0')
 
     // Assert
@@ -891,7 +1045,7 @@ describe('AutoUpdater steps of an update', () => {
 
     // Act: the person downloads it in Settings.
     updater.startAvailableDownload()
-    finishDownload('0.38.0')
+    await finishDownload('0.38.0')
 
     // Assert
     expect(updater.getLine()?.message).toBe('CoreLive 0.38.0 is ready')
@@ -908,11 +1062,20 @@ describe('AutoUpdater steps of an update', () => {
             throw new Error('refused')
           },
         )
+      const { argv } = process
+      process.argv = [
+        'CoreLive',
+        '--corelive-mcp-background',
+        '--user-data-dir=/tmp/qa',
+      ]
+      onTestFinished(() => {
+        process.argv = argv
+      })
       const updater = new AutoUpdater()
       onTestFinished(() => updater.cleanup())
       findUpdate('0.38.0')
       updater.startAvailableDownload()
-      finishDownload('0.38.0')
+      await finishDownload('0.38.0')
 
       // Act
       await updater.quitAndInstall()
@@ -920,7 +1083,10 @@ describe('AutoUpdater steps of an update', () => {
         electronMocks.mockSquirrel.emit('error', new Error('refused'))
 
       // Assert
-      expect(electronMocks.mockApp.relaunch).toHaveBeenCalledOnce()
+      // An agent had started this CoreLive without a window; the next one has to show the note.
+      expect(electronMocks.mockApp.relaunch).toHaveBeenCalledExactlyOnceWith({
+        args: ['--user-data-dir=/tmp/qa'],
+      })
       expect(electronMocks.mockApp.quit).toHaveBeenCalledOnce()
     },
   )
@@ -941,6 +1107,8 @@ function loadedHudHtml(progressWindow: MockWindow): string {
 describe('AutoUpdater download HUD theme (#214)', () => {
   beforeEach(() => {
     electronMocks.mockSquirrel.forget()
+    electronMocks.mockSquirrel.checkForUpdates.mockClear()
+    electronMocks.mockAutoUpdater.autoInstallOnAppQuit = true
     electronMocks.createdWindows.length = 0
     electronMocks.mockAutoUpdater.removeAllListeners()
     electronMocks.mockAutoUpdater.downloadUpdate.mockClear()
