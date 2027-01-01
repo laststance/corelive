@@ -125,7 +125,10 @@ export class Person {
     return requireRow(rows, 'the website of a person')
   }
 
-  async createCategory(name: string, parentId: number | null): Promise<number> {
+  async createCategory(
+    name: string,
+    parentId: number | null = null,
+  ): Promise<number> {
     const { id } = await call(createCategory, { name, parentId }, this.context)
     return id
   }

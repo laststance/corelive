@@ -408,6 +408,17 @@ export class TestMac {
     return buildSyncDetails(await this.read())
   }
 
+  /** The person gives the subcategory that stops a deletion another name in "Sync details". */
+  async renameBlockingChild(name: string): Promise<void> {
+    const { rows } = await this.syncDetails()
+    await this.act({
+      type: 'syncDetailAction',
+      rowId: rows.find(({ type }) => type === 'delete-blocked')!.id,
+      action: 'choose-another-name',
+      name,
+    })
+  }
+
   /** Runs the sync loop until nothing changes on this Mac any more.
    * @returns How each pass ended.
    * @example expect(await mac.sync()).toEqual(['idle', 'idle'])

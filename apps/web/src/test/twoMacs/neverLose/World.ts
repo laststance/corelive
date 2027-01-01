@@ -37,8 +37,6 @@ export type Sign =
   /** Two Macs hold it after a copy of the files, and a Mac does not ask about a line that it has settled. */
   | 'a line that another Mac has changed'
   | 'a category that was deleted in two places'
-  /** Two categories, the one on a Mac and the other elsewhere, before the Mac has heard of it. */
-  | 'deletions in two places'
   /** A category stands inside one that stands inside another. The list of the Mac does not show it. */
   | 'a third level'
   /** The website has refused a new category, and the Mac does not say so. */
@@ -212,7 +210,6 @@ export class World {
     side.seenStep = old.seenStep
     side.seen = old.seen
     side.lastUndone = old.lastUndone
-    side.hasDeleted = old.hasDeleted
     for (const mark of old.changedCategories) side.changedCategories.add(mark)
   }
 
@@ -343,7 +340,6 @@ export class World {
     if (act.do === 'delete') {
       const into = need(side.find(act.into))
       await mac.deleteCategory(act.category, act.into)
-      side.hasDeleted = true
       return this.noteDeletion(mark, side.markOf(into.id))
     }
     if (act.do === 'rename') await mac.renameCategory(act.category, act.to)
@@ -448,7 +444,6 @@ export class World {
       side.seenStep = this.step
       side.changedHere.clear()
       side.changedCategories.clear()
-      side.hasDeleted = false
       checkAgreement(side, this.website)
     }
   }
@@ -460,11 +455,6 @@ export class World {
       const mine = old && side.find(pathOf(old, this.website.categories))
       if (mine && mine.id !== here) side.hasNameUsedAgain = true
     }
-    const isDeletedElsewhere = side.seen.categories.some(
-      ({ id }) => !this.website.categories.some((each) => each.id === id),
-    )
-    if (side.hasDeleted && isDeletedElsewhere)
-      this.met.add('deletions in two places')
   }
 
   /** Does an act when the website has answered a sync, and the Mac does not know it yet. */

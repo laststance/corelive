@@ -104,8 +104,6 @@ export class MacSide {
   hasNameUsedAgain = false
   /** The marks of the categories that got another name or place here since the last sync, also by an answer. */
   readonly changedCategories = new Set<number>()
-  /** The person has deleted a category here since the last sync. */
-  hasDeleted = false
   /** The line that the last Undo opened, for Redo. */
   lastUndone: OfflineCompletion | null = null
   look!: MacLook

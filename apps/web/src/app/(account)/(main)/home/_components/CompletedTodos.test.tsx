@@ -1274,7 +1274,10 @@ test('a search without a hit in a category names the category and searches every
   expect(window.location.search).toBe('?search=zebra')
 })
 
-test('a search field that stays empty shows every line again', async () => {
+test.each([
+  ['stays empty', '{Backspace>7/}'],
+  ['holds only a space', '{Backspace>7/} '],
+])('a search field that %s shows every line again', async (_, keys) => {
   // Arrange
   window.history.replaceState(null, '', '/home?search=Release')
   journal.mockResolvedValue({ entries: [], total: 0, nextOffset: null })
@@ -1289,7 +1292,7 @@ test('a search field that stays empty shows every line again', async () => {
   )
   const field = screen.getByRole('searchbox', { name: 'Search finished lines' })
   await user.click(field)
-  await user.keyboard('{Backspace>7/}')
+  await user.keyboard(keys)
   expect(window.location.search).toBe('?search=Release')
 
   // Act / Assert: nobody has to press anything.
@@ -1413,4 +1416,39 @@ test.each([
 
   // Assert
   expect(await screen.findByText(sentence)).toBeVisible()
+})
+
+// Value: protects=a typed word never looks like its result; fails_when=nothing says that the old lines stand there until the search is sent; no_claim=what the server finds.
+test('a word that is typed and not sent yet shows what to press', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home')
+  const user = userEvent.setup()
+  journal.mockResolvedValue({ entries: [], total: 0, hasMore: false })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+  await screen.findByText('Your year starts here')
+  const field = screen.getByRole('searchbox', { name: 'Search finished lines' })
+  expect(screen.queryByText('Search')).toBeNull()
+
+  // Act
+  await user.type(field, 'bank')
+
+  // Assert
+  expect(screen.getByText('Search')).toBeVisible()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Search' }))
+
+  // Assert
+  expect(await screen.findByText('No finished line matches')).toBeVisible()
+  expect(screen.queryByText('Search')).toBeNull()
+  // The keyboard stays where it pressed.
+  expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus()
+  client.clear()
 })

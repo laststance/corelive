@@ -187,18 +187,35 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       { on: 'website', do: 'take the deletion back' },
     ],
   },
-  // Last, because its sign is there often. What fits another entry is rather that one.
   {
-    issue: 370,
-    what: 'a category that gets an old name again melts into the old one',
-    promised: [
-      'it opens',
-      'no word is lost',
-      'nothing moves by itself',
-      'all have the same categories',
-      'all have the same finished lines',
-    ],
+    issue: 420,
+    what: 'two categories trade their name and their place in one sync, and a note lands in the other one',
+    promised: ['nothing moves by itself'],
     signs: ['a name that is used again'],
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'rename', category: 'Work', to: 'Garden' },
+      { on: 'MacBook', do: 'place', category: 'Garden', inside: 'General' },
+      makeWork,
+      {
+        on: 'MacBook',
+        do: 'place',
+        category: 'General / Garden',
+        inside: 'Work',
+      },
+      { on: 'MacBook', do: 'rename', category: 'Work / Garden', to: 'Work' },
+      { on: 'MacBook', do: 'write', words: 'Milk', in: 'Work' },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+      { on: 'MacBook', do: 'rename', category: 'Work', to: 'Garden' },
+    ],
+  },
+]
+
+/** Every promise is kept in these. Chance alone would bring them too seldom. */
+export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
+  {
+    what: 'a category gets another name, and a new one gets its old name (#370)',
     acts: [
       makeWork,
       syncMacBook,
@@ -210,10 +227,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     ],
   },
   {
-    issue: 370,
-    what: 'two categories are deleted into each other in two places, and CoreLive does not open',
-    promised: ['it opens', 'all have the same categories'],
-    signs: ['deletions in two places'],
+    what: 'the website deletes the open category into one that is deleted here (#370)',
     acts: [
       makeWork,
       { on: 'MacBook', do: 'make', name: 'Books', inside: null },
@@ -223,10 +237,6 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       syncMacBook,
     ],
   },
-]
-
-/** Every promise is kept in these. Chance alone would bring them too seldom. */
-export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
   {
     what: 'a category is deleted and made again with the same name (#370)',
     acts: [

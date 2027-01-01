@@ -230,7 +230,7 @@ LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Set
 
 **The One Page Rule.** The sections of a page stand on the page with 32px and a 1px line between them. They have no box. A card is for something that stands alone: a dialog, an error, or a choice such as a palette.
 
-**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves.
+**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves. What is said about the connection takes the place of a sentence that stands there already.
 
 **The Control height Rule.** A control is 36px high. The small one is 32px, and the large one is 40px. On a touch screen every control is at least 44px high.
 
@@ -328,7 +328,7 @@ The first text that names a place in Settings has a quiet line below it that say
 
 A wrong address and a failed page stand in the frame of the website (`SiteMessage`), so the start page, Help and the sign-in are where they always are. A failed page of the Dashboard stands beside the sidebar. `global-error.tsx` draws the name and the message in the same measures by hand, because the styles and the router may be what failed.
 
-The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, so nothing moves. An address that is a name we know, such as `/signup` or `/Download`, opens its page at once (`app/known-address`). Any other wrong address offers the page that was probably meant, and the search of the help.
+The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, and so does what happens by itself. The sentence above keeps its height. So nothing moves. An address that is a name we know, such as `/signup` or `/Download`, opens its page at once (`app/known-address`). Any other wrong address offers the page that was probably meant, or a search of the help for its words. A pressed button turns at its left edge until the page is there. Without a connection, the notice at the lower edge names the link that waits, with **Cancel**.
 
 Without a connection every error page waits, and opens by itself when the website answers (`useRecovery`). Once somebody has gone on to another page, nothing opens behind their back. A pressed link of Next.js and a result of the help search wait too, and `OfflineNotice` says at the lower edge of the window which one. Only one thing opens: while a link waits, the failed page promises nothing, and **Try again** gives the link up. A plain link, such as one to a place in another article, still ends on the error page of the browser.
 
