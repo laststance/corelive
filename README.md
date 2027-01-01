@@ -84,9 +84,9 @@ docker compose up -d
 pnpm exec playwright-core install chromium webkit
 ```
 
-To run one test, name a part of its title: `pnpm test:e2e:web -t "after midnight"`. To run one engine, add `--project chromium`.
+To run one test, name a part of its title: `pnpm test:e2e:web -t "23:59"`. To run one engine, add `--project chromium`.
 
-Each test has an account of its own. No other service gets a request: `apps/web/e2e/server/internet.ts` plays Clerk, which signs people in, and GitHub, which has the releases. Each run makes a database for itself and deletes it afterwards. The tests refuse to start on any other one.
+Each test has an account of its own. No other service gets a request: `apps/web/e2e/server/internet.ts` plays Clerk, which signs people in, and GitHub, which has the releases. Each run makes a database for itself and deletes it afterwards. The tests refuse to start on any other one. One run at a time fits into a checkout, because it writes `.next` like `pnpm build`.
 
 A failure prints what the test expected and what it saw. `apps/web/e2e/failures` then has the log of the website and a picture of each page, in a folder with the title of the test. In CI, they are in the artifact `e2e-web-failures` of the run.
 

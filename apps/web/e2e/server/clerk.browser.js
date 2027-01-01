@@ -42,6 +42,7 @@
     ...resources,
     loaded: true,
     status: 'ready',
+    version: 'E2E tests',
     on: () => {},
     off: () => {},
     // The session is here already, so each listener hears of it at once.

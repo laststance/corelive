@@ -5,7 +5,7 @@ import type { TestProject } from 'vitest/node'
 
 import { createDatabase } from './database'
 import { startInternet } from './internet'
-import { buildWebsite, forgetBuild, startWebsite } from './website'
+import { buildWebsite, startWebsite } from './website'
 
 /**
  * Prepares one run: the built website, an empty database and the made-up internet. Vitest calls it once before
@@ -20,28 +20,23 @@ export default async function setup(
   rmSync(failures, { recursive: true, force: true })
   mkdirSync(failures)
 
-  // What is open already ends also when the next step fails.
-  const open: (() => Promise<void> | void)[] = [forgetBuild]
-  const end = async (): Promise<void> => {
-    for (const close of open.reverse()) await close()
-  }
+  const database = await createDatabase()
   try {
-    buildWebsite()
-    const database = await createDatabase()
-    open.push(database.drop)
     const internet = await startInternet()
-    open.push(internet.close)
+    await buildWebsite(internet.address)
     const website = await startWebsite(database.address, internet.address)
-    open.push(website.stop)
     project.provide('database', database.address)
     project.provide('internet', internet.address)
     project.provide('sessionKey', internet.key)
     project.provide('website', website.address)
+    return async (): Promise<void> => {
+      website.stop()
+      await database.drop()
+    }
   } catch (error) {
-    await end()
+    await database.drop()
     throw error
   }
-  return end
 }
 
 declare module 'vitest' {

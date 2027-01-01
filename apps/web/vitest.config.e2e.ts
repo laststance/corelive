@@ -7,7 +7,10 @@ export default defineConfig({
   test: {
     globalSetup: 'e2e/server/setup.ts',
     projects: [
-      { test: { name: 'server', include: ['e2e/server/*.test.ts'] } },
+      {
+        extends: true,
+        test: { name: 'server', include: ['e2e/server/*.test.ts'] },
+      },
       ...(['chromium', 'webkit'] as const).map((engine) => ({
         extends: true as const,
         test: {
@@ -17,6 +20,8 @@ export default defineConfig({
         },
       })),
     ],
+    // Code of the website that a test imports must find no other database either.
+    env: { DATABASE_URL: 'postgresql://localhost/none' },
     testTimeout: 60_000,
     expect: { poll: { timeout: 10_000 } },
     // Concurrent workspace suites must not clear each other's transformed modules.

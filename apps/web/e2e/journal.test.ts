@@ -67,8 +67,17 @@ test('the Journal finds lines by their words, category and period, and keeps the
     .poll(async () => dashboard.readLines('Journal'))
     .toEqual(['Lease: pay the rent · Home · 8:00 AM'])
 
-  // Act and assert: the same after a reload
+  // Act and assert: the same after a reload, and the page says what was chosen
   await dashboard.page.reload()
+  const journal = dashboard.part('Journal')
+  await expect
+    .poll(async () => journal.getByRole('searchbox').inputValue())
+    .toBe('lease')
+  await journal
+    .getByRole('combobox', { name: 'Filter finished lines by category' })
+    .filter({ hasText: /^Home$/ })
+    .waitFor()
+  await journal.getByRole('button', { name: /Last 30 days$/ }).waitFor()
   await expect
     .poll(async () => dashboard.readLines('Journal'))
     .toEqual(['Lease: pay the rent · Home · 8:00 AM'])

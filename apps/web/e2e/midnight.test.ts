@@ -30,7 +30,12 @@ test('a line from 23:59 and one from 00:00 stand on two days in Today, the Journ
   await expect
     .poll(async () => dashboard.readDays())
     .toEqual([person.calendar.nameDay(1)])
+  await dashboard
+    .part('Today')
+    .getByText(/^1 finished line(?!s)/)
+    .waitFor()
   const year = dashboard.part('Activity')
+  await year.getByText('2 finished lines', { exact: true }).waitFor()
   for (const daysAgo of [0, 1])
     await year
       .getByRole('button', {

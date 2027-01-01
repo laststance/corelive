@@ -67,7 +67,6 @@ interface Internet {
   address: string
   /** Signs the sessions, see {@link signSession}. */
   key: string
-  close: () => void
 }
 
 /**
@@ -131,10 +130,8 @@ export async function startInternet(): Promise<Internet> {
     else answer(404, 'text/plain', `The E2E tests do not play ${pathname}.`)
   }).listen(0, '127.0.0.1')
   await once(server, 'listening')
+  // It ends with the run.
+  server.unref()
   const { port } = server.address() as AddressInfo
-  return {
-    address: `http://127.0.0.1:${port}`,
-    key,
-    close: () => void server.close(),
-  }
+  return { address: `http://127.0.0.1:${port}`, key }
 }

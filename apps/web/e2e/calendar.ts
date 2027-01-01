@@ -2,11 +2,12 @@
 const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS
 
-/** Places without daylight saving time, never more than five hours apart. */
+/** Places without daylight saving time, never more than six hours apart. None has the days of UTC, the time of the
+ * server, so a day of the server in place of one of the person turns a test red. */
 const PLACES = [
   { timeZone: 'Pacific/Honolulu', hours: -10 },
   { timeZone: 'America/Bogota', hours: -5 },
-  { timeZone: 'Africa/Abidjan', hours: 0 },
+  { timeZone: 'Africa/Lagos', hours: 1 },
   { timeZone: 'Asia/Karachi', hours: 5 },
   { timeZone: 'Asia/Tokyo', hours: 9 },
 ]

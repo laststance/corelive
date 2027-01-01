@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createWriteStream, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -21,40 +21,48 @@ const SETTINGS = {
   NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL: '/home',
   CLERK_SECRET_KEY: 'e2e',
   WEBHOOK_SECRET: 'e2e',
+  NEXT_TELEMETRY_DISABLED: '1',
   // Vitest says "test" here, and Next.js would build something else.
   NODE_ENV: 'production' as const,
   // As on Vercel, so that a day of a person is never by chance the day of the server.
   TZ: 'UTC',
 }
 
+/** Sends the website to the internet of the tests, when Node.js gets it before Next.js. */
+const REROUTE = `--import=${pathToFileURL(join(import.meta.dirname, 'reroute.ts')).href}`
+
 /**
  * Builds the website as for people, with the settings of the tests. {@link setup} calls it once for a run.
- * @example buildWebsite()
+ * @param internet - Address from {@link startInternet}. The start page gets the newest release from there.
+ * @throws When the build fails. Its output stands above.
+ * @example await buildWebsite(internet.address)
  */
-export function buildWebsite(): void {
-  execFileSync('pnpm', ['build'], {
+export async function buildWebsite(internet: string): Promise<void> {
+  const build = spawn('pnpm', ['build'], {
     cwd: WEB,
     env: {
       ...process.env,
       ...SETTINGS,
       // A build asks the database nothing.
       DATABASE_URL: 'postgresql://localhost/none',
+      E2E_INTERNET: internet,
+      NODE_OPTIONS: REROUTE,
     },
     stdio: 'inherit',
   })
-}
-
-/** Makes `pnpm start` ask for a new build, because nobody could sign in to this one.
- * @example forgetBuild()
- */
-export function forgetBuild(): void {
-  rmSync(join(WEB, '.next/BUILD_ID'), { force: true })
+  // Nobody could sign in to this build, so `pnpm start` has to ask for a new one, also after Ctrl+C.
+  process.once('exit', () => {
+    build.kill()
+    rmSync(join(WEB, '.next/BUILD_ID'), { force: true })
+  })
+  const [code] = (await once(build, 'exit')) as [number | null]
+  if (code !== 0) throw new Error('The website could not be built.')
 }
 
 /** The running website. */
 interface Website {
   address: string
-  stop: () => Promise<void>
+  stop: () => void
 }
 
 /**
@@ -70,46 +78,40 @@ export async function startWebsite(
   internet: string,
 ): Promise<Website> {
   refuseOtherDatabases(database)
-  const reroute = pathToFileURL(join(import.meta.dirname, 'reroute.ts')).href
   const server = spawn(
     process.execPath,
     [
-      `--import=${reroute}`,
+      REROUTE,
       join(WEB, '../../node_modules/next/dist/bin/next'),
       ...['start', '--port', '0', '--hostname', 'localhost'],
     ],
     {
       cwd: WEB,
-      env: {
-        ...process.env,
-        ...SETTINGS,
-        DATABASE_URL: database,
-        E2E_INTERNET: internet,
-      },
+      // Nothing from the shell of a developer
+      env: { ...SETTINGS, DATABASE_URL: database, E2E_INTERNET: internet },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   )
+  // It has nothing to save, and an open request must not hold it back.
+  const stop = (): void => void server.kill('SIGKILL')
+  process.once('exit', stop)
   const log = createWriteStream(join(WEB, 'e2e/failures/website.log'))
   server.stderr.pipe(log, { end: false })
   server.stdout.pipe(log, { end: false })
-  const stop = async (): Promise<void> => {
-    if (server.exitCode !== null || server.signalCode !== null) return
-    server.kill()
-    await once(server, 'exit')
-  }
 
   const address = await new Promise<string | undefined>((resolve) => {
     let output = ''
     server.stdout.on('data', (text: Buffer) => {
       output += text.toString()
-      // Next.js prints the port that it got.
-      const found = /http:\/\/localhost:\d+/.exec(output)?.[0]
+      // Next.js prints the port that it got, and the text can arrive in pieces.
+      const found = /(http:\/\/localhost:\d+)\s/.exec(output)?.[1]
       if (found) resolve(found)
     })
-    server.once('exit', () => resolve(undefined))
-    setTimeout(() => resolve(undefined), START_LIMIT_MS).unref()
+    const giveUp = (): void => resolve(undefined)
+    server.once('exit', giveUp).once('error', giveUp)
+    setTimeout(giveUp, START_LIMIT_MS).unref()
   })
   if (address) return { address, stop }
-  await stop()
+  stop()
   throw new Error('The website did not start. See e2e/failures/website.log.')
 }

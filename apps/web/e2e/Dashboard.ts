@@ -1,6 +1,14 @@
 // fallow-ignore-file unused-class-member -- the tests reach the methods through the fixture `person`
 import type { Locator, Page } from 'playwright-core'
 
+/** Reads what stands in a part of the page, without what is hidden, one piece after the other. */
+async function readTexts(part: Locator): Promise<string[]> {
+  return (await part.innerText())
+    .split('\n')
+    .map((text) => text.trim())
+    .filter(Boolean)
+}
+
 /** A page of CoreLive Dashboard in a browser, read and used as a person does. */
 export class Dashboard {
   /** The tab, for what only one test reads or presses. */
@@ -15,15 +23,13 @@ export class Dashboard {
    * @example await dashboard.readLines('Today') // => ['Buy bread · Home · 8:00 AM']
    */
   async readLines(part: string): Promise<string[]> {
-    return this.part(part)
-      .locator('[data-line-text]')
-      .evaluateAll((texts) =>
-        texts.map((text) => {
-          let row = text.parentElement
-          while (row && !row.querySelector('time')) row = row.parentElement
-          return row?.innerText.trim().split(/\n+/).join(' · ') ?? ''
-        }),
-      )
+    const texts = await readTexts(this.part(part))
+    // The time stands alone, behind the words and the category.
+    return texts.flatMap((text, place) =>
+      /^\d+:\d\d [AP]M$/.test(text)
+        ? [texts.slice(place - 2, place + 1).join(' · ')]
+        : [],
+    )
   }
 
   /** Reads the days that the Journal shows, the newest first.
@@ -35,28 +41,36 @@ export class Dashboard {
       .allInnerTexts()
   }
 
-  /** Reads the categories in the sidebar, each with the number beside it.
-   * @example await dashboard.readSidebar() // => ['General: 0', 'Home: 2', 'Home / Kitchen: 1']
+  /** Reads the categories in the sidebar, each with the number beside it. A subcategory stands behind a `>`.
+   * @example await dashboard.readSidebar() // => ['General 0', 'Home 2', '> Kitchen 1']
    */
   async readSidebar(): Promise<string[]> {
-    return this.page
-      .locator('a[href*="category="][href$="#journal"]')
-      .evaluateAll((links) =>
-        links.map(
-          (link) =>
-            `${link.ariaLabel}: ${Number.parseInt(link.nextElementSibling?.textContent ?? '0', 10) || 0}`,
-        ),
-      )
+    const list = this.page.getByRole('list').filter({
+      has: this.page.getByRole('button', { name: 'Manage categories' }),
+    })
+    return list.getByRole('link').evaluateAll((links) =>
+      (links as HTMLElement[]).map((link) => {
+        const isInside = link.closest('ul')?.parentElement?.closest('li')
+        const number = Number.parseInt(
+          (link.nextElementSibling as HTMLElement | null)?.innerText ?? '0',
+          10,
+        )
+        return `${isInside ? '> ' : ''}${link.innerText} ${number || 0}`
+      }),
+    )
   }
 
-  /** Reads the circles of EXP+.
-   * @example await dashboard.readCircles() // => ['Home, 3 finished lines, 1 today']
+  /** Reads the categories of EXP+ with what stands beside them.
+   * @example await dashboard.readCircles() // => ['Home +1 today 3', 'Kitchen 1']
    */
-  async readCircles(): Promise<(string | null)[]> {
-    return this.page
+  async readCircles(): Promise<string[]> {
+    const circles = await this.page
       .getByRole('list', { name: 'Categories', exact: true })
       .getByRole('button')
-      .evaluateAll((circles) => circles.map(({ ariaLabel }) => ariaLabel))
+      .all()
+    return Promise.all(
+      circles.map(async (circle) => (await readTexts(circle)).join(' ')),
+    )
   }
 
   /** Searches the Journal.

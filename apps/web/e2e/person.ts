@@ -66,6 +66,8 @@ async function openWindow(
   return window
 }
 
+const EMAIL = 'ada@example.com'
+
 /** Somebody with a new account, who uses the website and finishes lines on a Mac. */
 class Person {
   /** As Clerk names an account. */
@@ -75,7 +77,7 @@ class Person {
   readonly api: RouterClient<AppRouter>
   private readonly token = signSession(inject('sessionKey'), {
     id: this.id,
-    email: 'ada@example.com',
+    email: EMAIL,
   })
   private readonly windows: BrowserContext[] = []
 
@@ -127,13 +129,14 @@ class Person {
    * @example const dashboard = await person.open('/home')
    */
   async open(path: string): Promise<Dashboard> {
-    return new Dashboard(
-      await this.openPage(path, {
-        __session: this.token,
-        // Since when somebody is signed in
-        __client_uat: '1',
-      }),
-    )
+    const page = await this.openPage(path, {
+      __session: this.token,
+      // Since when somebody is signed in
+      __client_uat: '1',
+    })
+    // Until the page knows who is there, it keeps nothing for the account.
+    await page.getByRole('button', { name: EMAIL }).waitFor()
+    return new Dashboard(page)
   }
 
   /** Opens a page in a new browser where nobody is signed in.
@@ -158,6 +161,10 @@ class Person {
     )
     const page = await window.newPage()
     await page.goto(path)
+    // A press before React listens is lost. A person would press again.
+    await page.waitForFunction(() =>
+      Object.keys(document).some((key) => key.startsWith('__reactContainer')),
+    )
     return page
   }
 
@@ -179,7 +186,13 @@ class Person {
         ),
       )
     }
-    await Promise.all(this.windows.map(async (window) => window.close()))
+    await Promise.all(
+      this.windows.map(async (window) => {
+        // An answer that is still on its way must not fail a test that has passed.
+        await window.unrouteAll({ behavior: 'ignoreErrors' })
+        await window.close()
+      }),
+    )
   }
 }
 

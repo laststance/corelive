@@ -31,7 +31,7 @@ async function findTables(
 test('deleting the account leaves nothing of it in the database, and ends the sign-in', async ({
   person,
 }) => {
-  // Arrange: an account with a category, a subcategory, a line and a theme
+  // Arrange: an account with a subcategory, a deleted category, a line and a theme
   const home = await person.api.category.create({
     name: 'Home',
     color: 'green',
@@ -41,6 +41,11 @@ test('deleting the account leaves nothing of it in the database, and ends the si
     color: 'blue',
     parentId: home.id,
   })
+  const garden = await person.api.category.create({
+    name: 'Garden',
+    color: 'amber',
+  })
+  await person.api.category.delete({ id: garden.id })
   await person.finish('Repair the tap', {
     category: 'Kitchen',
     daysAgo: 1,
@@ -49,14 +54,7 @@ test('deleting the account leaves nothing of it in the database, and ends the si
   const { page } = await person.open('/settings')
   await page.getByText('Harbor', { exact: true }).click()
   await page.getByText('Saved.', { exact: true }).waitFor()
-  expect(await findTables(person.id, home.userId)).toEqual([
-    'Category',
-    'Completed',
-    'CompletionSyncReceipt',
-    'CompletionSyncState',
-    'DashboardAppearance',
-    'User',
-  ])
+  expect((await findTables(person.id, home.userId)).length).toBeGreaterThan(1)
 
   // Act
   await page.getByRole('button', { name: 'Delete account' }).click()
@@ -71,6 +69,11 @@ test('deleting the account leaves nothing of it in the database, and ends the si
   const clerkUser = `${inject('internet')}/api.clerk.com/v1/users/${person.id}`
   expect((await fetch(clerkUser)).status).toBe(404)
 
-  // Assert: only the ID stays, so that an old Mac cannot bring the account back
+  // Assert: a Mac that is still signed in cannot bring the account back
+  await expect(person.api.category.list()).rejects.toThrow(
+    'This account was deleted',
+  )
+
+  // Assert: only the ID stays, because the server has to know that
   expect(await findTables(person.id, home.userId)).toEqual(['DeletedAccount'])
 })

@@ -22,7 +22,7 @@ test('a category with a new name keeps its lines, and Undo gives the old name ba
   // Assert
   await expect
     .poll(async () => dashboard.readSidebar())
-    .toEqual(['General: 0', 'Flat: 1'])
+    .toEqual(['General 0', 'Flat 1'])
   await expect
     .poll(async () => dashboard.readLines('Journal'))
     .toEqual(['Pay the rent · Flat · 8:00 AM'])
@@ -31,14 +31,15 @@ test('a category with a new name keeps its lines, and Undo gives the old name ba
   await dashboard.undo('Flat is called Home again.')
 
   // Assert: now, and after a reload, when the server answers again
-  await expect
-    .poll(async () => dashboard.readSidebar())
-    .toEqual(['General: 0', 'Home: 1'])
-  await dashboard.page.reload()
-  await expect
-    .poll(async () => dashboard.readLines('Journal'))
-    .toEqual(['Pay the rent · Home · 8:00 AM'])
-  expect(await dashboard.readSidebar()).toEqual(['General: 0', 'Home: 1'])
+  for (const isReloaded of [false, true]) {
+    if (isReloaded) await dashboard.page.reload()
+    await expect
+      .poll(async () => dashboard.readSidebar())
+      .toEqual(['General 0', 'Home 1'])
+    await expect
+      .poll(async () => dashboard.readLines('Journal'))
+      .toEqual(['Pay the rent · Home · 8:00 AM'])
+  }
 })
 
 test('a category that moves into another one keeps its lines, and Undo brings it back to the top', async ({
@@ -62,7 +63,7 @@ test('a category that moves into another one keeps its lines, and Undo brings it
   // Assert: Home counts the line of Kitchen too
   await expect
     .poll(async () => dashboard.readSidebar())
-    .toEqual(['General: 0', 'Home: 1', 'Home / Kitchen: 1'])
+    .toEqual(['General 0', 'Home 1', '> Kitchen 1'])
   await expect
     .poll(async () => dashboard.readLines('Journal'))
     .toEqual(['Repair the tap · Home / Kitchen · 8:00 AM'])
@@ -71,24 +72,22 @@ test('a category that moves into another one keeps its lines, and Undo brings it
   await dashboard.undo('Kitchen is in its old place again.')
 
   // Assert: now, and after a reload, when the server answers again
-  await expect
-    .poll(async () => dashboard.readSidebar())
-    .toEqual(['General: 0', 'Home: 0', 'Kitchen: 1'])
-  await dashboard.page.reload()
-  await expect
-    .poll(async () => dashboard.readLines('Journal'))
-    .toEqual(['Repair the tap · Kitchen · 8:00 AM'])
-  expect(await dashboard.readSidebar()).toEqual([
-    'General: 0',
-    'Home: 0',
-    'Kitchen: 1',
-  ])
+  for (const isReloaded of [false, true]) {
+    if (isReloaded) await dashboard.page.reload()
+    await expect
+      .poll(async () => dashboard.readSidebar())
+      .toEqual(['General 0', 'Home 0', 'Kitchen 1'])
+    await expect
+      .poll(async () => dashboard.readLines('Journal'))
+      .toEqual(['Repair the tap · Kitchen · 8:00 AM'])
+  }
 })
 
 test('no line is lost when a category is deleted, and Undo brings it back with its lines and its subcategory', async ({
   person,
 }) => {
-  // Arrange: a line directly in Home, and one in Kitchen inside Home
+  // Arrange: a line directly in Home, one in Kitchen inside Home, and another place for lines
+  await person.api.category.create({ name: 'Garden', color: 'amber' })
   const home = await person.api.category.create({
     name: 'Home',
     color: 'green',
@@ -115,7 +114,7 @@ test('no line is lost when a category is deleted, and Undo brings it back with i
   await dashboard.page
     .getByRole('button', { name: 'Delete Home', exact: true })
     .click()
-  await dashboard.choose('Move finished lines to', 'General')
+  await dashboard.choose('Move finished lines to', 'Garden')
   await dashboard.page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Delete' })
@@ -126,11 +125,11 @@ test('no line is lost when a category is deleted, and Undo brings it back with i
   // Assert
   await expect
     .poll(async () => dashboard.readSidebar())
-    .toEqual(['General: 1', 'Kitchen: 1'])
+    .toEqual(['General 0', 'Garden 1', 'Kitchen 1'])
   await expect
     .poll(async () => dashboard.readLines('Journal'))
     .toEqual([
-      'Pay the rent · General · 8:00 AM',
+      'Pay the rent · Garden · 8:00 AM',
       'Repair the tap · Kitchen · 8:00 AM',
     ])
 
@@ -138,19 +137,16 @@ test('no line is lost when a category is deleted, and Undo brings it back with i
   await dashboard.undo('Home is back with its 1 finished line.')
 
   // Assert: now, and after a reload, when the server answers again
-  await expect
-    .poll(async () => dashboard.readSidebar())
-    .toEqual(['General: 0', 'Home: 2', 'Home / Kitchen: 1'])
-  await dashboard.page.reload()
-  await expect
-    .poll(async () => dashboard.readLines('Journal'))
-    .toEqual([
-      'Pay the rent · Home · 8:00 AM',
-      'Repair the tap · Home / Kitchen · 8:00 AM',
-    ])
-  expect(await dashboard.readSidebar()).toEqual([
-    'General: 0',
-    'Home: 2',
-    'Home / Kitchen: 1',
-  ])
+  for (const isReloaded of [false, true]) {
+    if (isReloaded) await dashboard.page.reload()
+    await expect
+      .poll(async () => dashboard.readSidebar())
+      .toEqual(['General 0', 'Garden 0', 'Home 2', '> Kitchen 1'])
+    await expect
+      .poll(async () => dashboard.readLines('Journal'))
+      .toEqual([
+        'Pay the rent · Home · 8:00 AM',
+        'Repair the tap · Home / Kitchen · 8:00 AM',
+      ])
+  }
 })

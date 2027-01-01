@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # A merge must not end the 20 runs that somebody has started by hand.
+  group: build-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -42,18 +43,24 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Install the browsers
-        run: pnpm exec playwright-core install --with-deps --only-shell chromium webkit
-      - name: Look for public pages that are wider than their window
-        run: |
-          pnpm start &
-          trap 'kill %1' EXIT
-          timeout 30 bash -c 'until curl -sf -o /dev/null http://localhost:4991; do sleep 1; done'
-          pnpm qa:widths http://localhost:4991
-
+  e2e:
+    name: Use the website as a person does
+    # On Linux, WebKit needs 100 packages from a server that can take ten minutes. A Mac has everything, like Safari.
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare
       - name: Start PostgreSQL
-        run: docker compose up -d postgres --wait
-      - name: Use the website as a person does
+        # As in compose.yml, which needs Docker
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install -q postgresql@17
+          PATH="$(brew --prefix postgresql@17)/bin:$PATH"
+          initdb -D "$RUNNER_TEMP/postgres" -U postgres --pwfile=<(echo password) -A scram-sha-256 -E UTF8
+          pg_ctl -D "$RUNNER_TEMP/postgres" -l "$RUNNER_TEMP/postgres.log" -o '-p 5491' -w start
+      - name: Install the browsers
+        run: pnpm exec playwright-core install --only-shell chromium webkit
+      - name: Use the website
         run: for _ in $(seq "$RUNS"); do pnpm test:e2e:web; done
         env:
           RUNS: ${{ inputs.e2e-runs || '1' }}

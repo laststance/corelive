@@ -27,25 +27,36 @@ test('somebody without an account finishes a line in the note of the start page'
     .toEqual([expect.stringMatching(/^\d+:\d\d [AP]M\nBuy stamps$/)])
 })
 
-test('the download button leads to the file of the newest release', async ({
+test('the start page names the newest release, and its button leads to the file', async ({
   person,
 }) => {
   // Arrange
   const page = await person.openSignedOut('/')
+  await page
+    .getByText(/^Version 99\.1\.0 /)
+    .first()
+    .waitFor()
+
+  const button = page.getByRole('link', { name: 'Download for Mac' }).first()
+  // Safari opens no DMG by itself, so the page gives it another address for the ZIP.
+  const { address, name } = {
+    chromium: {
+      address: '/download/mac?file=dmg',
+      name: 'CoreLive-99.1.0-arm64.dmg',
+    },
+    webkit: { address: '/download/mac', name: 'CoreLive-99.1.0-arm64-mac.zip' },
+  }[inject('engine')]
+  await expect.poll(async () => button.getAttribute('href')).toBe(address)
 
   // Act
   const [file] = await Promise.all([
     page.waitForRequest(
       (request) => new URL(request.url()).host === 'github.com',
     ),
-    page.getByRole('link', { name: 'Download for Mac' }).first().click(),
+    button.click(),
   ])
 
-  // Assert: Safari opens no DMG by itself, so it gets the ZIP
-  const name = {
-    chromium: 'CoreLive-99.1.0-arm64.dmg',
-    webkit: 'CoreLive-99.1.0-arm64-mac.zip',
-  }[inject('engine')]
+  // Assert
   expect(file.url()).toBe(
     `https://github.com/laststance/corelive/releases/download/v99.1.0/${name}`,
   )
@@ -59,15 +70,16 @@ test('a search in the help finds the page with the answer', async ({
 
   // Act
   await page.getByRole('button', { name: 'Search the help' }).click()
-  await page.getByRole('combobox').fill('finished line back')
+  // Nobody gets this answer offered before the first letter.
+  await page.getByRole('combobox').fill('hide the icon')
   await page
-    .getByRole('option', { name: /^How do I bring a finished line back\?/ })
+    .getByRole('option', { name: /^How do I hide the CoreLive icon\?/ })
     .click()
 
   // Assert
   await page
     .getByRole('heading', {
-      name: 'How do I bring a finished line back?',
+      name: 'How do I hide the CoreLive icon?',
       level: 1,
     })
     .waitFor()

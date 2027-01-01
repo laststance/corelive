@@ -37,6 +37,9 @@ test('a theme stays after a reload, and another browser of the same account has 
   expect(chosen).not.toBe(before)
   await dashboard.page.reload()
   await expect.poll(async () => readBackground(dashboard)).toBe(chosen)
-  const otherBrowser = await person.open('/home')
+  const otherBrowser = await person.open('/settings')
+  await otherBrowser.page
+    .getByRole('radio', { name: 'Harbor', checked: true })
+    .waitFor()
   await expect.poll(async () => readBackground(otherBrowser)).toBe(chosen)
 })
