@@ -438,6 +438,7 @@ describeIfDb(
           createdAt: work.createdAt,
           destinationId: general.id,
           childIds: [corelive.id, client.id],
+          skillIds: [],
           todoIds: [legacy!.id],
           lines: [[direct!.id, null]],
           // The direct line is archived, so the Journal shows only the old task.
@@ -539,6 +540,7 @@ describeIfDb(
             createdAt: work.createdAt,
             destinationId: targetId,
             childIds: [corelive.id, client.id, sameNamedChild.id],
+            skillIds: [],
             todoIds: [],
             lines: [[direct!.id, null]],
             lineCount: 1,
