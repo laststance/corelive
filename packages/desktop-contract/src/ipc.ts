@@ -14,6 +14,7 @@
 import type { AgentChange, AgentList } from './agents'
 import type { AppPlace } from './app-place'
 import type { AppUpdate } from './app-update'
+import type { HelpArticle } from './constants'
 import type { OfflineAuthRequest, OfflineAuthResult } from './offline-auth'
 import type {
   OfflineFlushRequest,
@@ -370,8 +371,8 @@ export interface IPCChannels extends OfflineIPCChannels {
   /** Whether Chrome may start CoreLive's helper for the CoreLive extension. */
   /** Keeps the open section of Settings in memory; null only asks for it. */
   'settings:lastSection': { request: string | null; response: string | null }
-  /** Opens the documentation in the default browser. */
-  'settings:openDocumentation': { request: void; response: void }
+  /** Opens the documentation, or one article of it, in the default browser. */
+  'settings:openDocumentation': { request: HelpArticle | null; response: void }
   'settings:close': { request: void; response: void }
   'settings:getChromeExtension': {
     request: void

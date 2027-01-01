@@ -5,12 +5,17 @@ import { useRef, useState } from 'react'
 import { log } from './lib/log'
 import { showMessage } from './lib/showMessage'
 import { SettingRow } from './SettingRow'
+import type { SettingName } from './settingsIndex'
+
+/** The settings that macOS or config.json keeps. */
+type NativeSettingId =
+  'show-in-dock' | 'show-in-menu-bar' | 'start-at-login' | 'chrome-extension'
 
 /** Props of {@link NativeSwitchRow}. */
-interface NativeSwitchRowProps {
+interface NativeSwitchRowProps<Id extends NativeSettingId> {
   /** DOM id of the switch; the description gets `${id}-description`. */
-  id: string
-  label: string
+  id: Id
+  label: SettingName<Id>
   description: string
   /** Reads the confirmed native value (login item or config.json). */
   load: () => Promise<boolean>
@@ -29,12 +34,12 @@ interface NativeSwitchRowProps {
  *
  * Loads the confirmed value on mount, applies a change through main first and only then shows
  * it, so the toggle never claims a state that was not applied (hide app icon, show in menu bar,
- * start at login). Used three times by {@link ElectronSettingsPage}'s Application section.
+ * start at login, the Chrome extension). {@link ElectronSettingsPage} and {@link ChromeSettings} show it.
  *
  * @example
  * <NativeSwitchRow id="start-at-login" label="Start at login" description="…" defaultValue={false} load={read} save={write} />
  */
-export function NativeSwitchRow({
+export function NativeSwitchRow<Id extends NativeSettingId>({
   id,
   label,
   description,
@@ -43,7 +48,7 @@ export function NativeSwitchRow({
   defaultValue,
   onConfirmed,
   canTurnOn = true,
-}: NativeSwitchRowProps) {
+}: NativeSwitchRowProps<Id>) {
   const [checked, setChecked] = useState(defaultValue)
   /** The row stays after it was turned off, so that nobody wonders where it went. */
   const [wasOn, setWasOn] = useState(false)

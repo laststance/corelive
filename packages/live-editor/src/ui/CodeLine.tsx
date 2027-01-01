@@ -19,7 +19,7 @@ const copyInBrowser = async (text: string): Promise<void> =>
 /**
  * A command or a folder that a person takes along, with a button that copies it.
  *
- * The public pages and Settings ▸ AI agents use it. It breaks after a space or a slash and never
+ * The public pages and Settings ▸ Connections use it. It breaks after a space or a slash and never
  * inside a word, because a person may type it. Lines and spaces at their start stay as they are.
  * @param children - The text that the button copies, letter by letter.
  * @param label - What the button copies, for a screen reader: "Copy the command".

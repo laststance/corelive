@@ -483,7 +483,10 @@ export class CoreLive {
     await this.chooseInCategories(name)
   }
 
-  private async findSettings(): Promise<Page> {
+  /** Waits for the window Settings, for example after ⌘,.
+   * @example await (await app.findSettings()).getByRole('button', { name: 'Categories' }).click()
+   */
+  async findSettings(): Promise<Page> {
     const settings = await waitFor(async () => {
       const window = this.electron
         .windows()

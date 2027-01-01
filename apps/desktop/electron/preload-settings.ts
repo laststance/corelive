@@ -121,8 +121,8 @@ export function createSettingsBridge(): SettingsWindowAPI {
       getLoginItemSettings: async () =>
         typedInvoke('settings:getLoginItemSettings'),
       resetPopoverSize: async () => typedInvoke('settings:resetPopoverSize'),
-      openDocumentation: async (): Promise<void> =>
-        typedInvoke('settings:openDocumentation'),
+      openDocumentation: async (article): Promise<void> =>
+        typedInvoke('settings:openDocumentation', article),
       close: async (): Promise<void> => typedInvoke('settings:close'),
       lastSection: async (section) =>
         typedInvoke('settings:lastSection', section),

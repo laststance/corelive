@@ -19,12 +19,8 @@ import { ToggleGroup, ToggleGroupItem } from './toggle-group'
 export interface ThemeSelectorProps {
   /** Host theme store: next-themes on the web, the preload preferences on the desktop. */
   persistence: ThemePersistence
-  /** One sentence below "Mode", for a host where it is not clear what System follows. */
-  modeHint?: string
   /** One sentence below "Palette", for a host whose previews need an explanation. */
   paletteHint?: string
-  /** The device as its owner calls it, for the sentence about its light or dark setting. */
-  device?: string
 }
 
 /** Label + icon for each mode-axis option (shared with the sidebar quick-switch). */
@@ -44,8 +40,8 @@ export const MODE_META: Record<
  * every other family, Warm Cathedral included, is an explicit choice); while a
  * non-Default palette is active a helper line explains how to follow the device
  * setting. Picks flow through `useThemeAxis`, which maps the (family, mode) pair
- * to a stored theme id. It is host-agnostic: all reads and writes go through
- * `persistence`, so the web (next-themes) and the desktop (preload) share this one component.
+ * to a stored theme id. All reads and writes go through `persistence`. The Settings page of the website
+ * renders it; Settings of the Mac app has rows of its own (`ThemeSettings.tsx`).
  * @param props - {@link ThemeSelectorProps}.
  * @returns the Settings "Theme" section.
  * @example
@@ -53,9 +49,7 @@ export const MODE_META: Record<
  */
 export const ThemeSelector = function ThemeSelector({
   persistence,
-  modeHint,
   paletteHint,
-  device = 'your device',
 }: ThemeSelectorProps) {
   const {
     family,
@@ -115,12 +109,7 @@ export const ThemeSelector = function ThemeSelector({
         <>
           {/* Mode axis — Light / Dark, plus System for the Default family only. */}
           <div className="space-y-3">
-            <div className="space-y-1">
-              <Label className="settings-label">Mode</Label>
-              {modeHint ? (
-                <p className="type-small text-muted-foreground">{modeHint}</p>
-              ) : null}
-            </div>
+            <Label className="settings-label">Mode</Label>
             <ToggleGroup
               type="single"
               value={mode}
@@ -228,8 +217,8 @@ export const ThemeSelector = function ThemeSelector({
                     id={systemHintId}
                     className="type-small text-muted-foreground"
                   >
-                    To follow {device}&apos;s light or dark setting, choose the
-                    Default palette, then select System.
+                    To follow your device&apos;s light or dark setting, choose
+                    the Default palette, then select System.
                   </p>
                 )}
               </div>

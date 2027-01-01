@@ -31,11 +31,25 @@ export const AUTH_PATHNAMES: readonly string[] = [
 ]
 
 /**
- * The help on the website: where Help ▸ Documentation, Settings ▸ Application ▸ Documentation, ⋯ ▸ Help
- * in LiveEditor and the agent tool `open_documentation` lead. Installed apps keep this address, so a redirect has to stay
+ * The help on the website: where Help ▸ Documentation, Help in Settings, ⋯ ▸ Help in LiveEditor and the
+ * agent tool `open_documentation` lead. Installed apps keep this address, so a redirect has to stay
  * if the help ever moves.
  */
 export const DOCUMENTATION_URL = 'https://www.corelive.app/help'
+
+/** The articles that the sections of Settings lead to. `check-help.ts` fails when the help does not have one. */
+export const HELP_ARTICLES = [
+  'dock-and-menu-bar',
+  'theme-and-text',
+  'keep-the-window',
+  'open-from-any-app',
+  'daily-lines',
+  'categories',
+  'ai-agents',
+  'account',
+] as const
+
+export type HelpArticle = (typeof HELP_ARTICLES)[number]
 
 /**
  * Chromium net error for an intentionally cancelled load (`net::ERR_ABORTED`).

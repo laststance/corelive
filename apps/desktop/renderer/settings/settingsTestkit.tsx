@@ -147,9 +147,29 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
     },
     categories: {
       command: vi.fn(async (_generation, command) => {
-        // Main projects the saved list back, as it does for every workspace change.
+        // Main projects the saved state back, as it does for every workspace change.
         if (command.type === 'dailyLinesSet')
           dailyLines = { categoryId: command.categoryId, lines: command.lines }
+        if (command.type === 'categoryCreate')
+          categories = [
+            ...categories,
+            {
+              ...GENERAL_CATEGORY,
+              id: command.categoryId,
+              name: command.name,
+              color: command.color,
+              parentId: command.parentId,
+              isDefault: false,
+            },
+          ]
+        if (command.type === 'categoryDelete')
+          categories = categories
+            .filter(({ id }) => id !== command.categoryId)
+            .map((category) =>
+              category.parentId === command.categoryId
+                ? { ...category, parentId: null }
+                : category,
+            )
         return {
           ok: true as const,
           generation: 1,

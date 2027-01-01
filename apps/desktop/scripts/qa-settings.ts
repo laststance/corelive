@@ -222,7 +222,7 @@ if (!spec) {
     if (name !== 'application' && (spec.agents || !spec.place)) {
       const menu = await waitForControl(() => document.querySelector('select[aria-label="Current settings section"]'));
       if (!menu) return;
-      menu.value = spec.agents ? 'AI agents' : 'Account';
+      menu.value = spec.agents ? 'Connections' : 'Account';
       menu.dispatchEvent(new Event('change', { bubbles: true }));
     }
     for (const source of spec.drive ?? []) {

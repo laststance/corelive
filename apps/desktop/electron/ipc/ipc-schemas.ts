@@ -1,3 +1,4 @@
+import { HELP_ARTICLES } from '@corelive/desktop-contract/constants'
 import type { IPCChannel } from '@corelive/desktop-contract/ipc'
 import { OFFLINE_IPC_ARGUMENT_SCHEMAS } from '@corelive/desktop-contract/offline-editor-api'
 import { z } from 'zod'
@@ -139,7 +140,7 @@ export const IPC_ARG_SCHEMAS: Record<IPCChannel, z.ZodTypeAny> = {
   'settings:getLoginItemSettings': z.tuple([]),
   // Reset Settings popover to default size + re-anchor to tray; no arguments.
   'settings:resetPopoverSize': z.tuple([]),
-  'settings:openDocumentation': z.tuple([]),
+  'settings:openDocumentation': z.tuple([z.enum(HELP_ARTICLES).nullable()]),
   'settings:close': z.tuple([]),
   'settings:lastSection': z.tuple([z.string().max(40).nullable()]),
   'settings:getChromeExtension': z.tuple([]),

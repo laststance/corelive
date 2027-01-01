@@ -16,7 +16,7 @@ import { useMounted } from '@corelive/live-editor/hooks/use-mounted'
 import { Button } from '@corelive/live-editor/ui/button'
 import { Brain } from 'lucide-react'
 import type React from 'react'
-import { useId, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
 
@@ -24,7 +24,7 @@ import { useShortcutCapture } from './hooks/useShortcutCapture'
 import { KeybindingCaptureInput } from './KeybindingCaptureInput'
 import { log } from './lib/log'
 import { runNowAndOnWindowFocus } from './lib/runNowAndOnWindowFocus'
-import { ResetButton, SettingRow, SliderRow } from './SettingRow'
+import { SettingRow, SliderRow } from './SettingRow'
 import { SettingsStateCard } from './SettingsStateCard'
 
 /**
@@ -99,11 +99,6 @@ export const LiveEditorSettings = function LiveEditorSettings({
   className,
   children,
 }: LiveEditorSettingsProps): React.ReactElement {
-  const opacityId = useId()
-  const shortcutId = useId()
-  const secondaryShortcutId = useId()
-  const configId = useId()
-
   const [isReady, setIsReady] = useState(false)
   // True after the first client-side render. Until then we render the same
   // "Loading" markup the server emitted so React doesn't see a mismatch
@@ -343,50 +338,48 @@ export const LiveEditorSettings = function LiveEditorSettings({
   const controls = {
     hasShortcut: shortcut !== '' || secondaryShortcut !== '',
     opacity: (
-      <>
-        <SliderRow
-          id={opacityId}
-          label="Window opacity"
-          name="LiveEditor window opacity"
-          value={opacity}
-          standard={LIVE_EDITOR_OPACITY_MAX}
-          valueText={`${Math.round(opacity * 100)}%`}
-          description={`Below 100% you can see through LiveEditor. ${Math.round(LIVE_EDITOR_OPACITY_MIN * 100)}% is the lowest, so that you still find it.`}
-          min={LIVE_EDITOR_OPACITY_MIN}
-          max={LIVE_EDITOR_OPACITY_MAX}
-          step={LIVE_EDITOR_OPACITY_STEP}
-          onChange={(next) => {
-            isDraggingOpacity.current = true
-            setOpacity(next)
-          }}
-          onCommit={(next) => void handleOpacityCommit(next)}
-        />
-        {errorFor('opacity')}
-      </>
+      <SliderRow
+        id="live-editor-opacity"
+        label="Window opacity"
+        name="LiveEditor window opacity"
+        value={opacity}
+        standard={LIVE_EDITOR_OPACITY_MAX}
+        valueText={`${Math.round(opacity * 100)}%`}
+        widestText="100%"
+        description="Lower it to see through LiveEditor, the window that you write in."
+        min={LIVE_EDITOR_OPACITY_MIN}
+        max={LIVE_EDITOR_OPACITY_MAX}
+        step={LIVE_EDITOR_OPACITY_STEP}
+        onChange={(next) => {
+          isDraggingOpacity.current = true
+          setOpacity(next)
+        }}
+        onCommit={(next) => void handleOpacityCommit(next)}
+        note={errorFor('opacity')}
+      />
     ),
     shortcuts: (
       <>
         <SettingRow
-          id={shortcutId}
+          id="shortcut"
           label="Shortcut"
           description="Works in every app."
           note={errorFor('shortcuts')}
+          onReset={
+            shortcut === STANDARD_SHORTCUT
+              ? undefined
+              : (): void => {
+                  setError('secondShortcut', null)
+                  void handleShortcutCapture(STANDARD_SHORTCUT)
+                }
+          }
         >
-          {shortcut !== STANDARD_SHORTCUT && (
-            <ResetButton
-              label="Shortcut"
-              onReset={() => {
-                setError('secondShortcut', null)
-                void handleShortcutCapture(STANDARD_SHORTCUT)
-              }}
-            />
-          )}
           <KeybindingCaptureInput
-            id={shortcutId}
+            id="shortcut"
             value={shortcut}
             ariaLabel="Shortcut"
-            onStart={() => setError('shortcuts', null)}
-            ariaDescribedBy={`${shortcutId}-description`}
+            onForget={() => setError('shortcuts', null)}
+            ariaDescribedBy="shortcut-description"
             onChange={async (accelerator) => {
               // Its reason can be gone with this change.
               setError('secondShortcut', null)
@@ -396,17 +389,17 @@ export const LiveEditorSettings = function LiveEditorSettings({
         </SettingRow>
         {canBindSecondShortcut && (
           <SettingRow
-            id={secondaryShortcutId}
+            id="second-shortcut"
             label="Second shortcut"
             description="Another key for the same window, if you want one."
             note={errorFor('secondShortcut')}
           >
             <KeybindingCaptureInput
-              id={secondaryShortcutId}
+              id="second-shortcut"
               value={secondaryShortcut}
               ariaLabel="Second shortcut"
-              onStart={() => setError('secondShortcut', null)}
-              ariaDescribedBy={`${secondaryShortcutId}-description`}
+              onForget={() => setError('secondShortcut', null)}
+              ariaDescribedBy="second-shortcut-description"
               onChange={async (accelerator) => {
                 setError('shortcuts', null)
                 return handleSecondaryShortcutCapture(accelerator)
@@ -415,21 +408,21 @@ export const LiveEditorSettings = function LiveEditorSettings({
           </SettingRow>
         )}
         <p className="type-small leading-5 text-muted-foreground">
-          Click a button, then press the keys. One key alone works too, such as
-          the right ⌥. Press delete to remove the shortcut, or esc to leave it
-          as it is.
+          Click a button, then press the keys. ⌘, ⌥, ⌃ or ⇧ alone works too, and
+          so does F1 to F24. Press delete to remove the shortcut, or esc to
+          leave it as it is.
         </p>
       </>
     ),
     config: (
       <SettingRow
-        id={configId}
+        id="settings-file"
         label="Settings file"
         description="Holds the settings of the windows and shortcuts, for changes by hand."
         note={errorFor('config')}
       >
         <Button
-          id={configId}
+          id="settings-file"
           variant="outline"
           size="sm"
           aria-label="Open config.json"
