@@ -9,7 +9,7 @@ import {
 
 /**
  * A fake Electron session whose cookie store follows the documented `cookies.get({ domain })`
- * semantics: it matches the domain and its subdomains (C27).
+ * semantics: it matches the domain and its subdomains.
  */
 function createFakeSession(
   initial: SessionCookie[],
@@ -116,7 +116,7 @@ describe('ending the local session at sign-out', () => {
       },
       { name: '__session', domain: 'other.example', path: '/', secure: true },
     ])
-    // E2: the path-scoped cookie is removed from its own URL
+    // The path-scoped cookie is removed from its own URL
     expect(fake.remove).toHaveBeenCalledWith(
       'https://www.corelive.app/v1',
       '__session',

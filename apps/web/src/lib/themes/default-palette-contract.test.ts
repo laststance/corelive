@@ -122,7 +122,7 @@ function parseBlocks(css: string): CssBlock[] {
  * Reports chroma-contract violations for one Default block.
  * @param themeId - `light` or `dark`, for the diagnostic.
  * @param block - The parsed block.
- * @returns one DX-3 message per violation; absent/unparsable tokens get their own message.
+ * @returns one message per violation; absent/unparsable tokens get their own message.
  */
 function findChromaViolations(themeId: string, block: CssBlock): string[] {
   const location = `theme=${themeId} selector=${block.selector}`

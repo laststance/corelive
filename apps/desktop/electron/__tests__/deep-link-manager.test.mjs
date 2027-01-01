@@ -70,7 +70,7 @@ describe('DeepLinkManager', () => {
       getMainWindow: vi.fn(() => mockWindow), // Return the same instance every time
       restoreFromTray: vi.fn(),
       getLiveEditorWindow: vi.fn(() => null),
-      // Post-retirement deep links open the Dashboard in the browser (T15).
+      // A link to a task, a view or a search opens the Dashboard in the browser.
       getDashboardOrigin: vi.fn(() => 'https://corelive.app'),
     }
 
@@ -105,7 +105,7 @@ describe('DeepLinkManager', () => {
       expect(mockApp.setAsDefaultProtocolClient).toHaveBeenCalledWith(
         'corelive',
       )
-      // Note: 'open-url' listener is registered in main.cjs BEFORE app.whenReady()
+      // Note: 'open-url' listener is registered in main.ts BEFORE app.whenReady()
       // for macOS early event handling. Only 'second-instance' is registered here.
       expect(mockApp.on).toHaveBeenCalledWith(
         'second-instance',

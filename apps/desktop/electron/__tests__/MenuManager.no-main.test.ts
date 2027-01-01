@@ -212,8 +212,8 @@ describe('MenuManager builds the application menu without a main window', () => 
   })
 
   test('installs the full menu with the retired main-window-only items entirely absent', () => {
-    // Arrange: companion mode — there has been no main window to host the menu
-    // since T18; `initialize` takes no main-window reference at all.
+    // Arrange: companion mode — there is no main window to host the menu,
+    // and `initialize` takes no main-window reference at all.
     const menuManager = new MenuManager()
     const stubConfigManager = {} as unknown as ConfigManager
 

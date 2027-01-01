@@ -35,7 +35,7 @@ export const SyncCheckpointInputSchema = z.object({
 })
 export { CountCheckpointSchema as SyncCheckpointOutputSchema }
 
-/** EA2: the token's verified account, returned by the authenticated `account.whoami` procedure. */
+/** The token's verified account, returned by the authenticated `account.whoami` procedure. */
 export const AccountWhoamiOutputSchema = z.object({
   clerkId: z.string().min(1),
   /** The account's primary email as the server knows it; null when it has none yet. */
@@ -76,12 +76,12 @@ export interface CompletionSyncTransport {
     input: z.infer<typeof SyncReceiptsInputSchema>,
     signal?: AbortSignal,
   ) => Promise<SyncReceiptsOutput>
-  /** `category.syncApply`: category batches go before completion batches (D4). */
+  /** `category.syncApply`: category batches go before completion batches, which need the server ids of their categories. */
   categoryApply: (
     input: SyncCategoryApplyInput,
     signal?: AbortSignal,
   ) => Promise<SyncCategoryApplyOutput>
-  /** `category.syncReceipts`: recovers uncertain category operations (EA4). */
+  /** `category.syncReceipts`: recovers uncertain category operations. */
   categoryReceipts: (
     input: z.infer<typeof SyncReceiptsInputSchema>,
     signal?: AbortSignal,

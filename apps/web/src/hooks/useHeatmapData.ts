@@ -55,7 +55,7 @@ export function useHeatmapData({
   const isClerkQueryReady = useClerkQueryReady()
   const today = useLocalDayKey()
   // Report the browser's IANA zone so the server buckets completions by the
-  // user's LOCAL calendar day (L3) — keeping heatmap data aligned with the
+  // user's LOCAL calendar day — keeping heatmap data aligned with the
   // locally-rendered grid. Stable per session, so the query key stays stable;
   // an absent/garbage zone makes the server fall back to UTC bucketing.
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone

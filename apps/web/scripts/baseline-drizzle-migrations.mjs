@@ -1,11 +1,10 @@
 // Read-only migration-ledger guard used before and after every production migration.
-// The one-time previous-ORM baseline write mode has been retired.
 //
 // Usage (DATABASE_URL is never printed):
 //   node scripts/baseline-drizzle-migrations.mjs                  inspect recorded/pending migrations
 //   node scripts/baseline-drizzle-migrations.mjs --expect-current  require every current migration recorded
 //
-// The frozen previous-ORM schema fixture remains owned by schemaParity.test.ts.
+// schemaParity.test.ts proves that 0000_init.sql builds the schema that production had before Drizzle.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 

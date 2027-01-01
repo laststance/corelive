@@ -234,7 +234,7 @@ function categoryNameConflictMessage(
 }
 
 /**
- * Runs the shared C33 validator (the same rules the desktop applies offline) over the owner's
+ * Runs the shared validator (the same rules the desktop applies offline) over the owner's
  * current categories before create/update write, so server and desktop cannot drift apart.
  *
  * Existing structural errors (missing parent, depth) are thrown earlier with their own messages;
@@ -388,7 +388,7 @@ export const updateCategory = authMiddleware
     try {
       const category = await runTransaction(async (tx) => {
         const { id } = input
-        // NFC-normalize once so the compare/write path matches the desktop validator (EA11a).
+        // NFC-normalize once so the compare/write path matches the desktop validator.
         const data = {
           ...input.data,
           ...(input.data.name === undefined

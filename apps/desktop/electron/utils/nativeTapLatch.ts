@@ -38,7 +38,7 @@ function latchPath(): string {
  * data was fsync'd. Distinguishes "this FS can't fsync a dir" (EINVAL/ENOTSUP —
  * not our write's fault, treat as flushed) from a real IO failure (EIO/ENOSPC —
  * the rename may NOT be durable), so `armNativeTapLatch` can refuse to start
- * unguarded on a genuine durability failure (codex #1) without breaking the
+ * unguarded on a genuine durability failure without breaking the
  * feature on exotic filesystems that simply don't support directory fsync.
  * @param dirPath - The directory whose metadata to flush.
  * @returns
@@ -83,7 +83,7 @@ function fsyncDir(dirPath: string): boolean {
  * crashed/wedged during arming. Fail-safe: a present OR unreadable marker counts
  * as set, so ambiguity blocks the re-arm rather than risking the brick loop.
  *
- * Uses `statSync`, NOT `existsSync` (codex #2): `existsSync` collapses EVERY
+ * Uses `statSync`, NOT `existsSync`: `existsSync` collapses EVERY
  * error — including a permission/IO failure — to `false`, which would report
  * "not armed" on an ambiguous read and re-arm a possible brick loop. `statSync`
  * lets us treat ONLY `ENOENT` as "definitely absent" and any other error as SET.
@@ -132,8 +132,8 @@ export function armNativeTapLatch(): boolean {
     fd = undefined
     fs.renameSync(temp, target)
     // A real dir-fsync IO failure means the rename may not survive a crash, so
-    // the brick-guard isn't durable — roll the marker back and refuse to start
-    // (codex #1). On filesystems that simply don't support dir fsync this still
+    // the brick-guard isn't durable — roll the marker back and refuse to start.
+    // On filesystems that simply don't support dir fsync this still
     // returns true, so the lone-modifier feature keeps working there.
     if (!fsyncDir(path.dirname(target))) {
       try {

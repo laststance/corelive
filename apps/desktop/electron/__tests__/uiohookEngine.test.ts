@@ -83,7 +83,7 @@ function createFakeLatch(initiallySet = false) {
 
 /**
  * Drains the macrotask queue so a `setImmediate`-deferred shortcut callback has
- * run. The engine schedules the toggle off the tap's dispatch path (codex #1),
+ * run. The engine schedules the toggle off the tap's dispatch path,
  * so fire assertions must await this rather than reading synchronously.
  */
 const flushImmediate = async (): Promise<void> =>
@@ -179,7 +179,7 @@ describe('createUiohookShortcutEngine', () => {
 
   test('dispatches the shortcut via setImmediate, not synchronously on the tap thread', async () => {
     // Arrange: heavy window work must never run on the native tap's emit path
-    // (codex #1) — the callback is deferred to the next main-loop tick.
+    // — the callback is deferred to the next main-loop tick.
     const fake = createFakeUiohook()
     const { latch } = createFakeLatch()
     const engine = createUiohookShortcutEngine(() => fake.module, latch)
@@ -456,10 +456,10 @@ describe('createUiohookShortcutEngine', () => {
   })
 
   test('cancels a deferred shortcut whose binding is unregistered before the immediate runs', async () => {
-    // Arrange: the toggle is dispatched via setImmediate (codex #1), so a window
+    // Arrange: the toggle is dispatched via setImmediate, so a window
     // exists where the binding can be torn down between keyup and the next tick.
     // A stale callback firing after unregister/stop would be a use-after-free
-    // (codex #3) — e.g. Settings disabling the shortcut, or app cleanup.
+    // (e.g. Settings disabling the shortcut, or app cleanup).
     const fake = createFakeUiohook()
     const { latch } = createFakeLatch()
     const engine = createUiohookShortcutEngine(() => fake.module, latch)
@@ -479,7 +479,7 @@ describe('createUiohookShortcutEngine', () => {
 
   test('skips the reArm restart when stop throws, so a wedged tap is not double-started', () => {
     // Arrange: stop() throws on re-arm, so the old CGEventTap's state is unknown.
-    // Starting again could double-start the OS tap (codex #4) — reArm must bail.
+    // Starting again could double-start the OS tap — reArm must bail.
     const start = vi.fn()
     const stopThrowingModule: UiohookModule = {
       on: () => {},
@@ -504,7 +504,7 @@ describe('createUiohookShortcutEngine', () => {
     // Arrange: stop() throws when the final binding is removed, so the old tap's
     // state is unknown. Treating that as a clean shutdown (clearing the guard and
     // flipping isTapRunning) would let a later register() start() a SECOND
-    // CGEventTap — the same double-start reArm() guards against (codex review).
+    // CGEventTap — the same double-start reArm() guards against.
     const start = vi.fn()
     const stopThrowingModule: UiohookModule = {
       on: () => {},
@@ -544,8 +544,7 @@ describe('createUiohookShortcutEngine', () => {
   test('reports isActive false after a re-arm whose restart fails, though the binding stays registered', () => {
     // Arrange: the initial start succeeds but the start during reArm throws, so
     // the tap is down while the binding remains registered. isActive must read
-    // RUNTIME state (tap down), not registration intent, or the renderer would
-    // hide the recovery affordance over a dead tap (codex review).
+    // RUNTIME state (tap down), not registration intent.
     let startCount = 0
     const start = vi.fn(() => {
       startCount += 1

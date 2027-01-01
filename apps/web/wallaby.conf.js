@@ -5,8 +5,6 @@
  * and `configFile` pins `vitest.config.ts` (happy-dom, `src/**`) so the
  * Electron Vitest config is not picked up instead.
  *
- * Named `wallaby.conf.js` because the global gitignore excludes `wallaby.js`.
- *
  * @returns Wallaby automatic-configuration overrides.
  * @example
  * // Wallaby: Start → reads this file → runs src unit tests

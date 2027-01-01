@@ -36,7 +36,7 @@ export function resolveHideAppIcon(
 }
 
 /**
- * Dot-path of the persisted "show in menu bar" setting in config.json (#216 D5).
+ * Dot-path of the persisted "show in menu bar" setting in config.json (#216).
  * The bundled Settings window writes it; boot reads it through {@link resolveShowInMenuBar}.
  */
 export const SHOW_IN_MENU_BAR_CONFIG_PATH = 'behavior.showInMenuBar'

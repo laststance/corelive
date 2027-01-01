@@ -46,7 +46,7 @@ import { narrowDays, readShownCategory } from './shownCategory'
 /** Number of days displayed in a week column. */
 const DAYS_IN_WEEK = 7
 
-/** Minimum cell size — DESIGN.md heatmap cell-sizing lock (Heatmap Cathedral D6). */
+/** Minimum cell size, see "The Heatmap Cathedral Rule" in DESIGN.md. */
 const HEATMAP_MIN_RECT_SIZE = 12
 
 /**
@@ -56,7 +56,7 @@ const HEATMAP_MIN_RECT_SIZE = 12
  */
 const HEATMAP_TOUCH_RECT_SIZE = 16
 
-/** Maximum cell size — DESIGN.md heatmap cell-sizing lock (Heatmap Cathedral D6). */
+/** Maximum cell size, see "The Heatmap Cathedral Rule" in DESIGN.md. */
 const HEATMAP_MAX_RECT_SIZE = 32
 
 /** Gap between heatmap cells. */
@@ -231,10 +231,8 @@ export const ContributionGraph = function ContributionGraph({
       ? focusedDay
       : lastDay
 
-  // Functional setState lets us avoid depending on `selectedDate`, so the
-  // callback identity stays stable across renders. PR2 will reuse this exact
-  // handler for j/k keyboard navigation — keeping it stable matters because
-  // `useKeyboardNav` will attach it to a window event listener.
+  // Functional setState starts from the day that is open now. The buttons of
+  // {@link DayDetailDialog} and its keys call this.
   const handleNavigate = (dayOffset: -1 | 1): void => {
     setSelectedDate((currentDate) =>
       currentDate ? shiftIsoDate(currentDate, dayOffset) : currentDate,

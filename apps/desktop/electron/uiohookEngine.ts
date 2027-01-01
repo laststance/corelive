@@ -107,7 +107,7 @@ export function createUiohookShortcutEngine(
   // app holds no global hook (and triggers no permission prompt) until needed.
   let isTapRunning = false
 
-  // Listeners are attached EXACTLY ONCE, ever (codex #4). They used to be added
+  // Listeners are attached EXACTLY ONCE, ever. They used to be added
   // inside the start path; a reArm() (stop+start) would then stack duplicate
   // keydown/keyup listeners and fire each binding twice (then thrice, …).
   let listenersAttached = false
@@ -150,14 +150,14 @@ export function createUiohookShortcutEngine(
       const binding = bindingByKeycode.get(keycode)
       armedKeycode = null
       pressedKeycodes.delete(keycode)
-      // Schedule the toggle off the tap's dispatch path (codex #1): heavy window
+      // Schedule the toggle off the tap's dispatch path: heavy window
       // work must NOT run synchronously where the native thread delivers events.
       // `setImmediate` defers to the next main-loop tick — NOT a microtask, which
       // would still drain on this tick. (This shrinks, not removes, the wedge
-      // surface — a hang INSIDE the callback still freezes main; see AC#3.)
+      // surface — a hang INSIDE the callback still freezes main, because the callback runs there.)
       if (binding)
         setImmediate(() => {
-          // Re-resolve at fire time (codex #3): an unregister / unregisterAll /
+          // Re-resolve at fire time: an unregister / unregisterAll /
           // rebind between this tick and the next must cancel a now-stale
           // callback. Fire ONLY if this exact binding is still the live one for
           // the keycode — a replaced or removed binding bails.
@@ -247,7 +247,7 @@ export function createUiohookShortcutEngine(
   const stopTapIfIdle = (): void => {
     if (uiohook === null || !isTapRunning || bindingByKeycode.size > 0) return
     // Stop FIRST. A thrown stop() leaves the old tap in an UNKNOWN state, so bail
-    // WITHOUT flipping isTapRunning or clearing the brick-guard (codex review):
+    // WITHOUT flipping isTapRunning or clearing the brick-guard:
     // keeping isTapRunning=true makes a later register() see the tap as still up
     // and skip a second start() — the same double-start reArm() already avoids.
     try {
@@ -329,12 +329,12 @@ export function createUiohookShortcutEngine(
     reArm: (): void => {
       // Revive a possibly-silent tap (resume / unlock-screen / manual re-enable).
       // Only meaningful when a binding exists; attach-once means stop+start never
-      // duplicates listeners (codex #4). Reset pressed-state on BOTH sides so a
-      // modifier "held across sleep" can't leave a stale armed key (codex #5).
+      // duplicates listeners. Reset pressed-state on BOTH sides so a
+      // modifier "held across sleep" can't leave a stale armed key.
       if (uiohook === null || bindingByKeycode.size === 0) return
       resetPressedState()
       // Stop the old tap FIRST. If stop() throws, the old singleton's state is
-      // unknown — starting again could double-start a CGEventTap (codex #4). Bail
+      // unknown — starting again could double-start a CGEventTap. Bail
       // BEFORE touching the stability timer / isTapRunning so state stays exactly
       // as it was; the still-armed latch self-heals on a later clean stop / next
       // launch rather than this turning a stop failure into a double-start.
@@ -362,7 +362,7 @@ export function createUiohookShortcutEngine(
 
     resetPressedState,
 
-    // RUNTIME truth for the renderer's `active` flag (#125 codex review): a
+    // RUNTIME truth (#125): a
     // binding is registered AND the tap is actually running. After a failed
     // reArm() the binding map is still populated but `isTapRunning` is false, so
     // this correctly reports inactive while registration intent persists.
