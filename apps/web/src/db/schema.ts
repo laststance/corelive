@@ -278,7 +278,7 @@ export const completionSyncStateTable = pgTable(
 /**
  * Immutable operation evidence prevents replay after response loss or late cancellation.
  *
- * One physical table (`CompletionSyncReceipt`) holds completion and
+ * One physical table (`CompletionSyncReceipt`, which keeps its name) holds completion and
  * category receipts. Completion rows predate `kind` and stay without it; the tolerant
  * `SyncOutcomeSchema` reads a missing `kind` as `completion`.
  */

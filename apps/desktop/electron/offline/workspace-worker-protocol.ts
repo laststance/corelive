@@ -102,7 +102,7 @@ export interface WorkspaceWorkerCalls {
     input: { accountId: string; receipts: unknown[] }
     output: WorkspaceView
   }
-  /** Uncertain category entries plus the queued ones that can be sent now. */
+  /** Uncertain category entries plus the queued ones that can be sent now: their server ids are there, and what they wait for is done. */
   categoryPending: {
     input: { limit: number }
     output: {
