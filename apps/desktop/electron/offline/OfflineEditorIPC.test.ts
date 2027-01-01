@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { OFFLINE_IPC_ARGUMENT_SCHEMAS } from '@corelive/desktop-contract/offline-editor-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
@@ -252,6 +253,16 @@ test.each([
   // Assert
   expect(result).toEqual({ ok: false, reason: 'invalid-command' })
   expect(controller.command).not.toHaveBeenCalled()
+})
+
+// Value: protects=Details with more than a hundred finished lines; fails_when=the bridge refuses the list that Details reads as one; no_claim=how long a list of that size takes.
+test('the bridge takes a list of a thousand finished lines, and no longer one', () => {
+  // Arrange
+  const schema = OFFLINE_IPC_ARGUMENT_SCHEMAS['offline-editor-undo-history']
+
+  // Act / Assert
+  expect(schema.safeParse([1, 0, 1000, '']).success).toBe(true)
+  expect(schema.safeParse([1, 0, 1001, '']).success).toBe(false)
 })
 
 test('a late details response from the previous account never crosses the bridge', async () => {
@@ -863,6 +874,41 @@ test('View ▸ Your Year may close the year in front, and opens it in a window t
   ])
 })
 
+// Value: protects=View ▸ Details from the keyboard; fails_when=it opens another view, or its key cannot go back to the note; no_claim=the menu item, see MenuManager.no-main.test.ts.
+test('View ▸ Details follows the same rule as the year', () => {
+  // Arrange
+  const { ipc, editor } = createFixture()
+
+  // Act
+  ipc.openDetails()
+
+  // Assert
+  expect(editor.webContents.send.mock.calls).toEqual([
+    ['offline-editor-open-details', true],
+  ])
+})
+
+// Value: protects=the choice that somebody made last; fails_when=View ▸ Details right after View ▸ Your Year opens the year in a window that was still loading; no_claim=the loading.
+test('of two views that were chosen while the window loads, the last one opens', () => {
+  // Arrange: only the first request for a window that loads is answered.
+  const { ipc, editor, windows } = createFixture()
+  vi.spyOn(editor, 'isFocused').mockReturnValue(false)
+  const shown: ((() => void) | undefined)[] = []
+  windows.showLiveEditor.mockImplementation((onShown) => {
+    shown.push(onShown)
+  })
+
+  // Act
+  ipc.openYear()
+  ipc.openDetails()
+  shown[0]?.()
+
+  // Assert
+  expect(editor.webContents.send.mock.calls).toEqual([
+    ['offline-editor-open-details', false],
+  ])
+})
+
 test('a start of LiveEditor that was called off does not open the year at the next one', () => {
   // Arrange
   const { ipc, editor, windows } = createFixture()
@@ -892,6 +938,24 @@ test('the editor page opens Settings, and no other page can', async () => {
   expect(windows.openSettings).toHaveBeenCalledOnce()
   await expect(openSettings(settingsEvent)).rejects.toThrow()
   expect(windows.openSettings).toHaveBeenCalledOnce()
+})
+
+// Value: protects=the way to the help from LiveEditor; fails_when=another address opens, or a page that is not the editor can open the browser; no_claim=the page itself.
+test('the editor page opens the documentation, and no other page can', async () => {
+  // Arrange
+  const { shell } = await import('electron')
+  const open = vi.mocked(shell.openExternal)
+  open.mockClear()
+  const { handler, event, settingsEvent } = createFixture()
+  const openDocumentation = handler('offline-editor-open-documentation')
+
+  // Act
+  await openDocumentation(event)
+
+  // Assert
+  expect(open).toHaveBeenCalledExactlyOnceWith('https://www.corelive.app/help')
+  await expect(openDocumentation(settingsEvent)).rejects.toThrow()
+  expect(open).toHaveBeenCalledOnce()
 })
 
 // Value: protects=reaching files that did not open; fails_when=Finder shows another folder, or a page that is not the editor can open Finder; no_claim=Finder itself.

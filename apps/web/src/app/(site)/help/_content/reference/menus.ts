@@ -42,7 +42,7 @@ export const MENUS: ReferencePage = {
       title: 'File',
       entries: [
         {
-          name: 'New Task',
+          name: 'New Line',
           text: 'Opens the window you write in. In a CoreLive window, [[⌘N]] does the same.',
         },
         {
@@ -87,19 +87,9 @@ export const MENUS: ReferencePage = {
           text: 'Shows the last 365 days with the lines you finished on this Mac, or goes back to the note.',
         },
         {
-          name: 'Reload',
-          keys: '⌘R',
-          text: 'Loads the window again. What is saved stays.',
-        },
-        {
-          name: 'Force Reload',
-          keys: '⇧⌘R',
-          text: 'Loads the window again from the start. Try it when **Reload** was not enough.',
-        },
-        {
-          name: 'Toggle Developer Tools',
-          keys: '⌥⌘I',
-          text: 'Opens tools for people who work on CoreLive. In the app that you download, nothing opens.',
+          name: 'Details',
+          keys: '⌘D',
+          text: 'Shows the list of your finished lines, or goes back to the note.',
         },
         {
           name: 'Actual Size',
@@ -129,7 +119,7 @@ export const MENUS: ReferencePage = {
           text: 'Closes the window. Your shortcut opens LiveEditor again, with your writing in it.',
         },
         {
-          name: 'LiveEditor Note',
+          name: 'Show or Hide LiveEditor',
           text: 'Shows LiveEditor, or hides it when it is there.',
         },
         {
@@ -163,7 +153,7 @@ export const MENUS: ReferencePage = {
           text: 'Opens CoreLive Dashboard.',
         },
         {
-          name: 'Toggle LiveEditor',
+          name: 'Show or Hide LiveEditor',
           text: 'Shows LiveEditor, or hides it. If you have a shortcut, it is beside it.',
         },
         { name: 'Settings', text: 'Opens Settings.' },

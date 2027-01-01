@@ -203,7 +203,7 @@ test('Settings offers the move in place of the settings that need the Applicatio
   expect(
     screen.queryByRole('button', { name: 'Show extension folder' }),
   ).toBeNull()
-  expect(screen.getByRole('switch', { name: 'Hide app icon' })).toBeVisible()
+  expect(screen.getByRole('switch', { name: 'Show in Dock' })).toBeVisible()
 
   // Act
   act(() =>

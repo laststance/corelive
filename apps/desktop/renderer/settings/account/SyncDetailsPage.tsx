@@ -9,6 +9,10 @@ import { Button } from '@corelive/live-editor/ui/button'
 import { useRef, useState } from 'react'
 
 import type { CategoryCommandOutcome } from '../../editor/categoryCopy'
+import {
+  DRAG_REGION_STYLE,
+  NO_DRAG_REGION_STYLE,
+} from '../../editor/dragRegion'
 import { focusOnMount } from '../../editor/focusOnMount'
 import { useSettings } from '../SettingsProvider'
 
@@ -152,12 +156,23 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
       className="mx-auto max-w-2xl space-y-8 px-4 pb-10 min-[520px]:px-6"
       onKeyDown={(event) => {
         // An open form in a row takes Escape for itself.
-        if (event.key === 'Escape' && !event.defaultPrevented) onBack()
+        if (event.key !== 'Escape' || event.defaultPrevented) return
+        // The next Escape puts the window away.
+        event.preventDefault()
+        onBack()
       }}
     >
       {/* DA13: stays visible while the page scrolls. */}
-      <div className="sticky top-0 z-10 -mx-4 border-b bg-background px-4 py-2 min-[520px]:-mx-6">
-        <Button variant="ghost" size="sm" onClick={onBack}>
+      <div
+        className="sticky top-0 z-10 -mx-4 border-b bg-background px-4 py-2 max-[519px]:pl-[84px] min-[520px]:-mx-6"
+        style={DRAG_REGION_STYLE}
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          style={NO_DRAG_REGION_STYLE}
+          onClick={onBack}
+        >
           <span aria-hidden="true">←</span> Back to Account
         </Button>
       </div>

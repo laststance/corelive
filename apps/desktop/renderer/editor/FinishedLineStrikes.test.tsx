@@ -186,8 +186,8 @@ describe('finished-line strikes on the desktop writing field', () => {
     const content = container.querySelector(
       '[data-finished-line-strikes] > div',
     )
-    expect(content).toHaveClass('px-5', 'py-4')
-    expect(field).toHaveClass('px-5', 'py-4')
+    expect(content).toHaveClass('px-6', 'py-4')
+    expect(field).toHaveClass('px-6', 'py-4')
     expect((content as HTMLElement | null)?.style.fontSize).toBe('18px')
     expect(field.style.fontSize).toBe('18px')
   })

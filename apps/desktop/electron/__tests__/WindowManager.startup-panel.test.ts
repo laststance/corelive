@@ -43,6 +43,7 @@ interface MockBrowserWindow {
   setOpacity: Spy
   getOpacity: Spy
   setVisibleOnAllWorkspaces: Spy
+  setMaximizable: Spy
   loadURL: Spy
   close: Mock<() => void>
   removeListener: Spy
@@ -93,6 +94,7 @@ vi.mock('electron', () => ({
       setOpacity: vi.fn(),
       getOpacity: vi.fn(() => 1),
       setVisibleOnAllWorkspaces: vi.fn(),
+      setMaximizable: vi.fn(),
       loadURL: vi.fn(async (url: string) => {
         currentUrl = url
         return Promise.resolve()

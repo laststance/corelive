@@ -18,6 +18,7 @@ import {
   IN_APPLICATIONS,
   SETTINGS_FIXTURE_STATES,
   SETTINGS_STATE_NAMES,
+  USUAL_AGENTS,
 } from './qa-fixture-states'
 
 const COMMAND = 'qa:settings'
@@ -91,11 +92,21 @@ function bridgeSource(): string {
 const STATES = ${JSON.stringify(SETTINGS_FIXTURE_STATES)};
 const SETTINGS = ${JSON.stringify(settings)};
 const WORKSPACE = ${JSON.stringify(workspace)};
+const USUAL_AGENTS = ${JSON.stringify(USUAL_AGENTS)};
 const IN_APPLICATIONS = ${JSON.stringify(IN_APPLICATIONS)};
 const requested = new URLSearchParams(location.search).get('state');
 const name = requested ?? STATES[0].name;
 const spec = STATES.find((state) => state.name === name);
 const fixture = (window.__settingsFixture = { state: name, error: null, driven: false });
+// macOS draws the buttons of the window over the page, and only the red one is on.
+document.addEventListener('DOMContentLoaded', () => {
+  for (const [index, color] of ['#ff5f57', '#8e8e9366', '#8e8e9366'].entries()) {
+    const button = document.createElement('span');
+    button.setAttribute('aria-hidden', 'true');
+    button.style.cssText = 'position:fixed;z-index:99;top:16px;width:12px;height:12px;border-radius:50%;left:' + (16 + index * 20) + 'px;background:' + color;
+    document.body.append(button);
+  }
+});
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 if (!spec) {
   const valid = STATES.map((state) => state.name);
@@ -109,7 +120,8 @@ if (!spec) {
 } else {
   let account = { state:'never-attached', boundEmail:null, signedInEmail:null, waitingCount:0, needsALookCount:0, lastSyncedAt:null, pendingConnect:null, firstUpload:null, signIn:'idle', ...spec.account };
   const stored = { revision: 1, settings: SETTINGS, theme: 'system' };
-  const agents = spec.agents ?? { place: 'ready', isShellSilent: false, helper: '', agents: [] };
+  const agents = spec.agents ?? structuredClone(USUAL_AGENTS);
+  let isChecked = false;
   const listeners = new Set();
   const emit = () => { for (const listener of listeners) listener(); };
   const done = async (result) => {
@@ -148,9 +160,9 @@ if (!spec) {
     app: { getVersion: async () => new URLSearchParams(location.search).get('version') ?? ${JSON.stringify(version)} },
     place: { read: async () => spec.place ?? IN_APPLICATIONS, move: async () => {}, onChanged: () => () => {} },
     updater: {
-      checkForUpdates: async () => true,
+      checkForUpdates: async () => { await sleep(700); isChecked = true; return true; },
       quitAndInstall: async () => true,
-      getStatus: async () => ({ updateAvailable:false, updateDownloaded:false, downloadProgress:null, isChecking:false, message:null }),
+      getStatus: async () => ({ updateAvailable:false, updateDownloaded:false, downloadProgress:null, isChecking:false, message: isChecked ? 'Update not available' : null }),
     },
     settings: {
       setHideAppIcon: async () => true,
@@ -162,6 +174,7 @@ if (!spec) {
       setChromeExtension: async () => true,
       showChromeExtensionFolder: async () => true,
       openDocumentation: async () => undefined,
+      close: async () => undefined,
       lastSection: async (section) => section,
     },
     agents: {
@@ -178,11 +191,11 @@ if (!spec) {
     },
     floatingPanels: {
       getVisibleOnAllWorkspaces: async () => false,
-      setVisibleOnAllWorkspaces: async () => true,
+      setVisibleOnAllWorkspaces: async (enabled) => enabled,
       getLiveEditorAlwaysOnTop: async () => false,
-      setLiveEditorAlwaysOnTop: async () => true,
+      setLiveEditorAlwaysOnTop: async (enabled) => enabled,
       getLiveEditorHideOnAppSwitch: async () => false,
-      setLiveEditorHideOnAppSwitch: async () => true,
+      setLiveEditorHideOnAppSwitch: async (enabled) => enabled,
     },
     liveEditor: {
       show: async () => {},

@@ -152,7 +152,7 @@ export interface ElectronSettingsAPI {
     IPCResponse<'settings:getLoginItemSettings'>
   >
   /**
-   * Resets the Settings popover window to default size (640×560) and
+   * Resets the Settings popover window to default size (740×680) and
    * re-anchors it to the tray icon.
    * @returns Promise resolving to true on success, false on IPC failure.
    */
@@ -165,6 +165,8 @@ export interface ElectronSettingsAPI {
   lastSection: (section: string | null) => Promise<string | null>
   /** Opens the documentation of CoreLive in the browser, like Help ▸ Documentation. */
   openDocumentation: () => Promise<void>
+  /** Puts the Settings window away. */
+  close: () => Promise<void>
   /**
    * Read whether the CoreLive extension for Chrome may reach this app.
    * @returns Promise resolving to true when Chrome's file for CoreLive exists
@@ -282,6 +284,8 @@ export interface ElectronEnv {
 export interface LiveEditorAPI {
   workspace?: OfflineEditorAPI
   place: AppPlaceAPI
+  /** How the Mac writes hours: with AM and PM, or from 0 to 23. */
+  hourCycle?: 'h12' | 'h23'
   window: {
     /** Hide the LiveEditor window (kept in memory for fast re-show). */
     close: () => Promise<void>

@@ -127,7 +127,7 @@ components:
   note-field:
     textColor: '{colors.ink}'
     typography: '{typography.note}'
-    padding: '16px 20px'
+    padding: '16px 24px'
   heatmap-cell:
     backgroundColor: '{colors.day-0}'
     size: '12px to 32px'
@@ -216,7 +216,7 @@ There is one family for everything people read, and a second one for numbers tha
 
 ## Layout
 
-Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. In LiveEditor, every text starts 20px from the edge: the name of the category, the note, the lists, and the line below.
+Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. In LiveEditor, every text starts 24px from the edge: the name of the category, the note, the lists, and the line below.
 
 The Dashboard has a sidebar and one column that is at most 1180px wide, with 16px on each side and 24px from `sm`. Titles, text, and lines share one left edge. The layout changes at 640px (`sm`), 768px (`md`), and 1024px (`lg`).
 
@@ -224,7 +224,7 @@ The Dashboard answers three questions: what I finished today, what my year looks
 
 Activity shows one thing at a time: the year, the last 30 days, or the last 7. The browser keeps the choice. When the Journal shows one category, Activity counts only its lines.
 
-LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 640 by 560px with its sections at the left. Under 520px, a menu at the top takes their place.
+LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 740 by 680px with its sections at the left, beside LiveEditor when there is room. Under 520px, a menu at the top takes their place.
 
 ### Named Rules
 
@@ -276,17 +276,27 @@ Plain and quiet. One filled button per view, and everything else is outlined or 
 
 ### The note field
 
-This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it.
+This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it. The mark keeps its width, because in a text field each row starts at the same edge: without the width, the place before the mark and the place before the words would look the same, and letters would go to the wrong one. The mark is a picture. A click on it puts the caret before the first word, and **Undo** opens the line again.
 
 One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window. With **Compact Header** the row uses the small control of 32px and is 37px high in place of 49px.
 
-One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back.
+One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back. It says "Saved" when the writing rests, and not between two words.
 
-A finished line is closed. Someone who goes on typing at its end gets a new line. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
+Details and Your year stand in the quiet color until a line is finished, because both are empty before. The empty note says until then what belongs there and why; afterwards it only names the key. An answer to what somebody just did stands in ink, and the state of saving in the quiet color. Under 400px the state loses the words that the button beside it says too.
+
+A finished line is closed. Someone who goes on typing at its end gets a new line, and so does text that comes without a key, such as dictated words or a paste. **Finish again** after Undo gives a line its old time, because a line belongs to its day. Somebody can still change the words of a finished line in the note. Its record keeps the words that were finished.
+
+Command+Z right after a finish opens the line again, and Shift+Command+Z finishes it again. Whoever has typed since then means the typing, which belongs to the browser as in every text field. These keys do nothing in Details.
+
+### Details
+
+**Back to note** stands where the note has its category, because the lists have the lines of all categories. What needs a decision comes first, then recovery copies, then the finished lines as one list under the headings of their days. The next lines come by themselves. A line that CoreLive Dashboard does not have yet says so in its own row. **Undo** beside a line opens it. The result of an action names the line, and stands in the place of the line below the note. The heading "Finished lines" is only read aloud when no other list stands above it, so the newest line stands high. Times are written as the Mac writes them. A button in a dialog has the name of what it does.
 
 ### Settings
 
-Each section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row. Every change is saved at once, except Daily lines, which writes into the note and waits for **Save**.
+The window stays while LiveEditor is used, because there the effect of a setting is seen. It is a window of the Mac: its red button, Command+W and Escape put it away, and so does a click on another app. Escape first cancels a form or a search that is open. Its labels cannot be selected, and its scroll bar is thin. The sections stand under four captions: CoreLive, Writing, Connections and More. A search above them, which Command+F reaches, leaves the sections that have the words. Account is the last one, and what almost nobody needs is in Advanced. A section begins with one plain sentence for somebody who does not know what its name means.
+
+Each section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A setting that was changed has its own **Reset** beside it, and there is no button that resets several at once. A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row. Every change is saved at once, except Daily lines, which writes into the note and waits for **Save**.
 
 ### The note on the start page
 

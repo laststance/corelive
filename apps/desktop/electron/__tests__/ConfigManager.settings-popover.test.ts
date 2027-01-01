@@ -2,7 +2,7 @@
  * @fileoverview ConfigManager settingsPopover defaults + migration tests.
  *
  * Locks the contract that:
- * - Fresh installs default to `settingsPopover: { width: 640, height: 560 }`.
+ * - Fresh installs default to `settingsPopover: { width: 740, height: 680 }`.
  * - A legacy `config.json` missing the `settingsPopover` key gets the defaults
  *   filled in via `mergeWithDefaults` so the field is always present.
  * - A config.json that exists but has only `settingsPopover.width` gets the
@@ -59,13 +59,13 @@ afterEach(() => {
 })
 
 describe('ConfigManager settingsPopover defaults', () => {
-  test('defaults to width=640 and height=560 on a fresh install', () => {
+  test('defaults to width=740 and height=680 on a fresh install', () => {
     // Arrange + Act
     const configManager = new ConfigManager()
 
     // Assert
-    expect(configManager.get('settingsPopover.width')).toBe(640)
-    expect(configManager.get('settingsPopover.height')).toBe(560)
+    expect(configManager.get('settingsPopover.width')).toBe(740)
+    expect(configManager.get('settingsPopover.height')).toBe(680)
   })
 
   test('fills missing settingsPopover from a legacy config.json via mergeWithDefaults', () => {
@@ -79,8 +79,8 @@ describe('ConfigManager settingsPopover defaults', () => {
     const configManager = new ConfigManager()
 
     // Assert — the missing section is backfilled to defaults
-    expect(configManager.get('settingsPopover.width')).toBe(640)
-    expect(configManager.get('settingsPopover.height')).toBe(560)
+    expect(configManager.get('settingsPopover.width')).toBe(740)
+    expect(configManager.get('settingsPopover.height')).toBe(680)
   })
 
   test('preserves a valid persisted settingsPopover from config.json', () => {
@@ -109,8 +109,8 @@ describe('ConfigManager settingsPopover defaults', () => {
     // Act
     const configManager = new ConfigManager()
 
-    // Assert — width preserved; missing height filled to default 560
+    // Assert — width preserved; missing height filled to default 680
     expect(configManager.get('settingsPopover.width')).toBe(500)
-    expect(configManager.get('settingsPopover.height')).toBe(560)
+    expect(configManager.get('settingsPopover.height')).toBe(680)
   })
 })

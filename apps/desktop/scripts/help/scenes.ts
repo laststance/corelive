@@ -126,7 +126,7 @@ export const PICTURE_SCENES: Readonly<
       1: 'Writing category',
       2: 'Details',
       3: 'Your year',
-      4: 'Window options',
+      4: 'Options and help',
       5: 'Close LiveEditor',
       6: 'Write one thing',
       7: 'Finish the line',
@@ -431,7 +431,7 @@ export const PICTURE_SCENES: Readonly<
   'settings-chrome': {
     window: 'settings',
     height: 560,
-    steps: [{ click: 'How to add it to Chrome' }],
+    steps: [open('Chrome'), { click: 'How to add it to Chrome' }],
     marks: {
       2: 'How to add it to Chrome',
       3: 'Show extension folder',
@@ -442,7 +442,7 @@ export const PICTURE_SCENES: Readonly<
     window: 'settings',
     height: 340,
     steps: [],
-    marks: { 1: 'Application', 2: 'Hide app icon', 3: 'Show in menu bar' },
+    marks: { 1: 'Application', 2: 'Show in Dock', 3: 'Show in menu bar' },
   },
   'search-lines': {
     window: 'year',
@@ -468,8 +468,8 @@ export const PICTURE_SCENES: Readonly<
   'window-options': {
     window: 'local-only',
     height: 380,
-    steps: [{ type: 'Call the dentist' }, { click: 'Window options' }],
-    marks: { 1: 'Window options', 2: 'Show on all desktops' },
+    steps: [{ type: 'Call the dentist' }, { click: 'Options and help' }],
+    marks: { 1: 'Options and help', 2: 'Show on all desktops' },
   },
   'settings-window': {
     window: 'settings',
@@ -532,7 +532,7 @@ export const PICTURE_SCENES: Readonly<
   },
   'settings-updates': {
     window: 'settings',
-    height: 460,
+    height: 450,
     steps: [open('Updates')],
     marks: { 1: 'Check for updates' },
   },

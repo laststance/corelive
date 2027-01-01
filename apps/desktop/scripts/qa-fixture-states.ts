@@ -168,12 +168,21 @@ const ON: AgentConnection = { state: 'on' }
 const OFF: AgentConnection = { state: 'off' }
 const MISSING: AgentConnection = { state: 'missing' }
 
+/** What Settings ▸ AI agents finds on a Mac with three of the five agents, where a state says nothing else. */
+export const USUAL_AGENTS = agentsWith({
+  claude: ON,
+  codex: OFF,
+  gemini: OFF,
+  antigravity: MISSING,
+  devin: MISSING,
+})
+
 /** Every Settings state, in `--screenshots` order. The first is the default. */
 export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'application',
     description: 'Default Settings view with the Dock icon switch first',
-    readyText: 'Hide app icon',
+    readyText: 'Show in Dock',
     account: {},
   },
   {

@@ -6,6 +6,7 @@ import type {
   FinishedYear,
   FinishedYearQuery,
   OfflineRecoveryPreview,
+  OfflineUndoPage,
 } from '@corelive/desktop-contract/offline-editor-api'
 import type {
   CountCheckpoint,
@@ -179,7 +180,7 @@ export interface WorkspaceWorkerCalls {
   }
   undoHistory: {
     input: { offset: number; limit: number; search?: string }
-    output: { total: number; completions: OfflineCompletion[] }
+    output: OfflineUndoPage
   }
   export: { input: null; output: string }
   previewRecovery: { input: null; output: OfflineRecoveryPreview }

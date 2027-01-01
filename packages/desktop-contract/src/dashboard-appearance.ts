@@ -9,7 +9,7 @@ const FamilySystemSchema = z.enum(
   ),
 )
 
-/** The concrete palettes and `system`: what every released app knows, and what the agent tool of the Mac app takes. */
+/** The concrete palettes and `system`: what every released app knows. */
 export const DashboardThemeSchema = z.enum([
   'system',
   ...THEME_FAMILY_IDS.flatMap((family) => [
@@ -19,7 +19,7 @@ export const DashboardThemeSchema = z.enum([
 ])
 
 /** The same, and each palette that follows the light or dark setting of the device. */
-const DashboardThemeChoiceSchema = z.enum([
+export const DashboardThemeChoiceSchema = z.enum([
   ...DashboardThemeSchema.options,
   ...FamilySystemSchema.options,
 ])

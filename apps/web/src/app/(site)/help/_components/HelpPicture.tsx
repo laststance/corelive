@@ -236,7 +236,7 @@ const PICTURES: Readonly<
   'settings-chrome': {
     light: settingsChromeLight,
     dark: settingsChromeDark,
-    alt: 'Application in Settings. How to add it to Chrome is open and shows the first step, with the button Show extension folder. The switch Chrome extension is above it.',
+    alt: 'Chrome in Settings. How to add it to Chrome is open and shows the first step, with the button Show extension folder. The switch Chrome extension is above it.',
     says: 'The steps are also in Settings.',
   },
   'category-form': {
@@ -272,7 +272,7 @@ const PICTURES: Readonly<
   export: {
     light: exportLight,
     dark: exportDark,
-    alt: 'The end of Details with the button Export writing.',
+    alt: 'The top of Details with the button Export writing.',
     says: 'Export writing is the last button in Details.',
   },
   file: {
@@ -308,7 +308,7 @@ const PICTURES: Readonly<
   recovery: {
     light: recoveryLight,
     dark: recoveryDark,
-    alt: 'The window says Your writing needs recovery, with the buttons Preview recovery copy, Retry, Export files and Show in Finder.',
+    alt: 'The window says Your writing needs recovery, with the buttons Preview recovery copy, Retry, Export files, Show old files and Help.',
     says: 'Export files before you use a copy.',
   },
   'recovery-copies': {
@@ -344,7 +344,7 @@ const PICTURES: Readonly<
   'settings-application': {
     light: settingsApplicationLight,
     dark: settingsApplicationDark,
-    alt: 'Application in Settings with the switches Hide app icon, Show in menu bar and Start at login.',
+    alt: 'Application in Settings with the switches Show in Dock, Show in menu bar and Start at login.',
     says: 'The sections of Settings are on the left.',
   },
   'settings-clear': {
@@ -398,7 +398,7 @@ const PICTURES: Readonly<
   'window-options': {
     light: windowOptionsLight,
     dark: windowOptionsDark,
-    alt: 'The menu of the three dots is open in LiveEditor. It has the switch Show on all desktops, the slider Window opacity, a list of keys, and Settings.',
+    alt: 'The menu of the three dots is open in LiveEditor. It has the switch Show on all desktops, the slider Window opacity, a list of keys, Settings and Help.',
     says: 'The menu opens from the three dots at the top right.',
   },
   'settings-window': {

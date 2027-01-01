@@ -98,6 +98,7 @@ export const AppUpdateSettings = function AppUpdateSettings({
   const downloadProgress = updateDownloaded
     ? null
     : updaterStatus.downloadProgress
+  const isBusy = isChecking || downloadProgress !== null
   const statusMessage = isChecking
     ? formatUpdaterStatus('Checking for update...')
     : actionError
@@ -242,14 +243,14 @@ export const AppUpdateSettings = function AppUpdateSettings({
           type="button"
           variant="outline"
           size="sm"
-          onClick={handleCheckForUpdates}
-          disabled={isChecking || downloadProgress !== null}
+          onClick={() => {
+            if (!isBusy) void handleCheckForUpdates()
+          }}
+          // Turned off, it would lose the focus to the page.
+          aria-disabled={isBusy}
           aria-busy={isChecking}
         >
-          <RefreshCw
-            className={`mr-2 h-4 w-4 ${isChecking ? 'animate-spin' : ''}`}
-            aria-hidden
-          />
+          <RefreshCw className={cn(isChecking && 'animate-spin')} aria-hidden />
 
           {isChecking
             ? 'Checking…'

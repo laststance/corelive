@@ -18,6 +18,7 @@
     "./dashboard-skills": "./src/dashboard-skills.ts",
     "./dashboard-home": "./src/dashboard-home.ts",
     "./constants": "./src/constants.ts",
+    "./mac-shortcuts": "./src/mac-shortcuts.ts",
     "./offline-auth": "./src/offline-auth.ts",
     "./settings": "./src/settings.ts",
     "./live-editor-constants": "./src/live-editor-constants.ts",

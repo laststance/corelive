@@ -133,6 +133,7 @@ async function createFixture(
     yearDay: async (_generation, query) => worker.call('finishedDay', query),
     signIn: async () => undefined,
     openSettings: async () => undefined,
+    openDocumentation: async () => undefined,
     showFiles: async () => undefined,
     syncDetails: async () => ({
       rows: [],
@@ -157,6 +158,7 @@ async function createFixture(
     onFileOpened: () => () => undefined,
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
+    onOpenDetails: () => () => undefined,
     onShown: (listener) => {
       shownListeners.add(listener)
       return () => shownListeners.delete(listener)
@@ -1277,4 +1279,62 @@ test('a refusal that nobody knows by name still says that the writing is saved',
     save: 'saved',
     error: 'That change could not be applied. Your writing is still saved.',
   })
+})
+
+// Value: protects=the time of a line whose long title was cut inside an emoji by an older version; fails_when=the title is asked before the row, so that an equal line above gets the time; no_claim=how new titles are cut, see liveEditorUtils.test.ts.
+test('"Finish again" finds its own row when the title ends with half an emoji', async () => {
+  // Arrange
+  const words = `${'a'.repeat(254)}😀`
+  const { store, worker } = await createFixture(`${words}\n${words}`)
+  await store.completeAt(words.length + 1)
+  const { completions } = await worker.call('undoHistory', {
+    offset: 0,
+    limit: 20,
+  })
+  const line = { ...completions[0]!, title: `${'a'.repeat(254)}\ud83d` }
+  const noteId = await store.undo(line.id)
+
+  // Act
+  const result = await store.finishAgain(line, noteId!)
+
+  // Assert
+  expect(result).toBe('finished')
+  expect(store.getSnapshot().text).toBe(`${words}\n- [x] ${words}`)
+})
+
+// Value: protects=an old line and its time; fails_when=new words in its row reach the record after it went into the archive, and "Finish again" gives the time to an equal line; no_claim=when lines are archived, see WorkspaceArchive.test.ts.
+test('a line that was archived and then corrected keeps its words and its time', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Coffee\nTea')
+  await store.completeAt(7)
+  const first = await worker.call('undoHistory', { offset: 0, limit: 20 })
+  const line = {
+    ...first.completions[0]!,
+    completedAt: first.completions[0]!.completedAt - 72 * 60 * 60 * 1000,
+  }
+  const noteId = await store.undo(line.id)
+  await store.finishAgain(line, noteId!)
+  await worker.call('archive', null)
+
+  // Act: the words get replaced, and the caret goes to the first line.
+  store.edit('Coffee\n- [x] Coffee', { start: 13, end: 16 })
+  store.setSelection({ start: 0, end: 0, direction: 'none' })
+  await vi.waitFor(() => expect(store.getSnapshot().save).toBe('saved'))
+
+  // Assert
+  const { completions } = await worker.call('undoHistory', {
+    offset: 0,
+    limit: 20,
+  })
+  expect(completions).toMatchObject([
+    { title: 'Tea', completedAt: line.completedAt },
+  ])
+
+  // Act
+  const again = completions[0]!
+  const note = await store.undo(again.id)
+  await store.finishAgain(again, note!)
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('Coffee\n- [x] Tea\n- [x] Coffee')
 })

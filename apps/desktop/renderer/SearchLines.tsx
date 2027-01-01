@@ -10,16 +10,27 @@ const SEARCH_REST_MS = 250
  * The search field above the finished lines of Details.
  *
  * {@link NativeDetails} shows it once the lines fill more than one page.
+ * @param onType - Hears each change at once: the result of an action beside it would read as one of the search.
  * @param onSearch - Gets the text a moment after the last letter.
- * @example <SearchLines onSearch={(text) => setSearch(text)} />
+ * @example <SearchLines request={0} onType={dismiss} onSearch={(text) => setSearch(text)} />
  */
 export function SearchLines({
+  request,
+  onType,
   onSearch,
 }: {
+  /** Changes with each press of Command+F, which leads here. */
+  request: number
+  onType: () => void
   onSearch: (text: string) => void
 }) {
   const [text, setText] = useState('')
   const field = useRef<HTMLInputElement>(null)
+  useCycleEffect(() => {
+    if (request === 0) return
+    field.current?.focus()
+    field.current?.select()
+  }, [request])
   useCycleEffect(() => {
     const timer = setTimeout(() => onSearch(text.trim()), SEARCH_REST_MS)
     return (): void => clearTimeout(timer)
@@ -34,13 +45,17 @@ export function SearchLines({
         value={text}
         maxLength={255}
         spellCheck={false}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value)
+          onType()
+        }}
         onKeyDown={(event) => {
           // The first Escape empties the field; only the next one closes Details.
           if (event.key !== 'Escape' || text === '') return
           event.preventDefault()
           event.stopPropagation()
           setText('')
+          onType()
         }}
         className="border-control-border pointer-coarse:h-11 block h-9 w-full rounded-md border bg-background pl-3 pr-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
       />
@@ -53,6 +68,7 @@ export function SearchLines({
           className="absolute right-1 top-1/2 size-7 -translate-y-1/2"
           onClick={() => {
             setText('')
+            onType()
             field.current?.focus()
           }}
         >

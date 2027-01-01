@@ -170,7 +170,7 @@ export const TOPICS: readonly Topic[] = [
         stuck: [
           {
             sign: 'You do not see the line?',
-            text: 'Click **Next** below the list, or click **Your year** and then the day. If it is in neither: [Where did my line go?](/help/line-is-gone)',
+            text: 'Scroll down in **Details**, or click **Your year** and then the day. If it is in neither: [Where did my line go?](/help/line-is-gone)',
           },
           {
             sign: 'The line has no **Undo**?',
@@ -181,7 +181,7 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ Finished lines**.`,
           'If a line is only in the wrong category, click **Change category** instead. Its time stays.',
-          'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or **Finish again** in **Details**. The line has its old time.',
+          'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or click **Finish again** in **Details**. The line has its old time.',
           'If **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',
         ],
         picture: 'details',
@@ -219,7 +219,7 @@ export const TOPICS: readonly Topic[] = [
             text: '**Details** and **Your year** keep the words that you finished. So bring the line back, and finish it again. It gets a new time then, and the old one is lost.',
             steps: [
               'Click **Details**, and **Undo** beside the line. The line is open again in its note.',
-              'Click **Back to note**. If the line went back into another note, click **View** instead.',
+              'Click **Back to note**. If the line went back into another note, click **Open note** instead.',
               'Change the words.',
               'Press [[⌘ Enter]]. The line now has the time of this moment.',
             ],
@@ -234,7 +234,7 @@ export const TOPICS: readonly Topic[] = [
         stuck: [
           {
             sign: 'You do not see the line?',
-            text: 'Click **Next** below the list in **Details**, or [find it another way](/help/find-a-line).',
+            text: 'Scroll down in **Details**, or [find it another way](/help/find-a-line).',
           },
         ],
         explains: ['live-editor#details-change-category'],
@@ -470,7 +470,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'The CoreLive icon is at the top right of the screen',
-            text: 'Click it, and choose **Toggle LiveEditor**. LiveEditor is the name of the window you write in.',
+            text: 'Click it, and choose **Show or Hide LiveEditor**. LiveEditor is the name of the window you write in.',
             picture: 'menu-bar-icon',
           },
           {
@@ -531,7 +531,7 @@ export const TOPICS: readonly Topic[] = [
             steps: [
               'Click **Details** at the top of the window, and look under “Recovery copies”.',
               'Click **Restore writing**.',
-              'Click **Confirm**. Your text is then at the end of the note, below the text of the file.',
+              'Click **Restore writing** once more in the window that opens. Your text is then at the end of the note, below the text of the file.',
             ],
             picture: 'recovery-copies',
           },
@@ -679,7 +679,7 @@ export const TOPICS: readonly Topic[] = [
           'Click **Export files** before you use a copy. **Preview recovery copy** stands first in the window, but it is step 3.',
         steps: [
           'Click **Retry**. It tries to open the original files once more, and changes nothing in them.',
-          'If the message stays, click **Export files**, and save the file. Now you have everything as it is. If that does not work, click **Show in Finder**, and copy the folder `offline` to another place.',
+          'If the message stays, click **Export files**, and save the file. Now you have everything as it is. If that does not work, click **Show old files**, and copy the folder `offline` to another place.',
           'Click **Preview recovery copy**. You see the newest good copy and its date. What you wrote after that date may be missing in it.',
           'If it is the right one, click **Use this copy**. The files that did not open stay on your Mac too.',
         ],
@@ -696,7 +696,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         notes: [
-          '**Close** only hides the window, and changes nothing. **Show in Finder** shows the files.',
+          '**Close** only hides the window, and changes nothing. **Show old files** shows the files in Finder.',
         ],
         picture: 'recovery',
         explains: [
@@ -819,8 +819,8 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title:
-              '“Turn on “Chrome extension” in CoreLive → Settings → Application.”',
-            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Application**. Turn it on, close the small window, and click the CoreLive button in the toolbar again.',
+              '“Turn on “Chrome extension” in CoreLive → Settings → Chrome.”',
+            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Chrome**. Turn it on, close the small window, and click the CoreLive button in the toolbar again.',
           },
           {
             title: '“Open a web page first.”',
@@ -843,10 +843,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked:
           'The small window says “Added to” with the name of the category, and closes.',
-        related: [
-          'chrome',
-          'reference/mac-settings#application-chrome-extension',
-        ],
+        related: ['chrome', 'reference/mac-settings#chrome-chrome-extension'],
         words:
           'extension error browser not working open web page first turn on gone answer',
       },
@@ -1143,7 +1140,7 @@ export const TOPICS: readonly Topic[] = [
         explains: [
           'mac-settings#shortcuts-sound-shortcut',
           'mac-settings#shortcuts-sound-second-shortcut',
-          'menus#menu-bar-icon-toggle-liveeditor',
+          'menus#menu-bar-icon-show-or-hide-liveeditor',
         ],
         related: ['shortcut-does-nothing', 'keep-the-window', 'reference/keys'],
         words: 'shortcut hotkey keyboard global toggle quick change keys',
@@ -1197,7 +1194,7 @@ export const TOPICS: readonly Topic[] = [
           'mac-settings#liveeditor-show-on-all-desktops',
           'mac-settings#liveeditor-hide-when-switching-apps',
           'mac-settings#liveeditor-window-opacity',
-          'live-editor#around-your-writing-window-options',
+          'live-editor#around-your-writing-options-and-help',
           'live-editor#the-menu-show-on-all-desktops',
           'live-editor#the-menu-window-opacity',
         ],
@@ -1221,7 +1218,7 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Hide an icon',
         steps: [
           'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **Application** on the left.',
-          'To hide the icon in the Dock, turn on **Hide app icon**. The menus of CoreLive at the top of the screen are gone then too.',
+          'To hide the icon in the Dock, turn off **Show in Dock**. The menus of CoreLive at the top of the screen are gone then too.',
           'To hide the small icon at the top right of the screen, turn off **Show in menu bar**.',
         ],
         ways: [
@@ -1243,13 +1240,13 @@ export const TOPICS: readonly Topic[] = [
         ],
         picture: 'settings-application',
         explains: [
-          'mac-settings#application-hide-app-icon',
+          'mac-settings#application-show-in-dock',
           'mac-settings#application-show-in-menu-bar',
         ],
         related: [
           'open-from-any-app',
           'window-is-gone',
-          'reference/mac-settings#application-hide-app-icon',
+          'reference/mac-settings#application-show-in-dock',
         ],
         words: 'dock menu bar tray remove launch at startup start login boot',
       },
@@ -1262,7 +1259,7 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **Appearance** on the left.',
           'Under **Palette**, choose one of the seven cards.',
-          'Under **Mode**, choose **Light**, **Dark** or **System**. System follows your Mac. You can choose it only with the palette **Default**.',
+          'Under **Mode**, choose **Light**, **Dark** or **System**. System follows your Mac, with every palette.',
         ],
         ways: [
           {
@@ -1277,7 +1274,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Reset to the default look',
-            text: 'Choose **Default** under **Palette**, and then **System** under **Mode**. For your writing, click **Reset text** in **Settings ▸ LiveEditor**. If you do not see it, your text has the default look already.',
+            text: 'Choose **Default** under **Palette**, and then **System** under **Mode**. For your writing, click **Reset** beside each changed setting in **Settings ▸ LiveEditor**. If you do not see it, your text has the default look already.',
           },
         ],
         worked:
@@ -1499,9 +1496,9 @@ export const TOPICS: readonly Topic[] = [
             title: 'A file or another version took its place',
             text: 'CoreLive keeps your text when you choose **Load the File**, and when you choose between two versions of a finished line.',
             steps: [
-              'Click **Details** at the top of the window, and look for “Recovery copies” below your finished lines. If it is not there, CoreLive kept nothing, or you restored it already.',
+              'Click **Details** at the top of the window, and look for “Recovery copies” above your finished lines. If it is not there, CoreLive kept nothing, or you restored it already.',
               'Click **Restore writing** below the text.',
-              'Choose a category, and click **Confirm**.',
+              'Choose a category, and click **Restore writing** once more.',
             ],
             worked:
               'Your text is at the end of the note of that category, below what was there.',
@@ -1709,7 +1706,7 @@ export const TOPICS: readonly Topic[] = [
           'Add the CoreLive extension once. Then click its button on a page you read, and the page is in your finished lines of today.',
         stepsTitle: 'Add the extension once',
         steps: [
-          'In CoreLive, open **Settings ▸ Application**. If you see **Move to Applications** there, click it. CoreLive opens again, and you open **Settings ▸ Application** once more.',
+          'In CoreLive, open **Settings ▸ Chrome**. If it asks you to move CoreLive first, click **Move to Applications** in **Settings ▸ Application**. CoreLive opens again, and you open **Settings ▸ Chrome** once more.',
           'Open **How to add it to Chrome**.',
           {
             text: 'Click **Show extension folder**. Finder shows the folder.',
@@ -1752,13 +1749,13 @@ export const TOPICS: readonly Topic[] = [
           'To take the extension out of Chrome, click __Remove__ on the same page `chrome://extensions`.',
         ],
         explains: [
-          'mac-settings#application-chrome-extension',
-          'mac-settings#application-show-extension-folder',
+          'mac-settings#chrome-chrome-extension',
+          'mac-settings#chrome-show-extension-folder',
         ],
         related: [
           'chrome-does-not-add',
           'categories',
-          'reference/mac-settings#application-chrome-extension',
+          'reference/mac-settings#chrome-chrome-extension',
         ],
         words: 'browser extension web article link url read bookmark website',
       },
@@ -2230,7 +2227,7 @@ export const TOPICS: readonly Topic[] = [
           'If you want a file with your writing, [make a copy](/help/copy-of-my-writing) before you remove CoreLive.',
         stepsTitle: 'Remove the app',
         steps: [
-          'In **Settings ▸ Application**, turn off **Start at login** and **Chrome extension**.',
+          'In **Settings ▸ Application**, turn off **Start at login**. In **Settings ▸ Chrome**, turn off **Chrome extension**.',
           'If you connected an AI agent, click **Disconnect** beside it in **Settings ▸ AI agents**. For Cursor or another agent that you connected by hand, and if **Disconnect** does not work, open the settings file of the agent, look at the entry `corelive`, and delete it if it starts CoreLive.',
           'Quit CoreLive with [[⌘Q]].',
           'In Finder, open the Applications folder, and drag CoreLive to the Trash.',

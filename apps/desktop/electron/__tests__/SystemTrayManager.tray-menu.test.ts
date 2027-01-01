@@ -97,7 +97,10 @@ describe('SystemTrayManager tray menu — LiveEditor toggle + live hotkeys', () 
 
     // Act
     manager.updateTrayMenu()
-    const liveEditorItem = findItem(lastBuiltTemplate(), 'Toggle LiveEditor')
+    const liveEditorItem = findItem(
+      lastBuiltTemplate(),
+      'Show or Hide LiveEditor',
+    )
     ;(liveEditorItem?.click as () => void)?.()
 
     // Assert: the item is the toggle (not the old one-way "Open LiveEditor")
@@ -159,7 +162,7 @@ describe('SystemTrayManager tray menu — LiveEditor toggle + live hotkeys', () 
     const template = lastBuiltTemplate()
 
     // Assert
-    expect(findItem(template, 'Toggle LiveEditor')?.accelerator).toBe(
+    expect(findItem(template, 'Show or Hide LiveEditor')?.accelerator).toBe(
       'Alt+Space',
     )
   })
@@ -173,7 +176,10 @@ describe('SystemTrayManager tray menu — LiveEditor toggle + live hotkeys', () 
 
     // Act
     manager.updateTrayMenu()
-    const liveEditorItem = findItem(lastBuiltTemplate(), 'Toggle LiveEditor')
+    const liveEditorItem = findItem(
+      lastBuiltTemplate(),
+      'Show or Hide LiveEditor',
+    )
 
     // Assert: no orphan accelerator glyph for an unbound shortcut.
     expect(liveEditorItem).toBeDefined()
@@ -189,9 +195,9 @@ describe('SystemTrayManager tray menu — LiveEditor toggle + live hotkeys', () 
     const template = lastBuiltTemplate()
 
     // Assert: the item renders, just without an accelerator — never a hardcoded key.
-    expect('accelerator' in findItem(template, 'Toggle LiveEditor')!).toBe(
-      false,
-    )
+    expect(
+      'accelerator' in findItem(template, 'Show or Hide LiveEditor')!,
+    ).toBe(false)
   })
 
   test('refreshes the displayed hotkey after a rebind', () => {
@@ -209,7 +215,7 @@ describe('SystemTrayManager tray menu — LiveEditor toggle + live hotkeys', () 
     const template = lastBuiltTemplate()
 
     // Assert: the new hotkey shows.
-    expect(findItem(template, 'Toggle LiveEditor')?.accelerator).toBe(
+    expect(findItem(template, 'Show or Hide LiveEditor')?.accelerator).toBe(
       'CommandOrControl+Shift+B',
     )
   })

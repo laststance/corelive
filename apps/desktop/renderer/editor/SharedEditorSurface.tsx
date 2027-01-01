@@ -66,6 +66,8 @@ interface SharedEditorSurfaceProps {
   strikeFinishedLines?: boolean
   /** The selected category is for notes: no completion hint and no "Keep line" button. */
   isNotesOnly?: boolean
+  /** Nothing was ever finished on this Mac, so the empty note says what belongs there and why. */
+  isFirstStart?: boolean
   handleKeepLineClick: () => void
   /** The tooltip of the close button, when a key brings the window back. */
   closeHint?: string | undefined
@@ -95,6 +97,7 @@ export function SharedEditorSurface({
   isNoteFieldDisabled,
   strikeFinishedLines = false,
   isNotesOnly = false,
+  isFirstStart = false,
   handleKeepLineClick,
   closeWindow,
   closeHint,
@@ -116,6 +119,7 @@ export function SharedEditorSurface({
     needsCategoryPick,
     isCoarsePointer,
     isNotesOnly,
+    isFirstStart,
   )
 
   return (
@@ -132,7 +136,7 @@ export function SharedEditorSurface({
         closeHint={closeHint}
       />
       {/* Unmount the count observer when disabled, so Ember makes no background reads. */}
-      {ember && <div className="shrink-0 px-5 pt-4">{ember}</div>}
+      {ember && <div className="shrink-0 px-6 pt-4">{ember}</div>}
       {details}
       <EditorNoteField
         textareaProps={textareaProps}
@@ -171,14 +175,16 @@ export function SharedEditorSurface({
  * @param needsCategoryPick - Whether a signed-in user must select a category.
  * @param isCoarsePointer - Whether touch is the primary input.
  * @param isNotesOnly - Whether the category is for notes, where nothing is completed.
+ * @param isFirstStart - Whether nothing was ever finished on this Mac.
  * @returns Honest loading, selection, or input guidance.
- * @example getNotePlaceholder(false, false, true, false)
+ * @example getNotePlaceholder(false, false, true, false, false)
  */
 function getNotePlaceholder(
   isCategoryListPending: boolean,
   needsCategoryPick: boolean,
   isCoarsePointer: boolean,
   isNotesOnly: boolean,
+  isFirstStart: boolean,
 ): string {
   if (isCategoryListPending) return 'Loading your categories…'
   if (needsCategoryPick) return 'Pick a category to start writing'
@@ -187,7 +193,10 @@ function getNotePlaceholder(
       ? 'Write freely.'
       : `Write freely. ${finishKeys()} starts a new line.`
   if (isCoarsePointer) return "Write one thing. Tap Keep when it's done."
-  return `Write one thing. ${finishKeys()} finishes it.`
+  // Who has never finished a line asks what belongs here, and why.
+  return isFirstStart
+    ? `Write one thing, such as “Call the dentist”.\nWhen it is done, press ${finishKeys()}. It stays with its day.`
+    : `Write one thing. ${finishKeys()} finishes it.`
 }
 
 /** The one row of controls: what is open at the left, where to go at the right.
@@ -212,7 +221,7 @@ function EditorHeader({
 > & { isCompact: boolean }) {
   return (
     <header
-      className="flex shrink-0 select-none items-center justify-between gap-2 border-b border-border px-2 py-1.5"
+      className="flex shrink-0 select-none items-center justify-between gap-2 border-b border-border py-1.5 pl-3 pr-2"
       style={DRAG_REGION_STYLE}
       data-compact-header={isCompact}
     >
@@ -277,7 +286,7 @@ function EditorNoteField({
     settings
   // One source for the field's text metrics: the layers must wrap exactly like the field.
   // The text starts under the name of its category.
-  const noteFieldPaddingClass = 'px-5 py-4'
+  const noteFieldPaddingClass = 'px-6 py-4'
   const noteFieldFontClass = LIVE_EDITOR_FONT_FAMILY_CLASS[liveEditorFontFamily]
   const noteFieldFontStyle: React.CSSProperties = {
     fontSize: `${liveEditorFontSize}px`,

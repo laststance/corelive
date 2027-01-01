@@ -314,7 +314,7 @@ const SPOKEN_NAMES: Readonly<Record<string, string>> = {
   November: 'A day in Activity',
   'Connect Codex': 'Click **Connect** beside',
   December: 'Click a day',
-  'Window options': 'Click ⋯ at the top right',
+  'Options and help': 'Click ⋯ at the top right',
 }
 
 /**
