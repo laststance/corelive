@@ -32,7 +32,6 @@ class DoesNotFit extends Error {}
 
 /** What was there on the way to a fault, and tells a known one from a new one. */
 export type Sign =
-  /** A category has the name that another one had on the same Mac. */
   | 'a name that is used again'
   | 'the Undo of a deletion on the website'
   /** Two Macs hold it after a copy of the files, and a Mac does not ask about a line that it has settled. */
@@ -417,6 +416,11 @@ export class World {
   ): Promise<void> {
     const { mac } = side
     const before = side.look.categories
+    for (const [here, there] of Object.entries(side.look.websiteIds)) {
+      const old = this.website.categories.find(({ id }) => id === there)
+      const mine = old && side.find(pathOf(old, this.website.categories))
+      if (mine && mine.id !== here) side.hasNameUsedAgain = true
+    }
     const isDeletedElsewhere = side.seen.categories.some(
       ({ id }) => !this.website.categories.some((each) => each.id === id),
     )

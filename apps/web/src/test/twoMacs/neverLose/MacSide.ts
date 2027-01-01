@@ -100,6 +100,7 @@ export class MacSide {
   readonly changedHere = new Map<string, ShownRecord>()
   /** Which category has had each name on this Mac. */
   private readonly names = new Map<string, string>()
+  /** A category has the name that another one had here, or still has on the website. */
   hasNameUsedAgain = false
   /** The marks of the categories that got another name or place here since the last sync, also by an answer. */
   readonly changedCategories = new Set<number>()
@@ -237,9 +238,12 @@ export class MacSide {
     const before = this.written.get(words)
     const shown = record ? 'finished' : line ? 'open' : 'kept somewhere'
     const categoryId = wanted.categoryId ?? record?.categoryId
+    const recordId = record?.id ?? before?.recordId
     this.written.set(words, {
       state: wanted.state ?? shown,
-      recordId: record?.id ?? before?.recordId,
+      recordId,
+      isUndoneElsewhere:
+        before?.recordId === recordId && before?.isUndoneElsewhere,
       notes: line ? [this.markOf(line.categoryId)] : (before?.notes ?? []),
       places: record && categoryId ? [this.markOf(categoryId)] : [],
       times: record ? [wanted.completedAt ?? record.completedAt] : [],
