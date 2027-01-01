@@ -533,11 +533,20 @@ function applyAdopted(
   if (operation.type !== 'create') return
   const reverse = serverToLocalMap(binding)
   const holder = reverse.get(receipt.serverId)
+  // Whether a category has that name and place here now. It can have got them on the dashboard just now, and this one
+  // can have another name by now, or be gone.
+  const isSame = (localId: string): boolean => {
+    const category = state.categories.find(({ id }) => id === localId)
+    return (
+      category?.parentId === operation.parentLocalId &&
+      isSameName(category.name, operation.name)
+    )
+  }
   if (holder && !state.categories.some(({ id }) => id === holder)) {
     // The dashboard still has the category that was deleted here, and took the new one for it. When its deletion
     // can go first, a later merge sends the new one again, as one of its own.
     const pair = { oldId: holder, newId: operation.localId }
-    if (!isInRing(state, binding, pair)) return
+    if (!isSame(operation.localId) || !isInRing(state, binding, pair)) return
     // Neither could go first, so the new one goes on in the place of the old one. What waits for it is asked again.
     dropCategoryOperations(state, holder)
     dropCategoryOperations(state, operation.localId)
@@ -545,15 +554,6 @@ function applyAdopted(
       if (base.parentLocalId === holder) base.parentLocalId = operation.localId
     dropBinding(binding, holder)
   } else {
-    // The other one is the same only while both have that name and place here. It can have got them on the
-    // dashboard just now, and this one can have another name by now, or be gone.
-    const isSame = (localId: string): boolean => {
-      const category = state.categories.find(({ id }) => id === localId)
-      return (
-        category?.parentId === operation.parentLocalId &&
-        isSameName(category.name, operation.name)
-      )
-    }
     const isDuplicate = holder !== undefined && holder !== operation.localId
     if (isDuplicate || !isSame(operation.localId)) {
       dropCategoryOperations(state, operation.localId)
@@ -602,7 +602,8 @@ function applyConflict(
           : (reverse.get(current.parentId) ?? null)
   const category = state.categories.find((item) => item.id === localId)
   const base = binding.base[localId]
-  if (base) setBaseFieldValue(base, fieldKey, serverValue)
+  // One that was deleted here meanwhile keeps what this Mac knew. So the merge sees that somebody changed it (#364).
+  if (base && category) setBaseFieldValue(base, fieldKey, serverValue)
   // Somebody else made the same change already, so there is nothing to ask. A parent that this Mac does not know
   // yet is another one.
   const isKnown =

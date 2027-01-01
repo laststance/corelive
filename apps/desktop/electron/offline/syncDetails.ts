@@ -225,6 +225,15 @@ export function applySyncDetailAction(
     case 'use-mac-value': {
       if (!category || !syncField)
         throw new WorkspaceCommandError('record-unavailable')
+      if (syncField === 'parentLocalId') {
+        // Its new main category can be a subcategory by now, and no list shows what stands in one.
+        const verdict = validateCategoryAction(state.categories, {
+          type: 'reparent',
+          id: localId,
+          parentId: marker.localValue,
+        })
+        if (!verdict.ok) throw new WorkspaceCommandError(verdict.reason)
+      }
       setFieldValue(category, syncField, marker.localValue)
       category.fieldRevisions[syncField]++
       clearMarker(binding, localId, field)

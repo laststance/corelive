@@ -136,6 +136,13 @@ export function mergeCategories(
       askAboutNamesake(state, binding, category)
   for (const category of keptElsewhere)
     askAboutNamesake(state, binding, category)
+  for (const category of liveCategories(state)) {
+    if (!hasMovedUp(binding, category)) continue
+    // The dashboard has it now, or somebody has put it somewhere here.
+    if (binding.serverCategoryIds[category.id] || category.parentId !== null)
+      clearMarker(binding, category.id, 'parentLocalId')
+    else askAboutNamesake(state, binding, category)
+  }
   validateMergedSet(state, binding, context)
   const isListed = (localId: string): boolean =>
     serverById.has(binding.serverCategoryIds[localId] ?? -1)
@@ -270,6 +277,7 @@ function mirrorServerDeletions(
       if (child.parentId === localId) {
         child.parentId = null
         moved.push(child)
+        rememberMovedUp(binding, child)
         const childBase = binding.base[child.id]
         if (childBase?.parentLocalId === localId) childBase.parentLocalId = null
       }
@@ -360,8 +368,22 @@ function keepChangedElsewhere(
       color: server.color,
       parentLocalId,
     }
+    // They go back into it too. One of them can have been moved to the top by hand, so History names each.
+    const subcategories = state.categories.filter(
+      ({ id, parentId }) =>
+        parentId === null && binding.base[id]?.parentLocalId === localId,
+    )
     const kept = keepOnDashboard(state, localId, context)
     all.push(kept)
+    for (const { id } of subcategories)
+      pushHistory(state, context, {
+        kind: 'reverted',
+        categoryPath: pathOf(state, id),
+        field: 'parentLocalId',
+        macValue: null,
+        dashboardValue: kept.id,
+        reason: 'changed-elsewhere',
+      })
     pushHistory(state, context, {
       kind: 'reverted',
       categoryPath: pathOf(state, kept.id),
@@ -515,6 +537,7 @@ function validateMergedSet(
             reason: 'invalid-parent',
           })
           target.parentId = null
+          rememberMovedUp(binding, target)
           askAboutNamesake(state, binding, target)
           changed = true
         }
@@ -588,6 +611,30 @@ function askAboutNamesake(
         serverValue: null,
       })
   }
+}
+
+/**
+ * Remembers that nobody put a new category at the top, until the dashboard has it.
+ *
+ * Another one can get its name there later, when the connection breaks before the new one is sent.
+ */
+function rememberMovedUp(binding: AccountBinding, { id }: LocalCategory): void {
+  if (binding.serverCategoryIds[id] !== undefined) return
+  setMarker(binding, id, 'parentLocalId', {
+    kind: 'invalid-parent',
+    localValue: null,
+    serverValue: null,
+  })
+}
+
+/** Whether {@link rememberMovedUp} has marked a category. A move that was taken back has one of the two places. */
+function hasMovedUp(binding: AccountBinding, { id }: LocalCategory): boolean {
+  const marker = getMarker(binding, id, 'parentLocalId')
+  return (
+    marker?.kind === 'invalid-parent' &&
+    marker.localValue === null &&
+    marker.serverValue === null
+  )
 }
 
 /** Whether another category has the same name and place on this Mac. */

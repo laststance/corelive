@@ -3105,6 +3105,14 @@ describe('a category that is deleted here and changed elsewhere (#364)', () => {
     expect(localPaths(await fx.file.read())).toEqual(
       dashboardPaths(fx.dashboard),
     )
+    expect((await fx.service.syncDetails()).history).toMatchObject([
+      { kind: 'reverted', categoryPath: 'Garden', field: 'delete' },
+      {
+        kind: 'reverted',
+        categoryPath: 'Garden / Books',
+        field: 'parentLocalId',
+      },
+    ])
   })
 
   test('goes when it has only another color, or came to the top with the deletion of its main category', async () => {
@@ -3667,6 +3675,167 @@ describe('a category never leaves the lists (#384)', () => {
     const state = await fx.file.read()
     expect(state.drafts[fx.localOf(3)]?.rows).toMatchObject([{ text: 'Milk' }])
     expect((await fx.service.syncDetails()).rows).toEqual([])
+  })
+
+  test('one that moved up keeps its note when another gets its name later, before it could be sent', async () => {
+    // Arrange: Books moves up, because Work went into General. The connection breaks before it is sent.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Home'),
+    ])
+    const books = categoryUuid(60)
+    await fx.add(books, {
+      name: 'Books',
+      parentId: fx.localOf(2),
+      text: 'Milk',
+    })
+    fx.dashboard.apply([
+      {
+        operationId: 'website',
+        type: 'reparent',
+        serverId: 2,
+        parentId: 1,
+        expected: { parentId: null },
+      },
+    ])
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.webRename(3, 'Books')
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(state.drafts[books]?.rows).toMatchObject([{ text: 'Milk' }])
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { id: `${books}:name`, type: 'name-taken' },
+    ])
+  })
+
+  test('one that is deleted here while its rename is on its way comes back, when another Mac has renamed it', async () => {
+    // Arrange: both rename Work. This Mac deletes it before the answer comes.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+    ])
+    await fx.command({
+      type: 'categoryRename',
+      categoryId: fx.localOf(2),
+      name: 'Jobs',
+    })
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.webRename(2, 'Garden')
+    const { sendable } = await fx.service.categoryPending(16)
+    const sent = await fx.service.markCategorySent(
+      accountId,
+      sendable.map(({ operation }) => operation.operationId),
+    )
+    await fx.remove(2)
+    await fx.service.acceptCategoryReceipts(
+      accountId,
+      fx.dashboard.apply(sent.map(({ wire }) => wire!)).receipts,
+    )
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(dashboardPaths(fx.dashboard)).toEqual({
+      General: 'blue',
+      Garden: 'blue',
+    })
+    expect(localPaths(await fx.file.read())).toEqual(
+      dashboardPaths(fx.dashboard),
+    )
+  })
+
+  test('a new one that got another name while the answer was lost does not take over an old one that got its first name', async () => {
+    // Arrange: Projects goes into the new Work. Another Mac gives Projects the name Work, and the answer is lost.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Projects'),
+    ])
+    const added = categoryUuid(60)
+    await fx.add(added, { name: 'Work', parentId: null, text: 'Milk' })
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: fx.localOf(2),
+      destinationId: added,
+    })
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.webRename(2, 'Work')
+    for (const id of Object.keys((await fx.file.read()).categoryOutbox))
+      fx.dashboard.loseResponseFor.add(id)
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await fx.command({
+      type: 'categoryRename',
+      categoryId: added,
+      name: 'Garden',
+    })
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(state.drafts[added]?.rows).toMatchObject([{ text: 'Milk' }])
+    expect(dashboardPaths(fx.dashboard)).toEqual({
+      General: 'blue',
+      Garden: 'green',
+      Work: 'blue',
+    })
+  })
+
+  test('the answer "Use …" does not put a category where no list shows it', async () => {
+    // Arrange: Team cannot come to the top, because another Mac made a Team there. Work wants to go into it.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Team', { parentId: 1 }),
+      remoteCategory(3, 'Work'),
+    ])
+    for (const [serverId, parentId] of [
+      [2, null],
+      [3, fx.localOf(2)],
+    ] as const)
+      await fx.command({
+        type: 'categoryReparent',
+        categoryId: fx.localOf(serverId),
+        parentId,
+      })
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.webCreate('Team')
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Act
+    const reason = refusal(
+      fx.command({
+        type: 'syncDetailAction',
+        rowId: `${fx.localOf(3)}:parentLocalId`,
+        action: 'use-mac-value',
+      }),
+    )
+
+    // Assert
+    expect(await reason).toMatchObject({ reason: 'invalid-parent' })
+    expect(allPaths(await fx.file.read())).toEqual([
+      'General',
+      'General/Team',
+      'Team',
+      'Work',
+    ])
   })
 })
 
