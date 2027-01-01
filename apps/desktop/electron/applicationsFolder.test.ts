@@ -767,8 +767,8 @@ test('a move that fails after "Check for Updates" says why in a dialog', async (
   )
 })
 
-// Value: protects=a person who pressed the button in Settings; fails_when=Settings went away for the password and nothing says that the move failed; no_claim=none beyond protects.
-test('a move that fails after a press in Settings says why in a dialog', async () => {
+// Value: protects=a person who pressed the button in Settings; fails_when=Settings keeps the old sentence, or a dialog says it a second time; no_claim=none beyond protects.
+test('a move that fails after a press in Settings says why there, and in no dialog', async () => {
   // Arrange
   const { move } = start({ saveWriting: async () => false })
 
@@ -776,12 +776,16 @@ test('a move that fails after a press in Settings says why in a dialog', async (
   await move('Settings')
 
   // Assert
-  expect(electron.dialog.showMessageBox).toHaveBeenCalledExactlyOnceWith({
-    type: 'warning',
-    message:
-      'CoreLive was not moved, because your writing was not saved. Please try again.',
-    buttons: ['OK'],
+  expect(sent.at(-1)).toEqual({
+    window: 'Settings',
+    place: {
+      needsMove: true,
+      isMoving: false,
+      message:
+        'CoreLive was not moved, because your writing was not saved. Please try again.',
+    },
   })
+  expect(electron.dialog.showMessageBox).not.toHaveBeenCalled()
 })
 
 // Value: protects=a person who says "Not Now"; fails_when=the app moves anyway; no_claim=none beyond protects.

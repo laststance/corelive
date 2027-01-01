@@ -1252,12 +1252,13 @@ function setupIPCHandlers(): void {
       // If the write fails (unwritable userData / full disk), the next cold restart
       // would read the OLD value and reintroduce #112, so the icon goes back too and
       // the switch says that nothing changed.
+      const wasHidden =
+        configManager?.get<boolean>(HIDE_APP_ICON_CONFIG_PATH, false) ?? false
       const persisted = await applyAndSave({
-        before:
-          configManager?.get<boolean>(HIDE_APP_ICON_CONFIG_PATH, false) ??
-          false,
+        before: wasHidden,
         next: hide,
         apply: (isHidden) => {
+          if (isHidden) windowManager?.keepKeyboardWithoutDockIcon(wasHidden)
           // accessory = no Dock icon / no Cmd+Tab entry; regular = normal app.
           app.setActivationPolicy(isHidden ? 'accessory' : 'regular')
           return true
@@ -1393,12 +1394,9 @@ function setupIPCHandlers(): void {
     ),
   )
   typedHandle('settings:close', () => windowManager?.hideSettings())
-  typedHandle('settings:showChromeExtensionFolder', () => {
-    const isShown = chromeExtension.showFolder()
-    // The next steps are in Chrome, and Settings has the words for them.
-    if (isShown) windowManager?.keepSettingsOpen()
-    return isShown
-  })
+  typedHandle('settings:showChromeExtensionFolder', () =>
+    chromeExtension.showFolder(),
+  )
 
   registerAgentHandlers(
     () => windowManager?.getSettingsWindow() ?? null,

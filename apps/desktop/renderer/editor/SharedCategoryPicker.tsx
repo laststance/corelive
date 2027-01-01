@@ -74,7 +74,9 @@ export function SharedCategoryPicker({
     open: boolean
     /** `manage` lists categories to edit; the others are the inline forms. */
     panel: CategoryPanelMode | 'manage' | null
-  }>({ open: false, panel: null })
+    /** How often the menu was opened. Each time has a new list, see {@link CategoryList}. */
+    opening: number
+  }>({ open: false, panel: null, opening: 0 })
   /** What became of a deleted category, above the list that it is missing from. */
   const [notice, setNotice] = useState<string | null>(null)
   const closing = useMenuFocus(state.open)
@@ -103,7 +105,11 @@ export function SharedCategoryPicker({
         onOpenChange={(open) => {
           setNotice(null)
           // The form stays while the menu fades out.
-          setState((current) => ({ open, panel: open ? null : current.panel }))
+          setState((current) => ({
+            open,
+            panel: open ? null : current.panel,
+            opening: current.opening + (open ? 1 : 0),
+          }))
         }}
       >
         <PopoverTrigger asChild>
@@ -228,6 +234,7 @@ export function SharedCategoryPicker({
             />
           ) : (
             <CategoryList
+              key={state.opening}
               categories={categories}
               currentId={activeCategoryId}
               currentLabel="Current writing category"

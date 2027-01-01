@@ -32,7 +32,7 @@ import {
   type ActionFeedback,
   type NextAfterResult,
 } from './NativeFooter'
-import { focusHeading } from './noteKeyboard'
+import { focusStart } from './noteKeyboard'
 import { useOpenedRows, type ViewLineActions } from './openedRows'
 import {
   completionTime,
@@ -301,7 +301,7 @@ export function NativeDetails({
     onDismiss()
     setRepair(next)
   }
-  useEffect(() => focusHeading(heading.current), [])
+  useEffect(() => focusStart(heading.current), [])
   useEffect(() => {
     // A running command keeps its buttons off, so the focus is settled when it is done. An open dialog keeps the
     // focus and shows its own error.
