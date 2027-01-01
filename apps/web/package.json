@@ -86,6 +86,7 @@
     "test": "vitest run",
     "test:e2e:web": "vitest run --config vitest.config.e2e.ts",
     "test:db": "cross-env RUN_DB_INTEGRATION_TESTS=1 vitest run",
+    "test:never-lose": "cross-env RUN_DB_INTEGRATION_TESTS=1 vitest run src/test/twoMacs/neverLose",
     "test:watch": "vitest --watch",
     "test:ui": "vitest --ui",
     "coverage:unit:dashboard": "vitest run --coverage",

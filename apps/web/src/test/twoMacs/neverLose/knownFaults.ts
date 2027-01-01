@@ -1,0 +1,302 @@
+/**
+ * Sequences that are worth doing each time: faults that are not repaired yet, and cases that once went wrong.
+ *
+ * Each fault has an Issue and the shortest way to it, and the made-up sequences go on when they meet it. When that
+ * way breaks no promise any more, a test fails and asks to move it from {@link KNOWN_FAULTS} to {@link KEPT}.
+ *
+ * @module test/twoMacs/neverLose/knownFaults
+ */
+import type { Act } from './acts'
+import type { Fault } from './runSequence'
+import type { Promised } from './Violation'
+import type { Sign } from './World'
+
+interface KnownFault {
+  issue: number
+  what: string
+  /** The promises that it breaks, and what was there on the way. Any one of each makes a fault this one. */
+  promised: readonly Promised[]
+  signs?: readonly Sign[]
+  acts: readonly Act[]
+}
+
+/** Whether a fault is a known one. An entry says as little as it can, or a new fault could hide behind it.
+ * @example KNOWN_FAULTS.find((known) => isKnown(fault, known))?.issue // => 364
+ */
+export function isKnown(
+  { violation, signs }: Fault,
+  known: Pick<KnownFault, 'promised' | 'signs'>,
+): boolean {
+  return (
+    known.promised.includes(violation.promised) &&
+    (!known.signs || known.signs.some((sign) => signs.has(sign)))
+  )
+}
+
+const makeWork: Act = {
+  on: 'MacBook',
+  do: 'make',
+  name: 'Work',
+  inside: null,
+}
+const syncMacBook: Act = { on: 'MacBook', do: 'sync' }
+
+export const KNOWN_FAULTS: readonly KnownFault[] = [
+  {
+    issue: 364,
+    what: 'a late deletion takes a category that was changed elsewhere',
+    promised: ['a late deletion asks'],
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'website', do: 'rename', category: 'Work', to: 'Home' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      syncMacBook,
+    ],
+  },
+  {
+    issue: 364,
+    what: 'a late Undo takes a line back that was moved elsewhere',
+    promised: ['a late Undo asks'],
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'General' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'Mac mini', do: 'set up', as: 'a copy of the MacBook' },
+      { on: 'Mac mini', do: 'move the line', words: 'Tea', to: 'Work' },
+      { on: 'Mac mini', do: 'sync' },
+      { on: 'MacBook', do: 'undo', words: 'Tea' },
+      syncMacBook,
+    ],
+  },
+  {
+    issue: 364,
+    what: 'the second try after a deleted category replaces a choice that was made elsewhere',
+    promised: ['a late change asks'],
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'make', name: 'Garden', inside: null },
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'Mac mini', do: 'set up', as: 'a copy of the MacBook' },
+      { on: 'MacBook', do: 'move the line', words: 'Tea', to: 'Garden' },
+      { on: 'Mac mini', do: 'move the line', words: 'Tea', to: 'General' },
+      { on: 'Mac mini', do: 'sync' },
+      { on: 'website', do: 'delete', category: 'Work', into: 'General' },
+      syncMacBook,
+    ],
+  },
+  {
+    issue: 384,
+    what: 'a new subcategory leaves the list when its main category was moved meanwhile',
+    promised: [
+      'no word is lost',
+      'nothing moves by itself',
+      'all have the same categories',
+      'all have the same finished lines',
+    ],
+    signs: ['a third level'],
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'make', name: 'Books', inside: 'Work' },
+      { on: 'MacBook', do: 'write', words: 'Milk', in: 'Work / Books' },
+      { on: 'website', do: 'place', category: 'Work', inside: 'General' },
+      syncMacBook,
+    ],
+  },
+  {
+    issue: 388,
+    what: 'a new subcategory never comes to the website when its main category has just become one',
+    promised: [
+      'all have the same categories',
+      'all have the same finished lines',
+    ],
+    signs: ['a category that was refused in silence'],
+    acts: [
+      { on: 'MacBook', do: 'make', name: 'Home', inside: 'General' },
+      syncMacBook,
+      { on: 'MacBook', do: 'place', category: 'General / Home', inside: null },
+      { on: 'MacBook', do: 'make', name: 'Work', inside: 'Home' },
+      syncMacBook,
+    ],
+  },
+  {
+    issue: 389,
+    what: 'Undo on a copied Mac does not reach a line that was not sent yet',
+    promised: ['an undone line stays open'],
+    signs: ['a copy of lines that were not sent yet'],
+    acts: [
+      { on: 'MacBook', do: 'write', words: 'Rent', in: 'General' },
+      { on: 'MacBook', do: 'finish', words: 'Rent' },
+      { on: 'Mac mini', do: 'set up', as: 'a copy of the MacBook' },
+      { on: 'Mac mini', do: 'undo', words: 'Rent' },
+    ],
+  },
+  {
+    issue: 390,
+    what: 'older lines stay in the other category after a refused deletion is given up',
+    promised: ['all have the same finished lines'],
+    signs: ['a deletion that was given up'],
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'MacBook', do: 'make', name: 'Home', inside: null },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'website', do: 'make', name: 'Home', inside: 'Work' },
+    ],
+  },
+  {
+    issue: 395,
+    what: 'Details asks for the category of a line that was undone, and takes no answer',
+    promised: ['a question takes an answer'],
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      syncMacBook,
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      { on: 'MacBook', do: 'sync', trouble: 'changes get lost' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'MacBook', do: 'undo', words: 'Tea' },
+    ],
+  },
+  {
+    issue: 366,
+    what: 'a Mac never hears of a change of a line that it has settled',
+    promised: [
+      'all have the same finished lines',
+      'an undone line stays open',
+      'nothing moves by itself',
+    ],
+    signs: [
+      'the Undo of a deletion on the website',
+      'a category that was deleted in two places',
+      'a line that another Mac has changed',
+    ],
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'website', do: 'delete', category: 'Work', into: 'General' },
+      syncMacBook,
+      { on: 'website', do: 'take the deletion back' },
+    ],
+  },
+  {
+    issue: 420,
+    what: 'two categories trade their name and their place in one sync, and a note lands in the other one',
+    promised: ['nothing moves by itself'],
+    signs: ['a name that is used again'],
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'rename', category: 'Work', to: 'Garden' },
+      { on: 'MacBook', do: 'place', category: 'Garden', inside: 'General' },
+      makeWork,
+      {
+        on: 'MacBook',
+        do: 'place',
+        category: 'General / Garden',
+        inside: 'Work',
+      },
+      { on: 'MacBook', do: 'rename', category: 'Work / Garden', to: 'Work' },
+      { on: 'MacBook', do: 'write', words: 'Milk', in: 'Work' },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+      { on: 'MacBook', do: 'rename', category: 'Work', to: 'Garden' },
+    ],
+  },
+]
+
+/** Every promise is kept in these. Chance alone would bring them too seldom. */
+export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
+  {
+    what: 'a category gets another name, and a new one gets its old name (#370)',
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'rename', category: 'Work', to: 'Books' },
+      { on: 'MacBook', do: 'make', name: 'Work', inside: 'Books' },
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Report', in: 'Work' },
+      syncMacBook,
+    ],
+  },
+  {
+    what: 'the website deletes the open category into one that is deleted here (#370)',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'make', name: 'Books', inside: null },
+      syncMacBook,
+      { on: 'website', do: 'delete', category: 'Books', into: 'Work' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      syncMacBook,
+    ],
+  },
+  {
+    what: 'a category is deleted and made again with the same name (#370)',
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Report', in: 'Work' },
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+    ],
+  },
+  {
+    what: 'the website gives a category the name that a new one on the Mac has',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      syncMacBook,
+      { on: 'website', do: 'rename', category: 'Work', to: 'Home' },
+      { on: 'MacBook', do: 'make', name: 'Home', inside: null },
+      { on: 'MacBook', do: 'write', words: 'Rent', in: 'Home' },
+    ],
+  },
+  {
+    what: 'a subcategory meets a main category with its name when its own main category is deleted',
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'make', name: 'Garden', inside: 'Work' },
+      { on: 'MacBook', do: 'write', words: 'Rent', in: 'Work / Garden' },
+      { on: 'Mac mini', do: 'set up', as: 'a new Mac' },
+      { on: 'Mac mini', do: 'sync' },
+      { on: 'Mac mini', do: 'make', name: 'Garden', inside: null },
+      { on: 'Mac mini', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'Mac mini', do: 'sync' },
+    ],
+  },
+  {
+    what: 'a subcategory comes from the website after its main category was deleted here',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      syncMacBook,
+      { on: 'website', do: 'make', name: 'Home', inside: 'Work' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      { on: 'MacBook', do: 'move the line', words: 'Tea', to: 'Home' },
+    ],
+  },
+  {
+    what: 'the answer to a finished line gets lost, and the line is taken back and finished again',
+    acts: [
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'General' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+      { on: 'MacBook', do: 'undo', words: 'Tea' },
+      syncMacBook,
+      { on: 'MacBook', do: 'redo', words: 'Tea' },
+    ],
+  },
+]
