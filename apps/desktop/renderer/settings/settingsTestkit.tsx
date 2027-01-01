@@ -219,6 +219,7 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
       setChromeExtension: vi.fn(async () => true),
       showChromeExtensionFolder: vi.fn(async () => true),
       openDocumentation: vi.fn(async () => undefined),
+      close: vi.fn(async () => undefined),
       lastSection: vi.fn(
         async (section: string | null) =>
           section ?? options.lastSection ?? null,
@@ -242,9 +243,9 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
       getVisibleOnAllWorkspaces: vi.fn(async () => false),
       setVisibleOnAllWorkspaces: vi.fn(async () => true),
       getLiveEditorAlwaysOnTop: vi.fn(async () => false),
-      setLiveEditorAlwaysOnTop: vi.fn(async () => true),
+      setLiveEditorAlwaysOnTop: vi.fn(async (enabled: boolean) => enabled),
       getLiveEditorHideOnAppSwitch: vi.fn(async () => false),
-      setLiveEditorHideOnAppSwitch: vi.fn(async () => true),
+      setLiveEditorHideOnAppSwitch: vi.fn(async (enabled: boolean) => enabled),
     },
     liveEditor: {
       show: vi.fn(async () => undefined),

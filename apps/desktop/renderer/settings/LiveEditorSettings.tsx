@@ -6,6 +6,10 @@ import {
   LIVE_EDITOR_OPACITY_MIN,
   LIVE_EDITOR_OPACITY_STEP,
 } from '@corelive/desktop-contract/live-editor-constants'
+import {
+  findMacShortcut,
+  isAppShortcut,
+} from '@corelive/desktop-contract/mac-shortcuts'
 import { cn } from '@corelive/live-editor/cn'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { useMounted } from '@corelive/live-editor/hooks/use-mounted'
@@ -15,13 +19,12 @@ import type React from 'react'
 import { useId, useRef, useState } from 'react'
 
 import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
-import { isCommonAppShortcut } from '../keybinding'
 
 import { useShortcutCapture } from './hooks/useShortcutCapture'
 import { KeybindingCaptureInput } from './KeybindingCaptureInput'
 import { log } from './lib/log'
 import { runNowAndOnWindowFocus } from './lib/runNowAndOnWindowFocus'
-import { SettingRow, SliderRow } from './SettingRow'
+import { ResetButton, SettingRow, SliderRow } from './SettingRow'
 import { SettingsStateCard } from './SettingsStateCard'
 
 /**
@@ -58,10 +61,16 @@ function refuseShortcut(accelerator: string, other: string): string | null {
   if (accelerator === '') return null
   if (accelerator === other)
     return 'The other shortcut has these keys already. Choose other keys.'
-  return isCommonAppShortcut(accelerator)
+  const macShortcut = findMacShortcut(accelerator)
+  if (macShortcut)
+    return `macOS uses ${formatAcceleratorForDisplay(accelerator, 'darwin')} for ${macShortcut}. Choose other keys.`
+  return isAppShortcut(accelerator)
     ? `Every app needs ${formatAcceleratorForDisplay(accelerator, 'darwin')} for itself. Choose other keys.`
     : null
 }
+
+/** The shortcut of a new Mac, which main has in its first settings too. */
+const STANDARD_SHORTCUT = 'Alt+Space'
 
 /**
  * Reads the LiveEditor capability group from the Settings preload.
@@ -109,6 +118,8 @@ export const LiveEditorSettings = function LiveEditorSettings({
   const setError = (source: keyof typeof errors, text: string | null): void => {
     setErrors((current) => ({ ...current, [source]: text }))
   }
+  /** The thumb is held. A change from elsewhere must not take it away under the pointer. */
+  const isDraggingOpacity = useRef(false)
   // Last successfully persisted opacity — a rollback target so we don't restore
   // the in-flight optimistic value (held in `opacity`) while the IPC call pends.
   const lastGoodOpacityRef = useRef<LiveEditorOpacity>(1.0)
@@ -184,7 +195,12 @@ export const LiveEditorSettings = function LiveEditorSettings({
         api
           .getOpacity()
           .then((op) => {
-            if (isStale() || opacitySavesInFlightRef.current > 0) return
+            if (
+              isStale() ||
+              isDraggingOpacity.current ||
+              opacitySavesInFlightRef.current > 0
+            )
+              return
             setOpacity(op)
             lastGoodOpacityRef.current = op
             setError('opacity', null)
@@ -228,6 +244,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
 
   const handleOpacityCommit = async (next: number): Promise<void> => {
     setError('opacity', null)
+    isDraggingOpacity.current = false
     opacitySavesInFlightRef.current += 1
     try {
       const applied = await getLiveEditorSettingsAPI()?.setOpacity(next)
@@ -338,7 +355,10 @@ export const LiveEditorSettings = function LiveEditorSettings({
           min={LIVE_EDITOR_OPACITY_MIN}
           max={LIVE_EDITOR_OPACITY_MAX}
           step={LIVE_EDITOR_OPACITY_STEP}
-          onChange={setOpacity}
+          onChange={(next) => {
+            isDraggingOpacity.current = true
+            setOpacity(next)
+          }}
           onCommit={(next) => void handleOpacityCommit(next)}
         />
         {errorFor('opacity')}
@@ -352,10 +372,20 @@ export const LiveEditorSettings = function LiveEditorSettings({
           description="Works in every app."
           note={errorFor('shortcuts')}
         >
+          {shortcut !== STANDARD_SHORTCUT && (
+            <ResetButton
+              label="Shortcut"
+              onReset={() => {
+                setError('secondShortcut', null)
+                void handleShortcutCapture(STANDARD_SHORTCUT)
+              }}
+            />
+          )}
           <KeybindingCaptureInput
             id={shortcutId}
             value={shortcut}
             ariaLabel="Shortcut"
+            onStart={() => setError('shortcuts', null)}
             ariaDescribedBy={`${shortcutId}-description`}
             onChange={async (accelerator) => {
               // Its reason can be gone with this change.
@@ -375,6 +405,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
               id={secondaryShortcutId}
               value={secondaryShortcut}
               ariaLabel="Second shortcut"
+              onStart={() => setError('secondShortcut', null)}
               ariaDescribedBy={`${secondaryShortcutId}-description`}
               onChange={async (accelerator) => {
                 setError('shortcuts', null)
@@ -384,8 +415,9 @@ export const LiveEditorSettings = function LiveEditorSettings({
           </SettingRow>
         )}
         <p className="type-small leading-5 text-muted-foreground">
-          Click a button, then press the keys. Backspace removes the shortcut,
-          and Esc leaves it as it is.
+          Click a button, then press the keys. One key alone works too, such as
+          the right ⌥. Press delete to remove the shortcut, or esc to leave it
+          as it is.
         </p>
       </>
     ),

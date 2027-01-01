@@ -42,8 +42,7 @@ export interface PopupChrome {
 
 const OPEN_CORELIVE = 'Open CoreLive and try again.'
 /** Only the switch in CoreLive registers the helper, and it takes the helper away again. */
-const TURN_ON =
-  'Turn on “Chrome extension” in CoreLive → Settings → Application.'
+const TURN_ON = 'Turn on “Chrome extension” in CoreLive → Settings → Chrome.'
 /** What the popup says when it gets no categories; for any other reason it is {@link OPEN_CORELIVE}. */
 const LIST_MESSAGES: Record<string, string> = {
   'helper-missing': TURN_ON,

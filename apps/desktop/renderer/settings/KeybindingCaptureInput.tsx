@@ -2,7 +2,7 @@
 
 import { cn } from '@corelive/live-editor/cn'
 import { Button } from '@corelive/live-editor/ui/button'
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 
 import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
 import {
@@ -37,6 +37,8 @@ interface KeybindingCaptureInputProps {
    * The parent owns persistence (buffer-then-Save, or commit-and-rollback).
    */
   onChange: (accelerator: string) => void
+  /** The next keys are awaited, so a message about the last ones is out of date. */
+  onStart?: () => void
   /** Accessible name — set to the shortcut's human description so `getByLabelText` resolves here. */
   ariaLabel: string
   /** Optional helper text associated with the capture control. */
@@ -93,6 +95,7 @@ function getCaptureLabel(
 export const KeybindingCaptureInput = function KeybindingCaptureInput({
   value,
   onChange,
+  onStart,
   ariaLabel,
   ariaDescribedBy,
   id,
@@ -100,6 +103,7 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
   disabled = false,
   className,
 }: KeybindingCaptureInputProps) {
+  const keysId = useId()
   const [isRecording, setIsRecording] = useState(false)
   /** A key without ⌘, ⌥ or ⌃ was pressed, which would take that key away from every app. */
   const [isModifierMissing, setIsModifierMissing] = useState(false)
@@ -117,6 +121,7 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
     if (disabled) return
     loneModifierCandidateRef.current = null
     setIsModifierMissing(false)
+    onStart?.()
     setIsRecording(true)
   }
 
@@ -207,8 +212,10 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
       type="button"
       id={id}
       aria-label={ariaLabel}
-      aria-describedby={ariaDescribedBy}
+      // The label hides the text of the button, so a screen reader gets the keys from here.
+      aria-describedby={cn(ariaDescribedBy, keysId)}
       aria-keyshortcuts={value || undefined}
+      data-shortcut-field
       variant="outline"
       disabled={disabled}
       onClick={startRecording}
@@ -223,11 +230,13 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
         className,
       )}
     >
-      {isRecording && isModifierMissing ? (
-        <span role="status">{KEYBINDING_CAPTURE_MODIFIER_LABEL}</span>
-      ) : (
-        getCaptureLabel(isRecording, value, platform)
-      )}
+      <span id={keysId}>
+        {isRecording && isModifierMissing ? (
+          <span role="status">{KEYBINDING_CAPTURE_MODIFIER_LABEL}</span>
+        ) : (
+          getCaptureLabel(isRecording, value, platform)
+        )}
+      </span>
     </Button>
   )
 }

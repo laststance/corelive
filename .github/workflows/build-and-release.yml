@@ -113,6 +113,13 @@ jobs:
         if: github.event_name == 'pull_request'
         run: pnpm --filter @corelive/desktop qa:mcp-package dist/mac-arm64/CoreLive.app --hosted-cold-start
 
+      - name: Check finished lines in Chromium
+        # These tests skip themselves without a build, so a missing build has to fail here.
+        run: |
+          test -f apps/desktop/dist-electron/renderer/index.html
+          pnpm exec playwright-core install --no-shell chromium
+          pnpm exec vitest run --config vitest.config.tools.ts apps/desktop/scripts/finished-lines.test.ts apps/desktop/scripts/finished-line-keys.test.ts
+
       - name: Upload build artifacts
         if: github.event_name == 'push' && github.ref_type == 'tag'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

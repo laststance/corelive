@@ -116,7 +116,11 @@ function OfferAfterFirstLine({
   if (!useHasFinishedLine(editor)) return <Line message={null} />
   return (
     <Line message={place.message}>
-      <MoveButton api={api} place={place} className="text-xs text-foreground" />
+      <MoveButton
+        api={api}
+        place={place}
+        className="text-[13px] text-foreground"
+      />
     </Line>
   )
 }
@@ -134,7 +138,7 @@ function Line({
   return (
     <div
       className={cn(
-        'flex items-center gap-3 pl-5 pr-2 font-sans text-xs text-muted-foreground',
+        'flex items-center gap-3 pl-6 pr-2 font-sans text-[13px] text-muted-foreground',
         message && 'min-h-10 border-t border-border py-1',
       )}
     >

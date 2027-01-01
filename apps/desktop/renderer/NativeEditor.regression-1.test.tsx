@@ -152,12 +152,18 @@ function mountEditor(
     command: async () => ({ ok: false, reason: 'unused-in-focus-test' }),
     retry: async () => undefined,
     details: async () => ({ total: paginated ? 21 : 0, records: [] }),
-    undoHistory: async () => ({ total: 0, completions: [] }),
+    undoHistory: async () => ({
+      total: 0,
+      completions: [],
+      waitingIds: [],
+      openedCount: 0,
+    }),
     recoveryCopies: async () => ({ total: 0, copies: [] }),
     year: async () => ({ days: [], total: 0, isArchiveUnreadable: false }),
     yearDay: async () => ({ total: 0, lines: [], isArchiveUnreadable: false }),
     signIn: async () => undefined,
     openSettings: async () => undefined,
+    openDocumentation: async () => undefined,
     showFiles: async () => undefined,
     syncDetails: async () => ({
       rows: [],
@@ -196,6 +202,7 @@ function mountEditor(
     },
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
+    onOpenDetails: () => () => undefined,
   }
   const api: LiveEditorAPI = {
     workspace: host,
@@ -376,6 +383,8 @@ test('Undo in Details names the note that received the text', async () => {
   const fixture = mountEditor()
   fixture.host.undoHistory = async () => ({
     total: 1,
+    waitingIds: [],
+    openedCount: 0,
     completions: [
       {
         id: '00000000-0000-4000-8000-0000000000d1',
@@ -416,7 +425,9 @@ test('Undo in Details names the note that received the text', async () => {
   await user.click(await screen.findByRole('button', { name: /^Undo/ }))
 
   // Assert
-  expect(await screen.findByText('Restored to General.')).toBeVisible()
+  expect(
+    await screen.findByText('“Send the invoice” is open again in General.'),
+  ).toBeVisible()
 })
 
 /** Gives the editor "Reading" and "Work", each with a "Books", and one finished task in Reading's.
@@ -444,6 +455,8 @@ async function showTwoBooks({
   ]
   host.undoHistory = async () => ({
     total: 1,
+    waitingIds: [],
+    openedCount: 0,
     completions: [
       {
         id: '00000000-0000-4000-8000-0000000000d1',
@@ -503,7 +516,11 @@ test('two categories with the same name are told apart in Details, in its list a
   ).toEqual(['General', 'Reading', 'Work', 'Work / Books'])
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   await user.click(screen.getByRole('button', { name: 'Undo' }))
-  expect(await screen.findByText('Restored to Reading / Books.')).toBeVisible()
+  expect(
+    await screen.findByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeVisible()
 })
 
 // Value: protects=the keyboard after Undo, whose row goes away; fails_when=the focus falls on the page or on the next row's Undo, or the message stands inside a part that scrolls away; no_claim=what is visible, which was measured in a browser because happy-dom has no layout.
@@ -518,10 +535,12 @@ test('after Undo in Details the focus is on the message', async () => {
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
 
   // Assert
-  const message = await screen.findByText('Restored to Reading / Books.')
+  const message = await screen.findByText(
+    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+  )
   await waitFor(() => expect(document.activeElement).toContainElement(message))
   await user.tab()
-  expect(screen.getByRole('button', { name: 'View' })).toHaveFocus()
+  expect(screen.getByRole('button', { name: 'Open note' })).toHaveFocus()
 })
 
 // Value: protects=the keyboard after a message is put away; fails_when=the focus falls on the page, where Escape does not close Details; no_claim=none beyond protects.
@@ -539,7 +558,11 @@ test('after a message in Details is dismissed, Escape still closes Details', asy
   )
 
   // Assert
-  expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
+  expect(
+    screen.queryByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeNull()
   await user.keyboard('{Escape}')
   expect(
     await screen.findByRole('textbox', { name: 'Write one thing' }),
@@ -554,14 +577,20 @@ test('opening Details again starts at its title, also with an earlier result bel
   await showTwoBooks(fixture)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await screen.findByText('Restored to Reading / Books.')
+  await screen.findByText(
+    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+  )
   await user.keyboard('{Escape}')
 
   // Act
   await user.click(await screen.findByRole('button', { name: 'Details' }))
 
   // Assert
-  expect(screen.getByText('Restored to Reading / Books.')).toBeVisible()
+  expect(
+    screen.getByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeVisible()
   expect(screen.getByRole('heading', { name: 'Details' })).toHaveFocus()
 })
 
@@ -639,7 +668,9 @@ test('a failed Undo puts away the result of the Undo before', async () => {
   await showTwoBooks(fixture)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await screen.findByText('Restored to Reading / Books.')
+  await screen.findByText(
+    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+  )
   fixture.host.command = async () => ({ ok: false, reason: 'invalid-row' })
 
   // Act
@@ -649,7 +680,11 @@ test('a failed Undo puts away the result of the Undo before', async () => {
   expect(
     await screen.findByTitle(/^That change could not be applied/),
   ).toBeVisible()
-  expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
+  expect(
+    screen.queryByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeNull()
 })
 
 // Value: protects=someone who works on while an Undo takes long; fails_when=its late result takes the focus in Details that was opened again; no_claim=none beyond protects.
@@ -678,7 +713,11 @@ test('a slow Undo leaves the focus alone in Details that was opened again', asyn
   answer()
 
   // Assert
-  expect(await screen.findByText('Restored to Reading / Books.')).toBeVisible()
+  expect(
+    await screen.findByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeVisible()
   expect(close).toHaveFocus()
 })
 
@@ -722,7 +761,11 @@ test('a slow Undo leaves the focus on a button that was pressed after it', async
   answer()
 
   // Assert
-  expect(await screen.findByText('Restored to Reading / Books.')).toBeVisible()
+  expect(
+    await screen.findByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeVisible()
   expect(copy).toHaveFocus()
 })
 
@@ -734,14 +777,20 @@ test('beginning another action puts away the result of the last one', async () =
   await showTwoBooks(fixture)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await screen.findByText('Restored to Reading / Books.')
+  await screen.findByText(
+    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+  )
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Change category' }))
   await user.click(await screen.findByRole('button', { name: 'Cancel' }))
 
   // Assert
-  expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
+  expect(
+    screen.queryByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeNull()
 })
 
 // Value: protects=knowing that the writing was copied, also when saving fails again meanwhile; fails_when=the failed save puts away "Copied"; no_claim=that both texts fit above the footer, which was measured in the built app because happy-dom has no layout.
@@ -864,7 +913,7 @@ test('"Choose category" for a task in a category that is still in use moves only
     await screen.findByRole('button', { name: 'Choose category' }),
   )
   expect(screen.getByRole('dialog', { name: 'Choose category' })).toBeVisible()
-  await user.click(await screen.findByRole('button', { name: 'Confirm' }))
+  await user.click(await screen.findByRole('button', { name: 'Move' }))
 
   // Assert — the category that took over is offered first, and it alone goes with the task.
   await waitFor(() =>
@@ -900,6 +949,11 @@ test.each([
     await user.click(await screen.findByRole('button', { name: 'Details' }))
     await user.click(
       await screen.findByRole('button', { name: 'Change category' }),
+    )
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Destination category' }),
+      'Work',
     )
 
     // Act
@@ -1037,7 +1091,11 @@ test('the result of an Undo has the name that the category has by then', async (
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
 
   // Assert
-  expect(await screen.findByText('Restored to Library / Books.')).toBeVisible()
+  expect(
+    await screen.findByText(
+      '“How trees grow https://example.com/trees” is open again in Library / Books.',
+    ),
+  ).toBeVisible()
 })
 
 // Value: protects=moving the writing of the right one of two deleted categories; fails_when=its name stands without its parent; no_claim=none beyond protects.
@@ -1056,7 +1114,9 @@ test('a removed category is named with its parent, in the list and in its dialog
 
   // Assert
   expect(screen.getByText('Work / Books')).toBeInTheDocument()
-  expect(screen.getByText(/^Move writing from Work \/ Books\./)).toBeVisible()
+  expect(
+    screen.getByText(/^This moves the writing of Work \/ Books to the end/),
+  ).toBeVisible()
 })
 
 // Value: protects=telling two long file names apart; fails_when=the cut line has no tooltip with the whole name; no_claim=how a browser shows it.
@@ -1147,37 +1207,35 @@ test('revealing an open Details panel keeps its focus instead of moving to the h
   expect(heading).toHaveFocus()
 })
 
-// Regression: ISSUE-004 — disabling a pagination button must not strand focus outside Details.
+// Regression: ISSUE-004 — a button that goes off while rows load must not strand focus outside Details.
 // Found by /qa on 2026-10-22; Escape failed after returning to the first page.
-test('changing a Details page keeps keyboard focus in the panel so Escape returns to writing', async () => {
+test('showing more lines keeps keyboard focus in the panel so Escape returns to writing', async () => {
   // Arrange
-  mountEditor('ready', true, false, true, 'light', {
-    state: 'waiting',
-    waitingCount: 21,
-    lastSyncedAt: null,
-    boundEmail: 'owner@example.com',
-  })
-  await screen.findByRole('textbox', { name: 'Write one thing' })
-  fireEvent.click(screen.getByRole('button', { name: 'Details' }))
-  const next = await screen.findByRole('button', { name: 'Next' })
-  next.focus()
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await showFinishedLines(fixture, () => 51)
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const more = await screen.findByRole('button', { name: 'Show more' })
+  more.focus()
 
   // Act
-  fireEvent.click(next)
+  await user.keyboard('{Enter}')
 
   // Assert
-  const heading = screen.getByRole('heading', {
-    name: '21 finished lines are not on CoreLive Dashboard yet',
-  })
-  await waitFor(() => expect(heading).toHaveFocus())
-  fireEvent.keyDown(heading, { key: 'Escape' })
-  const field = await screen.findByRole('textbox', { name: 'Write one thing' })
-  expect(field).toBeVisible()
+  expect(await screen.findByText('Task 51')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
   await waitFor(() =>
     expect(
-      screen.getByRole('textbox', { name: 'Write one thing' }),
-    ).toHaveFocus(),
+      screen
+        .getByRole('region', { name: 'Details' })
+        .contains(document.activeElement),
+    ).toBe(true),
   )
+  await user.keyboard('{Escape}')
+  const field = await screen.findByRole('textbox', { name: 'Write one thing' })
+  expect(field).toBeVisible()
+  await waitFor(() => expect(field).toHaveFocus())
 })
 
 // Regression: ISSUE-004 — cancelling a programmatic repair must restore its opener.
@@ -1343,8 +1401,8 @@ test('a local-only Mac shows only the save line and no sync line', async () => {
   expect(screen.queryByText(/completion update/)).toBeNull()
 })
 
-test('Sign in to sync completions appears only for the sign-in-to-sync state', async () => {
-  // Arrange / Act
+test('an ended session says so, and asks for the login only while its button stands beside it', async () => {
+  // Arrange
   mountEditor('ready', false, false, true, 'light', {
     state: 'sign-in-to-sync',
     waitingCount: 0,
@@ -1353,20 +1411,48 @@ test('Sign in to sync completions appears only for the sign-in-to-sync state', a
   })
   await screen.findByRole('textbox', { name: 'Write one thing' })
 
+  const note = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Write one thing',
+  })
+  const status = screen.getByLabelText('Writing status')
+
+  // Act
+  act(() => {
+    note.setSelectionRange(0, 0)
+    document.dispatchEvent(new Event('selectionchange'))
+  })
+
   // Assert
-  expect(screen.getByLabelText('Writing status')).toHaveTextContent(
-    'Your session ended. Sign in to sync.',
-  )
+  expect(status).toHaveTextContent(/Your session ended\.$/)
+  expect(screen.getByRole('button', { name: /^Finish the line/ })).toBeVisible()
+
+  // Act
+  fireEvent.change(note, { target: { value: '' } })
+  act(() => void document.dispatchEvent(new Event('selectionchange')))
+
+  // Assert
+  expect(status).toHaveTextContent('Your session ended. Sign in to sync.')
+  expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
 })
 
-test('the footer status line is a polite status live region', async () => {
-  // Arrange / Act
+test('the footer status line reads results aloud, and stays silent about saving', async () => {
+  // Arrange
+  const user = userEvent.setup()
   mountEditor()
-  await screen.findByRole('textbox', { name: 'Write one thing' })
+  const note = await screen.findByRole('textbox', { name: 'Write one thing' })
 
   // Assert
   const status = screen.getByLabelText('Writing status')
   expect(status).toHaveAttribute('role', 'status')
+  expect(status).toHaveAttribute('aria-live', 'off')
+
+  // Act
+  fireEvent.change(note, { target: { value: '' } })
+  await user.click(note)
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+  // Assert
+  expect(status).toHaveTextContent('Write a line first.')
   expect(status).toHaveAttribute('aria-live', 'polite')
 })
 
@@ -1575,32 +1661,46 @@ test('Details closes for an opened file, and stays when LiveEditor is only shown
   await waitFor(() => expect(field).toHaveFocus())
 })
 
-// Value: protects=the list after an Undo of its only row; fails_when=the page stays behind the end and shows nothing; no_claim=the counts in main.
-test('a list that became shorter than its page shows the last page that has rows', async () => {
-  // Arrange — 21 finished tasks, the last one alone on the second page.
-  const user = userEvent.setup()
-  const fixture = mountEditor()
-  await showTwoBooks(fixture)
+/** Lets main answer with numbered finished lines, "Task 1" first.
+ * @param count - How many there are, asked with each read.
+ * @example await showFinishedLines(fixture, () => 51)
+ */
+async function showFinishedLines(
+  fixture: ReturnType<typeof mountEditor>,
+  count: () => number,
+): Promise<void> {
   const [first] = (await fixture.host.undoHistory(1, 0, 20, '')).completions
-  let total = 21
   fixture.host.undoHistory = async (_generation, offset, limit) => ({
-    total,
+    total: count(),
+    waitingIds: [],
+    openedCount: 0,
     completions: Array.from(
-      { length: Math.max(0, Math.min(limit, total - offset)) },
+      { length: Math.max(0, Math.min(limit, count() - offset)) },
       (_, index) => ({
         ...first!,
-        id: `00000000-0000-4000-8000-0000000001${String(offset + index).padStart(2, '0')}`,
+        id: `00000000-0000-4000-8000-000000000${String(100 + offset + index)}`,
         title: `Task ${offset + index + 1}`,
       }),
     ),
   })
+}
+
+// Value: protects=the list after an Undo of its last row; fails_when=a line is missing or stays although it is gone; no_claim=the counts in main.
+test('a list that shows more lines has all of them again after one went away', async () => {
+  // Arrange — 51 finished tasks, the last one alone on the second step.
+  let total = 51
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await showFinishedLines(fixture, () => total)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
-  const pages = await screen.findByRole('navigation', { name: 'undo pages' })
-  await user.click(within(pages).getByRole('button', { name: 'Next' }))
-  expect(await screen.findByText('Task 21')).toBeVisible()
+  expect(await screen.findByText('Task 50')).toBeVisible()
+  expect(screen.queryByText('Task 51')).toBeNull()
+  await user.click(await screen.findByRole('button', { name: 'Show more' }))
+  expect(await screen.findByText('Task 51')).toBeVisible()
 
   // Act — the workspace has one task less.
-  total = 20
+  total = 50
   const snapshot = await fixture.host.snapshot()
   if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
   act(() =>
@@ -1609,14 +1709,104 @@ test('a list that became shorter than its page shows the last page that has rows
       workspace: {
         ...snapshot.workspace,
         revision: snapshot.workspace.revision + 1,
-        eligibleUndoCount: 20,
+        eligibleUndoCount: 50,
       },
     }),
   )
 
   // Assert
-  expect(await screen.findByText('Task 20')).toBeVisible()
-  expect(screen.queryByText('Task 21')).toBeNull()
+  await waitFor(() => expect(screen.queryByText('Task 51')).toBeNull())
+  expect(screen.getByText('Task 1')).toBeVisible()
+  expect(screen.getByText('Task 50')).toBeVisible()
+})
+
+// Value: protects=older lines from somebody who reads on; fails_when=they need a press, or the list asks again without an end; no_claim=how far below the window the end has to be, which was seen in a browser.
+test('the next lines come by themselves when the end of the list is near', async () => {
+  // Arrange
+  const watched: IntersectionObserverCallback[] = []
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        watched.push(callback)
+      }
+      observe(): void {}
+      disconnect(): void {}
+    },
+  )
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await showFinishedLines(fixture, () => 120)
+  const read = vi.spyOn(fixture.host, 'undoHistory')
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  expect(await screen.findByText('Task 50')).toBeVisible()
+
+  // Act
+  const near = [{ isIntersecting: true }] as IntersectionObserverEntry[]
+  act(() => watched.at(-1)?.(near, {} as IntersectionObserver))
+
+  // Assert
+  expect(await screen.findByText('Task 100')).toBeVisible()
+  expect(screen.queryByText('Task 101')).toBeNull()
+  expect(read.mock.lastCall).toEqual([1, 0, 100, ''])
+  vi.unstubAllGlobals()
+})
+
+// Value: protects=the oldest lines of somebody who finished many; fails_when=the list stops at the most rows that main answers at once; no_claim=how long the list takes to draw.
+test('Details reaches the oldest of 1,001 lines', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await showFinishedLines(fixture, () => 1001)
+  const answer = fixture.host.undoHistory
+  fixture.host.undoHistory = async (generation, offset, limit, search) => {
+    // The bridge to main refuses a longer list.
+    if (limit > 1000) throw new Error('Invalid request')
+    return answer(generation, offset, limit, search)
+  }
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  for (let shown = 50; shown <= 1000; shown += 50) {
+    await screen.findByText(`Task ${shown}`, {}, { timeout: 5000 })
+    fireEvent.click(await screen.findByText('Show more'))
+  }
+
+  // Assert
+  expect(
+    await screen.findByText('Task 1001', {}, { timeout: 5000 }),
+  ).toBeVisible()
+  expect(screen.queryByText('Show more')).toBeNull()
+}, 30_000)
+
+// Value: protects=a later move of the same line, by an agent or on CoreLive Dashboard; fails_when=the result keeps a button that puts the line back to where it was before; no_claim="Change category", which shows where the line is now.
+test('the result of a move names the line and its category, and offers only to dismiss it', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(
+    await screen.findByRole('button', { name: 'Change category' }),
+  )
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Destination category' }),
+    'Work',
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Move' }))
+
+  // Assert
+  const result = await screen.findByText(/^“.+” is in Work now\./)
+  expect(result).toBeVisible()
+  expect(
+    within(result.parentElement!.parentElement!)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label')),
+  ).toEqual(['Dismiss message'])
 })
 
 // Value: protects=knowing that nothing is wrong with the writing; fails_when=a refusal says the opposite, or stays over the note after its dialog is closed; no_claim=when main refuses.
@@ -1641,6 +1831,11 @@ test.each([
     await user.click(await screen.findByRole('button', { name: 'Details' }))
     await user.click(
       await screen.findByRole('button', { name: 'Change category' }),
+    )
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Destination category' }),
+      'Work',
     )
 
     // Act
@@ -1708,7 +1903,7 @@ test('"Show on all desktops" that cannot be saved says so beside the switch and 
 
   // Act
   await user.click(
-    await screen.findByRole('button', { name: 'Window options' }),
+    await screen.findByRole('button', { name: 'Options and help' }),
   )
   await user.click(
     await screen.findByRole('switch', { name: 'Show on all desktops' }),
@@ -1745,6 +1940,10 @@ test('a refusal goes away with its dialog when a file is opened', async () => {
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(
     await screen.findByRole('button', { name: 'Change category' }),
+  )
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Destination category' }),
+    'Work',
   )
   await user.click(await screen.findByRole('button', { name: 'Move' }))
   await screen.findAllByText(/not on this Mac any more/)
@@ -1807,7 +2006,12 @@ test('LiveEditor offers the move below the note when it runs outside Application
       message: 'CoreLive is not in your Applications folder yet.',
     },
   )
-  host.undoHistory = async () => ({ total: 1, completions: [] })
+  host.undoHistory = async () => ({
+    total: 1,
+    completions: [],
+    waitingIds: [],
+    openedCount: 0,
+  })
 
   // Act / Assert
   expect(

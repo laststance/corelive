@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.37.0] - Unreleased
+
+### Added
+
+- **Settings** is a window of its own beside LiveEditor and stays there, so you see what a setting does. It has a search (⌘F), a sentence for each section, and **Chrome** and **Help** as sections. Each setting that you changed has its own **Reset**.
+- **Details** lists all finished lines in one list that grows while you scroll. ⌘F searches it, and **View ▸ Details** (⌘D) opens it.
+- **System** under **Mode** works with every palette.
+- **Options and help** (⋯) leads to the help.
+
+### Changed
+
+- Times follow the clock of your Mac, with 12 or 24 hours.
+- **New Task** in the File menu is **New Line**, and **Hide app icon** is **Show in Dock**.
+
+### Fixed
+
+- After **Open note** in Details, Escape or **Back to note** no longer leads to the old note for a moment, where the next letter replaced what was selected.
+
 ## [0.36.0] - 2027-01-01
 
 ### Added

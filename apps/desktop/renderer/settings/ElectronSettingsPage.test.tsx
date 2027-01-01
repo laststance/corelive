@@ -28,20 +28,23 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
       .map((option) => option.textContent),
   ).toEqual([
     'Application',
+    'Appearance',
+    'Shortcuts & sound',
     'LiveEditor',
     'Finished lines',
     'Daily lines',
-    'Appearance',
-    'Shortcuts & sound',
     'Categories',
     'AI agents',
+    'Chrome',
     'Updates',
+    'Advanced',
+    'Help',
     'Account',
   ])
   const application = screen.getByRole('region', { name: 'Application' })
   expect(application).toBeVisible()
   expect(within(application).getAllByRole('switch')[0]).toHaveAccessibleName(
-    'Hide app icon',
+    'Show in Dock',
   )
   expect(screen.getAllByRole('region')).toEqual([application])
 })
@@ -81,8 +84,8 @@ test('shows the three native switches at the values main reports', async () => {
     ).toBeChecked(),
   )
   expect(
-    within(application).getByRole('switch', { name: 'Hide app icon' }),
-  ).not.toBeChecked()
+    within(application).getByRole('switch', { name: 'Show in Dock' }),
+  ).toBeChecked()
   expect(
     within(application).getByRole('switch', { name: 'Show in menu bar' }),
   ).toBeChecked()
@@ -113,7 +116,7 @@ test('a switch that main cannot change says so, and the next press takes the mes
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   fake.api.settings.setHideAppIcon.mockRejectedValueOnce(new Error('EACCES'))
-  const toggle = screen.getByRole('switch', { name: 'Hide app icon' })
+  const toggle = screen.getByRole('switch', { name: 'Show in Dock' })
   await user.click(toggle)
   expect(await screen.findByRole('alert')).toBeVisible()
 
@@ -121,7 +124,7 @@ test('a switch that main cannot change says so, and the next press takes the mes
   await user.click(toggle)
 
   // Assert
-  await waitFor(() => expect(toggle).toBeChecked())
+  await waitFor(() => expect(toggle).not.toBeChecked())
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
@@ -135,7 +138,7 @@ test('a second press waits until the first one is saved', async () => {
     answer = resolve
   })
   fake.api.settings.setHideAppIcon.mockReturnValueOnce(promise)
-  const toggle = screen.getByRole('switch', { name: 'Hide app icon' })
+  const toggle = screen.getByRole('switch', { name: 'Show in Dock' })
   await user.click(toggle)
 
   // Act
@@ -143,7 +146,7 @@ test('a second press waits until the first one is saved', async () => {
   answer(true)
 
   // Assert
-  await waitFor(() => expect(toggle).toBeChecked())
+  await waitFor(() => expect(toggle).not.toBeChecked())
   expect(fake.api.settings.setHideAppIcon).toHaveBeenCalledExactlyOnceWith(true)
 })
 
@@ -236,6 +239,7 @@ test('calls resetPopoverSize through the preload when Reset size is pressed', as
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'Advanced' }))
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Reset size' }))
@@ -332,18 +336,18 @@ test('keeps the Dock switch value when returning from another section', async ()
   })
 
   // Act
-  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
+  await user.click(screen.getByRole('switch', { name: 'Show in Dock' }))
   await user.selectOptions(menu, 'Categories')
 
   // Assert
   expect(screen.getByRole('region', { name: 'Categories' })).toBeVisible()
-  expect(screen.queryByRole('switch', { name: 'Hide app icon' })).toBeNull()
+  expect(screen.queryByRole('switch', { name: 'Show in Dock' })).toBeNull()
 
   // Act
   await user.selectOptions(menu, 'Application')
 
   // Assert
-  expect(screen.getByRole('switch', { name: 'Hide app icon' })).toBeChecked()
+  expect(screen.getByRole('switch', { name: 'Show in Dock' })).not.toBeChecked()
 })
 
 test('acknowledges the first upload notice only after Account is opened', async () => {
@@ -413,7 +417,7 @@ test('reopens on Account after dismissing Sync details and preserves the Dock pr
   const menu = screen.getByRole('combobox', {
     name: 'Current settings section',
   })
-  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
+  await user.click(screen.getByRole('switch', { name: 'Show in Dock' }))
   await user.selectOptions(menu, 'Account')
   await user.click(
     screen.getByRole('button', { name: '2 changes need a look' }),
@@ -429,10 +433,10 @@ test('reopens on Account after dismissing Sync details and preserves the Dock pr
   expect(menu).toBeVisible()
   expect(menu).toHaveValue('Account')
   await user.selectOptions(menu, 'Application')
-  expect(screen.getByRole('switch', { name: 'Hide app icon' })).toBeChecked()
+  expect(screen.getByRole('switch', { name: 'Show in Dock' })).not.toBeChecked()
 })
 
-// Value: protects=going on where you were, because Settings hides at every click into another window;
+// Value: protects=going on where you were, because Settings hides at every click into another app;
 // fails_when=Settings starts at Application again; no_claim=the scroll position, which happy-dom has not.
 test('opens again at the section that was open when it was hidden', async () => {
   // Arrange
@@ -544,6 +548,7 @@ test('the Chrome extension switch follows what main saved, and its button shows 
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   const { settings } = fake.api
   const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Chrome' }))
   const toggle = screen.getByRole('switch', { name: 'Chrome extension' })
   vi.mocked(settings.setChromeExtension).mockResolvedValueOnce(false)
 
@@ -595,7 +600,7 @@ test('without an icon in the Dock and the menu bar, Settings says how to open Co
   await act(async () => window.dispatchEvent(new Event('focus')))
   const words =
     'CoreLive has no icon on the screen now. Use its shortcut, or open CoreLive from the Applications folder.'
-  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
+  await user.click(screen.getByRole('switch', { name: 'Show in Dock' }))
   expect(screen.queryByText(words)).toBeNull()
 
   // Act
@@ -657,6 +662,7 @@ test('"Show extension folder" says so when the folder does not open', async () =
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   fake.api.settings.showChromeExtensionFolder.mockResolvedValueOnce(false)
+  await user.click(screen.getByRole('button', { name: 'Chrome' }))
 
   // Act
   await user.click(
@@ -685,7 +691,7 @@ test('without a shortcut, Settings names the icon that is left, and then the App
 
   // Act / Assert
   await show('Application')
-  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
+  await user.click(screen.getByRole('switch', { name: 'Show in Dock' }))
   await show('Shortcuts & sound')
   expect(screen.getByText(/^No shortcut is set\./)).toHaveTextContent(
     'No shortcut is set. Open LiveEditor from its icon in the menu bar.',
@@ -729,7 +735,7 @@ test('Daily lines that wait for Save are marked in the list of sections until th
   ).toBeVisible()
 })
 
-// Value: protects=getting past the list of sections with the keyboard; fails_when=Tab stops at each of the nine sections, or the arrow keys do nothing; no_claim=the menu of a narrow window, whose keys are the Mac's own.
+// Value: protects=getting past the list of sections with the keyboard; fails_when=Tab stops at each of the twelve sections, or the arrow keys do nothing; no_claim=the menu of a narrow window, whose keys are the Mac's own.
 test('the sections are one stop for Tab, and the arrow keys move between them', async () => {
   // Arrange
   const user = userEvent.setup()
@@ -740,14 +746,14 @@ test('the sections are one stop for Tab, and the arrow keys move between them', 
   await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}')
 
   // Assert
-  const liveEditor = screen.getByRole('button', { name: 'LiveEditor' })
-  expect(liveEditor).toHaveFocus()
-  expect(liveEditor).toHaveAttribute('aria-current', 'page')
+  const appearance = screen.getByRole('button', { name: 'Appearance' })
+  expect(appearance).toHaveFocus()
+  expect(appearance).toHaveAttribute('aria-current', 'page')
   expect(
     screen
       .getAllByRole('button')
       .filter((each) => each.closest('nav') && each.tabIndex === 0),
-  ).toEqual([liveEditor])
+  ).toEqual([appearance])
 })
 
 // Value: protects=finding help from the app; fails_when=the button does nothing; no_claim=the page it leads to.
@@ -757,6 +763,7 @@ test('Settings leads to the documentation', async () => {
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
 
   // Act
+  await user.click(screen.getByRole('button', { name: 'Help' }))
   await user.click(screen.getByRole('button', { name: 'Open documentation' }))
 
   // Assert
@@ -826,4 +833,188 @@ test('a new Settings window starts in the section that was open last', async () 
   // Assert
   expect(await screen.findByRole('region', { name: 'AI agents' })).toBeVisible()
   expect(screen.queryByRole('region', { name: 'Application' })).toBeNull()
+})
+
+// Value: protects=the key that closes every small window of a Mac; fails_when=Escape does nothing, or in Sync details closes the window too; no_claim=what main does with the window, see WindowManager.settings-resize.test.ts.
+test('Escape puts Settings away, and in Sync details it only goes back', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  const { close } = fake.api.settings
+  await user.click(screen.getByRole('button', { name: 'Account' }))
+  await user.click(screen.getByRole('button', { name: 'Sync details' }))
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.getByRole('region', { name: 'Account' })).toBeVisible()
+  expect(close).not.toHaveBeenCalled()
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(close).toHaveBeenCalledOnce()
+})
+
+// Value: protects=a setting that seems broken; fails_when="Keep on top" can be on while the window goes away at each switch, or its
+// choice is lost; no_claim=what main does with both.
+test('"Keep on top" is off and says why while LiveEditor hides at an app switch', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'LiveEditor' }))
+  const pin = screen.getByRole('switch', { name: 'Keep on top' })
+  const hide = screen.getByRole('switch', { name: 'Hide when switching apps' })
+  await waitFor(() => expect(pin).toBeEnabled())
+
+  // Act
+  await user.click(hide)
+
+  // Assert
+  await waitFor(() => expect(pin).toBeDisabled())
+  expect(pin).toHaveAccessibleDescription(
+    /^Turn off “Hide when switching apps” to use it\./,
+  )
+
+  // Act
+  await user.click(hide)
+
+  // Assert
+  await waitFor(() => expect(pin).toBeEnabled())
+})
+
+// Value: protects=the light and dark setting of the Mac from a try of a palette; fails_when=choosing one stops following the Mac;
+// no_claim=the colors, see themeChoice.test.ts.
+test('a palette follows the Mac when System is chosen, and stays with it', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
+    theme: 'system',
+  })
+  await user.click(screen.getByRole('button', { name: 'Appearance' }))
+
+  // Act
+  await user.click(screen.getByRole('radio', { name: 'Harbor' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(fake.api.preferences.patch).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ theme: 'harbor-system' }),
+    ),
+  )
+  expect(screen.getByRole('radio', { name: 'System' })).toBeChecked()
+  expect(document.documentElement.dataset.theme).toBe('harbor-light')
+})
+
+// Value: protects=somebody who has never heard the names in the list; fails_when=a section opens without a word about what it is; no_claim=the words themselves.
+test.each([
+  ['LiveEditor', 'LiveEditor is the window that you write in.'],
+  ['Finished lines', /^⌘ return finishes the line that you wrote\./],
+  ['Appearance', 'System changes with your Mac, for example at sunset.'],
+  ['Appearance', /^The strip in each picture has the colors of your days/],
+])('"%s" says in a sentence what it is about', async (section, sentence) => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: section }))
+
+  // Assert
+  expect(screen.getByText(sentence)).toBeVisible()
+})
+
+// Value: protects=finding a setting without knowing its section; fails_when=words of a setting lead nowhere, or the search leaves out sections that have them; no_claim=the scrolling, which the test DOM lacks.
+test('the search finds a setting by its words, Return opens its section, and Escape brings all sections back', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  Element.prototype.scrollIntoView = vi.fn()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  const list = screen.getByRole('navigation', { name: 'Settings sections' })
+  const listed = (): (string | null)[] =>
+    within(list)
+      .getAllByRole('button')
+      .map(({ textContent }) => textContent)
+
+  // Act
+  await user.keyboard('{Meta>}f{/Meta}')
+
+  // Assert
+  const search = screen.getByRole('searchbox', { name: 'Search settings' })
+  expect(search).toHaveFocus()
+
+  // Act
+  await user.keyboard('OPACITY')
+
+  // Assert
+  expect(listed()).toEqual(['LiveEditor'])
+
+  // Act
+  await user.keyboard('{Enter}')
+
+  // Assert
+  expect(screen.getByRole('region', { name: 'LiveEditor' })).toBeVisible()
+
+  // Act
+  await user.clear(search)
+  await user.keyboard('zebra')
+
+  // Assert
+  expect(screen.getByText('No setting has “zebra” in it.')).toBeVisible()
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(listed()).toHaveLength(13)
+  expect(fake.api.settings.close).not.toHaveBeenCalled()
+})
+
+// Value: protects=the name that somebody just typed; fails_when=Escape puts the window away instead of the form; no_claim=none beyond protects.
+test('Escape in a category form closes the form, and the next one puts Settings away', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'Categories' }))
+  await user.click(screen.getByRole('button', { name: 'New category' }))
+  await user.type(screen.getByLabelText('Name'), 'Reading')
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.queryByRole('form', { name: 'New category' })).toBeNull()
+  expect(fake.api.settings.close).not.toHaveBeenCalled()
+
+  // Act
+  await waitFor(() =>
+    expect(screen.getByRole('list', { name: 'Categories' })).toHaveFocus(),
+  )
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(fake.api.settings.close).toHaveBeenCalledOnce()
+})
+
+// Value: protects=finishing what the switch only begins; fails_when=somebody turns it on and thinks that Chrome has the button now; no_claim=the steps in Chrome.
+test('turning on the Chrome extension opens the steps that are left', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'Chrome' }))
+  const steps = screen
+    .getByText('How to add it to Chrome')
+    .closest<HTMLDetailsElement>('details')
+  const toggle = screen.getByRole('switch', { name: 'Chrome extension' })
+  await waitFor(() => expect(toggle).toBeEnabled())
+  expect(steps).toHaveProperty('open', false)
+
+  // Act
+  await user.click(toggle)
+
+  // Assert
+  await waitFor(() => expect(steps).toHaveProperty('open', true))
 })

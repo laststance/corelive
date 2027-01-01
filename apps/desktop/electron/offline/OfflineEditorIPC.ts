@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 
+import { DOCUMENTATION_URL } from '@corelive/desktop-contract/constants'
 import type {
   AccountStatus,
   SignOutResult,
@@ -101,6 +102,14 @@ export class OfflineEditorIPC {
   private pendingFile: PendingFlush | null = null
   private snapshotReaders = 0
   readonly signIn: SignInCoordinator
+
+  /** The view that the View menu asked for last. */
+  private wantedView:
+    'offline-editor-open-year' | 'offline-editor-open-details' =
+    'offline-editor-open-year'
+
+  /** The file that was exported last, for "Show in Finder" beside the result. */
+  private exportedPath: string | null = null
 
   constructor(
     private readonly windows: WindowManager,
@@ -208,9 +217,16 @@ export class OfflineEditorIPC {
       this.assertEditor(event)
       this.windows.openSettings()
     })
-    typedHandle('offline-editor-show-files', (event) => {
+    typedHandle('offline-editor-open-documentation', async (event) => {
       this.assertEditor(event)
-      shell.showItemInFolder(this.controller.filesFolder)
+      await shell.openExternal(DOCUMENTATION_URL)
+    })
+    typedHandle('offline-editor-show-files', (event, which) => {
+      this.assertEditor(event)
+      shell.showItemInFolder(
+        (which === 'export' ? this.exportedPath : null) ??
+          this.controller.filesFolder,
+      )
     })
     typedHandle('offline-editor-sync-details', async (event, generation) => {
       this.assertEditor(event, generation)
@@ -239,6 +255,7 @@ export class OfflineEditorIPC {
           encoding: 'utf8',
           mode: 0o600,
         })
+        this.exportedPath = result.filePath
         return true
       } catch {
         return false
@@ -344,17 +361,35 @@ export class OfflineEditorIPC {
    * @example ipc.openYear()
    */
   openYear(): void {
+    this.openView('offline-editor-open-year')
+  }
+
+  /** Shows Details for View ▸ Details, or puts it away when it is in front.
+   * @example ipc.openDetails()
+   */
+  openDetails(): void {
+    this.openView('offline-editor-open-details')
+  }
+
+  /** Sends one of the two events above to the note, when it is there.
+   * @example this.openView('offline-editor-open-year')
+   */
+  private openView(
+    event: 'offline-editor-open-year' | 'offline-editor-open-details',
+  ): void {
     const front = this.windows.getLiveEditorWindow()?.isFocused()
       ? this.liveEditorContents()
       : null
     if (front) {
-      typedSend(front, 'offline-editor-open-year', true)
+      typedSend(front, event, true)
       return
     }
-    // Only a window that is really shown gets the year, not one whose start was called off.
+    // While the page loads, only the first of these calls is answered, and the last choice counts.
+    this.wantedView = event
+    // Only a window that is really shown gets it, not one whose start was called off.
     this.windows.showLiveEditor(() => {
       const page = this.windows.getLiveEditorWindow()?.webContents
-      if (page) typedSend(page, 'offline-editor-open-year', false)
+      if (page) typedSend(page, this.wantedView, false)
     })
   }
 

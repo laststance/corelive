@@ -40,7 +40,10 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
         typedInvoke('offline-editor-year-day', generation, query),
       signIn: async () => typedInvoke('offline-editor-sign-in'),
       openSettings: async () => typedInvoke('offline-editor-open-settings'),
-      showFiles: async () => typedInvoke('offline-editor-show-files'),
+      openDocumentation: async () =>
+        typedInvoke('offline-editor-open-documentation'),
+      showFiles: async (which) =>
+        typedInvoke('offline-editor-show-files', which),
       syncDetails: async (generation) =>
         typedInvoke('offline-editor-sync-details', generation),
       copyWriting: async (generation, text) =>
@@ -60,10 +63,14 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       onRevealed: (listener) =>
         subscribeToMain('offline-editor-revealed', listener),
       onOpenYear: subscribeWithEarlyEvent('offline-editor-open-year'),
+      onOpenDetails: subscribeWithEarlyEvent('offline-editor-open-details'),
       replyFlush: async (request, saved) =>
         typedInvoke('offline-editor-flush-result', request, saved),
     },
     place: createAppPlaceBridge(),
+    hourCycle: process.argv.includes('--corelive-hour-cycle=h12')
+      ? 'h12'
+      : 'h23',
     window: {
       close: async () => typedInvoke('live-editor-window-hide'),
       getOpacity: async () => typedInvoke('live-editor-window-get-opacity'),

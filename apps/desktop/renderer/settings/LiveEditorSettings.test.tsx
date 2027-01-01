@@ -233,6 +233,28 @@ describe('LiveEditorSettings', () => {
     },
   )
 
+  // Value: protects=a reason that is still true, and the place of the keyboard; fails_when=Reset leaves the old refusal of the other row, or loses the focus because no key was set; no_claim=other settings with a Reset.
+  test('Reset of an empty shortcut takes the refusal of the second one away and keeps the focus', async () => {
+    // Arrange
+    installLiveEditorBridge({
+      opacity: 0.7,
+      shortcut: '',
+      secondaryShortcut: '',
+    })
+    render(<LiveEditorSettings />)
+    const secondBox = await screen.findByLabelText('Second shortcut')
+    fireEvent.click(secondBox)
+    fireEvent.keyDown(secondBox, { code: 'KeyC', metaKey: true })
+    expect(await screen.findByRole('alert')).toBeVisible()
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Shortcut' }))
+
+    // Assert
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(screen.getByLabelText('Shortcut')).toHaveFocus()
+  })
+
   test('reverts the binding and explains why when the captured chord is already in use', async () => {
     // Arrange: load with Alt+Space bound, then make the next register attempt fail.
     installLiveEditorBridge({
@@ -267,6 +289,49 @@ describe('LiveEditorSettings', () => {
       ),
     ).toBeNull()
     expect(box).toHaveTextContent('⌥ space')
+  })
+
+  // Value: protects=Spotlight for every other app; fails_when=its keys can become the shortcut without a word; no_claim=the list of keys, see mac-shortcuts.test.ts.
+  test('refuses keys that macOS needs, and says what for', async () => {
+    // Arrange
+    installLiveEditorBridge({ opacity: 1, shortcut: 'Alt+Space' })
+    render(<LiveEditorSettings />)
+    const box = await screen.findByRole('button', { name: 'Shortcut' })
+
+    // Act
+    fireEvent.click(box)
+    fireEvent.keyDown(box, { key: ' ', code: 'Space', metaKey: true })
+
+    // Assert
+    expect(
+      await screen.findByText(
+        'macOS uses ⌘ space for Spotlight. Choose other keys.',
+      ),
+    ).toBeVisible()
+    expect(setShortcutMock).not.toHaveBeenCalled()
+    expect(box).toHaveAccessibleDescription(/⌥ space/)
+  })
+
+  // Value: protects=a way back to the first key; fails_when=a changed or removed shortcut has none, or it is offered with nothing to bring back; no_claim=none beyond protects.
+  test('a changed shortcut has a Reset that brings back ⌥ space and then goes away', async () => {
+    // Arrange
+    installLiveEditorBridge({
+      opacity: 1,
+      shortcut: 'CommandOrControl+Shift+B',
+    })
+    render(<LiveEditorSettings />)
+
+    // Act
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Reset Shortcut' }),
+    )
+
+    // Assert
+    await waitFor(() =>
+      expect(setShortcutMock).toHaveBeenCalledExactlyOnceWith('Alt+Space'),
+    )
+    expect(screen.queryByRole('button', { name: 'Reset Shortcut' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Shortcut' })).toHaveFocus()
   })
 
   test('degrades gracefully when an old preload exposes liveEditor but not the settings getters', async () => {
@@ -464,6 +529,35 @@ describe('LiveEditorSettings', () => {
     expect(screen.queryByText('70%')).toBeNull()
     finishSave(0.65)
     expect(await screen.findByText('65%')).toBeVisible()
+  })
+
+  // Value: protects=the thumb under the pointer; fails_when=a save in LiveEditor beside Settings takes the slider back while somebody drags it; no_claim=the drag of a real pointer.
+  test('keeps the opacity that is being chosen when something else is saved meanwhile', async () => {
+    // Arrange
+    installLiveEditorBridge({ opacity: 0.7, shortcut: 'Alt+Space' })
+    render(<LiveEditorSettings />)
+    const slider = await screen.findByRole('slider', {
+      name: 'LiveEditor window opacity',
+    })
+    const track = slider.closest<HTMLElement>('[data-slot="slider"]')!
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 100, 10),
+    )
+    track.setPointerCapture = vi.fn()
+    // The button of the mouse is held, so nothing is saved yet.
+    fireEvent.pointerDown(track, { clientX: 50, pointerId: 1 })
+    await waitFor(() =>
+      expect(slider).not.toHaveAttribute('aria-valuenow', '0.7'),
+    )
+    const chosen = slider.getAttribute('aria-valuenow')
+    expect(setOpacityMock).not.toHaveBeenCalled()
+
+    // Act
+    fireEvent.focus(window)
+    await waitFor(() => expect(getOpacityMock).toHaveBeenCalledTimes(2))
+
+    // Assert
+    expect(slider).toHaveAttribute('aria-valuenow', chosen)
   })
 
   test('a successful native preferences re-read on window focus clears load errors while retaining an unrelated config failure', async () => {

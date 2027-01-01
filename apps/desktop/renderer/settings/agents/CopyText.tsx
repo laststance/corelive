@@ -6,7 +6,7 @@ import { useSettings } from '../SettingsProvider'
  * A command or a question to take along from Settings.
  *
  * Main copies it, because the bundled windows get no clipboard permission. {@link AgentRowItem} and
- * {@link AgentsSection} use it.
+ * {@link AgentsSection} use it, and the steps for Chrome.
  * @param label - What the button copies, for a screen reader.
  * @example <CopyText label="Copy the question">What did I finish today?</CopyText>
  */

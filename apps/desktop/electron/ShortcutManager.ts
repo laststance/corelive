@@ -15,7 +15,13 @@ import {
   SHORTCUT_OPEN_SOUND_CONFIG_PATH,
   SHORTCUT_OPEN_SOUND_SELECTION_CONFIG_PATH,
 } from '@corelive/desktop-contract/constants'
+import {
+  findMacShortcut,
+  isAppShortcut,
+} from '@corelive/desktop-contract/mac-shortcuts'
 import { app, BrowserWindow, globalShortcut } from 'electron'
+
+import { formatAcceleratorForDisplay } from '../renderer/formatAcceleratorForDisplay'
 
 import type { ConfigManager } from './ConfigManager'
 import { log } from './logger'
@@ -671,7 +677,12 @@ export class ShortcutManager {
 
     return [...new Set(alternatives)].filter(
       (alt) =>
-        alt !== originalAccelerator && alt.length > 0 && !alt.startsWith('+'),
+        alt !== originalAccelerator &&
+        alt.length > 0 &&
+        !alt.startsWith('+') &&
+        // Spotlight, Paste and the like would stop working everywhere.
+        findMacShortcut(alt) === null &&
+        !isAppShortcut(alt),
     )
   }
 
@@ -698,8 +709,8 @@ export class ShortcutManager {
   ): void {
     if (this.notificationManager) {
       this.notificationManager.showNotification(
-        'Shortcut Changed',
-        `${this.getShortcutDisplayName(id)}: ${original} → ${alternative}`,
+        `${this.getShortcutDisplayName(id)} has another key`,
+        `Another app uses ${formatAcceleratorForDisplay(original, 'darwin')}. Until it is free, press ${formatAcceleratorForDisplay(alternative, 'darwin')}. You can choose other keys in Settings ▸ Shortcuts & sound.`,
         { silent: true },
       )
     }
@@ -718,8 +729,8 @@ export class ShortcutManager {
 
     if (this.notificationManager) {
       this.notificationManager.showNotification(
-        'Shortcut Unavailable',
-        `Could not register ${this.getShortcutDisplayName(id)} (${accelerator}) - conflicts with system`,
+        `${this.getShortcutDisplayName(id)} has no key now`,
+        `Another app uses ${formatAcceleratorForDisplay(accelerator, 'darwin')}. Choose other keys in Settings ▸ Shortcuts & sound.`,
         { silent: true },
       )
     }
@@ -732,10 +743,10 @@ export class ShortcutManager {
    */
   getShortcutDisplayName(id: string): string {
     const displayNames: Record<string, string> = {
-      newTask: 'New Task',
+      newTask: 'New Line',
       minimize: 'Minimize',
-      toggleLiveEditor: 'Toggle LiveEditor',
-      toggleLiveEditorSecondary: 'Toggle LiveEditor (second key)',
+      toggleLiveEditor: 'LiveEditor',
+      toggleLiveEditorSecondary: 'LiveEditor',
     }
 
     return displayNames[id] || id
@@ -839,7 +850,7 @@ export class ShortcutManager {
 
       if (this.notificationManager) {
         this.notificationManager.showNotification(
-          'New Task',
+          'New Line',
           'Opening LiveEditor',
           { silent: true },
         )

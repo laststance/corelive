@@ -16,6 +16,7 @@ import type { UserSettingsState } from '@corelive/desktop-contract/settings'
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -87,6 +88,7 @@ async function openEditor({
     workspace: await worker.call('open', null),
   }
   const listeners = new Set<(next: OfflineEditorSnapshot) => void>()
+  const openDetails = new Set<(canClose: boolean) => void>()
   const command = vi.fn<OfflineEditorAPI['command']>(
     async (generation, input) => {
       try {
@@ -138,7 +140,8 @@ async function openEditor({
     yearDay: async (_generation, query) => worker.call('finishedDay', query),
     signIn: vi.fn(async () => undefined),
     openSettings: vi.fn(async () => undefined),
-    showFiles: async () => undefined,
+    openDocumentation: vi.fn(async () => undefined),
+    showFiles: vi.fn(async () => undefined),
     syncDetails: async () => ({
       rows: [],
       history: [],
@@ -160,6 +163,10 @@ async function openEditor({
     onFileOpened: () => () => undefined,
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
+    onOpenDetails: (listener) => {
+      openDetails.add(listener)
+      return () => openDetails.delete(listener)
+    },
     replyFlush: async () => true,
   }
   const setOpacity = vi.fn(async () => undefined)
@@ -208,6 +215,10 @@ async function openEditor({
       })
     },
     /** The line below the note, with its button. */
+    /** Main says that View ▸ Details was chosen, with its key in the window in front. */
+    openDetails: (canClose: boolean): void => {
+      for (const listener of openDetails) listener(canClose)
+    },
     line: (): HTMLElement => screen.getByRole('contentinfo'),
   }
 }
@@ -221,9 +232,11 @@ test('the line below the note teaches the key for the first line, then Undo, the
   })
   expect(note).toHaveAttribute(
     'placeholder',
-    'Write one thing. ⌘ return finishes it.',
+    'Write one thing, such as “Call the dentist”.\nWhen it is done, press ⌘ return. It stays with its day.',
   )
-  expect(line()).toHaveTextContent(/^Your writing stays on this Mac$/)
+  expect(line()).toHaveTextContent(
+    /^Your writing stays on this Mac⌥ space shows and hides this window/,
+  )
 
   // Act
   await user.keyboard('Water the plants')
@@ -395,10 +408,10 @@ test('on a Mac without an account, Details lists the finished line once and does
   expect(details).not.toHaveTextContent(/sync|account|Dashboard/i)
 })
 
-// Value: protects=an account's waiting lines without a second list in the way; fails_when=they stand open above the finished lines, or cannot be read; no_claim=what sends them.
-test('with an account, the lines that wait are one closed row below the finished lines', async () => {
+// Value: protects=knowing which lines CoreLive Dashboard does not have yet; fails_when=nothing says so, or the line stands there twice; no_claim=what sends them.
+test('with an account, a line that waits says so in its own row, and an opened one in a sentence', async () => {
   // Arrange
-  const { user } = await openEditor({
+  const { user, note } = await openEditor({
     sync: {
       state: 'waiting',
       waitingCount: 1,
@@ -407,42 +420,33 @@ test('with an account, the lines that wait are one closed row below the finished
     },
   })
   await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Details' }))
 
   // Assert
   const details = await screen.findByRole('region', { name: 'Details' })
-  const heading = await within(details).findByRole('heading', {
-    name: '1 finished line is not on CoreLive Dashboard yet',
-  })
-  const row = heading.closest('details')
-  expect(row).not.toHaveAttribute('open')
+  const row = (await within(details).findByText('Water the plants')).closest(
+    'li',
+  )
+  expect(row).toHaveTextContent(/ · Waits to sync/)
   expect(
     within(details)
       .getAllByRole('heading', { level: 3 })
       .map(({ textContent }) => textContent),
-  ).toEqual([
-    'Finished lines',
-    '1 finished line is not on CoreLive Dashboard yet',
-  ])
-
-  // Act
-  await user.click(heading)
-
-  // Assert
-  expect(row).toHaveAttribute('open')
-  expect(within(row!).getByText('Waits to sync')).toBeVisible()
+  ).toEqual(['Finished lines'])
+  expect(within(details).getAllByText('Water the plants')).toHaveLength(1)
 })
 
 // Value: protects=the settings that left the header; fails_when=one of them, or the way to all others, is not behind ⋯; no_claim=what main does with them.
-test('"Window options" changes the opacity and opens Settings', async () => {
+test('"Options and help" changes the opacity and opens Settings', async () => {
   // Arrange
   const { user, setOpacity, host } = await openEditor()
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Window options' }))
-  const options = screen.getByRole('dialog', { name: 'Window options' })
+  await user.click(screen.getByRole('button', { name: 'Options and help' }))
+  const options = screen.getByRole('dialog', { name: 'Options and help' })
   within(options).getByRole('slider', { name: 'Window opacity' }).focus()
   await user.keyboard('{ArrowRight}')
 
@@ -457,7 +461,7 @@ test('"Window options" changes the opacity and opens Settings', async () => {
 
   // Assert
   expect(host.openSettings).toHaveBeenCalledOnce()
-  expect(screen.queryByRole('dialog', { name: 'Window options' })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: 'Options and help' })).toBeNull()
 })
 
 // Value: protects=a mark that needs no knowledge of Markdown, over text that stays as it is; fails_when=the text changes, or
@@ -488,6 +492,51 @@ test('a finished line shows a check mark over "- [x]", which steps aside for the
   )
 })
 
+/** The words of the finished lines that this Mac has, the newest first. */
+const finishedWords = async (host: OfflineEditorAPI): Promise<string[]> =>
+  (await host.undoHistory(0, 0, 20, '')).completions.map(({ title }) => title)
+
+// Value: protects=the record of what was done; fails_when=new words in a finished line change its record, or Undo takes them for the old ones; no_claim=other ways to change a line, which were compared with 0.34.0.
+test('new words in a finished line leave its record alone, and the check mark of that line is only a picture', async () => {
+  // Arrange
+  const { user, note, host } = await openEditor()
+  await user.keyboard('Pay teh rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay teh rent'))
+
+  // Act
+  act(() => note.setSelectionRange(13, 13))
+  await user.keyboard('{Backspace}{Backspace}he')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+  expect(
+    screen.queryByRole('button', { name: /^Open the line again/ }),
+  ).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  await screen.findByText('Pay teh rent')
+  expect(await finishedWords(host)).toEqual(['Pay teh rent'])
+})
+
+// Value: protects=a line of the past from somebody who only tidies the note; fails_when=letters that are deleted one by one shorten
+// the record too; no_claim=none beyond protects.
+test('a finished line that is deleted letter by letter keeps its words in Details', async () => {
+  // Arrange
+  const { user, note, host } = await openEditor()
+  await user.keyboard('Run{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Run'))
+
+  // Act
+  await user.keyboard('{Backspace}{Backspace}')
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  await user.keyboard('{Backspace}')
+  await waitFor(() => expect(note).toHaveValue('- [x] '))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+
+  // Assert
+  expect(await screen.findByText('Run')).toBeVisible()
+  expect(await finishedWords(host)).toEqual(['Run'])
+})
+
 // Value: protects=no promise that a key finishes a line where it does not; fails_when=the hint stands in a category for notes; no_claim=the key itself, see editorInput.test.tsx.
 test('a category for notes gives no hint about finishing a line', async () => {
   // Arrange
@@ -497,7 +546,74 @@ test('a category for notes gives no hint about finishing a line', async () => {
   await user.keyboard('A long thought')
 
   // Assert
-  await waitFor(() => expect(line()).toHaveTextContent(/^Saved on this Mac$/))
+  await waitFor(() => expect(line()).toHaveTextContent(/^Saved on this Mac$/), {
+    timeout: 3000,
+  })
+})
+
+// Value: protects=a line below the note that does not blink with each word; fails_when=it says "Saved" in a short rest between
+// two words, or it reads each save aloud; no_claim=when the writing is on the disk.
+test('while somebody types with short rests, the line below the note goes on saying that it saves', async () => {
+  // Arrange
+  const { user, line } = await openEditor()
+  const said = new Set<string>()
+  await user.keyboard('One')
+  await waitFor(() => expect(line()).toHaveTextContent('Saving on this Mac…'))
+  const watch = new MutationObserver(() =>
+    said.add(screen.getByLabelText('Writing status').textContent),
+  )
+  watch.observe(line(), { childList: true, characterData: true, subtree: true })
+
+  // Act
+  for (const word of [' two', ' three', ' four']) {
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    await user.keyboard(word)
+  }
+
+  // Assert
+  watch.disconnect()
+  expect([...said].filter((text) => text !== 'Saving on this Mac…')).toEqual([])
+  expect(screen.getByLabelText('Writing status')).toHaveAttribute(
+    'aria-live',
+    'off',
+  )
+  await waitFor(() => expect(line()).toHaveTextContent('Saved on this Mac'), {
+    timeout: 3000,
+  })
+})
+
+// Value: protects=a menu that somebody opens right after another one; fails_when=the first one takes the focus when it has faded out,
+// and the second one closes; no_claim=the fading itself, which the test DOM lacks.
+test('a menu stays open when it was opened while another one closes', async () => {
+  // Arrange
+  const { user } = await openEditor()
+  await user.click(screen.getByRole('button', { name: 'Options and help' }))
+
+  // Act
+  await user.click(screen.getByRole('combobox', { name: /^Writing category/ }))
+
+  // Assert
+  expect(await screen.findByText('New category…')).toBeVisible()
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(screen.getByText('New category…')).toBeVisible()
+})
+
+// Value: protects=help for somebody who has no idea what a line is for; fails_when=the only way to it is in Settings; no_claim=the page that opens.
+test('"Help" in the window options opens the documentation', async () => {
+  // Arrange
+  const { user, host } = await openEditor()
+  await user.click(screen.getByRole('button', { name: 'Options and help' }))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Help' }))
+
+  // Assert
+  expect(host.openDocumentation).toHaveBeenCalledOnce()
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Options and help' }),
+    ).toBeNull(),
+  )
 })
 
 // Value: protects=going on at the end after a restart; fails_when=the first letters land in the oldest line; no_claim=what is in sight, which was checked in a browser.
@@ -695,8 +811,8 @@ test('"Settings…" that does not open says so beside the button', async () => {
   // Arrange
   const { user, host } = await openEditor()
   vi.mocked(host.openSettings).mockRejectedValueOnce(new Error('No window'))
-  await user.click(screen.getByRole('button', { name: 'Window options' }))
-  const options = screen.getByRole('dialog', { name: 'Window options' })
+  await user.click(screen.getByRole('button', { name: 'Options and help' }))
+  const options = screen.getByRole('dialog', { name: 'Options and help' })
 
   // Act
   await user.click(within(options).getByRole('button', { name: /^Settings…/ }))
@@ -731,7 +847,7 @@ test('"Finish again" after Undo in Details gives a line back its old time', asyn
   await user.click(screen.getByRole('button', { name: 'Details' }))
   const details = await screen.findByRole('region', { name: 'Details' })
   await user.click(await within(details).findByRole('button', { name: 'Undo' }))
-  await screen.findByText('Restored to General.')
+  await screen.findByText('“Pay the rent” is open again in General.')
   expect(note).toHaveValue('Pay the rent')
 
   // Act
@@ -762,7 +878,7 @@ test('"Finish again" also works for a line of a category that is not open', asyn
   await user.click(screen.getByRole('button', { name: 'Details' }))
   const details = await screen.findByRole('region', { name: 'Details' })
   await user.click(await within(details).findByRole('button', { name: 'Undo' }))
-  await screen.findByText('Restored to Category 2.')
+  await screen.findByText('“Read” is open again in Category 2.')
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Finish again' }))
@@ -1180,4 +1296,289 @@ test('after several lines were finished together, the caret stands behind them a
   // Assert: at the end of the second line, also when the selection ended inside it.
   expect(note).toHaveValue('- [x] A\n- [x] Bread\nC')
   expect([note.selectionStart, note.selectionEnd]).toEqual([19, 19])
+})
+
+// Value: protects=answers that belong to the note; fails_when="Write a line first." stands above the lists of Details or Your year; no_claim=how long it stands below the note.
+test.each(['Details', 'Your year'])(
+  'the answer to an empty Command+Enter stays with the note when "%s" opens',
+  async (view) => {
+    // Arrange
+    const { user, line } = await openEditor()
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(line()).toHaveTextContent('Write a line first.'))
+
+    // Act
+    await user.click(screen.getByRole('button', { name: view }))
+
+    // Assert
+    expect(await screen.findByRole('region', { name: view })).toBeVisible()
+    expect(screen.queryByText('Write a line first.')).toBeNull()
+  },
+)
+
+// Value: protects=the time of a finished line; fails_when=a click on its check mark asks for something, so that Shift+Command+Z before the answer gives the time to an equal line below; no_claim=the same with Command+Z instead of the click, which is as in 0.35.0.
+test('a click on a check mark and Shift+Command+Z before any answer change nothing', async () => {
+  // Arrange
+  const { user, note, command, host } = await openEditor({
+    notes: { 1: 'Run\nRun' },
+  })
+  act(() => note.setSelectionRange(3, 3))
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Run\nRun'))
+  const before = await host.undoHistory(0, 0, 20, '')
+  const answer = command.getMockImplementation()!
+  const held: (() => void)[] = []
+  command.mockImplementation(async (generation, input) => {
+    if (input.type === 'undo')
+      await new Promise<void>((resolve) => {
+        held.push(resolve)
+      })
+    return answer(generation, input)
+  })
+
+  // Act
+  await user.click(document.querySelector('[data-finished-check] svg')!)
+  fireEvent.keyDown(note, { key: 'z', metaKey: true, shiftKey: true })
+  for (const release of held) release()
+  await act(async () => new Promise((done) => setTimeout(done, 400)))
+
+  // Assert
+  expect(note).toHaveValue('- [x] Run\nRun')
+  expect(await host.undoHistory(0, 0, 20, '')).toEqual(before)
+})
+
+// Value: protects=the lines of a writer who presses Command+Z out of habit; fails_when=the key does something in Details that nobody sees in the note; no_claim=the button beside the result.
+test('Command+Z in Details finishes nothing and moves nothing', async () => {
+  // Arrange
+  const { user, note, host } = await openEditor()
+  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const details = await screen.findByRole('region', { name: 'Details' })
+  await user.click(await within(details).findByRole('button', { name: 'Undo' }))
+  await screen.findByText('“Water the plants” is open again in General.')
+  const before = await host.snapshot()
+
+  // Act
+  await user.keyboard('{Meta>}z{/Meta}{Meta>}{Shift>}z{/Shift}{/Meta}')
+  await act(async () => new Promise((done) => setTimeout(done, 100)))
+
+  // Assert
+  expect(await host.snapshot()).toEqual(before)
+  expect(await finishedWords(host)).toEqual([])
+})
+
+// Value: protects=the key of View ▸ Details; fails_when=it does nothing or cannot go back; no_claim=the menu item itself.
+test('View ▸ Details opens Details, and its key goes back to the note', async () => {
+  // Arrange
+  const { note, openDetails } = await openEditor()
+
+  // Act
+  act(() => openDetails(true))
+
+  // Assert
+  expect(await screen.findByRole('region', { name: 'Details' })).toBeVisible()
+
+  // Act
+  act(() => openDetails(true))
+
+  // Assert
+  expect(screen.queryByRole('region', { name: 'Details' })).toBeNull()
+  expect(note).toHaveFocus()
+})
+
+// Value: protects=words that are selected in the note that somebody leaves; fails_when=a key that closes Details gives the keyboard back to that note before the other one is open, and the next letter replaces them; no_claim=where that letter goes.
+test.each([
+  ['the key of View ▸ Details', 'menu'],
+  ['Escape', 'escape'],
+  ['"Back to note"', 'button'],
+])(
+  'after "Open note", %s and a letter change nothing in the old note',
+  async (_name, way) => {
+    // Arrange: a line of another category is open again, and the words of this note are selected.
+    const { user, note, command, openDetails } = await openEditor({
+      notes: { 1: 'Keep!', 2: 'Tea' },
+    })
+    const picker = (): HTMLElement =>
+      screen.getByRole('combobox', { name: /Writing category/ })
+    await user.click(picker())
+    await user.click(await screen.findByRole('option', { name: /Category 2/ }))
+    await waitFor(() => expect(note).toHaveValue('Tea'))
+    act(() => note.focus())
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(note).toHaveValue('- [x] Tea'))
+    await user.click(picker())
+    await user.click(await screen.findByRole('option', { name: /General/ }))
+    await waitFor(() => expect(note).toHaveValue('Keep!'))
+    act(() => note.setSelectionRange(0, 5))
+    await user.click(screen.getByRole('button', { name: 'Details' }))
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    const open = await screen.findByRole('button', { name: 'Open note' })
+    const answer = command.getMockImplementation()!
+    let release = (): void => undefined
+    command.mockImplementation(async (generation, input) => {
+      if (input.type === 'select')
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+      return answer(generation, input)
+    })
+    await user.click(open)
+
+    // Act
+    if (way === 'menu') act(() => openDetails(true))
+    if (way === 'escape') await user.keyboard('{Escape}')
+    if (way === 'button')
+      await user.click(screen.getByRole('button', { name: 'Back to note' }))
+    await user.keyboard('X')
+    command.mockImplementation(answer)
+    release()
+
+    // Assert
+    await waitFor(() => expect(note).toHaveValue('Tea'))
+    await user.click(picker())
+    await user.click(await screen.findByRole('option', { name: /General/ }))
+    await waitFor(() => expect(note).toHaveValue('Keep!'))
+  },
+)
+
+// Value: protects=letters for the note that stays open; fails_when=the way back from Details waits, although the chosen category is the open one; no_claim=another category, see the test above.
+test('after the open category is chosen again, "Back to note" leads to the note at once', async () => {
+  // Arrange
+  const { user, note, command, line } = await openEditor({
+    notes: { 1: 'Tea' },
+  })
+  const answer = command.getMockImplementation()!
+  let release = (): void => undefined
+  command.mockImplementation(async (generation, input) => {
+    if (input.type === 'select')
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+    return answer(generation, input)
+  })
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await user.click(await screen.findByRole('option', { name: /General/ }))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Back to note' }))
+
+  // Assert
+  expect(note).toHaveFocus()
+
+  // Act
+  await user.keyboard('X')
+  command.mockImplementation(answer)
+  release()
+
+  // Assert
+  await waitFor(() => expect(line()).toHaveTextContent('Saved on this Mac'), {
+    timeout: 3000,
+  })
+  expect(note).toHaveValue('TeaX')
+})
+
+// Value: protects=the lines below the pressed one; fails_when=a double click on Undo opens two lines, and only one of them can be finished again; no_claim=the time of a double click in System Settings.
+test('a double click on Undo in Details opens one line', async () => {
+  // Arrange
+  const { user, note, host } = await openEditor({ notes: { 1: 'One\nTwo' } })
+  note.setSelectionRange(0, 7)
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] One\n- [x] Two'))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const details = await screen.findByRole('region', { name: 'Details' })
+  const [first, second] = await within(details).findAllByRole('button', {
+    name: 'Undo',
+  })
+
+  await waitFor(() => expect(first).toBeEnabled())
+
+  // Act
+  fireEvent.click(first!, { detail: 1, clientX: 400, clientY: 200 })
+  fireEvent.click(second!, { detail: 1, clientX: 401, clientY: 202 })
+
+  // Assert
+  await screen.findByText(/ is open again in /)
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(1)
+})
+
+// Value: protects=knowing what the lists show; fails_when=the menu of categories stands over Details and Your year like a filter that does not filter; no_claim=the note, where it chooses.
+test('Details and Your year have the way back to the note where the note has its category', async () => {
+  // Arrange
+  const { user } = await openEditor()
+
+  for (const view of ['Details', 'Your year']) {
+    // Act
+    await user.click(screen.getByRole('button', { name: view }))
+
+    // Assert
+    const back = await screen.findByRole('button', { name: 'Back to note' })
+    expect(
+      screen.queryByRole('combobox', { name: /^Writing category/ }),
+    ).toBeNull()
+
+    // Act
+    await user.click(back)
+
+    // Assert
+    expect(
+      screen.getByRole('combobox', { name: /^Writing category/ }),
+    ).toBeVisible()
+  }
+})
+
+test('"Write a line" in empty Details leads to the note', async () => {
+  // Arrange
+  const { user, note } = await openEditor()
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Write a line' }))
+
+  // Assert
+  await waitFor(() => expect(note).toHaveFocus())
+  expect(note).toBeVisible()
+})
+
+test('after an export, "Show in Finder" beside the result shows the file', async () => {
+  // Arrange
+  const { user, host } = await openEditor()
+  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  await screen.findByRole('button', { name: 'Undo' })
+  await user.click(screen.getByRole('button', { name: 'Export writing' }))
+
+  // Act
+  await user.click(
+    await screen.findByRole('button', { name: 'Show in Finder' }),
+  )
+
+  // Assert
+  expect(screen.getByText('Writing exported.')).toBeVisible()
+  expect(host.showFiles).toHaveBeenCalledExactlyOnceWith('export')
+})
+
+// Value: protects=finding an old line from the keyboard; fails_when=Command+F does nothing in the note or in Details, or Details asks for a search when nobody wants one; no_claim=what the search finds.
+test('Command+F opens Details with its search, and Details opens without it the next time', async () => {
+  // Arrange
+  const { user } = await openEditor({ notes: { 1: 'Water the plants' } })
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+  // Act
+  await user.keyboard('{Meta>}f{/Meta}')
+
+  // Assert
+  const search = await screen.findByRole('searchbox', {
+    name: 'Search finished lines',
+  })
+  await waitFor(() => expect(search).toHaveFocus())
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Back to note' }))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+
+  // Assert
+  await screen.findByRole('button', { name: 'Undo' })
+  expect(screen.queryByRole('searchbox')).toBeNull()
 })

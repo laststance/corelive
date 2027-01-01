@@ -223,7 +223,7 @@ describe.skipIf(!existsSync(builtSettings))(
 
         // Assert
         await page
-          .getByRole('switch', { name: 'Hide app icon' })
+          .getByRole('switch', { name: 'Show in Dock' })
           .waitFor({ state: 'visible', timeout: 10_000 })
         expect(
           await page

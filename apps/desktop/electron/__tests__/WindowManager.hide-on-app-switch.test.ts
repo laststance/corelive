@@ -40,6 +40,7 @@ vi.mock('electron', () => ({
       }),
       setOpacity: vi.fn(),
       setVisibleOnAllWorkspaces: vi.fn(),
+      setMaximizable: vi.fn(),
       webContents: {
         on: vi.fn((event: string, listener: () => void) => {
           if (event === 'did-finish-load') page.finishLoading = listener

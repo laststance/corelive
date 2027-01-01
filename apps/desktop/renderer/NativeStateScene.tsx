@@ -6,6 +6,7 @@ import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-w
 import { toLocalDayKey } from '@corelive/live-editor/day'
 import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { Button } from '@corelive/live-editor/ui/button'
+import { X } from 'lucide-react'
 import { useState } from 'react'
 
 import { lineClock } from './clock'
@@ -32,6 +33,8 @@ export function NativeStateScene({
   const [preview, setPreview] = useState<OfflineRecoveryPreview | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  /** The files were exported just now, so the message leads to them. */
+  const [isExported, setIsExported] = useState(false)
   const run = async (
     operation: () => Promise<unknown>,
     success?: string,
@@ -40,6 +43,7 @@ export function NativeStateScene({
     const pressed = document.activeElement
     setBusy(true)
     setMessage('')
+    setIsExported(false)
     try {
       const result = await operation()
       if (success)
@@ -72,23 +76,43 @@ export function NativeStateScene({
     preview.otherTextCount === 0 &&
     preview.notes.every(({ lineCount }) => lineCount === 0)
   return (
-    <main className="flex h-dvh min-w-0 flex-col gap-4 overflow-y-auto px-5 py-3 font-sans text-sm">
+    <main
+      className="flex h-dvh min-w-0 flex-col gap-4 overflow-y-auto px-6 py-1.5 font-sans text-sm"
+      onKeyDown={(event) => {
+        // Escape takes one step back, as in the views of LiveEditor.
+        if (event.key !== 'Escape' || !preview || busy) return
+        event.preventDefault()
+        setPreview(null)
+        requestAnimationFrame(() =>
+          document.getElementById('state-title')?.focus(),
+        )
+      }}
+    >
       <div
-        className="flex items-center justify-between gap-2"
+        className="-mr-4 flex items-center justify-between gap-2"
         style={DRAG_REGION_STYLE}
       >
         <span className="font-semibold">CoreLive</span>
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
           style={NO_DRAG_REGION_STYLE}
           aria-label="Close LiveEditor"
+          title="Close LiveEditor"
           onClick={() => void run(close)}
         >
-          Close
+          <X aria-hidden="true" />
         </Button>
       </div>
-      <h1 className="text-lg font-semibold">{title}</h1>
+      <h1
+        id="state-title"
+        // A screen reader starts with what happened, and the Tab key with what can be done.
+        ref={focusTitle}
+        tabIndex={-1}
+        className="text-lg font-semibold outline-none"
+      >
+        {title}
+      </h1>
       <p>{stateCopy[snapshot.phase].description}</p>
       <div className="flex flex-wrap gap-2">
         {snapshot.phase === 'recovery' && snapshot.canRecover && (
@@ -113,7 +137,9 @@ export function NativeStateScene({
               // When it works, this screen goes away before anyone reads the message.
               void run(
                 async () => host.retry(),
-                'Still could not open your writing. Your files are safe.',
+                snapshot.phase === 'recovery' && snapshot.canRecover
+                  ? 'Still could not open your writing. Your files are safe. The recovery copy can open instead.'
+                  : 'Still could not open your writing. Your files are safe.',
               )
             }
           >
@@ -127,20 +153,28 @@ export function NativeStateScene({
               variant={isCopyEmpty ? 'default' : 'outline'}
               disabled={busy}
               onClick={() =>
-                void run(
-                  async () => host.export(snapshot.generation),
-                  'Writing exported.',
-                )
+                void run(async () => {
+                  const isDone = await host.export(snapshot.generation)
+                  setIsExported(isDone)
+                  return isDone
+                }, 'Files exported.')
               }
             >
               Export files
             </Button>
             <Button
-              variant="outline"
+              variant="ghost"
               disabled={busy}
               onClick={() => void run(async () => host.showFiles())}
             >
-              Show in Finder
+              Show old files
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void run(async () => host.openDocumentation())}
+            >
+              Help
             </Button>
           </>
         )}
@@ -157,9 +191,31 @@ export function NativeStateScene({
           onCancel={() => setPreview(null)}
         />
       )}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        // A low window ends above the end of the page, so the result stays at its edge.
+        <div className="sticky -bottom-1.5 -mx-6 flex items-center justify-between gap-2 border-t border-border bg-background px-6 py-2.5">
+          <p role="status">{message}</p>
+          {isExported && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-my-1 -mr-2.5"
+              onClick={() => void host.showFiles('export')}
+            >
+              Show in Finder
+            </Button>
+          )}
+        </div>
+      )}
     </main>
   )
+}
+
+/** Gives the title the focus when the screen opens; a stable function, so that React calls it only then.
+ * @example <h1 ref={focusTitle} tabIndex={-1} />
+ */
+function focusTitle(title: HTMLElement | null): void {
+  title?.focus({ preventScroll: true })
 }
 
 /** Brings the preview into sight and gives it the focus when it opens.

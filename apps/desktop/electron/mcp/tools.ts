@@ -2,7 +2,7 @@ import { CategoryColorSchema } from '@corelive/desktop-contract/category'
 import { SyncDetailActionSchema } from '@corelive/desktop-contract/category-sync'
 import { McpHistoryInputSchema } from '@corelive/desktop-contract/completion-history'
 import { SHORTCUT_OPEN_SOUND_CUES } from '@corelive/desktop-contract/constants'
-import { DashboardThemeSchema } from '@corelive/desktop-contract/dashboard-appearance'
+import { DashboardThemeChoiceSchema } from '@corelive/desktop-contract/dashboard-appearance'
 import { UnassignedPoolPageInputSchema } from '@corelive/desktop-contract/dashboard-skills'
 import {
   LIVE_EDITOR_FONT_FAMILY_IDS,
@@ -17,6 +17,7 @@ import {
 import { DraftRowSchema } from '@corelive/desktop-contract/offline-workspace'
 import { LocalCompletionProjectionSchema } from '@corelive/desktop-contract/offline-workspace-v2'
 import { THEME_IDS } from '@corelive/live-editor/themes'
+import { FAMILY_SYSTEM_IDS } from '@corelive/live-editor/themes/choice'
 import { z } from 'zod'
 
 import {
@@ -319,9 +320,9 @@ export const coreLiveTools = {
     empty,
   ),
   set_dashboard_appearance: tool(
-    'Set the dashboard theme across browsers for this connected account. Choose system to follow each browser’s system appearance.',
+    'Set the dashboard theme across browsers for this connected account. Choose system, or a palette with -system such as harbor-system, to follow each browser’s system appearance.',
     false,
-    z.strictObject({ theme: DashboardThemeSchema }),
+    z.strictObject({ theme: DashboardThemeChoiceSchema }),
   ),
   read_settings: tool(
     'Read editor preferences, theme, app version, shortcuts and window settings.',
@@ -334,7 +335,7 @@ export const coreLiveTools = {
     z.strictObject({
       expectedRevision: revision,
       patch: editorPatch,
-      theme: z.enum(['system', ...THEME_IDS]).optional(),
+      theme: z.enum(['system', ...THEME_IDS, ...FAMILY_SYSTEM_IDS]).optional(),
     }),
   ),
   set_editor_opacity: tool(

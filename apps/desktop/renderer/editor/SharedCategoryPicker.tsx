@@ -220,7 +220,7 @@ export function SharedCategoryPicker({
                 </Button>
                 <h2 className="text-sm font-medium">Manage categories</h2>
               </div>
-              {categories
+              {hierarchy.ordered
                 .filter((category) => !category.removed)
                 .map((category) => (
                   <Button
@@ -357,6 +357,12 @@ export function SharedCategoryPicker({
                     </CommandItem>
                   ))}
                 </div>
+                {hierarchy.ordered.length === 1 && (
+                  <p className="type-small px-3 pb-2.5 text-muted-foreground">
+                    Each category has a note of its own, such as one for work
+                    and one for home.
+                  </p>
+                )}
                 <div className="shrink-0 border-t p-1">
                   {onCategoryCommand && (
                     <CommandItem

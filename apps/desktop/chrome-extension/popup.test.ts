@@ -209,7 +209,7 @@ test('without a connection the popup says where to turn it on', async () => {
 
   // Assert
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'Turn on “Chrome extension” in CoreLive → Settings → Application.',
+    'Turn on “Chrome extension” in CoreLive → Settings → Chrome.',
   )
   expect(screen.getByRole('combobox', { name: 'Category' })).toHaveDisplayValue(
     'Not available',

@@ -35,11 +35,17 @@ export type ActionFeedback = {
   undoneBy?: Element | null
   /** Takes back what the message says, when it was more than one line. */
   onUndo?: () => void
+  /** Leads to files in Finder: those that did not open, or the one that was just written. */
+  onShowFiles?: () => void
+  /** Names the button of {@link onShowFiles}. */
+  files?: 'old' | 'exported'
   /** Takes an Undo back, so that a line of an earlier day does not lose its time. */
   onFinishAgain?: () => void
   /** Something the writer asked for did not happen, so the header asks for a look into Details. */
   isProblem?: true
 }
+/** What can be done after a result of Details or Your year. */
+export type NextAfterResult = Pick<ActionFeedback, 'onShowFiles' | 'files'>
 export type ActionOutcome = {
   /** Left out when the writer sees by itself that it worked. */
   success?: string
@@ -93,6 +99,23 @@ function justFinished({
     : undefined
 }
 
+/** How long the writing has to rest before the line below the note says "Saved" again. */
+const SAVED_REST_MS = 700
+
+/** Holds "Saving" over the short rests between words, so that the line below the note does not blink while somebody types.
+ * @example const isSaving = useSavingUntilRest(state.save)
+ */
+function useSavingUntilRest(save: DurableEditorSnapshot['save']): boolean {
+  const [isResting, setIsResting] = useState(true)
+  if (save === 'saving' && isResting) setIsResting(false)
+  useEffect(() => {
+    if (save !== 'saved' || isResting) return
+    const timer = setTimeout(() => setIsResting(true), SAVED_REST_MS)
+    return (): void => clearTimeout(timer)
+  }, [save, isResting])
+  return save === 'saving' || (save === 'saved' && !isResting)
+}
+
 /** How long lines may be on their way before the line below the note counts them. */
 const WAIT_COUNTS_AFTER_MS = 3_000
 
@@ -130,14 +153,12 @@ export function NativeFooter(props: FooterProps) {
     )
   })
   const canFinish = props.view === 'note' && !props.isNotesOnly && isAtOpenLine
+  const isSaving = useSavingUntilRest(props.state.save)
   const isWaitLong = useLongWait(props.main.sync)
-  const { text, detail, isStrong, isFailure, actions } = describeStatus({
-    ...props,
-    canFinish,
-    isWaitLong,
-  })
+  const { text, detail, isStrong, isFailure, isRoutine, actions } =
+    describeStatus({ ...props, canFinish, isSaving, isWaitLong })
   return (
-    <footer className="flex h-10 shrink-0 items-center gap-2 border-t border-border pl-5 pr-2 font-sans text-xs">
+    <footer className="type-small flex h-10 shrink-0 items-center gap-2 border-t border-border pl-6 pr-2">
       {isFailure && (
         <AlertCircle
           className="size-4 shrink-0 text-destructive"
@@ -149,7 +170,8 @@ export function NativeFooter(props: FooterProps) {
         className="min-w-0 flex-1 leading-4 text-muted-foreground"
         aria-label="Writing status"
         role="status"
-        aria-live="polite"
+        // Saving is the usual thing. A screen reader that said so at each pause would talk into the writing.
+        aria-live={isRoutine ? 'off' : 'polite'}
       >
         {/* A long file name is cut; the tooltip has it whole. */}
         <p
@@ -160,16 +182,44 @@ export function NativeFooter(props: FooterProps) {
           )}
           title={text}
         >
-          {text}
+          <FittingWords text={text} />
         </p>
         {detail && (
           <p className="truncate" title={detail}>
-            {detail}
+            <FittingWords text={detail} />
           </p>
         )}
       </div>
       {actions}
     </footer>
+  )
+}
+
+/** Shortens a status for a window under 400px, where the button beside it says the rest.
+ * @example shortWords('2 changes wait to sync') // => '2 changes to sync'
+ */
+const shortWords = (text: string): string =>
+  text
+    .replace(/^(Saved|Saving) on this Mac(…?)$/, '$1$2')
+    .replace(/^Your (?:writing|notes) stays? on this Mac$/, 'Stays here')
+    .replace(/ waits? to sync$/, ' to sync')
+    .replace(/ Sign in to sync\.$/, '')
+    .replace(/ your finished lines$/, '')
+
+/** Shows a status in words that fit, so that none is cut in the middle in a narrow window.
+ *
+ * Every text gets the same elements, so that the next status only changes the letters. Chromium ends a step of
+ * Command+Z when an element leaves the page between two letters, and one letter would stay behind.
+ * @example <FittingWords text="Saved on this Mac" /> // => "Saved" beside the button in a narrow window
+ */
+function FittingWords({ text }: { text: string }) {
+  return (
+    <span
+      data-short={shortWords(text)}
+      className="max-[400px]:after:content-[attr(data-short)]"
+    >
+      <span className="max-[400px]:hidden">{text}</span>
+    </span>
   )
 }
 
@@ -180,6 +230,8 @@ const HINTS_UNTIL = 6
 type StatusProps = FooterProps & {
   /** The caret is at a line that is not finished yet. */
   canFinish: boolean
+  /** From {@link useSavingUntilRest}. */
+  isSaving: boolean
   /** From {@link useLongWait}. */
   isWaitLong: boolean
 }
@@ -191,6 +243,8 @@ interface Status {
   /** In ink: something good that is worth reading. */
   isStrong?: boolean
   isFailure?: true
+  /** Only the state of saving and syncing, which changes all the time. */
+  isRoutine?: true
   actions?: ReactNode
 }
 
@@ -223,7 +277,7 @@ function describeFinish(props: StatusProps): Status | null {
       <Button
         variant="ghost"
         size="sm"
-        className="text-xs"
+        className="text-[13px]"
         aria-label="Undo the last finished line"
         disabled={state.busy}
         onClick={() => void props.onUndo(completion)}
@@ -253,6 +307,8 @@ function describeStatus(props: StatusProps): Status {
   if (feedback)
     return {
       text: feedback.text,
+      // An answer to what somebody just did, unlike the quiet words about saving.
+      isStrong: true,
       actions: (
         <FeedbackActions
           {...props}
@@ -268,9 +324,13 @@ function describeStatus(props: StatusProps): Status {
     }
   const finish = describeFinish(props)
   if (finish) return finish
-  const sync = syncCopy(main.sync, props.isWaitLong)
+  const sync = syncCopy(main.sync, {
+    isBusy: props.canFinish,
+    isWaitLong: props.isWaitLong,
+  })
   return {
-    text: saveCopy(state, main.workspace),
+    text: saveCopy(state, main, props.isSaving),
+    isRoutine: true,
     // A device that was never attached (or deliberately signed out) shows only the save line.
     // Details says it above its lists.
     ...(sync && view !== 'details' ? { detail: sync } : {}),
@@ -288,7 +348,7 @@ function describeStatus(props: StatusProps): Status {
  * Lines from before are in the archive; without an account, all of them count as pending.
  * @example countFinished(main) // => 1
  */
-function countFinished({ workspace }: FooterProps['main']): number {
+export function countFinished({ workspace }: FooterProps['main']): number {
   const { eligibleUndoCount, pendingCount, today } = workspace
   return Math.max(eligibleUndoCount, pendingCount, today.total)
 }
@@ -317,7 +377,7 @@ function NextStep({
       <Button
         variant="ghost"
         size="sm"
-        className="shrink-0 text-xs"
+        className="shrink-0 text-[13px]"
         disabled={state.exitPending}
         onClick={onFinishLine}
       >
@@ -333,18 +393,21 @@ function NextStep({
         </kbd>
       </Button>
     )
-  // Someone with an account has used CoreLive before.
-  if (main.sync.boundEmail !== null) return null
+  // Someone with an account has used CoreLive before, and so has whoever finished more than a few lines.
   // The two hints take turns, also for somebody who finishes a whole list at once.
-  if (finished > HINTS_UNTIL || finished === 0) return null
+  if (main.sync.boundEmail !== null || finished > HINTS_UNTIL) return null
+  // Whoever closes the window before the first line has to know the way back.
+  if (finished === 0 && state.text !== '') return null
   if (!hasSeenYear && finished % 2 === 1)
     return (
       <Button
         variant="ghost"
         size="sm"
-        className="shrink-0 text-xs"
+        className="shrink-0 text-[13px]"
         onClick={onYear}
       >
+        {/* In a narrow window the button above is only this sign. */}
+        <CalendarDays className="min-[440px]:hidden" aria-hidden="true" />
         See it in Your year
         <kbd className="font-sans font-normal text-muted-foreground max-[400px]:hidden">
           ⌘Y
@@ -372,7 +435,7 @@ function SignInButton({ run, store }: FooterProps) {
     <Button
       size="sm"
       variant="outline"
-      className="shrink-0 text-xs"
+      className="shrink-0 text-[13px]"
       onClick={() =>
         void run(async () => store.host.signIn(), {
           failure: 'Could not open sign in. Please try again.',
@@ -415,6 +478,11 @@ export function NativeHeaderActions(props: FooterProps) {
   const completion = props.hasStatusLine ? undefined : justFinished(props)
   const failed = state.save === 'failed'
   const attention = describeAttention(props)
+  // Both views are empty before the first line, so they wait in a quieter color, as wide as later.
+  const quiet =
+    countFinished(props.main) === 0 && !attention
+      ? 'text-muted-foreground'
+      : undefined
   const recovery = useRef<HTMLSpanElement>(null)
   const previousSave = useRef(state.save)
   useEffect(() => {
@@ -443,7 +511,7 @@ export function NativeHeaderActions(props: FooterProps) {
       )}
       <Button
         ref={detailsButton}
-        className="px-2.5 aria-expanded:bg-accent"
+        className={cn('px-2.5 aria-expanded:bg-accent', quiet)}
         variant="ghost"
         aria-expanded={view === 'details'}
         aria-controls="completion-details"
@@ -466,7 +534,7 @@ export function NativeHeaderActions(props: FooterProps) {
       </Button>
       <Button
         ref={yearButton}
-        className="px-2.5 aria-expanded:bg-accent"
+        className={cn('px-2.5 aria-expanded:bg-accent', quiet)}
         variant="ghost"
         aria-expanded={view === 'year'}
         aria-controls="your-year"
@@ -515,7 +583,7 @@ export function NativeStatusActions(props: FooterProps) {
             <Button
               size="sm"
               variant="outline"
-              className="text-xs"
+              className="text-[13px]"
               onClick={() =>
                 void run(async () => store.copyUnsavedWriting(), {
                   success: 'Unsaved categories copied with their names.',
@@ -564,7 +632,7 @@ function RecoveryActions({
       <Button
         size="sm"
         variant="outline"
-        className="text-xs"
+        className="text-[13px]"
         disabled={state.busy || retrying}
         onClick={() => void onRetry()}
       >
@@ -573,7 +641,7 @@ function RecoveryActions({
       <Button
         size="sm"
         variant="outline"
-        className="text-xs"
+        className="text-[13px]"
         onClick={() =>
           void run(async () => store.copyWriting(), {
             success: 'Copied',
@@ -591,19 +659,25 @@ function RecoveryActions({
 
 /** Describes local persistence without implying that pending writing is durable.
  * A note with a file also says whether the file holds the newest text.
- * @example saveCopy(state, main.workspace)
+ * @param isSaving - From {@link useSavingUntilRest}.
+ * @example saveCopy(state, main, false)
  */
 function saveCopy(
   state: DurableEditorSnapshot,
-  workspace: FooterProps['main']['workspace'],
+  { workspace, sync }: FooterProps['main'],
+  isSaving: boolean,
 ): string {
   if (state.save === 'failed') return 'Not saved on this Mac'
-  if (state.save === 'saving') return 'Saving on this Mac…'
+  if (isSaving) return 'Saving on this Mac…'
   const file = workspace.categories.find(
     (category) => category.id === workspace.selectedCategoryId,
   )?.file
   // Nothing was written yet, so nothing is saved; a new person can know where it will be.
-  if (!file && state.text === '') return 'Your writing stays on this Mac'
+  // With an account, the finished lines go to CoreLive Dashboard, and only the notes stay.
+  if (!file && state.text === '')
+    return sync.boundEmail === null
+      ? 'Your writing stays on this Mac'
+      : 'Your notes stay on this Mac'
   if (!file) return 'Saved on this Mac'
   const name = file.path.split('/').at(-1)
   return workspace.draft.revision === file.savedRevision
@@ -616,11 +690,16 @@ function saveCopy(
  * It is silent while nothing waits. Main looks at the Dashboard about once a minute, so words for "synced" and
  * "syncing" would take turns below the note without any news in them.
  * @param sync - Attachment and sync state published by main.
- * @param isWaitLong - From {@link useLongWait}.
+ * @param words.isBusy - "Finish the line" stands at the right, so the sentence cannot ask for the login there.
+ * @param words.isWaitLong - From {@link useLongWait}.
  * @returns The sync line copy, or '' when nothing should be shown.
- * @example syncCopy({ state: 'synced', waitingCount: 0, lastSyncedAt: null, boundEmail: null }, false) // => ''
+ * @example syncCopy({ state: 'synced', waitingCount: 0, lastSyncedAt: null, boundEmail: null }, { isBusy: false, isWaitLong: false }) // => ''
  */
-function syncCopy(sync: OfflineSyncStatus, isWaitLong: boolean): string {
+function syncCopy(
+  sync: OfflineSyncStatus,
+  words: { isBusy: boolean; isWaitLong: boolean },
+): string {
+  const { isBusy, isWaitLong } = words
   const count = sync.waitingCount
   const pending =
     count === 0
@@ -631,7 +710,9 @@ function syncCopy(sync: OfflineSyncStatus, isWaitLong: boolean): string {
     waiting: pending && `Offline. ${pending}`,
     syncing: isWaitLong ? pending : '',
     'sign-in-to-sync': sync.boundEmail
-      ? 'Your session ended. Sign in to sync.'
+      ? isBusy
+        ? 'Your session ended.'
+        : 'Your session ended. Sign in to sync.'
       : 'Sign in to sync your finished lines',
     synced: isWaitLong ? pending : '',
   }[sync.state]
@@ -652,9 +733,9 @@ export function ActionMessage({
 } & Pick<FooterProps, 'feedback' | 'onDismiss' | 'onSelect'>) {
   const lines = error && feedback ? 'truncate' : 'line-clamp-2'
   return (
-    <div className="flex min-h-10 items-center gap-2 pl-5 pr-2">
+    <div className="flex min-h-10 items-center gap-2 pl-6 pr-2">
       {/* The space above and below stands here: on the text it would show the top of a third line. */}
-      <div className="min-w-0 flex-1 py-1 text-xs">
+      <div className="min-w-0 flex-1 py-1 text-[13px]">
         {error && (
           <p className={lines} title={error}>
             {error}
@@ -696,17 +777,27 @@ function FeedbackActions({
         <Button
           variant="ghost"
           size="sm"
-          className="text-xs"
+          className="text-[13px]"
           onClick={() => void onSelect(feedback.categoryId!)}
         >
-          View
+          Open note
+        </Button>
+      )}
+      {feedback.onShowFiles && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-[13px]"
+          onClick={feedback.onShowFiles}
+        >
+          {feedback.files === 'exported' ? 'Show in Finder' : 'Show old files'}
         </Button>
       )}
       {feedback.onFinishAgain && (
         <Button
           variant="ghost"
           size="sm"
-          className="text-xs"
+          className="text-[13px]"
           onClick={feedback.onFinishAgain}
         >
           Finish again
@@ -716,7 +807,7 @@ function FeedbackActions({
         <Button
           variant="ghost"
           size="sm"
-          className="text-xs"
+          className="text-[13px]"
           onClick={feedback.onUndo}
         >
           <Undo2 aria-hidden="true" />

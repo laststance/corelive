@@ -1,7 +1,7 @@
 import { Button } from '@corelive/live-editor/ui/button'
 import { Label } from '@corelive/live-editor/ui/label'
 import { Slider } from '@corelive/live-editor/ui/slider'
-import { useId, useRef, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 
 /**
  * One setting: its name and one sentence at the left, its control at the right.
@@ -27,7 +27,7 @@ export function SettingRow({
   note?: ReactNode
 }) {
   return (
-    <div className="space-y-1">
+    <div data-setting className="space-y-1">
       <div className="settings-action-row flex items-center justify-between gap-4">
         <div className="min-w-0 space-y-0.5">
           <Label htmlFor={id} className="settings-label">
@@ -42,10 +42,47 @@ export function SettingRow({
             </p>
           )}
         </div>
-        <div className="shrink-0">{children}</div>
+        <div className="flex shrink-0 items-center gap-3">{children}</div>
       </div>
       {note}
     </div>
+  )
+}
+
+/**
+ * Brings one setting back to what a new person has. It stands beside the value of a setting that was changed.
+ *
+ * {@link SliderRow} and {@link EditorTextSettings} use it, so every reset looks the same and changes one thing.
+ * @param label - The name of the setting.
+ * @example <ResetButton label="Font size" onReset={() => setSize(16)} />
+ */
+export function ResetButton({
+  label,
+  onReset,
+}: {
+  label: string
+  onReset: () => void
+}) {
+  return (
+    <Button
+      variant="link"
+      size="sm"
+      // It comes and goes while a slider is dragged, so it takes no height from its row.
+      className="-my-2 h-auto p-0"
+      aria-label={`Reset ${label}`}
+      onClick={(event) => {
+        const row = event.currentTarget.closest('[data-setting]')
+        onReset()
+        // The button goes away with its press.
+        row
+          ?.querySelector<HTMLElement>(
+            '[role="slider"], [role="radio"], [data-shortcut-field]',
+          )
+          ?.focus()
+      }}
+    >
+      Reset
+    </Button>
   )
 }
 
@@ -114,7 +151,6 @@ export function SliderRow({
   step: number
   disabled?: boolean
 }) {
-  const row = useRef<HTMLDivElement>(null)
   /** The slider has one thumb, so only the first value counts. */
   const first =
     (handle: ((value: number) => void) | undefined) =>
@@ -122,29 +158,20 @@ export function SliderRow({
       if (next !== undefined) handle?.(next)
     }
   return (
-    <div ref={row} className="space-y-1">
-      <div className="flex items-center justify-between gap-4">
+    <div data-setting className="space-y-1">
+      <div className="flex min-h-5 items-center justify-between gap-4">
         <Label htmlFor={id} className="settings-label">
           {label}
         </Label>
         <span className="type-small flex items-center gap-2 tabular-nums text-muted-foreground">
           {standard !== undefined && value !== standard && !scale.disabled && (
-            <Button
-              variant="link"
-              size="sm"
-              className="h-auto p-0"
-              aria-label={`Reset ${label}`}
-              onClick={() => {
+            <ResetButton
+              label={label}
+              onReset={() => {
                 onChange(standard)
                 onCommit?.(standard)
-                // The button goes away with its press.
-                row.current
-                  ?.querySelector<HTMLElement>('[role="slider"]')
-                  ?.focus()
               }}
-            >
-              Reset
-            </Button>
+            />
           )}
           {valueText}
         </span>

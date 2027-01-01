@@ -49,6 +49,7 @@ import { createChromeExtension } from './chromeExtension'
 import { ConfigManager } from './ConfigManager'
 import type { DeepLinkManager as DeepLinkManagerType } from './DeepLinkManager'
 import { applyDevUserData } from './devUserData'
+import { readHourCycle } from './hourCycle'
 import { isRendererReadableConfigPath } from './ipc/ipc-schemas'
 import { registerAuthHandlers } from './ipc/registerAuthHandlers'
 import { typedHandle } from './ipc/typedHandle'
@@ -775,6 +776,7 @@ async function createWindow(background = false): Promise<void> {
       configManager,
       windowStateManager,
     )
+    windowManager.hourCycle = readHourCycle()
     windowManager.followAppSwitches(app)
 
     offlineEditor = createOfflineEditor(
@@ -824,6 +826,7 @@ async function createWindow(background = false): Promise<void> {
         () => offlineEditor?.noteFiles ?? null,
         () => offlineEditor?.ipc.openYear(),
         () => applicationsFolder?.offerMove() ?? false,
+        () => offlineEditor?.ipc.openDetails(),
       )
 
       // The menu bar is companion chrome after main-window retirement (T18):
@@ -1126,7 +1129,12 @@ function setupIPCHandlers(): void {
     // empty on every profile that never touched it and the box showed "unbound"
     // while Alt+Space was live. That empty box beside the second slot would read
     // as "slot 1 is free" right before the duplicate guard rejected it.
-    return configManager.get<string>('shortcuts.toggleLiveEditor', '') ?? ''
+    const chosen =
+      configManager.get<string>('shortcuts.toggleLiveEditor', '') ?? ''
+    // When another app has the chosen keys, the ones that work now are what every window has to name.
+    return chosen === ''
+      ? ''
+      : (shortcutManager?.getRegisteredShortcuts().toggleLiveEditor ?? chosen)
   })
 
   registerNativeSetting('live-editor-config-set-shortcut', (accelerator) =>
@@ -1457,6 +1465,7 @@ function setupIPCHandlers(): void {
   typedHandle('settings:openDocumentation', async () =>
     shell.openExternal(DOCUMENTATION_URL),
   )
+  typedHandle('settings:close', () => windowManager?.hideSettings())
   typedHandle('settings:showChromeExtensionFolder', () => {
     const isShown = chromeExtension.showFolder()
     // The next steps are in Chrome, and Settings has the words for them.

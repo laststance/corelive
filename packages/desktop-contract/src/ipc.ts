@@ -405,7 +405,7 @@ export interface IPCChannels extends OfflineIPCChannels {
     response: { openAtLogin: boolean }
   }
   /**
-   * Reset the Settings popover window to its default size (640×560) and
+   * Reset the Settings popover window to its default size (740×680) and
    * re-anchor it to the tray icon. Called from the "Restore default size"
    * button in ElectronSettingsPage. Takes no arguments; returns true on success.
    */
@@ -418,6 +418,7 @@ export interface IPCChannels extends OfflineIPCChannels {
   'settings:lastSection': { request: string | null; response: string | null }
   /** Opens the documentation in the default browser. */
   'settings:openDocumentation': { request: void; response: void }
+  'settings:close': { request: void; response: void }
   'settings:getChromeExtension': {
     request: void
     response: boolean
@@ -464,6 +465,7 @@ export interface IPCEventChannels {
   'offline-editor-file-opened': void
   'offline-editor-revealed': void
   'offline-editor-open-year': boolean
+  'offline-editor-open-details': boolean
   'settings-window-changed': void
   'settings-window-hidden': void
   'app-place-changed': AppPlace

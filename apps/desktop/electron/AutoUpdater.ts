@@ -18,7 +18,10 @@ import type {
   UpdaterStatus,
 } from '@corelive/desktop-contract/ipc'
 import type { OfflinePreferences } from '@corelive/desktop-contract/offline-workspace'
-import { normalizeThemePreference } from '@corelive/live-editor/themes'
+import {
+  readThemeChoice,
+  toStoredTheme,
+} from '@corelive/live-editor/themes/choice'
 import { BrowserWindow, dialog, screen } from 'electron'
 import type { MessageBoxOptions, MessageBoxReturnValue } from 'electron'
 import { autoUpdater } from 'electron-updater'
@@ -442,7 +445,7 @@ export class AutoUpdater {
     if (
       themePreference !== undefined &&
       themePreference !== 'system' &&
-      normalizeThemePreference(themePreference) === 'system'
+      toStoredTheme(readThemeChoice(themePreference)) === 'system'
     ) {
       log.debug('Unknown theme preference for the update HUD, using System')
     }

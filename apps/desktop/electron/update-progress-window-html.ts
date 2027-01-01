@@ -16,10 +16,14 @@
 import type { UpdaterDownloadProgress } from '@corelive/desktop-contract/ipc'
 import { THEME_TOKENS } from '@corelive/live-editor/theme-tokens'
 import {
-  normalizeThemePreference,
+  getThemeId,
   THEME_REGISTRY,
   type ThemeId,
 } from '@corelive/live-editor/themes'
+import {
+  readThemeChoice,
+  type ThemeChoice,
+} from '@corelive/live-editor/themes/choice'
 
 /** The five theme tokens the HUD paints with (shadcn Popover + Progress semantics). */
 const HUD_THEME_TOKENS = [
@@ -53,22 +57,21 @@ function renderHudTokenBlock(themeId: ThemeId, indent: number): string {
 }
 
 /**
- * Emits the HUD's theme CSS for a normalized preference. `system` paints the
- * Default pair: light by default and dark under `prefers-color-scheme: dark`,
- * so it keeps following the OS while shown; a concrete theme paints only its own
- * tokens and ignores the OS, as the app does. Module-private: the builder is its
+ * Emits the HUD's theme CSS. A palette that follows the Mac paints light by default and dark under
+ * `prefers-color-scheme: dark`, so it keeps following while shown; a chosen mode paints only its own
+ * tokens and ignores the Mac, as the app does. Module-private: the builder is its
  * only caller, and tests read its output through {@link buildUpdateProgressWindowHtml}.
- * @param preference - Output of `normalizeThemePreference` (never a raw stored value).
+ * @param choice - What {@link readThemeChoice} found (never a raw stored value).
  * @returns the token CSS placed at the top of the window `<style>`.
  * @example
- * buildUpdateProgressThemeCss('system') // => ".panel {…light…}\n@media (prefers-color-scheme: dark) { .panel {…dark…} }"
+ * buildUpdateProgressThemeCss({ family: 'default', mode: 'system' }) // => ".panel {…light…}\n@media (prefers-color-scheme: dark) { .panel {…dark…} }"
  */
-function buildUpdateProgressThemeCss(preference: ThemeId | 'system'): string {
-  // An explicit pick is not OS-managed: one block, no media query.
-  if (preference !== 'system') return renderHudTokenBlock(preference, 6)
-  return `${renderHudTokenBlock('light', 6)}
+function buildUpdateProgressThemeCss({ family, mode }: ThemeChoice): string {
+  // A chosen mode is not OS-managed: one block, no media query.
+  if (mode !== 'system') return renderHudTokenBlock(getThemeId(family, mode), 6)
+  return `${renderHudTokenBlock(getThemeId(family, 'light'), 6)}
       @media (prefers-color-scheme: dark) {
-${renderHudTokenBlock('dark', 8)}
+${renderHudTokenBlock(getThemeId(family, 'dark'), 8)}
       }`
 }
 
@@ -92,9 +95,7 @@ export function buildUpdateProgressWindowHtml(
   themePreference?: string,
 ): string {
   const percent = Math.round(progress.percent)
-  const themeCss = buildUpdateProgressThemeCss(
-    normalizeThemePreference(themePreference),
-  )
+  const themeCss = buildUpdateProgressThemeCss(readThemeChoice(themePreference))
 
   return `<!doctype html>
 <html lang="en">

@@ -141,8 +141,8 @@ describe('LiveEditorAppearance — editor presentation', () => {
     expect(screen.getByRole('radio', { name: 'Custom' })).toBeChecked()
   })
 
-  // Value: protects=a way back after trying things; fails_when=one of the three stays changed, or the button is there with nothing to restore; no_claim=none beyond protects.
-  test('"Reset text" brings back font, size and color, and then goes away', async () => {
+  // Value: protects=a way back after trying things; fails_when=one of the three stays changed or takes another one along, or a button is there with nothing to restore; no_claim=none beyond protects.
+  test('font, size and color each have a Reset, which brings back that one and then goes away', async () => {
     // Arrange
     const { saved, user } = await renderLiveEditorAppearance({
       liveEditorFontFamily: 'serif',
@@ -151,7 +151,20 @@ describe('LiveEditorAppearance — editor presentation', () => {
     })
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Reset text' }))
+    await user.click(screen.getByRole('button', { name: 'Reset Font size' }))
+
+    // Assert
+    await waitFor(() =>
+      expect(saved()).toMatchObject({
+        liveEditorFontFamily: 'serif',
+        liveEditorFontSize: 16,
+        liveEditorTextColor: '#123456',
+      }),
+    )
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Reset Font' }))
+    await user.click(screen.getByRole('button', { name: 'Reset Text color' }))
 
     // Assert
     await waitFor(() =>
@@ -161,7 +174,8 @@ describe('LiveEditorAppearance — editor presentation', () => {
         liveEditorTextColor: 'var(--foreground)',
       }),
     )
-    expect(screen.queryByRole('button', { name: 'Reset text' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Reset/ })).toBeNull()
+    expect(screen.getByRole('radio', { name: 'Default' })).toHaveFocus()
   })
 
   // Value: protects=a way back after moving a slider; fails_when=the time stays, or the button is there with nothing to reset; no_claim=none beyond protects.

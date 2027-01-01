@@ -28,7 +28,7 @@ export const LIVE_EDITOR: ReferencePage = {
         {
           name: 'Details',
           mark: 2,
-          text: 'Opens the list of your finished lines. It has a sign when something needs you, and it says **Not saved** when your writing could not be saved.',
+          text: 'Opens the list of your finished lines. [[⌘D]] does the same. It has a sign when something needs you, and it says **Not saved** when your writing could not be saved.',
           also: ['Not saved', 'Saving'],
         },
         {
@@ -39,8 +39,9 @@ export const LIVE_EDITOR: ReferencePage = {
         {
           name: '⋯',
           mark: 4,
-          covers: ['Window options'],
-          words: 'menu more dots window options spaces opacity transparent',
+          covers: ['Options and help'],
+          words:
+            'menu more dots window options help spaces opacity transparent',
           text: 'Opens a small menu for the window, with the most important keys.',
         },
         {
@@ -58,7 +59,7 @@ export const LIVE_EDITOR: ReferencePage = {
         {
           name: 'Finish the line',
           mark: 7,
-          text: 'Does the same as [[⌘ Enter]]. It is below the note while you are in an open line.',
+          text: 'Does the same as [[⌘ Enter]]. It is below the note while you are in an open line. The check mark in front of a finished line is a picture, and a click on it changes nothing.',
           words: 'complete done',
         },
         {
@@ -86,7 +87,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Back to note',
-          text: 'Closes **Details** or **Your year**.',
+          text: 'Closes **Details** or **Your year**. It stands at the top left, where the note has its category.',
           words: 'close',
         },
       ],
@@ -109,6 +110,7 @@ export const LIVE_EDITOR: ReferencePage = {
           name: 'Settings…',
           text: 'Opens Settings. [[⌘,]] does the same.',
         },
+        { name: 'Help', text: 'Opens this help in your browser.' },
       ],
     },
     {
@@ -219,11 +221,11 @@ export const LIVE_EDITOR: ReferencePage = {
     },
     {
       title: 'Details',
-      text: 'Your finished lines, and below them the copies that CoreLive kept of a note.',
+      text: 'Your finished lines, the newest first. Copies that CoreLive kept of a note stand above them.',
       entries: [
         {
           name: 'Search finished lines',
-          text: 'Finds finished lines by a word in them. It appears when there are more than 20.',
+          text: 'Finds finished lines by a word in them. It appears when there are more than 20, and when you press [[⌘F]].',
           words: 'find look',
         },
         {
@@ -234,11 +236,13 @@ export const LIVE_EDITOR: ReferencePage = {
           name: 'Change category',
           text: 'Moves a finished line to another category. Its time and your notes stay as they are.',
         },
-        { name: 'Previous', text: 'Shows the 20 lines before these.' },
-        { name: 'Next', text: 'Shows the 20 lines after these.' },
+        {
+          name: 'Show more',
+          text: 'Shows the next lines. The list also grows by itself while you scroll.',
+        },
         {
           name: 'Export writing',
-          text: 'Saves all notes and finished lines of this Mac in one file, where you choose.',
+          text: 'Saves all notes and finished lines of this Mac in one file, where you choose. **Show in Finder** beside the result leads to it.',
         },
         {
           name: 'Copy this text',
@@ -250,7 +254,7 @@ export const LIVE_EDITOR: ReferencePage = {
           text: 'Adds the kept copy to the end of a note. What is in the note stays, and the copy leaves the list.',
         },
         {
-          name: 'View',
+          name: 'Open note',
           text: 'Appears when a line went back into another note. It shows that note.',
         },
         {
@@ -266,18 +270,8 @@ export const LIVE_EDITOR: ReferencePage = {
     },
     {
       title: 'When a finished line needs you',
-      text: 'These appear in **Details** when a line is not in CoreLive Dashboard yet.',
+      text: 'These stand at the top of **Details** when CoreLive Dashboard did not take a line. A line that only waits says so in its row.',
       entries: [
-        {
-          name: 'The title of the list',
-          covers: [
-            '1 line needs your decision',
-            'lines need your decision',
-            '1 finished line is not on CoreLive Dashboard yet',
-            'finished lines are not on CoreLive Dashboard yet',
-          ],
-          text: 'Opens or closes the list of the lines that wait. If a line needs your decision, the list is open.',
-        },
         {
           name: 'Sign in',
           text: 'Opens the sign-in window when your sign-in has ended.',
@@ -319,9 +313,12 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         { name: 'Retry sync', text: 'Sends the line again.' },
         {
-          name: 'Confirm',
-          also: ['Move'],
-          text: 'Does what the window describes.',
+          name: 'Move',
+          text: 'Gives the line the category that you chose.',
+        },
+        {
+          name: 'Save time',
+          text: 'Gives the line the time that you entered.',
         },
         { name: 'Cancel', text: 'Closes the window without a change.' },
       ],
@@ -329,6 +326,10 @@ export const LIVE_EDITOR: ReferencePage = {
     {
       title: 'When your writing could not be saved or opened',
       entries: [
+        {
+          name: 'Show old files',
+          text: 'Appears below the note after you opened a recovery copy. It shows the files that did not open.',
+        },
         {
           name: 'Retry',
           text: 'Tries again to save or to open your writing.',

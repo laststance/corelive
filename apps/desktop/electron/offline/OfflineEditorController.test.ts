@@ -500,6 +500,7 @@ test.each(['after', 'before', 'queued'] as const)(
         controller.yearDay(generation, query),
       signIn: async () => undefined,
       openSettings: async () => undefined,
+      openDocumentation: async () => undefined,
       showFiles: async () => undefined,
       syncDetails: async () => ({
         rows: [],
@@ -523,6 +524,7 @@ test.each(['after', 'before', 'queued'] as const)(
       onFileOpened: () => () => undefined,
       onRevealed: () => () => undefined,
       onOpenYear: () => () => undefined,
+      onOpenDetails: () => () => undefined,
       replyFlush: async () => true,
     }
     const store = new DurableEditorStore(host)
