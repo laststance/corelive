@@ -771,9 +771,11 @@ export class DurableEditorStore {
       )
       .map((item) => ({ buffer: item, version: item.version }))
     this.cancelAutosave()
-    // A new category opens with its note.
+    // A new category opens with its note, and a deleted one gives way to another.
     const isLeaving =
       command.type === 'categoryCreate' ||
+      (command.type === 'categoryDelete' &&
+        command.categoryId === buffer.categoryId) ||
       (command.type === 'select' && command.categoryId !== buffer.categoryId)
     if (isLeaving) this.leaving++
     return this.enqueue(async () => {

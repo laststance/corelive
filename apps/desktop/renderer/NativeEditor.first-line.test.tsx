@@ -242,6 +242,35 @@ async function openEditor({
   }
 }
 
+/** Presses "Finish again" as soon as it is on. A command that still runs turns it off for a moment.
+ * @example await finishAgain(user)
+ */
+async function finishAgain(
+  user: ReturnType<typeof userEvent.setup>,
+): Promise<void> {
+  const button = await screen.findByRole('button', { name: 'Finish again' })
+  await waitFor(() => expect(button).toBeEnabled())
+  await user.click(button)
+}
+
+/** Lets main take a command, and keeps its answer back.
+ * @returns Gives all answers.
+ * @example const letIn = holdAnswers(command)
+ */
+function holdAnswers(command: Mock<OfflineEditorAPI['command']>): () => void {
+  const answer = command.getMockImplementation()
+  let letIn = (): void => undefined
+  const wait = new Promise<void>((done) => {
+    letIn = done
+  })
+  command.mockImplementation(async (...input) => {
+    await wait
+    if (!answer) throw new Error('The worker answers')
+    return answer(...input)
+  })
+  return letIn
+}
+
 /** Reads the words of an element that can be seen. Parts of the save line stay in the page while they are hidden.
  * @example seenWords(line()) // => 'Finished 17:05Undo⌘Z'
  */
@@ -861,16 +890,7 @@ test('from the choice of another category until its note is open, nothing is wri
   const { user, note, chooseFinishLine, host, command } = await openEditor({
     notes: { 1: 'Call Ada', 2: 'Book' },
   })
-  const answer = command.getMockImplementation()
-  let letIn = (): void => undefined
-  const wait = new Promise<void>((done) => {
-    letIn = done
-  })
-  command.mockImplementation(async (...input) => {
-    await wait
-    if (!answer) throw new Error('The worker answers')
-    return answer(...input)
-  })
+  const letIn = holdAnswers(command)
 
   // Act
   await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
@@ -889,6 +909,42 @@ test('from the choice of another category until its note is open, nothing is wri
   expect((await host.undoHistory(0, 0, 20, '')).total).toBe(0)
 })
 
+// Value: protects=the note that takes the place of a deleted one; fails_when=letters that come before it is open go into the deleted note; no_claim=where the writing of the deleted note goes.
+test('while the open category is being deleted, its note takes no letters', async () => {
+  // Arrange
+  const { user, note, command } = await openEditor({
+    notes: { 1: 'Call Ada', 2: 'Book' },
+  })
+  const openMenu = async (): Promise<void> =>
+    user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await openMenu()
+  await user.click(await screen.findByRole('option', { name: 'Category 2' }))
+  await waitFor(() => expect(note).toHaveValue('Book'))
+  await openMenu()
+  await user.click(
+    await screen.findByRole('option', { name: /Manage categories/ }),
+  )
+  await user.click(await screen.findByRole('button', { name: 'Category 2' }))
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: /Move/ }),
+    'General',
+  )
+  const letIn = holdAnswers(command)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Delete category' }))
+
+  // Assert
+  expect(note).toBeDisabled()
+
+  // Act
+  act(() => letIn())
+
+  // Assert
+  await waitFor(() => expect(note).toBeEnabled())
+  expect(note.value).toContain('Call Ada')
+})
+
 // Value: protects=the line that comes under the same button after Undo; fails_when=the second half of a double-click opens it too; no_claim=the button below the note, which has the same rule.
 test('the second half of a double-click on Undo in the row above opens nothing', async () => {
   // Arrange
@@ -901,6 +957,7 @@ test('the second half of a double-click on Undo in the row above opens nothing',
 
   // Act
   fireEvent.click(undo, { detail: 2 })
+  await act(async () => new Promise((done) => setTimeout(done, 100)))
 
   // Assert
   expect(command.mock.calls.map(([, { type }]) => type)).not.toContain('undo')
@@ -1165,7 +1222,7 @@ test('"Finish again" after Undo in Details gives a line back its old time', asyn
   expect(note).toHaveValue('Pay the rent')
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Finish again' }))
+  await finishAgain(user)
 
   // Assert
   expect(
@@ -1186,7 +1243,7 @@ test('a row that was finished again goes away when somebody else opens its line'
   await user.click(screen.getByRole('button', { name: 'Details' }))
   const details = await screen.findByRole('region', { name: 'Details' })
   await user.click(await within(details).findByRole('button', { name: 'Undo' }))
-  await user.click(await screen.findByRole('button', { name: 'Finish again' }))
+  await finishAgain(user)
   await within(details).findByRole('button', { name: 'Undo' })
   const { completions } = await host.undoHistory(0, 0, 20, '')
   const completionId = completions[0]?.id ?? ''
@@ -1224,7 +1281,7 @@ test('in Your year, the only line keeps its row after Undo and can be finished a
   // Act
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
   await screen.findByText('0 finished lines')
-  await user.click(screen.getByRole('button', { name: 'Finish again' }))
+  await finishAgain(user)
 
   // Assert
   await waitFor(() => expect(screen.queryByText('0 finished lines')).toBeNull())
@@ -1291,7 +1348,7 @@ test('"Finish again" also works for a line of a category that is not open', asyn
   await within(details).findByText('Open again in Category 2')
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Finish again' }))
+  await finishAgain(user)
 
   // Assert
   expect(
@@ -1490,7 +1547,7 @@ test('"Finish again" keeps the category that a finished line was moved to', asyn
   )
 
   // Act
-  await user.click(await screen.findByRole('button', { name: 'Finish again' }))
+  await finishAgain(user)
 
   // Assert
   await within(details).findByRole(
@@ -1915,7 +1972,7 @@ test('"Finish again" says when the category of the line could not be set', async
   )
 
   // Act
-  await user.click(await screen.findByRole('button', { name: 'Finish again' }))
+  await finishAgain(user)
 
   // Assert
   expect(

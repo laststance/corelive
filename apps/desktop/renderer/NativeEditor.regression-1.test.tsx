@@ -1799,7 +1799,7 @@ test.each([
     sent: [],
   },
   {
-    what: 'stays when somebody took it away and put it there again',
+    what: 'stays when it was moved there again',
     now: { categoryId: '00000000-0000-4000-8000-0000000000b2', revision: 4 },
     told: '“How trees grow https://example.com/trees” was changed since, so it stays as it is.',
     sent: [],
