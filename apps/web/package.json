@@ -41,7 +41,6 @@
     "recharts": "3.11.3",
     "sonner": "^2.0.8",
     "svix": "^2.11.2",
-    "tailwindcss-animate": "^1.0.7",
     "ts-pattern": "^5.9.2",
     "zod": "catalog:"
   },
