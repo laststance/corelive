@@ -721,7 +721,8 @@ function syncCopy(
 
 /** Announces an actual action result and offers optional navigation after cross-category restoration.
  * {@link NativeDetails} and {@link YourYear} show it below their lists, together with the reason for a failure.
- * Two lines of text in all leave room for the lists in the lowest window; the tooltips have the rest.
+ * Most answers take one or two rows. Four have room for the words of a corrected line and those that were finished,
+ * also in a narrow window; the tooltips have the rest.
  * @example <ActionMessage error={null} feedback={feedback} onDismiss={dismiss} onSelect={select} />
  */
 export function ActionMessage({
@@ -732,7 +733,7 @@ export function ActionMessage({
 }: {
   error: string | null
 } & Pick<FooterProps, 'feedback' | 'onDismiss' | 'onSelect'>) {
-  const lines = error && feedback ? 'truncate' : 'line-clamp-2'
+  const lines = error && feedback ? 'truncate' : 'line-clamp-4'
   return (
     <div className="flex min-h-10 items-center gap-2 pr-2 pl-6">
       {/* The space above and below stands here: on the text it would show the top of a third line. */}
