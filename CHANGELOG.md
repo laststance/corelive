@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.38.0] - Unreleased
+
+### Added
+
+- When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
+
 ## [0.37.0] - 2027-01-01
 
 ### Added

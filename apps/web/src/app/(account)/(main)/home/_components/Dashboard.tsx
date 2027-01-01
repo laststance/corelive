@@ -296,7 +296,6 @@ export const Dashboard = function Dashboard() {
         ) : (
           <CompletedTodos
             categories={categoryData?.categories}
-            hasActivityData={activity.hasData}
             firstDay={activity.firstDay}
             isRetriedAbove={isUnreachable}
             rowsAbove={new Set(today.shownLines.map(getJournalRowId))}

@@ -44,9 +44,18 @@ interface CategoryNews {
   text: string | null
   /** The changes that can still be taken back, oldest first. */
   steps: readonly CategoryStep[]
+  /** The Undo that waits for its answer. Every line that shows the news knows it, also on the next page. */
+  undoing: CategoryStep | null
+  /** Why the last Undo did not work; it can be pressed again. */
+  refusal: { step: CategoryStep; reason: string } | null
 }
 
-const NO_NEWS: CategoryNews = { text: null, steps: [] }
+const NO_NEWS: CategoryNews = {
+  text: null,
+  steps: [],
+  undoing: null,
+  refusal: null,
+}
 
 /**
  * The news of each account. An account has a query client of its own, so the next person in this tab never sees
@@ -74,11 +83,42 @@ export function setCategoryNotice(
   queryClient: QueryClient,
   { text, undo }: { text: string; undo?: CategoryUndo },
 ): void {
-  const { steps } = readCategoryNews(queryClient)
-  setNews(
-    queryClient,
-    undo ? { text: null, steps: [...steps, { text, undo }] } : { text, steps },
-  )
+  const news = readCategoryNews(queryClient)
+  setNews(queryClient, {
+    ...news,
+    ...(undo
+      ? { text: null, steps: [...news.steps, { text, undo }] }
+      : { text }),
+  })
+}
+
+/** Says that an Undo is on its way.
+ * @example beginCategoryUndo(queryClient, step)
+ */
+export function beginCategoryUndo(
+  queryClient: QueryClient,
+  undoing: CategoryStep,
+): void {
+  setNews(queryClient, {
+    ...readCategoryNews(queryClient),
+    undoing,
+    refusal: null,
+  })
+}
+
+/** Says why an Undo did not work. The step stays, and can be taken back again.
+ * @example refuseCategoryUndo(queryClient, step, 'CoreLive Dashboard could not be reached.')
+ */
+export function refuseCategoryUndo(
+  queryClient: QueryClient,
+  step: CategoryStep,
+  reason: string,
+): void {
+  setNews(queryClient, {
+    ...readCategoryNews(queryClient),
+    undoing: null,
+    refusal: { step, reason },
+  })
 }
 
 /**
@@ -96,6 +136,7 @@ export function finishCategoryUndo(
     (step) => step !== undone,
   )
   setNews(queryClient, {
+    ...NO_NEWS,
     text,
     steps:
       restored && undone.undo.kind === 'delete'
