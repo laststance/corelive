@@ -1601,7 +1601,10 @@ export class DurableEditorStore {
    */
   private restoreUnsaved(buffer: Buffer, unsaved: UnsavedDraft): void {
     this.untaken = this.untaken.filter((each) => each !== unsaved)
-    const known = new Set(buffer.rows.map(({ id }) => id))
+    // A line that stands on the disk and not here any more was changed or deleted in letters that are not saved yet.
+    const known = new Set(
+      [...buffer.base.rows, ...buffer.rows].map(({ id }) => id),
+    )
     const isAsItWas =
       unsaved.categoryId === buffer.categoryId &&
       unsaved.baseRevision === buffer.base.revision &&

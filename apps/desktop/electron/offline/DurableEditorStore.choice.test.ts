@@ -1216,6 +1216,50 @@ test('a changed line that the disk refused comes back once, also when an agent h
   page.disconnect()
 })
 
+// Value: protects=the letters of two notes that have become one, each line once; fails_when=the page dies before they are saved, and the next one shows a changed line also as it was before; no_claim=the place of the lines.
+test('of two kept notes of one category, the second one does not bring back the line that the first one has changed', async () => {
+  // Arrange: the note of a merged category was still one of its own when the page died
+  const fixture = await createFixture('First')
+  const before = await fixture.host.snapshot()
+  if (before.phase !== 'ready') throw new Error('Workspace not prepared')
+  const first = before.workspace.draft.rows[0]!
+  const kept = {
+    type: 'save' as const,
+    categoryId: CATEGORY_ONE,
+    baseRevision: before.workspace.draft.revision,
+  }
+  fixture.publish({
+    ...before,
+    unsavedDrafts: [
+      {
+        ...kept,
+        commandId: randomUUID(),
+        rows: [{ id: randomUUID(), text: 'First!' }],
+        removedIds: [first.id],
+      },
+      {
+        ...kept,
+        commandId: randomUUID(),
+        rows: [first, { id: randomUUID(), text: 'Tea' }],
+        removedIds: [],
+      },
+    ],
+  })
+  const page = new DurableEditorStore(fixture.host)
+
+  // Act
+  await page.connect()
+  await page.flush()
+
+  // Assert
+  expect(page.getSnapshot()).toMatchObject({
+    text: 'First!\nTea',
+    save: 'saved',
+  })
+  expect(await fixture.saved(CATEGORY_ONE)).toBe('First!\nTea')
+  page.disconnect()
+})
+
 // Value: protects=letters that main refused because the note had changed, while the disk cannot be read either; fails_when=main does not have them when the page dies; no_claim=none beyond protects.
 test('after a conflict that the page cannot solve, main has the letters of that note too', async () => {
   // Arrange: an agent has changed the note, and the disk does not read it
