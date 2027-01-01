@@ -68,6 +68,8 @@ const __dirname = path.dirname(__filename)
 const SETTINGS_BUTTONS_PLACE = { x: 16, y: 16 }
 /** The space between LiveEditor and Settings beside it. */
 const SETTINGS_GAP_PX = 12
+/** A page of LiveEditor that dies again within this time is not loaded again by itself. */
+const RELOAD_AGAIN_AFTER_MS = 60_000
 /** How long macOS may take to give the keyboard from one window to the next. */
 const FOCUS_CHANGE_MS = 100
 
@@ -135,6 +137,8 @@ export class WindowManager {
   private cancelLiveEditorReveal: (() => void) | null
   /** True after a cancelled/failed asset load needs retry before reveal. */
   private liveEditorNeedsReloadBeforeReveal: boolean
+  /** When a dead page was loaded again by itself the last time. */
+  private liveEditorReloadedAt = -Infinity
 
   /** Settings window */
   private settingsWindow: BrowserWindow | null
@@ -1233,9 +1237,12 @@ export class WindowManager {
       'render-process-gone',
       (_event, details) => {
         log.error('LiveEditor process gone:', { reason: details.reason })
+        const wasOpen =
+          this.liveEditorHasLoadedOnce && details.reason !== 'clean-exit'
         this.cancelPendingLiveEditorReveal()
         this.liveEditorHasLoadedOnce = false
         this.liveEditorNeedsReloadBeforeReveal = true
+        if (wasOpen) this.reloadVisibleLiveEditor()
       },
     )
 
@@ -1398,6 +1405,29 @@ export class WindowManager {
     }
     this.onEditorShown()
     onShown?.()
+  }
+
+  /** Brings the page back into a window that somebody looks at, after the process of the page is gone.
+   * It gives no window the focus: somebody may be writing in another app. A page that dies again soon after is
+   * left alone, and the next reveal tries once more.
+   * @example this.reloadVisibleLiveEditor()
+   */
+  private reloadVisibleLiveEditor(): void {
+    const panel = this.liveEditorWindow
+    if (!panel || panel.isDestroyed() || !panel.isVisible()) return
+    const now = Date.now()
+    if (now - this.liveEditorReloadedAt < RELOAD_AGAIN_AFTER_MS) return
+    this.liveEditorReloadedAt = now
+    // A reveal meanwhile waits for this load, and does not begin a second one.
+    this.liveEditorNeedsReloadBeforeReveal = false
+    void panel.loadURL(LOCAL_EDITOR_URL).then(
+      () => {
+        this.liveEditorHasLoadedOnce = true
+      },
+      () => {
+        this.liveEditorNeedsReloadBeforeReveal = true
+      },
+    )
   }
 
   /** Retries only broken packaged assets; a network/auth failure cannot replace the editor.

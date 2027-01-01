@@ -26,18 +26,29 @@ export function keepCaretPlace(place: CaretPlace): void {
   }
 }
 
-/** Reads where the caret stood in this note.
- * @returns The place, or null when another note was open last or its text has changed.
- * @example readCaretPlace(noteId, text.length)?.start
+/** Drops the place, because the writer goes on in the note.
+ * @example forgetCaretPlace()
  */
-export function readCaretPlace(
+export function forgetCaretPlace(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Nothing was kept either.
+  }
+}
+
+/** Reads where the caret stood in this note. It is good for one start only.
+ * @returns The place, or null when another note was open last or its text has changed.
+ * @example takeCaretPlace(noteId, text.length)?.start
+ */
+export function takeCaretPlace(
   noteId: string,
   textLength: number,
 ): CaretPlace | null {
   try {
-    const place = CaretPlaceSchema.parse(
-      JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'),
-    )
+    const kept = localStorage.getItem(STORAGE_KEY)
+    forgetCaretPlace()
+    const place = CaretPlaceSchema.parse(JSON.parse(kept ?? 'null'))
     return place.noteId === noteId && place.textLength === textLength
       ? place
       : null

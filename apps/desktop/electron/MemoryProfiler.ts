@@ -132,10 +132,6 @@ class MemoryProfiler extends EventEmitter {
       this.checkMemoryUsage()
     }, this.options.monitoringInterval)
 
-    if (process.platform === 'darwin') {
-      process.on('SIGTERM', this.handleMemoryWarning)
-    }
-
     // memory-warning is a macOS-specific event not in TS types
 
     ;(app as any).on('memory-warning', this.handleMemoryWarning)
@@ -156,7 +152,6 @@ class MemoryProfiler extends EventEmitter {
       this.monitoringInterval = null
     }
 
-    process.removeListener('SIGTERM', this.handleMemoryWarning)
     ;(app as any).removeListener('memory-warning', this.handleMemoryWarning)
   }
 

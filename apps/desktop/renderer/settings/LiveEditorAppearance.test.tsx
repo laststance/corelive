@@ -33,11 +33,10 @@ async function renderLiveEditorAppearance(
  * Finds a slider thumb by its domain maximum for existing value-boundary tests.
  * Accessible-name and helper relationships are covered independently below.
  *
- * @param max - The aria-valuemax to match ('24' = font size, '5000' = clear delay,
- * '10000' = toast duration).
+ * @param max - The aria-valuemax to match ('24' = font size, '5000' = clear delay).
  * @returns The matching slider thumb element.
  * @example
- * getSliderByMax('10000') // the toast-duration slider
+ * getSliderByMax('5000') // the clear-delay slider
  */
 function getSliderByMax(max: string): HTMLElement {
   const slider = screen
@@ -239,18 +238,17 @@ describe('LiveEditorAppearance — editor presentation', () => {
   test('"Reset" beside a changed time brings back the time of a new person', async () => {
     // Arrange
     const { saved, user } = await renderLiveEditorAppearance({
-      liveEditorToastDurationMs: 8000,
+      liveEditorClearOnComplete: true,
+      liveEditorClearDelayMs: 2000,
     })
 
     // Act
-    await user.click(
-      screen.getByRole('button', { name: 'Reset Show Undo for' }),
-    )
+    await user.click(screen.getByRole('button', { name: 'Reset Clear delay' }))
 
     // Assert
-    await waitFor(() => expect(saved().liveEditorToastDurationMs).toBe(5000))
+    await waitFor(() => expect(saved().liveEditorClearDelayMs).toBe(500))
     expect(
-      screen.queryByRole('button', { name: 'Reset Show Undo for' }),
+      screen.queryByRole('button', { name: 'Reset Clear delay' }),
     ).toBeNull()
   })
 
@@ -366,52 +364,6 @@ describe('LiveEditorAppearance — editor presentation', () => {
     // Assert — the delay rose by one 100 ms step in the slice.
     await waitFor(() => expect(saved().liveEditorClearDelayMs).toBe(600))
   })
-
-  test('shows the LiveEditor toast-duration slider at the saved duration on its [2000,10000] track', async () => {
-    // Arrange / Act — a non-default saved confirmation duration.
-    await renderLiveEditorAppearance({ liveEditorToastDurationMs: 6000 })
-
-    // Assert — the toast-duration slider (the [2000,10000] track) reflects the
-    // saved ms.
-    const toastDurationSlider = getSliderByMax('10000')
-    expect(toastDurationSlider).toHaveAttribute('aria-valuenow', '6000')
-    expect(toastDurationSlider).toHaveAttribute('aria-valuemin', '2000')
-    expect(toastDurationSlider).toHaveAttribute('aria-valuemax', '10000')
-  })
-
-  test('reads out how long Undo is shown in seconds', async () => {
-    // Arrange / Act
-    await renderLiveEditorAppearance({ liveEditorToastDurationMs: 6000 })
-
-    // Assert
-    expect(screen.getByText('6 seconds')).toBeInTheDocument()
-  })
-
-  test('keeps the toast-duration slider enabled even when clear-on-complete is off', async () => {
-    // Arrange / Act — the toast shows on EVERY completion, so its duration is
-    // always meaningful, unlike the clear delay which is moot when lines stay.
-    await renderLiveEditorAppearance({ liveEditorClearOnComplete: false })
-
-    // Assert — the slider is interactive (no disabled marker) regardless.
-    const toastDurationSlider = getSliderByMax('10000')
-    expect(toastDurationSlider).not.toHaveAttribute('data-disabled')
-  })
-
-  test('raises the saved toast duration by one 500 ms step when the slider is nudged right', async () => {
-    // Arrange — a known 6000 ms so a single step lands on 6500.
-    const { saved } = await renderLiveEditorAppearance({
-      liveEditorToastDurationMs: 6000,
-    })
-    const toastDurationSlider = getSliderByMax('10000')
-
-    // Act — keyboard-nudge the thumb one step to the right (layout-free, unlike a
-    // pointer drag which jsdom can't measure).
-    toastDurationSlider.focus()
-    fireEvent.keyDown(toastDurationSlider, { key: 'ArrowRight' })
-
-    // Assert — the duration rose by one 500 ms step in the slice.
-    await waitFor(() => expect(saved().liveEditorToastDurationMs).toBe(6500))
-  })
 })
 
 test('writing sliders expose their names and related helper text to assistive technology', async () => {
@@ -426,12 +378,5 @@ test('writing sliders expose their names and related helper text to assistive te
     screen.getByRole('slider', { name: 'LiveEditor clear delay' }),
   ).toHaveAccessibleDescription(
     'Turn on “Clear finished lines” to use the delay.',
-  )
-  expect(
-    screen.getByRole('slider', {
-      name: 'Show Undo for',
-    }),
-  ).toHaveAccessibleDescription(
-    'How long Undo stands below the note. In Details you can undo at any time.',
   )
 })

@@ -925,6 +925,22 @@ test('a start of LiveEditor that was called off does not open the year at the ne
   ])
 })
 
+// Value: protects=the line that somebody means with Edit ▸ Finish the Line; fails_when=a line is finished while another window is in front; no_claim=what the page does with it.
+test('Finish the Line only reaches LiveEditor while it is in front', () => {
+  // Arrange
+  const { ipc, editor } = createFixture()
+
+  // Act
+  ipc.finishLine()
+  vi.spyOn(editor, 'isFocused').mockReturnValue(false)
+  ipc.finishLine()
+
+  // Assert
+  expect(editor.webContents.send.mock.calls).toEqual([
+    ['offline-editor-finish-line'],
+  ])
+})
+
 // Value: protects=opening Settings from the menu of LiveEditor; fails_when=nothing opens, or a page that is not the editor can open windows; no_claim=the Settings window itself.
 test('the editor page opens Settings, and no other page can', async () => {
   // Arrange

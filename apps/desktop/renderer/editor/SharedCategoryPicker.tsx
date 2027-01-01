@@ -1,46 +1,28 @@
 'use client'
 
-import type { CategoryColor } from '@corelive/desktop-contract/category'
 import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-workspace-v2'
-import {
-  createCategoryHierarchy,
-  searchCategoryHierarchy,
-} from '@corelive/live-editor/categoryHierarchy'
-import { cn } from '@corelive/live-editor/cn'
+import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
 import { isEditorComposing } from '@corelive/live-editor/keep-line'
 import { Button } from '@corelive/live-editor/ui/button'
-import {
-  Command,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@corelive/live-editor/ui/command'
+import { CommandItem } from '@corelive/live-editor/ui/command'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@corelive/live-editor/ui/popover'
-import { Check, ChevronDown, ChevronLeft, Plus, Settings2 } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Plus, Settings2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 
+import { useMenuFocus } from '../noteKeyboard'
+
 import type { CategoryCommandOutcome } from './categoryCopy'
+import { CategoryList, type PickerCategory } from './CategoryList'
 import {
   CategoryManagementPanel,
   type CategoryPanelMode,
 } from './CategoryManagementPanel'
 import { ColorDot } from './ColorDot'
 import { focusOnMount } from './focusOnMount'
-
-export interface PickerCategory {
-  id: string
-  name: string
-  parentId?: string | null
-  color?: CategoryColor
-  isDefault?: boolean
-  notesOnly?: boolean
-  createdAt?: Date | string
-  removed?: boolean
-}
 
 interface SharedCategoryPickerProps {
   categories: PickerCategory[]
@@ -90,21 +72,15 @@ export function SharedCategoryPicker({
   const triggerRef = externalTriggerRef ?? internalTriggerRef
   const [state, setState] = useState<{
     open: boolean
-    query: string
     /** `manage` lists categories to edit; the others are the inline forms. */
     panel: CategoryPanelMode | 'manage' | null
-  }>({ open: false, query: '', panel: null })
+  }>({ open: false, panel: null })
   /** What became of a deleted category, above the list that it is missing from. */
   const [notice, setNotice] = useState<string | null>(null)
-  /** The menu closes because a new category was made, so the focus is in its note and does not go back to the button. */
-  const isCreated = useRef(false)
+  const closing = useMenuFocus(state.open)
   const hierarchy = useMemo(
     () => createCategoryHierarchy(categories),
     [categories],
-  )
-  const matching = useMemo(
-    () => searchCategoryHierarchy(categories, state.query),
-    [categories, state.query],
   )
   const active =
     activeCategoryId === null ? undefined : hierarchy.byId.get(activeCategoryId)
@@ -115,32 +91,19 @@ export function SharedCategoryPicker({
   const activeParent = active?.parentId
     ? hierarchy.byId.get(active.parentId)
     : undefined
-  const openAction = (action: 'create' | 'manage'): void => {
-    // The forms stay inside the popover so a refusal can keep the typed value (DA8).
-    setState((current) => ({
-      ...current,
-      panel:
-        action === 'create'
-          ? { kind: 'create', initialName: current.query.trim() }
-          : 'manage',
-    }))
-  }
+  /** Shows a form in the menu, so that a refusal can keep what was typed (DA8). */
+  const openPanel = (panel: typeof state.panel): void =>
+    setState((current) => ({ ...current, panel }))
   // A finished create already selected the new category in main; closing returns to the list.
-  const closePanel = (): void =>
-    setState((current) => ({ ...current, panel: null }))
+  const closePanel = (): void => openPanel(null)
   return (
     <>
       <Popover
         open={state.open}
         onOpenChange={(open) => {
           setNotice(null)
-          isCreated.current = false
-          setState((current) => ({
-            ...current,
-            open,
-            query: open ? '' : current.query,
-            panel: null,
-          }))
+          // The form stays while the menu fades out.
+          setState((current) => ({ open, panel: open ? null : current.panel }))
         }}
       >
         <PopoverTrigger asChild>
@@ -176,12 +139,7 @@ export function SharedCategoryPicker({
         <PopoverContent
           align="start"
           collisionPadding={8}
-          onCloseAutoFocus={(event) => {
-            if (!isCreated.current) return
-            isCreated.current = false
-            event.preventDefault()
-            setState((current) => ({ ...current, panel: null }))
-          }}
+          {...closing}
           onEscapeKeyDown={(event) => {
             if (event.isComposing || event.keyCode === 229)
               event.preventDefault()
@@ -259,8 +217,6 @@ export function SharedCategoryPicker({
               onSaved={
                 state.panel.kind === 'create'
                   ? (): void => {
-                      isCreated.current = true
-                      // The form stays while the menu fades out: the list would take the focus from the note.
                       setState((current) => ({ ...current, open: false }))
                       onCreated?.()
                     }
@@ -271,122 +227,71 @@ export function SharedCategoryPicker({
               }
             />
           ) : (
-            <Command
-              label="Search categories"
-              shouldFilter={false}
-              className="h-auto max-h-[min(24rem,var(--radix-popover-content-available-height))] min-h-0"
+            <CategoryList
+              categories={categories}
+              currentId={activeCategoryId}
+              currentLabel="Current writing category"
+              notice={notice && <p role="status">{notice}</p>}
+              status={
+                isLoading ? (
+                  <p
+                    role="status"
+                    className="p-3 text-sm text-muted-foreground"
+                  >
+                    Loading categories…
+                  </p>
+                ) : isError ? (
+                  <div role="alert" className="p-3 text-sm">
+                    Could not load categories.
+                    {onRetry && (
+                      <Button variant="ghost" onClick={onRetry}>
+                        Retry
+                      </Button>
+                    )}
+                  </div>
+                ) : undefined
+              }
+              onChoose={(id) => {
+                onCategoryValueChange(id)
+                setState((current) => ({ ...current, open: false }))
+              }}
             >
-              {notice && (
-                <p role="status" className="px-3 pt-3 text-xs">
-                  {notice}
-                </p>
-              )}
-              <CommandInput
-                // Also after a form, whose button went away with it.
-                ref={focusOnMount}
-                placeholder="Search categories…"
-                aria-label="Search categories"
-                value={state.query}
-                onValueChange={(query) =>
-                  setState((current) => ({ ...current, query }))
-                }
-              />
-              <CommandList
-                className="flex max-h-none min-h-0 flex-1 flex-col overflow-hidden [&_[cmdk-list-sizer]]:flex [&_[cmdk-list-sizer]]:min-h-0 [&_[cmdk-list-sizer]]:flex-1 [&_[cmdk-list-sizer]]:flex-col" // Keep category actions visible while the category list scrolls.
-              >
-                <div className="min-h-0 flex-1 overflow-y-auto">
-                  {isLoading && (
-                    <p
-                      role="status"
-                      className="p-3 text-sm text-muted-foreground"
-                    >
-                      Loading categories…
+              {(query) => (
+                <>
+                  {hierarchy.ordered.length === 1 && (
+                    <p className="px-3 pb-2.5 type-small text-muted-foreground">
+                      Each category has a note of its own, such as one for work
+                      and one for home.
                     </p>
                   )}
-                  {isError && (
-                    <div role="alert" className="p-3 text-sm">
-                      Could not load categories.
-                      {onRetry && (
-                        <Button variant="ghost" onClick={onRetry}>
-                          Retry
-                        </Button>
-                      )}
+                  {onCategoryCommand && (
+                    <div className="shrink-0 border-t p-1">
+                      <CommandItem
+                        value="action:create"
+                        className="min-h-9 pointer-coarse:min-h-11"
+                        onSelect={() =>
+                          openPanel({
+                            kind: 'create',
+                            initialName: query.trim(),
+                          })
+                        }
+                      >
+                        <Plus className="size-4" />
+                        New category…
+                      </CommandItem>
+                      <CommandItem
+                        value="action:manage"
+                        className="min-h-9 pointer-coarse:min-h-11"
+                        onSelect={() => openPanel('manage')}
+                      >
+                        <Settings2 className="size-4" />
+                        Manage categories…
+                      </CommandItem>
                     </div>
                   )}
-                  {!isLoading && !isError && matching.length === 0 && (
-                    <p className="p-3 text-sm text-muted-foreground">
-                      {state.query.trim()
-                        ? 'No matching categories.'
-                        : 'No categories yet.'}
-                    </p>
-                  )}
-                  {matching.map((category) => (
-                    <CommandItem
-                      key={category.id}
-                      value={`category:${category.id}`}
-                      aria-label={hierarchy.paths.get(category.id)}
-                      aria-description={
-                        category.id === activeCategoryId
-                          ? 'Current writing category'
-                          : undefined
-                      }
-                      className={cn(
-                        'min-h-9 break-words pointer-coarse:min-h-11',
-                        !state.query.trim() && category.parentId ? 'pl-6' : '',
-                      )}
-                      onSelect={() => {
-                        onCategoryValueChange(category.id)
-                        setState((current) => ({ ...current, open: false }))
-                      }}
-                    >
-                      <ColorDot color={category.color} />
-                      <span className="min-w-0 flex-1 whitespace-normal">
-                        {state.query.trim()
-                          ? hierarchy.paths.get(category.id)
-                          : category.name}
-                        {category.removed && ' (deleted)'}
-                      </span>
-                      {category.id === activeCategoryId && (
-                        <>
-                          <Check className="size-4 shrink-0" />
-                          <span className="sr-only">
-                            Current writing category
-                          </span>
-                        </>
-                      )}
-                    </CommandItem>
-                  ))}
-                </div>
-                {hierarchy.ordered.length === 1 && (
-                  <p className="px-3 pb-2.5 type-small text-muted-foreground">
-                    Each category has a note of its own, such as one for work
-                    and one for home.
-                  </p>
-                )}
-                <div className="shrink-0 border-t p-1">
-                  {onCategoryCommand && (
-                    <CommandItem
-                      value="action:create"
-                      className="min-h-9 pointer-coarse:min-h-11"
-                      onSelect={() => openAction('create')}
-                    >
-                      <Plus className="size-4" />
-                      New category…
-                    </CommandItem>
-                  )}
-                  {onCategoryCommand && (
-                    <CommandItem
-                      value="action:manage"
-                      className="min-h-9 pointer-coarse:min-h-11"
-                      onSelect={() => openAction('manage')}
-                    >
-                      <Settings2 className="size-4" />
-                      Manage categories…
-                    </CommandItem>
-                  )}
-                </div>
-              </CommandList>
-            </Command>
+                </>
+              )}
+            </CategoryList>
           )}
         </PopoverContent>
       </Popover>

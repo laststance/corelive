@@ -53,7 +53,7 @@ Tests, E2E runs and checks of the real app go on.
 
 ## Positioning
 
-The field is called **done notepad**. A done notepad is a place to write freely, where ⌘ Enter finishes a line and the finished line stays with its day.
+The field is called **done notepad**. A done notepad is a place to write freely, where ⌘ Enter finishes a line and the year keeps it under its day.
 
 The sentence for the website, the help, and the README is:
 

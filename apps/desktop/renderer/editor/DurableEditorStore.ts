@@ -16,7 +16,7 @@ import {
 } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 
-import { keepCaretPlace, readCaretPlace } from './caretPlace'
+import { forgetCaretPlace, keepCaretPlace, takeCaretPlace } from './caretPlace'
 import type { CategoryCommandOutcome } from './categoryCopy'
 import {
   applyDraftEdits,
@@ -59,7 +59,7 @@ type PendingCommand = {
   /** Set when main refused the command for good, so it changed nothing. */
   isRefused?: boolean
 }
-type CompletionNotice = { id: string; title: string; undoUntil: number }
+type CompletionNotice = { id: string; title: string }
 export interface DurableEditorSnapshot {
   main: OfflineEditorSnapshot
   text: string
@@ -67,6 +67,8 @@ export interface DurableEditorSnapshot {
   error: string | null
   busy: boolean
   exitPending: boolean
+  /** Another note was asked for, and is not open yet. Nothing may be written or finished in the one before. */
+  isLeavingNote: boolean
   unsavedCategoryCount: number
   selection: EditorSelection
   selectionRevision: number
@@ -148,6 +150,7 @@ export class DurableEditorStore {
     error: null,
     busy: false,
     exitPending: false,
+    isLeavingNote: false,
     unsavedCategoryCount: 0,
     selection: EMPTY_SELECTION,
     selectionRevision: 0,
@@ -169,12 +172,21 @@ export class DurableEditorStore {
   private readonly completing = new Map<string, number>()
   private tail: Promise<unknown> = Promise.resolve()
   private queued = 0
+  /** The commands without an answer that open another note. */
+  private leaving = 0
   private timer: ReturnType<typeof setTimeout> | null = null
   private cleanups: (() => void)[] = []
   private connection = 0
   private initializing = false
   private selectionRevision = 0
   private notice: CompletionNotice | null = null
+  /** The last finish with the place of the caret right after it, for {@link finishedAndGone}. */
+  private atFinish:
+    | (Pick<Buffer, 'version' | 'selectionInputVersion'> & {
+        id: string
+        buffer: Buffer
+      })
+    | null = null
   /** The lines that were finished since the writer last typed, the newest at the end; Command+Z takes them back one by one. */
   private finishedSinceTyping: FinishedHere[] = []
   /** The lines that were opened again since then, for Shift+Command+Z. */
@@ -319,6 +331,13 @@ export class DurableEditorStore {
     if (!this.sameSelection(this.current.selection, selection))
       this.current.selectionInputVersion++
     this.current.selection = { ...selection }
+  }
+
+  /** Tells whether the writer has moved the caret since the store knew its place. The store moves it too, after a finish.
+   * @example if (store.hasCaretMoved(selection)) putAnswerAway()
+   */
+  hasCaretMoved(selection: EditorSelection): boolean {
+    return !this.sameSelection(this.getSelection(), selection)
   }
 
   /** Returns current selection for Details close/focus restoration, including unrendered caret movement.
@@ -588,6 +607,28 @@ export class DurableEditorStore {
     return rows[index]?.completionId ?? null
   }
 
+  /** Finds the line that was just finished and has left the note, until somebody types or moves the caret.
+   * With "Clear finished lines", no line in the note can say that it is finished, and Undo would have no place.
+   * Without it, somebody else took the line out, and the caret stands at another one.
+   * @returns The id of its completion, or null.
+   * @example const id = store.finishedAndGone()
+   */
+  finishedAndGone(): string | null {
+    const last = this.atFinish
+    const isAtFinish =
+      last !== null &&
+      this.main.phase === 'ready' &&
+      this.main.workspace.preferences.settings.liveEditorClearOnComplete &&
+      last.buffer === this.current &&
+      last.version === last.buffer.version &&
+      last.selectionInputVersion === last.buffer.selectionInputVersion
+    if (!isAtFinish) return null
+    const isInNote = last.buffer.rows.some(
+      ({ completionId }) => completionId === last.id,
+    )
+    return isInNote ? null : last.id
+  }
+
   /** Whether nothing was typed since the last finish in the open note, or since it opened.
    * @example if (store.isAfterFinish()) startNewLine()
    */
@@ -644,6 +685,7 @@ export class DurableEditorStore {
    * The answer to Undo names the row and has the time and the category, which an agent can have corrected.
    * @param line - The line that Undo opened.
    * @param noteId - The note that got its text, from {@link undo}.
+   * @param completionId - The id of its new record, so that a list can follow the line.
    * @returns
    * - `finished`: as it was before Undo
    * - `in-note`: finished, but in the category of the note, because the other one refused it
@@ -653,11 +695,12 @@ export class DurableEditorStore {
   async finishAgain(
     { id }: Pick<UndoneLine, 'id'>,
     noteId: string,
+    completionId: string = crypto.randomUUID(),
   ): Promise<'finished' | 'in-note' | 'refused'> {
     const undone = this.undone.get(id)
     if (!undone) return 'refused'
     const time = {
-      completionId: crypto.randomUUID(),
+      completionId,
       completedAt: undone.completedAt,
       timezone:
         undone.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -731,20 +774,41 @@ export class DurableEditorStore {
       )
       .map((item) => ({ buffer: item, version: item.version }))
     this.cancelAutosave()
+    // A new category opens with its note, and a deleted one gives way to another.
+    const isLeaving =
+      command.type === 'categoryCreate' ||
+      (command.type === 'categoryDelete' &&
+        command.categoryId === buffer.categoryId) ||
+      (command.type === 'select' && command.categoryId !== buffer.categoryId)
+    if (isLeaving) this.leaving++
     return this.enqueue(async () => {
-      for (const capture of captures)
-        if (
-          !(await this.saveThrough(capture.buffer, generation, capture.version))
-        )
-          return false
-      if (!this.authorized(buffer, generation)) return false
-      return this.send({
-        buffer,
-        generation,
-        version: buffer.acknowledged,
-        submittedRows: buffer.base.rows,
-        command,
-      })
+      try {
+        for (const capture of captures)
+          if (
+            !(await this.saveThrough(
+              capture.buffer,
+              generation,
+              capture.version,
+            ))
+          )
+            return false
+        if (!this.authorized(buffer, generation)) return false
+        return await this.send({
+          buffer,
+          generation,
+          version: buffer.acknowledged,
+          submittedRows: buffer.base.rows,
+          command,
+        })
+      } finally {
+        if (isLeaving) this.leaving--
+        // The other note did not open. The next letters are meant for it, and may not replace what is selected here.
+        if (isLeaving && this.current === buffer) {
+          const { end } = buffer.selection
+          buffer.selection = { start: end, end, direction: 'none' }
+          this.selectionRevision++
+        }
+      }
     })
   }
 
@@ -766,6 +830,7 @@ export class DurableEditorStore {
       )
       this.reopened.push(finish)
     }
+    if (this.atFinish?.id === completionId) this.atFinish = null
     const accepted = await this.command({
       type: 'undo',
       commandId: crypto.randomUUID(),
@@ -776,6 +841,13 @@ export class DurableEditorStore {
       this.finishedSinceTyping.push(finish)
     }
     return accepted ? (this.written?.categoryId ?? null) : null
+  }
+
+  /** Tells whether the last Undo had to write a new line, because the note no longer had the finished one as it was.
+   * @example const noteId = await store.undo(id); if (store.hasWrittenNewLine()) explain()
+   */
+  hasWrittenNewLine(): boolean {
+    return this.written?.isNewLine === true
   }
 
   /**
@@ -850,14 +922,6 @@ export class DurableEditorStore {
   dismissRefusal(): void {
     if (!this.current?.error || this.current.saveFailed) return
     this.current.error = null
-    this.publish()
-  }
-
-  /** Dismisses only presentation; Details can still undo the completion at any time.
-   * @example store.dismissNotice()
-   */
-  dismissNotice(): void {
-    this.notice = null
     this.publish()
   }
 
@@ -1139,16 +1203,8 @@ export class DurableEditorStore {
       pending.noticeTitle &&
       this.main.generation === generation &&
       this.main.phase === 'ready'
-    ) {
-      const record = this.main.workspace.recentUndo.find(
-        (record) => record.id === command.completionId,
-      )
-      this.notice = {
-        id: command.completionId,
-        title: pending.noticeTitle,
-        undoUntil: record?.undoUntil ?? Date.now(),
-      }
-    }
+    )
+      this.notice = { id: command.completionId, title: pending.noticeTitle }
     if (command.type === 'undo' && this.notice?.id === command.completionId)
       this.notice = null
   }
@@ -1165,6 +1221,12 @@ export class DurableEditorStore {
     )
       return
     buffer.finishedVersion = buffer.version
+    this.atFinish = {
+      id: command.completionId,
+      buffer,
+      version: buffer.version,
+      selectionInputVersion: buffer.selectionInputVersion,
+    }
     this.finishedSinceTyping.push({
       id: command.completionId,
       title: noticeTitle ?? null,
@@ -1199,6 +1261,8 @@ export class DurableEditorStore {
   private releaseFlush(requestId?: string): void {
     if (requestId === undefined || requestId === this.exitRequestId) {
       this.exitRequestId = null
+      // The caret goes on from here, so a page that dies later must not come back to this place.
+      if (this.current) forgetCaretPlace()
       this.publish()
     }
   }
@@ -1280,7 +1344,7 @@ export class DurableEditorStore {
       const { length } = rowsText(draft.rows)
       // Writing goes on at the end of a list of lines. A text in a category for notes opens at its start, as files do.
       const usual = this.isForNotes(selectedCategoryId) ? 0 : length
-      const { start, end } = readCaretPlace(selectedCategoryId, length) ?? {
+      const { start, end } = takeCaretPlace(selectedCategoryId, length) ?? {
         start: usual,
         end: usual,
       }
@@ -1498,6 +1562,7 @@ export class DurableEditorStore {
       error: buffer?.error ?? null,
       busy: this.queued > 0,
       exitPending: this.exitRequestId !== null,
+      isLeavingNote: this.leaving > 0,
       unsavedCategoryCount: owned.filter(
         (item) => item.edits.length > 0 || item.saveFailed,
       ).length,

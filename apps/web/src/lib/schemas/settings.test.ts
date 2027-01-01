@@ -18,7 +18,6 @@ describe('UserSettingsStateSchema', () => {
       liveEditorTextColor: 'var(--foreground)',
       liveEditorClearOnComplete: false,
       liveEditorClearDelayMs: 500,
-      liveEditorToastDurationMs: 5000,
     })
   })
 
@@ -28,6 +27,7 @@ describe('UserSettingsStateSchema', () => {
       completionSound: true,
       retainCompletedInList: true,
       showCompletedTaskStrikethrough: true,
+      liveEditorToastDurationMs: 8000,
     }
 
     // Act
@@ -43,7 +43,6 @@ describe('UserSettingsStateSchema', () => {
       liveEditorTextColor: 'var(--foreground)',
       liveEditorClearOnComplete: false,
       liveEditorClearDelayMs: 500,
-      liveEditorToastDurationMs: 5000,
     })
   })
 
@@ -68,7 +67,7 @@ describe('UserSettingsStateSchema', () => {
   })
 
   test('clamps an out-of-range LiveEditor clear delay into the bounds [0,5000]', () => {
-    // Act — the ceiling is the 5 s undo window so a line never outlasts its Undo.
+    // Act
     const tooLong = UserSettingsStateSchema.parse({
       liveEditorClearDelayMs: 99000,
     })
@@ -89,38 +88,6 @@ describe('UserSettingsStateSchema', () => {
 
     // Assert
     expect(result.liveEditorClearDelayMs).toBe(500)
-  })
-
-  test('defaults the LiveEditor completion-toast duration to 5000 ms when absent', () => {
-    // Act
-    const result = UserSettingsStateSchema.parse({})
-
-    // Assert — the same 5 s window the toast used before it was configurable.
-    expect(result.liveEditorToastDurationMs).toBe(5000)
-  })
-
-  test('clamps an out-of-range LiveEditor toast duration into the bounds [2000,10000]', () => {
-    // Act — above the 10 s ceiling clamps down, below the 2 s floor clamps up.
-    const tooLong = UserSettingsStateSchema.parse({
-      liveEditorToastDurationMs: 99000,
-    })
-    const tooShort = UserSettingsStateSchema.parse({
-      liveEditorToastDurationMs: 500,
-    })
-
-    // Assert
-    expect(tooLong.liveEditorToastDurationMs).toBe(10000)
-    expect(tooShort.liveEditorToastDurationMs).toBe(2000)
-  })
-
-  test('self-heals a non-finite LiveEditor toast duration to the default (no poisoned hydrate)', () => {
-    // Act — a NaN that slipped into a persisted/synced blob must not survive.
-    const result = UserSettingsStateSchema.parse({
-      liveEditorToastDurationMs: Number.NaN,
-    })
-
-    // Assert
-    expect(result.liveEditorToastDurationMs).toBe(5000)
   })
 
   test('clamps an out-of-range LiveEditor font size into the slider bounds [12,24]', () => {

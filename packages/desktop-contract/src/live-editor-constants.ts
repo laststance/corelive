@@ -170,58 +170,19 @@ export const LIVE_EDITOR_TEXT_COLOR_PATTERN =
 /* LiveEditor clear-on-complete linger delay (#108)                            */
 /* -------------------------------------------------------------------------- */
 
-/**
- * Caps the configurable clear delay at the original five-second Undo window.
- * Toast duration is configured separately through {@link DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS}.
- */
-const LIVE_EDITOR_TOAST_UNDO_MS = 5000
-
 /** Fastest clear — 0 ms removes the line the instant the task is completed. */
 export const LIVE_EDITOR_CLEAR_DELAY_MIN_MS = 0
 
-/**
- * Slowest clear. Capped at {@link LIVE_EDITOR_TOAST_UNDO_MS} so the line can never
- * outlast its own Undo window — a longer linger would let the toast vanish while
- * the line is still on screen, stranding the user with no way to undo (#109 will
- * lift the toast duration into a setting; this ceiling then tracks it for free).
- */
-export const LIVE_EDITOR_CLEAR_DELAY_MAX_MS = LIVE_EDITOR_TOAST_UNDO_MS
+/** Slowest clear, 5 seconds. */
+export const LIVE_EDITOR_CLEAR_DELAY_MAX_MS = 5000
 
 /** Delay slider granularity — 100 ms steps read cleanly and avoid jitter. */
 export const LIVE_EDITOR_CLEAR_DELAY_STEP_MS = 100
 
 /**
  * Default clear-on-complete linger — 500 ms. A brief, gentle beat so a finished
- * line leaves softly instead of snapping out the instant it completes; the
- * completion itself is acknowledged by the Undo toast, which fires immediately
- * (the line stays verbatim during the dwell — this is a soft exit, not a visible
- * state change). DESIGN.md self-affirmation; 0 ms felt abrupt. Opt into "Instant"
+ * line leaves softly instead of snapping out the instant it completes. The line
+ * below the note says at once that it is finished. 0 ms felt abrupt. Opt into "Instant"
  * (0) via the Settings slider.
  */
 export const DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS = 500
-
-/* -------------------------------------------------------------------------- */
-/* LiveEditor completion-toast display duration (#109)                         */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Default completion-toast display duration — aliases {@link LIVE_EDITOR_TOAST_UNDO_MS}
- * (5000 ms) so a fresh install keeps today's Undo-window behaviour exactly. #109
- * lifts this once-fixed window into a user setting; the #108 clear-delay ceiling now
- * tracks it at the consumption site via `min(clearDelay, toastDuration)` rather
- * than the old fixed constant, so a line can still never outlast its own Undo.
- */
-export const DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS = LIVE_EDITOR_TOAST_UNDO_MS
-
-/**
- * Shortest selectable toast duration — 2000 ms. A 1 s toast with an Undo CTA reads
- * anxious, not calm; 2 s is the regret-safe floor to read the line and still reach
- * Undo (DESIGN.md "quiet companion, not coach").
- */
-export const LIVE_EDITOR_TOAST_DURATION_MIN_MS = 2000
-
-/** Longest selectable toast duration — 10 s, the outer edge of "let it linger". */
-export const LIVE_EDITOR_TOAST_DURATION_MAX_MS = 10000
-
-/** Toast-duration slider granularity — 500 ms steps read cleanly without jitter. */
-export const LIVE_EDITOR_TOAST_DURATION_STEP_MS = 500

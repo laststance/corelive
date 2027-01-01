@@ -27,6 +27,8 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
           limit,
           search,
         ),
+      finishedLine: async (generation, completionId) =>
+        typedInvoke('offline-editor-finished-line', generation, completionId),
       recoveryCopies: async (generation, offset, limit) =>
         typedInvoke(
           'offline-editor-recovery-copies',
@@ -64,6 +66,8 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
         subscribeToMain('offline-editor-revealed', listener),
       onOpenYear: subscribeWithEarlyEvent('offline-editor-open-year'),
       onOpenDetails: subscribeWithEarlyEvent('offline-editor-open-details'),
+      onFinishLine: (listener) =>
+        subscribeToMain('offline-editor-finish-line', listener),
       replyFlush: async (request, saved) =>
         typedInvoke('offline-editor-flush-result', request, saved),
     },
