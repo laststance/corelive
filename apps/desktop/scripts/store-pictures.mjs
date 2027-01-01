@@ -244,7 +244,8 @@ try {
       await page.waitForTimeout(800)
       await page.getByText('Today', { exact: true }).evaluate((day) => {
         document.activeElement?.blur()
-        day.style.scrollMarginTop = '16px'
+        // Closer, because the edge of the search field would stand above it, cut in two.
+        day.style.scrollMarginTop = '8px'
         day.scrollIntoView({ block: 'start' })
       })
       await page.waitForTimeout(200)
