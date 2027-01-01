@@ -143,7 +143,8 @@ With `--loop` it names each new problem once, every 2 minutes. With `--hook` it 
 
 1. Set the version in `apps/desktop/package.json`, and add the changes to `CHANGELOG.md`.
 2. Open a pull request with both, and merge it when its checks have passed. `main` takes no direct push.
-3. Run `git tag -a v<version> -m "CoreLive v<version>"`, and push the tag.
+3. Build that commit, start it in a macOS virtual machine, and use what has changed, and each section of Settings, with real mouse events: `CGEvent.post(tap: .cghidEventTap)`. A click of Playwright or of the accessibility API goes past macOS, so it also works on a control where a person only moves the window. `cua do click` can hit the window behind, and then a control that works looks broken.
+4. Run `git tag -a v<version> -m "CoreLive v<version>"`, and push the tag.
 
 The `Build and Release Electron App` workflow runs only for a tag. It signs, notarizes, checks, and publishes the app.
 
