@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useRef, useState, useSyncExternalStore } from 'react'
+import { match } from 'ts-pattern'
 
 import { STANDALONE_LINK_CLASS } from '@/app/(site)/_components/textLink'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,7 @@ import {
 } from '@/hooks/useRecovery'
 import { createReportUrl } from '@/lib/createReportUrl'
 import { focusPage } from '@/lib/focusPage'
-import { isConnectionError } from '@/lib/isConnectionError'
+import { isMissingPart } from '@/lib/isMissingPart'
 import { keepTitle } from '@/lib/keepTitle'
 import { forgetTry, isAfterTry, noteTry } from '@/lib/lastTry'
 import { log } from '@/lib/logger'
@@ -64,13 +65,13 @@ export function usePageFailure(
   product: 'CoreLive' | 'CoreLive Dashboard' = 'CoreLive Dashboard',
 ) {
   const pageRef = useRef<HTMLDivElement>(null)
-  const isConnectionLost = isConnectionError(error)
+  const hasMissingPart = isMissingPart(error)
   const recovery = useRecovery({
     open: () => {
       // The website can answer long after the press, and somebody has chosen another page meanwhile.
       if (readWaitingPress() !== null) return
       // The browser remembers a script that did not arrive as failed, so only a new document asks for it again.
-      if (isConnectionLost) {
+      if (hasMissingPart) {
         noteTry()
         window.location.reload()
         return
@@ -82,7 +83,8 @@ export function usePageFailure(
       }
       retry()
     },
-    asksFirst: isConnectionLost,
+    asksFirst: hasMissingPart,
+    asksAtOnce: hasMissingPart,
     hasFailedAgain: () =>
       isAfterTry() ||
       (lastPress?.message === error.message &&
@@ -126,8 +128,8 @@ export function usePageFailure(
         recovery.tryAgain()
       },
     },
-    cause: isConnectionLost
-      ? 'connection'
+    cause: hasMissingPart
+      ? 'part'
       : // Only the server gives an error its code.
         error.digest !== undefined
         ? 'server'
@@ -138,7 +140,7 @@ export function usePageFailure(
 
 /** The room that the first sentence needs, so that the button stays where it is when a shorter one takes its place. */
 const ROOM = {
-  connection: 'min-h-[2lh] max-sm:min-h-[3lh]',
+  part: 'min-h-[2lh] max-[359px]:min-h-[3lh]',
   server: 'max-sm:min-h-[2lh]',
   unknown: 'max-[359px]:min-h-[2lh]',
 } as const
@@ -235,7 +237,7 @@ export function PageFailureActions({
 }
 
 /** Where help is, and where to tell somebody, with the code that finds this failure in the log of the server.
- * @param failure - What {@link usePageFailure} found. A lost connection is nothing to report, and has its own help.
+ * @param failure - What {@link usePageFailure} found. Each kind has its own help, and no connection is nothing to report.
  * @example <PageFailureNote digest="1234567" failure={failure} />
  */
 export function PageFailureNote({
@@ -246,11 +248,11 @@ export function PageFailureNote({
   failure: PageFailure
 }) {
   const isOffline = recovery.state !== 'failed'
-  const part = isOffline
-    ? 'you-are-offline'
-    : cause === 'connection'
-      ? 'the-page-says-that-the-connection-was-lost'
-      : 'this-page-could-not-open'
+  const part = match({ isOffline, result: recovery.lastTry?.result, cause })
+    .with({ isOffline: true }, () => 'you-are-offline')
+    .with({ result: 'silent' }, () => 'this-website-does-not-answer-right-now')
+    .with({ cause: 'part' }, () => 'a-part-of-this-page-did-not-arrive')
+    .otherwise(() => 'this-page-could-not-open')
   const pathname = usePathname()
   const [failedAt] = useState(() => new Date().toISOString())
 

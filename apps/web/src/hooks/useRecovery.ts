@@ -9,11 +9,11 @@ import { useIsOffline } from './useIsOffline'
 const TRY_IS_SLOW_AFTER_MS = 10_000
 
 /** What is known about a failure.
- * - `connection`: a part of the page got lost on its way
+ * - `part`: a part of the page did not arrive. Only the website can tell whether the connection is the reason
  * - `server`: the server answered with the failure
  * - `site`: as little known as `unknown`, but no page is left
  */
-export type FailureCause = 'connection' | 'server' | 'unknown' | 'site'
+export type FailureCause = 'part' | 'server' | 'unknown' | 'site'
 
 /** What the last press of "Try again" has found out. */
 interface LastTry {
@@ -49,6 +49,8 @@ export interface Recovery {
  * @param open - Opens the page again. It can throw, and it can bring the same failure back.
  * @param asksFirst - Whether `open` loads a new document. A server that does not answer would then put the error
  * page of the browser in the place of ours, so the website is asked for a sign of life first.
+ * @param asksAtOnce - Whether the page asks the website as soon as it stands there, because a part of it did not
+ * arrive. Then it knows before any press whether the connection is the reason.
  * @param hasFailedAgain - Whether this failure is the result of the last press. It is asked once.
  * @param reopen - What to do when the connection is back.
  * @example
@@ -57,11 +59,13 @@ export interface Recovery {
 export function useRecovery({
   open,
   asksFirst,
+  asksAtOnce = false,
   hasFailedAgain,
   reopen,
 }: {
   open: () => void
   asksFirst: boolean
+  asksAtOnce?: boolean
   hasFailedAgain: () => boolean
   reopen: () => void
 }): Recovery {
@@ -102,13 +106,27 @@ export function useRecovery({
     }
     window.addEventListener('online', comeBack)
     window.addEventListener('offline', goAway)
+    // Without a network the answer is known, and its return asks.
+    if (asksAtOnce && navigator.onLine) {
+      let wasSilent = false
+      stopRef.current = whenSiteAnswers(
+        () => {
+          if (wasSilent) reopenRef.current()
+        },
+        () => {
+          wasSilent = true
+          endTry('silent')
+        },
+        1,
+      )
+    }
     return (): void => {
       stopRef.current()
       clearTimeout(slowTimer.current)
       window.removeEventListener('online', comeBack)
       window.removeEventListener('offline', goAway)
     }
-  }, [])
+  }, [asksAtOnce])
 
   return {
     state: isOffline ? 'offline' : isReturning ? 'returning' : 'failed',
@@ -162,8 +180,8 @@ export function describeFailure(
   if (state === 'offline') return 'You are offline.'
   if (lastTry?.result === 'silent')
     return 'This website does not answer right now.'
-  if (cause === 'connection')
-    return 'The connection was lost while it loaded. Check your connection, then try again.'
+  if (cause === 'part')
+    return 'A part of this page did not arrive. “Try again” loads the page anew.'
   if (cause === 'server')
     return 'CoreLive had a problem. It is not your connection.'
   return cause === 'site'

@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { ARTICLES } from '@/app/(site)/help/_content'
+import { anchorFor } from '@/app/(site)/help/_content/anchors'
 import RouteError from '@/app/error'
 import { setWaitingPress } from '@/lib/waitingPress'
 
@@ -14,13 +16,13 @@ afterEach(() => {
   window.sessionStorage.clear()
 })
 
-// Value: protects=a page that never arrived is not blamed on CoreLive; fails_when=a lost connection reads like a fault of the page; no_claim=every message that browsers use.
+// Value: protects=a page that never arrived is not blamed on CoreLive; fails_when=a part that got lost reads like a fault of the page; no_claim=every message that browsers use.
 test.each([
-  ['Failed to fetch', 'The connection was lost while it loaded.'],
-  ['Loading chunk 12 failed', 'The connection was lost while it loaded.'],
+  ['Failed to fetch', 'A part of this page did not arrive.'],
+  ['Loading chunk 12 failed', 'A part of this page did not arrive.'],
   [
     'Failed to load chunk /_next/static/chunks/a.js',
-    'The connection was lost while it loaded.',
+    'A part of this page did not arrive.',
   ],
   ['items is not iterable', 'CoreLive had a problem on this page.'],
 ])('a page that failed with "%s" says: %s', (message, sentence) => {
@@ -29,6 +31,63 @@ test.each([
 
   // Assert
   expect(screen.getByRole('alert')).toHaveTextContent(sentence)
+})
+
+// Value: protects=nobody looks for a fault in a connection that is fine; fails_when=a script that the server refuses, as an old tab gets it after an update, is called a lost connection; no_claim=why the server refuses it.
+test('a refused script is no lost connection while the website answers', async () => {
+  // Arrange
+  const website = vi.fn().mockResolvedValue(new Response())
+  vi.stubGlobal('fetch', website)
+  const refused = Object.assign(new Error('Loading chunk 12 failed'), {
+    name: 'ChunkLoadError',
+  })
+
+  // Act
+  render(<RouteError error={refused} retry={vi.fn()} />)
+  await waitFor(() => expect(website).toHaveBeenCalled())
+  await act(async () => {
+    await website.mock.results[0]?.value
+  })
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'A part of this page did not arrive. “Try again” loads the page anew.',
+  )
+  expect(screen.getByRole('alert')).not.toHaveTextContent(/connection/)
+  expect(screen.getByRole('link', { name: 'Start page' })).toBeVisible()
+})
+
+// Value: protects=somebody without a working network knows it at once, and gets the page without a press; fails_when=the page asks the website only after a press, or gives up when nothing answers; no_claim=why nothing answers.
+test('a lost part without any answer says so at once, and opens when the website answers', async () => {
+  // Arrange
+  vi.useFakeTimers()
+  const reload = vi
+    .spyOn(window.location, 'reload')
+    .mockImplementation(() => undefined)
+  const website = vi.fn().mockRejectedValue(new TypeError('Down'))
+  vi.stubGlobal('fetch', website)
+
+  // Act
+  render(
+    <RouteError error={new Error('Loading chunk 12 failed')} retry={vi.fn()} />,
+  )
+  await act(async () => vi.advanceTimersByTimeAsync(1_000))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'This website does not answer right now.',
+  )
+  expect(screen.getByRole('status')).toHaveTextContent(
+    /This page opens by itself when the website answers\.$/,
+  )
+  expect(reload).not.toHaveBeenCalled()
+
+  // Act
+  website.mockResolvedValue(new Response())
+  await act(async () => vi.advanceTimersByTimeAsync(20_000))
+
+  // Assert
+  expect(reload).toHaveBeenCalledTimes(1)
 })
 
 test('the browser tab names the failure and not the page that is gone', () => {
@@ -391,18 +450,47 @@ test('a link pressed after an unanswered try goes before the failed page', async
   act(() => setWaitingPress(null))
 })
 
-// Value: protects=the help speaks of the very failure; fails_when=a page that lost its connection leads to the advice for a page that failed by itself; no_claim=the words of the help.
-test('a page that lost the connection leads to the help about that', () => {
+// Value: protects=the help speaks of the very failure; fails_when=a page whose part got lost, or a silent website, leads to the advice for a page that failed by itself, or to a part that the help does not have; no_claim=the words of the help.
+test('"What you can do" leads to the part of the help about this failure', async () => {
+  // Arrange
+  const parts = ARTICLES.find(
+    ({ slug }) => slug === 'page-does-not-open',
+  )!.ways!.map(({ title }) => `/help/page-does-not-open#${anchorFor(title)}`)
+  const readHelpLink = (): string | null =>
+    screen.getByRole('link', { name: 'What you can do' }).getAttribute('href')
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response()))
+
   // Act
-  render(
+  const lost = render(
     <RouteError error={new Error('Loading chunk 12 failed')} retry={vi.fn()} />,
   )
 
   // Assert
-  expect(screen.getByRole('link', { name: 'What you can do' })).toHaveAttribute(
-    'href',
-    '/help/page-does-not-open#the-page-says-that-the-connection-was-lost',
+  expect(readHelpLink()).toBe(
+    '/help/page-does-not-open#a-part-of-this-page-did-not-arrive',
   )
+  expect(parts).toContain(readHelpLink())
+  lost.unmount()
+
+  // Act
+  render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
+
+  // Assert
+  expect(readHelpLink()).toBe(
+    '/help/page-does-not-open#this-page-could-not-open',
+  )
+  expect(parts).toContain(readHelpLink())
+
+  // Act
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Down')))
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await screen.findByText('This website does not answer right now.')
+
+  // Assert
+  expect(readHelpLink()).toBe(
+    '/help/page-does-not-open#this-website-does-not-answer-right-now',
+  )
+  expect(parts).toContain(readHelpLink())
 })
 
 // Value: protects=no way out leads to the error page of the browser; fails_when=a website that does not answer still offers its start page; no_claim=why nothing answers.
