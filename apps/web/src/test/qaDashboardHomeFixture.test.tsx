@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { setActivityRange } from '@/app/(account)/(main)/home/_components/activityRange'
 import { createClient } from '@/lib/orpc/create-client'
 
 import { installHomeFixture } from '../../scripts/qa-dashboard/homeFixture'
@@ -30,6 +31,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  setActivityRange('year')
   fixture?.uninstall()
   fixture = undefined
   window.history.replaceState(null, '', '/')
@@ -37,7 +39,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('the last seven days show eight completions and opening today reveals an entry from the journal', async () => {
+test('the last seven days show eight completions and opening today reveals an entry from Today', async () => {
   // Arrange
   fixture = installHomeFixture(new URLSearchParams('view=home'))
   const query = new QueryClient({
@@ -46,17 +48,18 @@ test('the last seven days show eight completions and opening today reveals an en
   render(
     <QueryClientProvider client={query}>{fixture.element}</QueryClientProvider>,
   )
+  fireEvent.click(await screen.findByRole('radio', { name: '7 days' }))
   const viewDay = await screen.findByRole('button', { name: 'Open day' })
-  const journal = screen.getByRole('region', { name: 'Journal' })
+  const today = screen.getByRole('region', { name: 'Today' })
   expect(
-    await within(journal).findByText('Sketch the first spread'),
+    await within(today).findByText('Sketch the first spread'),
   ).toBeVisible()
 
   // Act
   fireEvent.click(viewDay)
 
   // Assert
-  const completed = screen.getByText('Finished lines', {
+  const completed = screen.getByText('finished lines', {
     selector: 'dt',
   }).nextElementSibling
   expect(completed).toBeVisible()
@@ -282,7 +285,7 @@ test('the Journal link preserves search, category, and the active QA modes', asy
 
   // Assert
   expect(
-    await screen.findByText('No finished lines in the last 365 days'),
+    await screen.findByText('A day gets its color when you finish a line.'),
   ).toBeVisible()
   expect(screen.getByRole('link', { name: 'Journal' })).toHaveAttribute(
     'href',
@@ -309,7 +312,7 @@ test('journal results follow direct History API writes in the current page', asy
   )
   const journal = screen.getByRole('region', { name: 'Journal' })
   expect(
-    await within(journal).findByText('Sketch the first spread'),
+    await within(journal).findByText('Finish the field guide'),
   ).toBeVisible()
   act(() => {
     window.history.pushState(null, '', '/?search=review+the+archive')
@@ -329,7 +332,8 @@ test('journal results follow direct History API writes in the current page', asy
 })
 
 test.each([
-  ['General', '?view=home&search=color&category=1'],
+  // The number beside General counts every line, so the link drops the word.
+  ['General', '?view=home&category=1'],
   ['Journal', '?search=color'],
 ])(
   'opening %s keeps moved completions in the current page',
@@ -544,7 +548,24 @@ test('releasing pending deletes removes Reading once and settles both requests',
   const outcomes = await requests
   expect(outcomes).toContainEqual({
     status: 'fulfilled',
-    value: { success: true, movedToCategoryId: 1, promotedCategoryIds: [] },
+    value: {
+      success: true,
+      movedToCategoryId: 1,
+      promotedCategoryIds: [],
+      deleted: {
+        receiptId: 2,
+        id: 2,
+        name: 'Reading',
+        color: 'green',
+        parentId: null,
+        createdAt: new Date('2026-11-01T09:00:00.000Z'),
+        destinationId: 1,
+        childIds: [],
+        skillIds: [],
+        todoIds: [],
+        lines: [],
+      },
+    },
   })
   expect(home.pendingDeleteCount).toBe(0)
   expect(outcomes).toContainEqual({

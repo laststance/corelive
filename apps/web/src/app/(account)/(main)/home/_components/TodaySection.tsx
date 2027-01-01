@@ -39,7 +39,7 @@ function FirstSteps() {
     <ol className="space-y-5">
       {[
         <div key="get" className="space-y-2.5">
-          <p>Get CoreLive for Mac, and open it.</p>
+          <p>Put CoreLive on your Mac, and open it.</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button asChild>
               <MacDownloadLink>

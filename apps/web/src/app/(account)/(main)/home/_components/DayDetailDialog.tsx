@@ -190,17 +190,6 @@ export const DayDetailDialog = function DayDetailDialog({
           <>
             {/* Close and the days beside this one stay in view at the end of a long day. */}
             <DialogHeader className="sticky top-0 z-10 -mx-6 -mt-6 bg-background px-6 pb-1 pt-6">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="absolute right-2.5 top-2.5"
-                aria-label="Close"
-                title="Close (Esc)"
-                onClick={() => onOpenChange(false)}
-              >
-                <X />
-              </Button>
               <DialogTitle className="type-h2 flex items-center gap-3 pr-8 font-semibold first-letter:uppercase">
                 <span
                   aria-hidden="true"
@@ -258,6 +247,18 @@ export const DayDetailDialog = function DayDetailDialog({
               >
                 {description}
               </DialogDescription>
+              {/* Last, so that the keyboard starts at the days. */}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute right-2.5 top-2.5"
+                aria-label="Close"
+                title="Close (Esc)"
+                onClick={() => onOpenChange(false)}
+              >
+                <X />
+              </Button>
             </DialogHeader>
 
             {isError && !isPaused && (

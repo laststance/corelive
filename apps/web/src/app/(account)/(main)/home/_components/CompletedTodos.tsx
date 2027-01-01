@@ -167,7 +167,7 @@ function JournalSearch({
     <form
       role="search"
       aria-label="Finished lines"
-      className="relative min-w-0 flex-1 basis-64"
+      className="relative min-w-0 flex-1 basis-56"
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit(value)
