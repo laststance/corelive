@@ -17,6 +17,7 @@ import {
   type Recovery,
 } from '@/hooks/useRecovery'
 import { createReportUrl } from '@/lib/createReportUrl'
+import { focusPage } from '@/lib/focusPage'
 import { isConnectionError } from '@/lib/isConnectionError'
 import { keepTitle } from '@/lib/keepTitle'
 import { forgetTry, isAfterTry, noteTry } from '@/lib/lastTry'
@@ -131,16 +132,6 @@ export function usePageFailure(
         : 'unknown',
   }
   return { pageRef, failure }
-}
-
-/** Puts the keyboard at the page that came back, when it stands nowhere.
- * @example setTimeout(focusPage)
- */
-function focusPage(): void {
-  if (document.activeElement !== document.body) return
-  document
-    .querySelector<HTMLElement>('main[tabindex], #main-content, #content')
-    ?.focus({ preventScroll: true })
 }
 
 /** The room that the first sentence needs, so that the button stays where it is when a shorter one takes its place. */

@@ -13,6 +13,7 @@ import { match } from 'ts-pattern'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useIsOffline } from '@/hooks/useIsOffline'
+import { focusPage } from '@/lib/focusPage'
 import {
   giveUpWaitingPress,
   readWaitingPress,
@@ -119,17 +120,21 @@ export function OfflineNotice() {
               () => `The connection is back. ${waiting} opens now.`,
             )
             .otherwise(() => `${waiting} opens now.`)}{' '}
-          <button
-            type="button"
-            className="pointer-events-auto rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-3 pointer-coarse:min-h-11"
-            onClick={() => {
-              giveUpWaitingPress()
-              // This button goes away with its sentence.
-              pressedLink.current?.focus()
-            }}
-          >
-            Cancel
-          </button>
+          {/* A page that is opening already would leave nobody to open this one. */}
+          {isOffline ? (
+            <button
+              type="button"
+              className="pointer-events-auto rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-3 pointer-coarse:min-h-11"
+              onClick={() => {
+                giveUpWaitingPress()
+                // This button goes away with its sentence, and the link can be gone with its dialog or menu.
+                pressedLink.current?.focus()
+                setTimeout(focusPage)
+              }}
+            >
+              Cancel
+            </button>
+          ) : null}
         </p>
       ) : isOffline ? (
         <p

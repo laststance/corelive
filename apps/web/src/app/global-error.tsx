@@ -413,7 +413,8 @@ const GlobalError = function GlobalError({
               <div style={noteStyle} className="ge-text ge-note">
                 <p style={lineStyle}>
                   Does it keep failing? Open this address in a private window.
-                  If it works there, an extension of your browser stops it.
+                  If it works there, an extension of your browser can be the
+                  cause.
                 </p>
                 <p style={lineStyle}>
                   <a

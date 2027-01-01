@@ -99,9 +99,10 @@ export function WrongAddress({
       }
     >
       {/* One prepared page answers every wrong address, and only the browser knows which one it was. Until then
-          nothing stands here, so that no press hits a button that is about to change. When the scripts take long, or
-          never come, the ways out that fit every address show themselves. */}
-      <div className={cn('space-y-8', !isMounted && 'appear-late')}>
+          nothing stands here, so that no press hits a button that is about to change. */}
+      <div
+        className={cn('space-y-8 noscript:visible', !isMounted && 'invisible')}
+      >
         <div className="space-y-3">
           <p className="font-mono text-base wrap-anywhere text-foreground">
             {isMounted ? readAddress(pathname) : null}
@@ -130,7 +131,7 @@ export function WrongAddress({
             <div>
               {wantsToLeave
                 ? 'You are signed out in this browser.'
-                : `Check the address for a typing mistake${words.length > 0 ? ', or look for it in the help' : ''}. If a link brought you here, the link may be old.`}
+                : 'Check the address for a typing mistake. If a link brought you here, the link may be old.'}
               <div className="mt-4 flex flex-wrap gap-2 text-foreground">
                 <SearchForWords words={words} />
                 <WrongAddressExits isFirst={words.length === 0} />
@@ -138,56 +139,29 @@ export function WrongAddress({
             </div>
           )}
         </div>
-        <HelpBelow isOfferedAbove={words.length > 0} isSignedIn={isSignedIn} />
+        <div className="space-y-2 border-t pt-6 type-body">
+          <p className="noscript:hidden">
+            {words.length > 0
+              ? 'Or look for something else in the help:'
+              : 'Or look for it in the help:'}
+          </p>
+          <HelpSearch />
+          <p className="hidden noscript:block">
+            <Link href="/help" className={LINK_CLASS}>
+              Look for it in the help
+            </Link>
+          </p>
+          {isSignedIn ? (
+            <p>
+              Is it a finished line?{' '}
+              <Link href="/home#journal" className={LINK_CLASS}>
+                Search your Journal
+              </Link>
+            </p>
+          ) : null}
+        </div>
       </div>
     </SiteMessage>
-  )
-}
-
-/**
- * The search of the help below a wrong address, and the Journal for somebody who is signed in.
- *
- * {@link WrongAddress} ends with it. Before the scripts run, or without them, a link to the help stands in its place.
- * @param isOfferedAbove - {@link SearchForWords} stands above it. That button opens this very search, so the search has
- * to stand on the page, and need not show twice.
- * @example <HelpBelow isOfferedAbove={false} isSignedIn={false} />
- */
-function HelpBelow({
-  isOfferedAbove,
-  isSignedIn,
-}: {
-  isOfferedAbove: boolean
-  isSignedIn: boolean
-}) {
-  const isMounted = useMounted()
-  return (
-    <div
-      className={cn(
-        'space-y-2 border-t pt-6 type-body',
-        isOfferedAbove && !isSignedIn && 'hidden',
-      )}
-    >
-      {isMounted ? (
-        <div className={cn('space-y-2', isOfferedAbove && 'hidden')}>
-          <p>Or look for it in the help:</p>
-          <HelpSearch />
-        </div>
-      ) : (
-        <p>
-          <Link href="/help" className={LINK_CLASS}>
-            Look for it in the help
-          </Link>
-        </p>
-      )}
-      {isSignedIn ? (
-        <p>
-          Is it a finished line?{' '}
-          <Link href="/home#journal" className={LINK_CLASS}>
-            Search your Journal
-          </Link>
-        </p>
-      ) : null}
-    </div>
   )
 }
 
@@ -205,7 +179,11 @@ export function SearchForWords({ words }: { words: readonly string[] }) {
     <Button
       type="button"
       className={LONG_BUTTON_CLASS}
-      onClick={() => openHelpSearch(query)}
+      onClick={({ currentTarget }) => {
+        // Safari does not do it, and the closed search returns to where the keyboard was.
+        currentTarget.focus()
+        openHelpSearch(query)
+      }}
     >
       Search for “{query}”
     </Button>

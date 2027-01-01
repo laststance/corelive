@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 
@@ -44,4 +44,19 @@ test('a page that was probably meant comes before the search', () => {
     screen.getByRole('link', { name: /^(Sign in to open )?Settings$/ }),
   ).toBeVisible()
   expect(screen.queryByRole('button', { name: /setings/ })).toBeNull()
+})
+
+// Value: protects=the keyboard keeps its place; fails_when=the button does not take the focus in Safari, so that the closed search has nowhere to return to; no_claim=the search itself.
+test('the search for the words returns to its button', async () => {
+  // Arrange: Safari does not focus a button that is clicked.
+  address.pathname = '/pricing'
+  render(<WrongAddress />)
+  const button = screen.getByRole('button', { name: 'Search for “pricing”' })
+
+  // Act
+  fireEvent.click(button)
+  await userEvent.type(await screen.findByRole('combobox'), '{Escape}')
+
+  // Assert
+  await vi.waitFor(() => expect(button).toHaveFocus())
 })

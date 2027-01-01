@@ -162,3 +162,55 @@ test('a link that waits for the connection can be given up', async () => {
   expect(link).toHaveFocus()
   expect(writeAddress).toHaveBeenCalledTimes(1)
 })
+
+// Value: protects=the keyboard keeps its place; fails_when=the pressed link is gone with its dialog or menu, and after Cancel the keyboard starts at the top of the page; no_claim=what a screen reader says.
+test('after Cancel the keyboard is at the page when the pressed link is gone', async () => {
+  // Arrange
+  render(
+    <>
+      <main id="content" tabIndex={-1}>
+        <a href="/exp" onClick={(event) => event.preventDefault()}>
+          EXP+
+        </a>
+      </main>
+      <OfflineNotice />
+    </>,
+  )
+  setOnline(false)
+  const link = screen.getByRole('link', { name: 'EXP+' })
+  fireEvent.click(link)
+  link.remove()
+  const cancel = screen.getByRole('button', { name: 'Cancel' })
+  cancel.focus()
+
+  // Act
+  fireEvent.click(cancel)
+
+  // Assert
+  await vi.waitFor(() => expect(screen.getByRole('main')).toHaveFocus())
+})
+
+// Value: protects=no promise is left without somebody who keeps it; fails_when=a page that is opening already can be given up, and the failed page below says for good that it opens in a moment; no_claim=how long it takes.
+test('a page that is opening already has no Cancel', () => {
+  // Arrange
+  render(
+    <>
+      <a href="/exp" onClick={(event) => event.preventDefault()}>
+        EXP+
+      </a>
+      <OfflineNotice />
+    </>,
+  )
+  setOnline(false)
+  fireEvent.click(screen.getByRole('link', { name: 'EXP+' }))
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeVisible()
+
+  // Act
+  setOnline(true)
+
+  // Assert
+  expect(
+    screen.getByText('The connection is back. “EXP+” opens now.'),
+  ).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+})
