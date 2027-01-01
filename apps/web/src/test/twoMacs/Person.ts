@@ -17,6 +17,7 @@ import { categoryTable, completedTable, userTable } from '@/db/schema'
 import {
   createCategory,
   deleteCategory,
+  listCategories,
   updateCategory,
 } from '@/server/procedures/category'
 import { restoreCategory } from '@/server/procedures/categoryRestore'
@@ -36,6 +37,7 @@ export interface WebsiteLook {
   categories: {
     id: number
     name: string
+    color: string
     parentId: number | null
     isDefault: boolean
   }[]
@@ -79,6 +81,45 @@ export class Person {
     return user.id
   }
 
+  /**
+   * Gives the website a list of categories, each with one finished line of its name from before.
+   * @param list - By index; the first one is General, and a parent comes before its subcategories.
+   * @returns The id of each category on the website, by its index.
+   * @example const ids = await person.haveCategories(new Map([[1, general], [2, { name: 'Work', ... }]]))
+   */
+  async haveCategories(
+    list: Map<number, { name: string; color: string; parent: number | null }>,
+  ): Promise<Map<number, number>> {
+    const { categories } = await call(listCategories, undefined, this.context)
+    const userId = await this.userId()
+    const ids = new Map([[1, categories[0]!.id]])
+    for (const [index, { name, color, parent }] of [...list].sort(
+      ([, one], [, other]) =>
+        Number(one.parent !== null) - Number(other.parent !== null),
+    )) {
+      if (index === 1) continue
+      const [made] = await db
+        .insert(categoryTable)
+        .values({
+          userId,
+          name,
+          color,
+          parentId: parent === null ? null : ids.get(parent)!,
+        })
+        .returning({ id: categoryTable.id })
+      ids.set(index, made!.id)
+    }
+    await db.insert(completedTable).values(
+      [...ids].map(([index, categoryId]) => ({
+        userId,
+        categoryId,
+        title: `line ${index}`,
+        completedAt: new Date(),
+      })),
+    )
+    return ids
+  }
+
   async categories(): Promise<string[]> {
     const rows = await db
       .select({ name: categoryTable.name })
@@ -113,7 +154,7 @@ export class Person {
     const { rows } = await db.execute<Record<keyof WebsiteLook, never>>(sql`
       SELECT
         (SELECT COALESCE(jsonb_agg(jsonb_build_object(
-            'id', c.id, 'name', c.name, 'parentId', c."parentId", 'isDefault', c."isDefault"
+            'id', c.id, 'name', c.name, 'color', c.color, 'parentId', c."parentId", 'isDefault', c."isDefault"
           ) ORDER BY c.id), '[]'::jsonb)
           FROM "Category" c JOIN "User" u ON u.id = c."userId" WHERE u."clerkId" = ${this.clerkId}) AS categories,
         (SELECT COALESCE(jsonb_agg(jsonb_build_object(
