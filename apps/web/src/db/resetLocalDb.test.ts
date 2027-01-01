@@ -41,6 +41,22 @@ describe('reset-local-db schema wipe', () => {
     expect(run.stderr).toContain('prod-db.invalid')
     expect(`${run.stdout}${run.stderr}`).not.toContain('[reset-local-db]')
   })
+
+  test('does not wipe the local database of another project when the shell still holds its DATABASE_URL', () => {
+    // Arrange — local, so the gate allows it. Nothing listens on port 1, so even a broken check deletes nothing.
+    const urlOfAnotherProject = 'postgresql://localhost:1/another_project'
+
+    // Act
+    const run = spawnSync(process.execPath, ['scripts/reset-local-db.cjs'], {
+      env: { ...process.env, DATABASE_URL: urlOfAnotherProject },
+      encoding: 'utf8',
+    })
+
+    // Assert
+    expect(run.status).toBe(1)
+    expect(run.stderr).toContain('does not point at port 5491')
+    expect(run.stderr).toContain('Nothing was deleted')
+  })
 })
 
 describeIfDb(

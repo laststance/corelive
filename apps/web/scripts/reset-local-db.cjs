@@ -14,11 +14,23 @@ require('./assert-local-db.cjs')
 
 const { Client } = require('pg')
 
-const { LOCAL_FALLBACK_DATABASE_URL } = require('./local-db-port.cjs')
+const {
+  LOCAL_POSTGRES_HOST_PORT,
+  LOCAL_FALLBACK_DATABASE_URL,
+} = require('./local-db-port.cjs')
 
 // Same resolution order (and fallback) as assert-local-db.cjs and drizzle.config.ts, so the URL judged
 // by the gate is the URL this script connects to.
 const connectionString = process.env.DATABASE_URL || LOCAL_FALLBACK_DATABASE_URL
+
+// Many projects call their address DATABASE_URL, and a value from the shell wins over the .env file.
+// The gate above lets every local database through, so the port tells whether this one is CoreLive's.
+if (new URL(connectionString).port !== String(LOCAL_POSTGRES_HOST_PORT)) {
+  console.error(
+    `❌ [reset-local-db] DATABASE_URL does not point at port ${LOCAL_POSTGRES_HOST_PORT}, where the database of CoreLive runs. Nothing was deleted.`,
+  )
+  process.exit(1)
+}
 
 /**
  * Empties the connected database of every CoreLive-owned schema.
