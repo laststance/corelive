@@ -117,7 +117,10 @@ const LABELS = [
 const SEGMENT = String.raw`(?:\([\w-]+\)|\[+[\w.-]+\]+|[\w.@-]+)`
 // A path that starts with a slash, a tilde or an address belongs to the Mac or to the web.
 // One star in front makes a pattern such as *.test.ts, and two make a word bold.
-const START = String.raw`(?<![\w/~:.@{-]|(?<!\*)\*)`
+// Claude Code puts the folder of the repository into a variable. What stands behind any other one is elsewhere.
+const PROJECT = String.raw`\$\{?CLAUDE_PROJECT_DIR\}?\/`
+const START = String.raw`(?:(?<=${PROJECT})|(?<![\w/~:.@{$-]|(?<!\*)\*))`
+const BEHIND_PROJECT = new RegExp(`${PROJECT}$`)
 // A name alone counts for source files only: a JSON file or a picture is often one that the app writes.
 const SOURCE_FILE = new RegExp(
   String.raw`${START}(?:${SEGMENT}\/)*[\w.@-]*\w\.(?:[jt]sx?|[cm][jt]s|css|sql|md|ya?ml|sh|html|[ch])(?![\w/-]|\.\w)`,
@@ -334,7 +337,9 @@ export function checkComments(root, stillToRepair) {
           : name.replace(/^(?:\.{1,2}\/)+/, '').replace(/^@\//, 'src/')
         // A document at the root speaks about the whole repository, a comment about its own package.
         const isWhole =
-          isLink || (!file.includes('/') && folders.has(wanted.split('/')[0]))
+          isLink ||
+          BEHIND_PROJECT.test(before) ||
+          (!file.includes('/') && folders.has(wanted.split('/')[0]))
         if (!(isWhole ? fromRoot : names).has(wanted))
           faults.push({
             file,

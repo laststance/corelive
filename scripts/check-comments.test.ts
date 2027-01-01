@@ -44,6 +44,9 @@ test('a comment passes when it gives the reason and names files that exist', () 
     ].join('\n'),
     'apps/mac/src/window.ts': 'export const size = 1\n',
     'C++/notes.md': 'The window is in ../apps/mac/src/window.ts.\n',
+    'scripts/build.mjs': 'export const builds = true\n',
+    'USAGE.md':
+      'Run `node $CLAUDE_PROJECT_DIR/scripts/build.mjs`, then `$HOME/scripts/gone.mjs`.\n',
     'README.md':
       'Start with [the window](apps/mac/src/window.ts) or [README.md](README.md).\n',
   })
@@ -114,6 +117,12 @@ test.each([
     file: 'README.md',
     text: 'The rules stand in .gone.js.\n',
     fault: 'README.md:1: the repository has no “.gone.js”.',
+  },
+  {
+    kind: 'a path behind the variable for the folder of the repository',
+    file: 'README.md',
+    text: 'Run `node $CLAUDE_PROJECT_DIR/src/window.ts`.\n',
+    fault: 'README.md:1: the repository has no “src/window.ts”.',
   },
   {
     kind: 'a link out of the repository',
