@@ -82,7 +82,6 @@ const nextConfig = {
     // blocks the first paint; whoever comes back downloads about 22 KB again (measured in #281).
     inlineCss: true,
     optimizePackageImports: [
-      '@radix-ui/react-accordion',
       '@radix-ui/react-alert-dialog',
       '@radix-ui/react-avatar',
       '@radix-ui/react-checkbox',
@@ -90,7 +89,6 @@ const nextConfig = {
       '@radix-ui/react-dropdown-menu',
       '@radix-ui/react-popover',
       '@radix-ui/react-select',
-      '@radix-ui/react-tabs',
       'lucide-react',
     ],
   },
