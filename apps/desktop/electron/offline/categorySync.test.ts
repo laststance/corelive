@@ -3716,6 +3716,124 @@ describe('a category never leaves the lists (#384)', () => {
     ])
   })
 
+  test('one that moved up does not become one with a new one of another Mac that the next list shows', async () => {
+    // Arrange: Books moves up, because Work went into General. The connection breaks before it is sent. Then another
+    // Mac makes a main Books.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+    ])
+    const books = categoryUuid(60)
+    await fx.add(books, {
+      name: 'Books',
+      parentId: fx.localOf(2),
+      text: 'Milk',
+    })
+    fx.dashboard.apply([
+      {
+        operationId: 'website',
+        type: 'reparent',
+        serverId: 2,
+        parentId: 1,
+        expected: { parentId: null },
+      },
+    ])
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    const theirs = fx.dashboard.webCreate('Books')
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(state.binding?.serverCategoryIds[books]).toBeUndefined()
+    expect(Object.values(state.binding!.serverCategoryIds)).toContain(theirs)
+    expect(state.drafts[books]?.rows).toMatchObject([{ text: 'Milk' }])
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { id: `${books}:name`, type: 'name-taken' },
+    ])
+  })
+
+  test('one that moved up does not become one with a new one of another Mac when it is sent before the next list', async () => {
+    // Arrange: Books moves up, because Work went into General. The connection breaks before it is sent. Then another
+    // Mac makes a main Books.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+    ])
+    const books = categoryUuid(60)
+    await fx.add(books, {
+      name: 'Books',
+      parentId: fx.localOf(2),
+      text: 'Milk',
+    })
+    fx.dashboard.apply([
+      {
+        operationId: 'website',
+        type: 'reparent',
+        serverId: 2,
+        parentId: 1,
+        expected: { parentId: null },
+      },
+    ])
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    const theirs = fx.dashboard.webCreate('Books')
+
+    // Act
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(state.binding?.serverCategoryIds[books]).toBeUndefined()
+    expect(Object.values(state.binding!.serverCategoryIds)).toContain(theirs)
+    expect(state.drafts[books]?.rows).toMatchObject([{ text: 'Milk' }])
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { id: `${books}:name`, type: 'name-taken' },
+    ])
+  })
+
+  test('one that got a subcategory here keeps it when its old main category comes back', async () => {
+    // Arrange: Work is deleted, so Books stands at the top, and Reading goes into it. Elsewhere Work gets another name.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Books', { parentId: 2 }),
+      remoteCategory(4, 'Reading'),
+    ])
+    await fx.remove(2)
+    await fx.command({
+      type: 'categoryReparent',
+      categoryId: fx.localOf(4),
+      parentId: fx.localOf(3),
+    })
+    fx.dashboard.webRename(2, 'Garden')
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(allPaths(await fx.file.read())).toEqual([
+      'Books',
+      'Books/Reading',
+      'Garden',
+      'General',
+    ])
+    expect(Object.keys(dashboardPaths(fx.dashboard)).sort()).toEqual([
+      'Books',
+      'Books/Reading',
+      'Garden',
+      'General',
+    ])
+    expect((await fx.service.syncDetails()).rows).toEqual([])
+  })
+
   test('one that is deleted here while its rename is on its way comes back, when another Mac has renamed it', async () => {
     // Arrange: both rename Work. This Mac deletes it before the answer comes.
     const fx = await startWith([

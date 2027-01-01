@@ -404,4 +404,17 @@ export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
       syncMacBook,
     ],
   },
+  {
+    what: 'a category comes back, and its subcategory has one of its own by then',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'make', name: 'Books', inside: 'Work' },
+      { on: 'MacBook', do: 'make', name: 'Reading', inside: null },
+      syncMacBook,
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'MacBook', do: 'place', category: 'Reading', inside: 'Books' },
+      { on: 'website', do: 'rename', category: 'Work', to: 'Garden' },
+      syncMacBook,
+    ],
+  },
 ]

@@ -28,6 +28,7 @@ import {
   dropCategoryOperations,
   retireIntoCategory,
   fieldValue,
+  hasMovedUp,
   operationField,
   operationLocalIds,
   operationMarkerId,
@@ -555,11 +556,13 @@ function applyAdopted(
     dropBinding(binding, holder)
   } else {
     const isDuplicate = holder !== undefined && holder !== operation.localId
-    if (isDuplicate || !isSame(operation.localId)) {
+    const isOneOfItsOwn =
+      !isSame(operation.localId) || hasMovedUp(binding, operation.localId)
+    if (isDuplicate || isOneOfItsOwn) {
       dropCategoryOperations(state, operation.localId)
-      if (isDuplicate && isSame(operation.localId) && isSame(holder))
+      if (isDuplicate && !isOneOfItsOwn && isSame(holder))
         retireIntoCategory(state, operation.localId, holder, context.nextId)
-      // Else it is one of its own, and a later merge sends it again.
+      // Else a later merge sends it again, or asks.
       return
     }
   }

@@ -40,6 +40,7 @@ import {
   entryTouches,
   fieldValue,
   getMarker,
+  hasMovedUp,
   keepOnDashboard,
   liveCategories,
   operationField,
@@ -137,7 +138,7 @@ export function mergeCategories(
   for (const category of keptElsewhere)
     askAboutNamesake(state, binding, category)
   for (const category of liveCategories(state)) {
-    if (!hasMovedUp(binding, category)) continue
+    if (!hasMovedUp(binding, category.id)) continue
     // The dashboard has it now, or somebody has put it somewhere here.
     if (binding.serverCategoryIds[category.id] || category.parentId !== null)
       clearMarker(binding, category.id, 'parentLocalId')
@@ -181,6 +182,7 @@ function bindServerCategories(
       (category) =>
         binding.serverCategoryIds[category.id] === undefined &&
         !(isAskedAbout(binding, category) && hasNamesake(state, category)) &&
+        !hasMovedUp(binding, category.id) &&
         (server.isDefault
           ? category.isDefault
           : !category.isDefault &&
@@ -368,22 +370,23 @@ function keepChangedElsewhere(
       color: server.color,
       parentLocalId,
     }
-    // They go back into it too. One of them can have been moved to the top by hand, so History names each.
+    // They go back into it too. One of them can have been moved to the top by hand, so History names each that does.
     const subcategories = state.categories.filter(
       ({ id, parentId }) =>
         parentId === null && binding.base[id]?.parentLocalId === localId,
     )
     const kept = keepOnDashboard(state, localId, context)
     all.push(kept)
-    for (const { id } of subcategories)
-      pushHistory(state, context, {
-        kind: 'reverted',
-        categoryPath: pathOf(state, id),
-        field: 'parentLocalId',
-        macValue: null,
-        dashboardValue: kept.id,
-        reason: 'changed-elsewhere',
-      })
+    for (const { id, parentId } of subcategories)
+      if (parentId === kept.id)
+        pushHistory(state, context, {
+          kind: 'reverted',
+          categoryPath: pathOf(state, id),
+          field: 'parentLocalId',
+          macValue: null,
+          dashboardValue: kept.id,
+          reason: 'changed-elsewhere',
+        })
     pushHistory(state, context, {
       kind: 'reverted',
       categoryPath: pathOf(state, kept.id),
@@ -625,16 +628,6 @@ function rememberMovedUp(binding: AccountBinding, { id }: LocalCategory): void {
     localValue: null,
     serverValue: null,
   })
-}
-
-/** Whether {@link rememberMovedUp} has marked a category. A move that was taken back has one of the two places. */
-function hasMovedUp(binding: AccountBinding, { id }: LocalCategory): boolean {
-  const marker = getMarker(binding, id, 'parentLocalId')
-  return (
-    marker?.kind === 'invalid-parent' &&
-    marker.localValue === null &&
-    marker.serverValue === null
-  )
 }
 
 /** Whether another category has the same name and place on this Mac. */

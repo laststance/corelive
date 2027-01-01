@@ -230,6 +230,23 @@ export function setMarker(
   binding.declined[localId] = { ...binding.declined[localId], [field]: marker }
 }
 
+/**
+ * Whether the merge has brought a new category to the top, because its main category is no main category any more.
+ *
+ * Nobody gave it that place, so it never becomes one with another of its name. The Mac asks for another name.
+ *
+ * @example hasMovedUp(binding, booksId) // => true
+ */
+export function hasMovedUp(binding: AccountBinding, localId: string): boolean {
+  const marker = getMarker(binding, localId, 'parentLocalId')
+  // A move that was taken back has the same kind, and one of the two places.
+  return (
+    marker?.kind === 'invalid-parent' &&
+    marker.localValue === null &&
+    marker.serverValue === null
+  )
+}
+
 /** Clears one declined marker; removes the category's record when it is empty. */
 export function clearMarker(
   binding: AccountBinding,
@@ -506,12 +523,19 @@ export function keepOnDashboard(
     )
       binding.deletionReceipts[source] ??= destination
   binding.deletionReceipts[deletedLocalId] = newId
-  // Subcategories that the dashboard still has in it come back into it. One that went somewhere else here stays there.
+  // Subcategories that the dashboard still has in it come back into it. One that went somewhere else here stays there,
+  // and so does one that has a subcategory here now.
   for (const [childId, childBase] of Object.entries(binding.base)) {
     if (childBase.parentLocalId !== deletedLocalId) continue
     childBase.parentLocalId = newId
     const child = state.categories.find(({ id }) => id === childId)
-    if (child?.parentId === null || child?.parentId === deletedLocalId)
+    const isMain = state.categories.some(
+      ({ parentId, removed }) => parentId === childId && !removed,
+    )
+    if (
+      child?.parentId === deletedLocalId ||
+      (child?.parentId === null && !isMain)
+    )
       child.parentId = newId
   }
   return kept
