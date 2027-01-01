@@ -211,10 +211,10 @@ export function SettingsNavigation({
           data-covered={section === null || undefined}
           onKeyDown={moveWithArrows}
           // The window shows no title bar, so everything between the sections moves it. Its buttons stand in the
-          // free corner above them.
+          // free corner above them, and in a low window the sections scroll away under it.
           style={DRAG_REGION_STYLE}
           // A narrow window has only the menu here, and Sync details its own way back.
-          className="data-covered:max-[519px]:hidden sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background py-2 pl-[84px] pr-4 text-sm font-medium min-[520px]:h-dvh min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-b-0 min-[520px]:border-r min-[520px]:p-2 min-[520px]:pt-10"
+          className="data-covered:max-[519px]:hidden sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background py-2 pl-[84px] pr-4 text-sm font-medium min-[520px]:h-dvh min-[520px]:scroll-pt-10 min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-b-0 min-[520px]:border-r min-[520px]:p-2 min-[520px]:pt-0 min-[520px]:before:sticky min-[520px]:before:top-0 min-[520px]:before:z-10 min-[520px]:before:-mx-2 min-[520px]:before:h-[38px] min-[520px]:before:shrink-0 min-[520px]:before:bg-background"
         >
           <h1 className="font-semibold min-[520px]:sr-only">Settings</h1>
           <div

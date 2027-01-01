@@ -532,7 +532,7 @@ export const PICTURE_SCENES: Readonly<
   },
   'settings-updates': {
     window: 'settings',
-    height: 460,
+    height: 450,
     steps: [open('Updates')],
     marks: { 1: 'Check for updates' },
   },
