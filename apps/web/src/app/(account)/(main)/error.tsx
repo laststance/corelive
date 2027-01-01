@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 
+import { PAGE_FAILURE_TITLE } from '@/components/failureTitles'
 import {
   PageFailureActions,
   PageFailureNote,
@@ -12,6 +13,7 @@ import {
 import { cn } from '@/lib/utils'
 
 import { PageHeader } from './_components/PageHeader'
+import { HelpTopic } from './_components/PageHelp'
 import { PAGE_WIDTH_CLASS } from './_components/pageWidth'
 
 /** The pages beside the sidebar, by their address. */
@@ -29,42 +31,49 @@ const PAGE_TITLES: Record<string, string> = {
  */
 export default function MainError(props: PageFailureProps) {
   const pathname = usePathname()
-  const {
-    titleRef,
-    isConnectionLost,
-    isServerError,
-    isTrying,
-    hasFailedAgain,
-    tryAgain,
-  } = usePageFailure(props)
+  const { pageRef, failure } = usePageFailure(props)
 
   return (
-    <div ref={titleRef}>
-      <PageHeader title={PAGE_TITLES[pathname] ?? 'CoreLive Dashboard'} />
-      <div className={cn(PAGE_WIDTH_CLASS, 'space-y-6 py-8')}>
-        <div className="type-body max-w-prose space-y-2">
+    <div ref={pageRef}>
+      <PageHeader
+        title={PAGE_TITLES[pathname] ?? 'CoreLive Dashboard'}
+        helpAbout="failure"
+        help={
+          <>
+            <HelpTopic question="What can I do when a page does not open?">
+              Press Try again. If it fails again, open another page from the
+              menu of the Dashboard. Each page is on its own, so the others
+              usually still work.
+            </HelpTopic>
+            <HelpTopic question="Are my finished lines safe?">
+              A failed page does not delete them. If you just changed something,
+              check it when the page is back.
+            </HelpTopic>
+          </>
+        }
+      />
+      <div className={cn(PAGE_WIDTH_CLASS, 'py-8')}>
+        {/* One width for all parts, whatever the size of their text. */}
+        <div className="max-w-xl">
           <h2 data-message-title tabIndex={-1} className="type-h3 outline-none">
-            This page could not open
+            {PAGE_FAILURE_TITLE}
           </h2>
-          <PageFailureText
-            hasFailedAgain={hasFailedAgain}
-            isConnectionLost={isConnectionLost}
-            isServerError={isServerError}
-          />
-        </div>
-        <div className="flex flex-wrap gap-2">
+          <div className="type-body mb-6 mt-2 text-pretty text-muted-foreground">
+            <PageFailureText failure={failure} />
+          </div>
           <PageFailureActions
-            isTrying={isTrying}
-            hasFailedAgain={hasFailedAgain}
-            onTryAgain={tryAgain}
+            failure={failure}
             exits={[
               { href: '/home', label: 'Go to Dashboard' },
               { href: '/skill-tree', label: 'Go to Skill Tree' },
             ]}
           />
-        </div>
-        <div className="type-small text-muted-foreground">
-          <PageFailureNote digest={props.error.digest} />
+          <div className="type-small mt-6 border-t pt-4 text-muted-foreground">
+            <PageFailureNote
+              digest={props.error.digest}
+              isOffline={failure.recovery.state !== 'failed'}
+            />
+          </div>
         </div>
       </div>
     </div>

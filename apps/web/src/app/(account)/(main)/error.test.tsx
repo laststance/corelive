@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderToString } from 'react-dom/server'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { log } from '@/lib/logger'
@@ -10,7 +10,16 @@ import NotFound from '../../not-found'
 
 import MainError from './error'
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/skil-tree' }))
+const address = vi.hoisted(() => ({ pathname: '/skil-tree' }))
+vi.mock('next/navigation', () => ({ usePathname: () => address.pathname }))
+
+/** Sets the public sign of Clerk by which a page can guess whether somebody is signed in. */
+const playBrowser = (isSignedIn: boolean): void => {
+  document.cookie = ['__client_uat', Number(isSignedIn)].join('=')
+}
+beforeEach(() => {
+  address.pathname = '/skil-tree'
+})
 
 // Value: protects=one broken page leaves the sidebar and says what to press; fails_when=the message has no heading, no focus or no way out; no_claim=that Next.js keeps the layout, which QA covers.
 test('a broken page of the Dashboard keeps its frame and offers two ways on', async () => {
@@ -71,6 +80,27 @@ test.each([
   },
 )
 
+// Value: protects=the button says where it leads; fails_when=a visitor presses the name of a page and meets a sign-in form without a word; no_claim=the sign-in itself.
+test.each([
+  [true, 'Skill Tree'],
+  [false, 'Sign in to open Skill Tree'],
+])(
+  'a mistyped address offers the page that was meant (signed in: %s)',
+  (isSignedIn, name) => {
+    // Arrange
+    playBrowser(isSignedIn)
+
+    // Act
+    render(<NotFound />)
+
+    // Assert
+    expect(screen.getByRole('link', { name })).toHaveAttribute(
+      'href',
+      '/skill-tree',
+    )
+  },
+)
+
 // Value: protects=the page of a wrong address shows which one it was; fails_when=the address is in the prepared HTML too, which is the same for every address, so React reports a mismatch; no_claim=the prepared file of a real build, which QA opens.
 test('a wrong address is printed by the browser and not by the server', () => {
   // Act
@@ -80,4 +110,24 @@ test('a wrong address is printed by the browser and not by the server', () => {
   // Assert
   expect(prepared).not.toContain('/skil-tree')
   expect(screen.getByText('/skil-tree')).toBeVisible()
+})
+
+// Value: protects=one press from a wrong address to what was meant; fails_when=a part of a page, the page above, or a rare word of the help is not found; no_claim=addresses that are added later.
+test.each([
+  ['/jurnal', 'Journal', '/home#journal'],
+  ['/download/windows', 'Download', '/download'],
+  ['/install', 'How do I install CoreLive?', '/help/install'],
+  ['/help/undo-a-line', 'How do I bring a finished line back?', '/help/undo'],
+])('"%s" offers "%s"', (pathname, name, href) => {
+  // Arrange
+  address.pathname = pathname
+  playBrowser(true)
+
+  // Act
+  render(<NotFound />)
+
+  // Assert
+  expect(
+    within(screen.getByRole('main')).getByRole('link', { name }),
+  ).toHaveAttribute('href', href)
 })

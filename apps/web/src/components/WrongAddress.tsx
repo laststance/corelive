@@ -4,56 +4,66 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 
+import { SiteMessage } from '@/app/(site)/_components/SiteMessage'
+import { STANDALONE_LINK_CLASS } from '@/app/(site)/_components/textLink'
+import { HelpSearch } from '@/app/(site)/help/_components/HelpSearch'
+import { findClosest, readWords } from '@/app/(site)/help/_content/findClosest'
 import { Button } from '@/components/ui/button'
 import { useMounted } from '@/hooks/use-mounted'
 import { cameFromThisSite } from '@/lib/cameFromThisSite'
 import { createReportUrl } from '@/lib/createReportUrl'
+import { mayBeSignedIn } from '@/lib/mayBeSignedIn'
+import { cn } from '@/lib/utils'
 
-import { MessageCard } from './MessageCard'
+const LINK_CLASS = `text-foreground ${STANDALONE_LINK_CLASS}`
 
 /**
- * Guesses from the cookies whether somebody is signed in.
+ * Says that an address has no page, and offers the page that the person most likely meant.
  *
- * Clerk leaves the time of the sign-in in `__client_uat` for scripts, and 0 after signing out. This
- * page stands outside the pages with an account, so that a wrong address loads no sign-in service.
- * The guess only chooses two links; the Dashboard itself checks who opens it.
- * @param cookies - `document.cookie`.
- * @returns
- * - true when a sign-in has left its time
- * - false after signing out, and for whoever never signed in
- * @example mayBeSignedIn('__client_uat=1') // => true
- */
-function mayBeSignedIn(cookies: string): boolean {
-  return /(?:^|; )__client_uat=[1-9]/.test(cookies)
-}
-
-/**
- * Says that an address has no page, and offers the pages that this person can open.
- * The Dashboard asks for a sign-in first, so a visitor without one gets the start page.
+ * It stands in the frame of the website, where the start page, Help and the sign-in always are. Below the
+ * message is the search of the help, because it also finds what nobody can guess from an address.
  * `not-found.tsx` renders it.
- * @param help - What an address of the help gets as well, such as its search.
- * @example <WrongAddress help={<WrongHelpAddress pages={pages} />} />
+ * @param help - What an address of the help gets in place of the guess: the nearest article, or a search for its words.
+ * @param pages - All pages of the help. Somebody can have left out `/help`, as in `/undo`.
+ * @example <WrongAddress help={<WrongHelpAddress pages={pages} />} pages={pages} />
  */
-export function WrongAddress({ help }: { help?: ReactNode }) {
-  const pathname = usePathname()
+export function WrongAddress({
+  help,
+  pages = [],
+}: {
+  help?: ReactNode
+  pages?: readonly { href: string; title: string }[]
+}) {
+  // Without a page there is no address either, for example in a test.
+  const pathname = usePathname() ?? ''
   const isMounted = useMounted()
   const isInHelp = isMounted && /^\/help(\/|$)/.test(pathname)
   const isSignedIn = isMounted && mayBeSignedIn(document.cookie)
-  const guess = isMounted ? findNearestPage(pathname) : undefined
-  // Somebody who is signed in needs neither of the two forms. The help has its own guess.
-  const nearest =
-    isInHelp ||
-    (isSignedIn && (guess?.href === '/login' || guess?.href === '/sign-up'))
+  const nearest = isMounted && !isInHelp ? findNearestPage(pathname) : undefined
+  const guess =
+    nearest ?? (isMounted && !isInHelp ? findPageAbove(pathname) : undefined)
+  // Somebody who is signed in needs neither of the two forms.
+  const page =
+    isSignedIn && (guess?.href === '/login' || guess?.href === '/sign-up')
       ? undefined
       : guess
+  const article =
+    isMounted && !isInHelp && !guess
+      ? findClosest(readWords(pathname), pages)
+      : undefined
+  const meant: NearPage | undefined =
+    page ??
+    (article && {
+      href: article.href,
+      label: article.title,
+      needsAccount: false,
+    })
   const cameByLink = isMounted && cameFromThisSite()
-  // One filled button: the page that this person most likely meant.
-  const variant = nearest || isInHelp ? 'outline' : 'default'
 
   return (
-    <MessageCard
+    <SiteMessage
       title="There is no page at this address"
-      product="CoreLive"
+      isSignedIn={isSignedIn}
       note={
         cameByLink ? (
           <p>
@@ -66,148 +76,246 @@ export function WrongAddress({ help }: { help?: ReactNode }) {
               })}
               target="_blank"
               rel="noopener noreferrer"
-              className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={LINK_CLASS}
             >
               Report it on GitHub
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
-            , where everybody can read it.
           </p>
         ) : undefined
       }
-      actions={
-        <>
-          {isInHelp ? (
-            <Button asChild>
-              <Link href="/help">All questions</Link>
-            </Button>
-          ) : null}
-          {nearest ? (
-            <Button asChild>
-              <Link href={nearest.href}>Go to {nearest.label}</Link>
-            </Button>
-          ) : null}
-          {isSignedIn ? (
-            <>
-              {nearest?.href === '/home' ? null : (
-                <Button asChild variant={variant}>
-                  <Link href="/home">Go to Dashboard</Link>
-                </Button>
-              )}
-              <Button asChild variant="outline">
-                <Link href="/home#journal">Search your Journal</Link>
-              </Button>
-            </>
-          ) : (
-            <Button asChild variant={variant}>
-              <Link href="/">Start page</Link>
-            </Button>
-          )}
-          {/* Somebody who is signed in would see this button for a moment. */}
-          {isMounted && !isSignedIn && nearest?.href !== '/login' ? (
-            <Button asChild variant="outline">
-              <Link href="/login">Sign in</Link>
-            </Button>
-          ) : null}
-          {cameByLink ? (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => window.history.back()}
-            >
-              Go back
-            </Button>
-          ) : null}
-        </>
-      }
     >
-      {/* One prepared page answers every wrong address, so only the browser knows which one it was. */}
-      <p className="wrap-anywhere min-h-5 font-mono text-sm text-foreground">
-        {isMounted ? readAddress(pathname) : null}
-      </p>
-      <p>
-        Check the address for a typing mistake. If a link brought you here, the
-        link may be old.
-      </p>
-      {isInHelp ? help : null}
-    </MessageCard>
+      {/* One prepared page answers every wrong address, and only the browser knows which one it was. Until then
+          nothing stands here, so that no press hits a button that is about to change. */}
+      <div
+        className={cn('noscript:visible space-y-8', !isMounted && 'invisible')}
+      >
+        <div className="space-y-3">
+          <p className="wrap-anywhere font-mono text-base text-foreground">
+            {isMounted ? readAddress(pathname) : null}
+          </p>
+          {isInHelp ? (
+            help
+          ) : meant ? (
+            <div>
+              Did you look for this?
+              <div className="mt-4 flex flex-wrap gap-2 text-foreground">
+                <Button
+                  asChild
+                  // A question of the help can be longer than a phone is wide.
+                  className="h-auto min-h-9 max-w-full shrink whitespace-normal py-1.5 text-left"
+                >
+                  <Link href={`${meant.href}${meant.place ?? ''}`}>
+                    {meant.needsAccount && !isSignedIn
+                      ? `Sign in to open ${meant.label}`
+                      : meant.label}
+                  </Link>
+                </Button>
+                <WrongAddressExits
+                  isFirst={false}
+                  hasDashboard={meant.href === '/home'}
+                />
+              </div>
+            </div>
+          ) : (
+            <div>
+              Check it for a typing mistake. If a link brought you here, the
+              link may be old.
+              <div className="mt-4 flex flex-wrap gap-2 text-foreground">
+                <WrongAddressExits isFirst />
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="type-body space-y-2 border-t pt-6">
+          <p className="noscript:hidden">Or look for it in the help:</p>
+          <HelpSearch />
+          <p className="noscript:block hidden">
+            <Link href="/help" className={LINK_CLASS}>
+              Look for it in the help
+            </Link>
+          </p>
+          {isSignedIn ? (
+            <p>
+              Is it a finished line?{' '}
+              <Link href="/home#journal" className={LINK_CLASS}>
+                Search your Journal
+              </Link>
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </SiteMessage>
   )
 }
 
-/** The pages that somebody can mean, with the words of their links. */
-const PAGES = [
-  { href: '/home', label: 'Dashboard' },
-  { href: '/skill-tree', label: 'Skill Tree' },
-  { href: '/settings', label: 'Settings' },
-  { href: '/login', label: 'Sign in' },
-  { href: '/sign-up', label: 'Create account' },
-  { href: '/download', label: 'Download' },
-  { href: '/help', label: 'Help' },
-  { href: '/privacy', label: 'Privacy' },
-] as const
+/**
+ * The ways out of a wrong address that always work, beside the page that somebody probably meant.
+ *
+ * The Dashboard asks for a sign-in first, so a visitor without one gets the start page. {@link WrongAddress}
+ * and `WrongHelpAddress` end their row of buttons with it.
+ * @param isFirst - Whether nothing better stands before it. Then it is the filled button.
+ * @param hasDashboard - The button before it leads to the Dashboard already.
+ * @example <WrongAddressExits isFirst />
+ */
+export function WrongAddressExits({
+  isFirst,
+  hasDashboard = false,
+}: {
+  isFirst: boolean
+  hasDashboard?: boolean
+}) {
+  const isMounted = useMounted()
+  const isSignedIn = isMounted && mayBeSignedIn(document.cookie)
+  return (
+    <>
+      {isSignedIn && hasDashboard ? null : (
+        <Button asChild variant={isFirst ? 'default' : 'outline'}>
+          {isSignedIn ? (
+            <Link href="/home">Go to Dashboard</Link>
+          ) : (
+            <Link href="/">Start page</Link>
+          )}
+        </Button>
+      )}
+      {isMounted && cameFromThisSite() ? (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => window.history.back()}
+        >
+          Go back
+        </Button>
+      ) : null}
+    </>
+  )
+}
 
-/** Other names that people know for these pages. */
-const OTHER_NAMES: Readonly<Record<string, (typeof PAGES)[number]['href']>> = {
-  '/dashboard': '/home',
-  '/journal': '/home',
-  '/skills': '/skill-tree',
-  '/account': '/settings',
-  '/signin': '/login',
-  '/sign-in': '/login',
-  '/log-in': '/login',
-  '/signup': '/sign-up',
-  '/register': '/sign-up',
+/** A page that somebody can mean. */
+interface NearPage {
+  href: string
+  /** A part of the page, behind its address. */
+  place?: string
+  /** The words of its link. */
+  label: string
+  /** Whether it asks for a sign-in first. */
+  needsAccount: boolean
+}
+
+/** The pages that somebody can mean. */
+const PAGES: readonly NearPage[] = [
+  { href: '/home', label: 'Dashboard', needsAccount: true },
+  { href: '/home', place: '#journal', label: 'Journal', needsAccount: true },
+  { href: '/skill-tree', label: 'Skill Tree', needsAccount: true },
+  { href: '/settings', label: 'Settings', needsAccount: true },
+  { href: '/login', label: 'Sign in', needsAccount: false },
+  { href: '/sign-up', label: 'Create account', needsAccount: false },
+  { href: '/download', label: 'Download', needsAccount: false },
+  { href: '/help', label: 'Help', needsAccount: false },
+  { href: '/privacy', label: 'Privacy', needsAccount: false },
+]
+
+/** Names that people type, each with the page that they mean. */
+const NAMES: Readonly<Record<string, string>> = {
+  '/home': 'Dashboard',
+  '/dashboard': 'Dashboard',
+  '/journal': 'Journal',
+  '/skill-tree': 'Skill Tree',
+  '/skills': 'Skill Tree',
+  '/settings': 'Settings',
+  '/account': 'Settings',
+  '/login': 'Sign in',
+  '/signin': 'Sign in',
+  '/sign-in': 'Sign in',
+  '/log-in': 'Sign in',
+  '/sign-up': 'Create account',
+  '/signup': 'Create account',
+  '/register': 'Create account',
+  '/download': 'Download',
+  '/app': 'Download',
+  '/mac': 'Download',
+  '/releases': 'Download',
+  '/changelog': 'Download',
+  '/help': 'Help',
+  '/contact': 'Help',
+  '/docs': 'Help',
+  '/faq': 'Help',
+  '/guide': 'Help',
+  '/support': 'Help',
+  '/privacy': 'Privacy',
+  '/privacy-policy': 'Privacy',
+}
+
+/** How many mistakes a name may have. In a short one, a single letter makes another word. */
+function countAllowed(name: string): number {
+  if (name.length > 6) return 2
+  return name.length > 4 ? 1 : 0
 }
 
 /**
  * Finds the page that somebody probably meant.
  *
- * One letter may be wrong, missing or too many, and two in a long word. More is another word.
+ * One letter may be wrong, missing or too many, or two may have changed places, and twice that in a long word.
+ * More is another word.
  * @param pathname - The address that has no page.
  * @returns The nearest page, or undefined when none is near or two are as near.
- * @example findNearestPage('/skil-tree') // => { href: '/skill-tree', label: 'Skill Tree' }
+ * @example findNearestPage('/skil-tree') // => { href: '/skill-tree', label: 'Skill Tree', … }
  */
-export function findNearestPage(
-  pathname: string,
-): (typeof PAGES)[number] | undefined {
+export function findNearestPage(pathname: string): NearPage | undefined {
   const typed = pathname.toLowerCase().replace(/\/+$/, '')
-  const names = [
-    ...PAGES.map(({ href }) => [href, href] as const),
-    ...Object.entries(OTHER_NAMES),
-  ]
-    .map(([name, href]) => ({
-      href,
+  const near = Object.entries(NAMES)
+    .map(([name, label]) => ({
+      label,
       mistakes: countMistakes(typed, name),
-      mayHave: name.length > 6 ? 2 : 1,
+      allowed: countAllowed(name),
     }))
+    .filter(({ mistakes, allowed }) => mistakes <= allowed)
     .sort((left, right) => left.mistakes - right.mistakes)
-  const nearest = names[0]
-  if (!nearest || nearest.mistakes > nearest.mayHave) return undefined
-  const isTie = names.some(
-    ({ href, mistakes }) =>
-      mistakes === nearest.mistakes && href !== nearest.href,
+  const [nearest] = near
+  const isTie = near.some(
+    ({ label, mistakes }) =>
+      mistakes === nearest?.mistakes && label !== nearest.label,
   )
-  return isTie ? undefined : PAGES.find(({ href }) => href === nearest.href)
+  return isTie ? undefined : PAGES.find(({ label }) => label === nearest?.label)
 }
 
-/** Counts how many letters have to be changed, added or left out to get from one word to the other.
- * @example countMistakes('/hom', '/home') // => 1
+/** Finds the page whose address stands at the beginning of a longer one.
+ * @example findPageAbove('/download/windows') // => { href: '/download', label: 'Download', … }
+ */
+function findPageAbove(pathname: string): NearPage | undefined {
+  const [, first = '', second = ''] = pathname.toLowerCase().split('/')
+  return second === ''
+    ? undefined
+    : PAGES.find(({ href, place }) => href === `/${first}` && !place)
+}
+
+/** Counts how many letters have to be changed, added, left out or exchanged with the next one to get from one word to
+ * the other.
+ * @example countMistakes('/hoem', '/home') // => 1
  */
 function countMistakes(from: string, to: string): number {
-  let previous = Array.from({ length: to.length + 1 }, (_, index) => index)
-  for (const [row, letter] of [...from].entries()) {
-    const current = [row + 1]
-    for (const [column, wanted] of [...to].entries())
+  const rows = [Array.from({ length: to.length + 1 }, (_, index) => index)]
+  for (let row = 1; row <= from.length; row += 1) {
+    const current = [row]
+    for (let column = 1; column <= to.length; column += 1) {
+      const isSame = from[row - 1] === to[column - 1]
+      const isExchanged =
+        row > 1 &&
+        column > 1 &&
+        from[row - 1] === to[column - 2] &&
+        from[row - 2] === to[column - 1]
       current.push(
         Math.min(
-          previous[column + 1]! + 1,
-          current[column]! + 1,
-          previous[column]! + (letter === wanted ? 0 : 1),
+          rows[row - 1]![column]! + 1,
+          current[column - 1]! + 1,
+          rows[row - 1]![column - 1]! + (isSame ? 0 : 1),
+          isExchanged ? rows[row - 2]![column - 2]! + 1 : Infinity,
         ),
       )
-    previous = current
+    }
+    rows.push(current)
   }
-  return previous.at(-1) ?? 0
+  return rows.at(-1)!.at(-1)!
 }
 
 /** Letters that nobody can see. */
