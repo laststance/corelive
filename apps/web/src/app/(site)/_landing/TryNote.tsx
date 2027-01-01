@@ -358,7 +358,6 @@ export function TryNote() {
   /** Where the caret stands since the last finish, Undo or Redo, when that is behind a finished line. */
   const nextLineAtRef = useRef(nextLineAt(note.text, history.present.caret))
   const hintId = useId()
-  const reloadId = useId()
   /** The button names what the keys do now, so it follows the line with the caret. */
   const canFinish = finishAt(note, labelCaret, 0) !== null
 
@@ -532,7 +531,7 @@ export function TryNote() {
         <WindowRow />
         <div
           ref={noteRef}
-          className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_22.5rem] xl:grid-cols-[minmax(0,1fr)_25rem]"
+          className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_25rem]"
         >
           <div className="flex flex-col">
             {/* The space stands around the part that scrolls, so a long note is never cut at the frame. */}
@@ -543,7 +542,7 @@ export function TryNote() {
                   <textarea
                     ref={fieldRef}
                     aria-label="Note to try"
-                    aria-describedby={`${hintId} ${reloadId}`}
+                    aria-describedby={hintId}
                     rows={NOTE_ROWS}
                     placeholder="Write one thing."
                     spellCheck={false}
@@ -739,7 +738,7 @@ export function TryNote() {
             </div>
             {/* The save line of the window: what to do at the left, and the button for it at the right edge, where it
                 stays when Undo and Redo appear. The Tab key comes from the note to this button first. */}
-            <div className="mt-auto flex flex-col gap-x-4 gap-y-3 border-t px-5 py-3 sm:px-6 md:min-h-14 md:flex-row-reverse md:items-center md:justify-between md:py-2">
+            <div className="mt-auto flex flex-col gap-x-4 gap-y-2 border-t px-5 pt-3 pb-4 sm:px-6 md:min-h-14 md:flex-row-reverse md:items-center md:justify-between md:py-1">
               <div className="flex flex-wrap items-center gap-2 md:shrink-0 md:flex-row-reverse">
                 {/* It keeps its place before the scripts run, but nobody can see or press it. */}
                 <Button
@@ -828,6 +827,10 @@ export function TryNote() {
                     </span>
                     <span className="hidden pointer-coarse:inline">
                       Finish the line, or write one of your own.
+                    </span>{' '}
+                    {/* Whoever writes here has to know it before, so it stands at the note. */}
+                    <span className="block">
+                      A reload brings the example back.
                     </span>
                   </>
                 )}
@@ -868,12 +871,12 @@ export function TryNote() {
           </figcaption>
         </figure>
       </div>
-      <p id={reloadId} className="mt-4 type-small text-muted-foreground">
+      <p className="mt-4 type-small text-muted-foreground">
         {/* Without a keyboard the first sentence explains nothing. */}
         <span className="pointer-coarse:hidden">
           Enter is the return key of a Mac.{' '}
         </span>
-        A reload brings the example back. CoreLive keeps what you write.
+        CoreLive keeps what you write.
       </p>
     </div>
   )

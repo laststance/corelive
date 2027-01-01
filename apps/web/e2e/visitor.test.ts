@@ -32,7 +32,7 @@ test.for([
   [1440, 900],
   [430, 932],
 ] as const)(
-  'somebody with a window of %i by %i can download and finish a line without scrolling',
+  'somebody with a window of %i by %i sees the download, the button for a line and what a reload does without scrolling',
   async ([width, height], { person }) => {
     // Arrange
     const page = await person.openSignedOut('/')
@@ -44,6 +44,7 @@ test.for([
     for (const control of [
       page.getByRole('link', { name: 'Download for Mac' }).first(),
       page.getByRole('button', { name: /^Finish the line/ }),
+      page.getByText('A reload brings the example back.'),
     ]) {
       const place = await control.boundingBox()
       expect(place!.y + place!.height).toBeLessThanOrEqual(height)

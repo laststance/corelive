@@ -37,7 +37,7 @@ export default async function StartPage() {
   const release = await getReleaseForPage()
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'pb-12 md:pb-16')}>
-      <div className="pt-10 pb-8 lg:pt-12">
+      <div className="pt-8 pb-8 lg:pt-12">
         <h1 className="type-hero text-balance">What you finish stays.</h1>
         <p className="mt-4 max-w-[50ch] type-lead text-pretty text-muted-foreground sm:text-xl">
           {CORELIVE_SENTENCE} It is free.

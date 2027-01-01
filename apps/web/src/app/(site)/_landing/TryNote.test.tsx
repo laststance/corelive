@@ -500,7 +500,7 @@ test('whoever hears the page learns before the first letter that a reload takes 
 
   // Assert
   expect(screen.getByRole('textbox')).toHaveAccessibleDescription(
-    /^Try it\..* A reload brings the example back\. CoreLive keeps what you write\.$/,
+    /^Try it\..* A reload brings the example back\.$/,
   )
 })
 
