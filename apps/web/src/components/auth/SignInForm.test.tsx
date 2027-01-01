@@ -1000,6 +1000,46 @@ test('a wait that ends by itself gives the keyboard back from “Stop waiting”
   expect(button).toHaveFocus()
 })
 
+// Value: protects=the focus moves only where somebody has put it; fails_when=somebody clicked on an empty part of the page during the wait, and its end takes the focus, and on a phone the page, to the button; no_claim=a refusal of a field, which takes the keyboard.
+test.each([
+  ['Sign in', signIn.password],
+  ['Save and sign in', signIn.resetPasswordEmailCode.submitPassword],
+])(
+  'a wait for “%s” that ends by itself leaves the focus on the page',
+  async (name, wait) => {
+    // Arrange
+    const late = Promise.withResolvers<unknown>()
+    wait.mockReturnValue(late.promise)
+    if (name === 'Save and sign in') {
+      window.history.replaceState(null, '', '/login#next')
+      signIn.status = 'needs_new_password'
+    }
+    show()
+    for (const field of document.querySelectorAll<HTMLInputElement>(
+      'input:not([hidden])',
+    ))
+      fireEvent.input(field, { target: { value: 'hana@example.com' } })
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByRole('button', { name }))
+    await act(async () => vi.advanceTimersByTimeAsync(5_000))
+    expect(screen.getByText(/This takes longer than usual\./)).toBeVisible()
+    // A click on an empty part of the page.
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur()
+    expect(document.body).toHaveFocus()
+
+    // Act
+    await act(async () => {
+      late.resolve(refuse('too_many_requests', ''))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    // Assert
+    expect(screen.getByRole('alert')).toHaveTextContent('Too many tries.')
+    expect(document.body).toHaveFocus()
+  },
+)
+
 // Value: protects=the pressed button looks pressed; fails_when=“Sign in” fades while the check for a person waits in its own window, as if another button had been pressed; no_claim=when Clerk asks at a sign-in.
 test('“Sign in” does not fade while the person is asked whether they are one', async () => {
   // Arrange

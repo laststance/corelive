@@ -287,9 +287,15 @@ export function AuthMessage({
     if (isPersonAsked) void ref.current?.scrollIntoView({ block: 'nearest' })
   }, [isPersonAsked])
   const hasStop = isPersonAsked || isSlow
-  // A wait can end by itself while the keyboard is on the button that stops it.
+  /** Whether the button that stops the wait had the keyboard when it went away. */
+  const hadKeyboard = useRef(false)
+  // A wait can end by itself. A refused field may have taken the keyboard already.
   useUpdateEffect(() => {
-    if (!hasStop && document.activeElement === document.body)
+    if (
+      !hasStop &&
+      hadKeyboard.current &&
+      document.activeElement === document.body
+    )
       buttonRef.current?.focus()
   }, [hasStop])
   return (
@@ -315,6 +321,10 @@ export function AuthMessage({
             {/* The last step signs somebody in, also after they have given up. */}
             {canStop && asks.asking !== 'finish' ? (
               <button
+                // React takes the button out of the page right after this clean-up.
+                ref={(button) => (): void => {
+                  hadKeyboard.current = document.activeElement === button
+                }}
                 type="button"
                 className={AUTH_LINK_CLASS}
                 onClick={() => {
