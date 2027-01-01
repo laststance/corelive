@@ -28,6 +28,29 @@ test('somebody without an account finishes a line in the note of the start page'
     .toEqual([expect.stringMatching(/^\d+:\d\d [AP]M\nBuy stamps$/)])
 })
 
+test.for([
+  [1440, 900],
+  [390, 844],
+] as const)(
+  'somebody with a window of %i by %i can download and finish a line without scrolling',
+  async ([width, height], { person }) => {
+    // Arrange
+    const page = await person.openSignedOut('/')
+
+    // Act
+    await page.setViewportSize({ width, height })
+
+    // Assert
+    for (const control of [
+      page.getByRole('link', { name: 'Download for Mac' }).first(),
+      page.getByRole('button', { name: /^Finish the line/ }),
+    ]) {
+      const place = await control.boundingBox()
+      expect(place!.y + place!.height).toBeLessThanOrEqual(height)
+    }
+  },
+)
+
 test('on a narrow screen, a pressed button finishes the line and stays where it was pressed', async ({
   person,
 }) => {
