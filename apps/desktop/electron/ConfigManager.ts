@@ -4,7 +4,6 @@
  * Manages all user and application settings with:
  * - Persistent storage in platform-specific directories
  * - Type-safe default values
- * - Automatic backup and recovery
  * - Migration support for version updates
  *
  * Storage locations:
@@ -176,19 +175,6 @@ interface AppConfig {
   [key: string]: unknown
 }
 
-/** Validation result */
-interface ConfigValidationResult {
-  isValid: boolean
-  errors: string[]
-}
-
-/** Configuration file paths */
-interface ConfigPaths {
-  config: string
-  windowState: string
-  directory: string
-}
-
 // ============================================================================
 // Security Constants
 // ============================================================================
@@ -213,7 +199,7 @@ function isUnsafeKey(key: string): boolean {
 /**
  * Config keys retired from config.json, grouped by section. The legacy key
  * strings live ONLY here; {@link ConfigManager.pruneRetiredConfigKeys} deletes
- * them from a raw on-disk/imported config before the merge with defaults.
+ * them from a raw on-disk config before the merge with defaults.
  */
 const RETIRED_CONFIG_KEYS: Readonly<Record<string, readonly string[]>> = {
   // Retired config fields stay absent; active themes use web or workspace preferences.
@@ -257,14 +243,12 @@ const RETIRED_CONFIG_KEYS: Readonly<Record<string, readonly string[]>> = {
 // ============================================================================
 
 /**
- * Manages application configuration with persistence and validation.
+ * Manages application configuration with persistence.
  *
  * Features:
  * - Hierarchical configuration structure (dot notation access)
  * - Automatic file creation with sensible defaults
  * - Safe writes with atomic file operations
- * - Configuration validation and sanitization
- * - Backup management for recovery
  *
  * @example
  * ```typescript
@@ -282,10 +266,7 @@ export class ConfigManager {
   private configDir: string
 
   /** Path to main config file */
-  private configPath: string
-
-  /** Path to window state file */
-  private windowStatePath: string
+  readonly configPath: string
 
   /** Default configuration values */
   private defaultConfig: AppConfig
@@ -299,7 +280,6 @@ export class ConfigManager {
   constructor() {
     this.configDir = app.getPath('userData')
     this.configPath = path.join(this.configDir, 'config.json')
-    this.windowStatePath = path.join(this.configDir, 'window-state.json')
 
     // Create directory if it doesn't exist
     this.ensureConfigDirectory()
@@ -554,19 +534,19 @@ export class ConfigManager {
 
     // Deep-clone the defaults before merging so the merged result never
     // aliases nested objects (e.g., `liveEditor.notes` shared with the
-    // factory defaults — mutating it would silently pollute reset()).
+    // factory defaults).
     return merge(structuredClone(this.defaultConfig), loadedConfig) as AppConfig
   }
 
   /**
    * Strips every key listed in {@link RETIRED_CONFIG_KEYS} out of a persisted
-   * or imported config before merge. {@link ConfigManager.mergeWithDefaults} copies every unknown
+   * config before merge. {@link ConfigManager.mergeWithDefaults} copies every unknown
    * source key verbatim, so without this an older `config.json` would carry
    * dead fields indefinitely. Runs on the RAW config, LAST among the raw
    * migrations: {@link ConfigManager.migrateLegacyLiveEditorConfig} spreads the
    * legacy `braindump` section, which can resurrect `syncMode`/`lastCategoryId`.
    *
-   * @param raw - Config parsed from disk or an import file, before merge with defaults.
+   * @param raw - Config parsed from disk, before merge with defaults.
    * @returns Whether at least one retired key was removed (the caller persists when true).
    * @example
    * // disk: { window: { main: {}, floating: {} }, liveEditor: { syncMode: true, notes: {} } }
@@ -592,7 +572,7 @@ export class ConfigManager {
   }
 
   /**
-   * Moves pre-rename panel data into canonical LiveEditor keys during config load/import so notes and preferences survive the product rename.
+   * Moves pre-rename panel data into canonical LiveEditor keys during config load so notes and preferences survive the product rename.
    * @param raw - Config parsed from disk before defaults are merged.
    * @returns True when at least one legacy key was moved or removed.
    * @example
@@ -794,38 +774,6 @@ export class ConfigManager {
   }
 
   /**
-   * Resets all configuration to factory defaults.
-   *
-   * @returns True if save successful
-   */
-  reset(): boolean {
-    // Deep clone — a shallow spread keeps nested objects (e.g.,
-    // `liveEditor.notes`) aliased to the factory defaults, so subsequent
-    // writes would silently mutate the source-of-truth defaults.
-    this.config = structuredClone(this.defaultConfig)
-    return this.saveConfig()
-  }
-
-  /**
-   * Reset specific section to defaults.
-   */
-  resetSection(section: keyof AppConfig): boolean {
-    const defaultSection = this.defaultConfig[section]
-    if (defaultSection && typeof defaultSection === 'object') {
-      this.config[section] = structuredClone(defaultSection)
-      return this.saveConfig()
-    }
-    return false
-  }
-
-  /**
-   * Get entire configuration.
-   */
-  getAll(): AppConfig {
-    return { ...this.config }
-  }
-
-  /**
    * Get configuration section.
    */
   getSection<K extends keyof AppConfig>(section: K): AppConfig[K] {
@@ -834,133 +782,5 @@ export class ConfigManager {
       return { ...sectionValue }
     }
     return sectionValue
-  }
-
-  /**
-   * Validate configuration.
-   */
-  validate(): ConfigValidationResult {
-    const errors: string[] = []
-
-    // Validate window settings
-    if (this.config.window) {
-      if (this.config.window.main) {
-        if (this.config.window.main.width < 400) {
-          errors.push('Main window width must be at least 400px')
-        }
-        if (this.config.window.main.height < 300) {
-          errors.push('Main window height must be at least 300px')
-        }
-      }
-    }
-
-    // Validate shortcuts
-    if (this.config.shortcuts) {
-      const shortcutValues = Object.entries(this.config.shortcuts)
-        // An empty accelerator means "disabled", and any number of shortcuts
-        // may be disabled at once — counting those as duplicates of each other
-        // would reject a perfectly valid config on import. `toggleLiveEditor-
-        // Secondary` ships empty, so a single other disabled key would trip it.
-        .filter(([, value]) => typeof value === 'string' && value !== '')
-        .map(([, value]) => value as string)
-
-      const duplicates = shortcutValues.filter(
-        (item, index) => shortcutValues.indexOf(item) !== index,
-      )
-      if (duplicates.length > 0) {
-        errors.push(`Duplicate shortcuts found: ${duplicates.join(', ')}`)
-      }
-    }
-
-    // Validate notification settings
-    if (this.config.notifications) {
-      if (this.config.notifications.autoHideDelay < 1000) {
-        errors.push('Notification auto-hide delay must be at least 1000ms')
-      }
-    }
-
-    return {
-      isValid: errors.length === 0,
-      errors,
-    }
-  }
-
-  /**
-   * Export configuration to file.
-   */
-  exportConfig(filePath: string): boolean {
-    try {
-      const configData = JSON.stringify(this.config, null, 2)
-      fs.writeFileSync(filePath, configData, 'utf8')
-      return true
-    } catch (error) {
-      log.error('Failed to export config:', error)
-      return false
-    }
-  }
-
-  /**
-   * Import configuration from file.
-   */
-  importConfig(filePath: string): boolean {
-    try {
-      if (!fs.existsSync(filePath)) {
-        throw new Error('Config file does not exist')
-      }
-
-      const data = fs.readFileSync(filePath, 'utf8')
-      const importedConfig = JSON.parse(data) as Partial<AppConfig>
-
-      // Apply the same raw migrations as load, in the same order (prune last),
-      // before merge — an imported file may predate the current shape.
-      this.migrateLegacyLiveEditorConfig(importedConfig)
-      this.pruneRetiredConfigKeys(importedConfig)
-
-      // Validate imported config
-      const tempConfig = this.config
-      this.config = this.mergeWithDefaults(importedConfig)
-
-      const validation = this.validate()
-      if (!validation.isValid) {
-        this.config = tempConfig // Restore previous config
-        throw new Error(
-          `Invalid configuration: ${validation.errors.join(', ')}`,
-        )
-      }
-
-      return this.saveConfig()
-    } catch (error) {
-      log.error('Failed to import config:', error)
-      return false
-    }
-  }
-
-  /**
-   * Get configuration file paths.
-   */
-  getConfigPaths(): ConfigPaths {
-    return {
-      config: this.configPath,
-      windowState: this.windowStatePath,
-      directory: this.configDir,
-    }
-  }
-
-  /**
-   * Backup current configuration.
-   */
-  backup(): string | null {
-    try {
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
-      const backupPath = path.join(
-        this.configDir,
-        `config-backup-${timestamp}.json`,
-      )
-
-      return this.exportConfig(backupPath) ? backupPath : null
-    } catch (error) {
-      log.error('Failed to backup config:', error)
-      return null
-    }
   }
 }

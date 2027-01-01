@@ -73,7 +73,6 @@ export const IPC_ARG_SCHEMAS: Record<IPCChannel, z.ZodTypeAny> = {
   // App (all void-arg)
   // ──────────────────────────────────────────────────────────────────────────
   'app-version': z.tuple([]),
-  'app-quit': z.tuple([]),
   'app-place': z.tuple([]),
   'app-move': z.tuple([]),
 
@@ -85,38 +84,6 @@ export const IPC_ARG_SCHEMAS: Record<IPCChannel, z.ZodTypeAny> = {
     z.unknown().optional(),
   ]),
   'config-set': z.tuple([z.string(), z.unknown()]),
-  'config-get-all': z.tuple([]),
-  'config-get-section': z.tuple([
-    z.enum([
-      'window',
-      'notifications',
-      'shortcuts',
-      'general',
-      'appearance',
-      'behavior',
-      'advanced',
-      'liveEditor',
-    ]),
-  ]),
-  'config-update': z.tuple([z.record(z.string(), z.unknown())]),
-  'config-reset': z.tuple([]),
-  'config-reset-section': z.tuple([
-    z.enum([
-      'window',
-      'notifications',
-      'shortcuts',
-      'general',
-      'appearance',
-      'behavior',
-      'advanced',
-      'liveEditor',
-    ]),
-  ]),
-  'config-validate': z.tuple([]),
-  'config-export': z.tuple([]),
-  'config-import': z.tuple([]),
-  'config-backup': z.tuple([]),
-  'config-get-paths': z.tuple([]),
   'config-open': z.tuple([]),
 
   // ──────────────────────────────────────────────────────────────────────────

@@ -10,7 +10,7 @@
 
 import type { AppPlaceAPI } from './app-place'
 import type { AppUpdateAPI } from './app-update'
-import type { ConfigSection, UpdaterStatus, IPCResponse } from './ipc'
+import type { UpdaterStatus, IPCResponse } from './ipc'
 import type { OfflineEditorAPI, SettingsWindowAPI } from './offline-editor-api'
 
 /**
@@ -61,38 +61,8 @@ export interface ElectronConfigAPI {
   get: <T = unknown>(path: string, defaultValue?: T) => Promise<T>
   /** Set config value by path */
   set: <T = unknown>(path: string, value: T) => Promise<boolean>
-  /** Get all config values */
-  getAll: () => Promise<Record<string, unknown>>
-  /** Get config section */
-  getSection: (
-    section: ConfigSection,
-  ) => Promise<Record<string, unknown> | null>
-  /** Update multiple config values */
-  update: (updates: Record<string, unknown>) => Promise<boolean>
-  /** Reset all config to defaults */
-  reset: () => Promise<void>
-  /** Reset config section to defaults */
-  resetSection: (section: ConfigSection) => Promise<void>
-  /** Validate config values */
-  validate: () => Promise<{ isValid: boolean; errors: string[] }>
-  /** Export config — main process shows a save dialog; no path from renderer */
-  export: () => Promise<boolean>
-  /** Import config — main process shows an open dialog; no path from renderer */
-  import: () => Promise<boolean>
-  /** Create config backup */
-  backup: () => Promise<string | null>
-  /** Get config file paths */
-  getPaths: () => Promise<{
-    config: string
-    windowState: string
-    directory: string
-  }>
   /** Open config.json in the default application (path resolved in main process) */
   open: () => Promise<boolean>
-  /** Save config to file (no-op - config auto-persists on modification) */
-  save?: () => Promise<boolean>
-  /** Load config from file (async via IPC) */
-  load?: () => Promise<Record<string, unknown>>
 }
 
 /** LiveEditor panel booleans (legacy wire name `floatingPanels` is frozen in installed preloads). */
@@ -216,8 +186,6 @@ export interface ElectronAPI {
   app: {
     /** Get app version */
     getVersion: () => Promise<string>
-    /** Quit app */
-    quit: () => Promise<void>
   }
 
   /**
