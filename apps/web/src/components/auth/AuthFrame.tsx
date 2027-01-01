@@ -4,31 +4,20 @@ import type { ReactNode } from 'react'
 
 import appIcon from '@/app/(site)/_components/app-icon.png'
 
-import type { AuthFlow } from './authFlow'
 import { AuthPreview } from './AuthPreview'
-import { SignInHelp } from './SignInHelp'
-
-const LINK_CLASS =
-  'pointer-coarse:min-h-11 inline-flex items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 /**
- * The page around the sign-in and sign-up forms: the way back, what the account shows, and what leaves the Mac.
- * {@link AuthPage} renders it in every state, so the page keeps its shape while the form loads.
- * @param flow - Creating an account needs one more sentence.
- * @param children - The form.
- * @example <AuthFrame flow="sign-in"><SignIn /></AuthFrame>
+ * The page around the sign-in and sign-up forms: the way back, Help, and a drawing of what the account shows.
+ * {@link AuthPage} renders it in every state, and {@link AuthNotice} on every page of the Mac app's sign-in, so
+ * that all of them look like one.
+ * @param children - The form, with its own title and its own help.
+ * @example <AuthFrame><AuthForm flow="sign-in" nextPath="/home" query="" /></AuthFrame>
  */
-export function AuthFrame({
-  flow,
-  children,
-}: {
-  flow: AuthFlow
-  children: ReactNode
-}) {
+export function AuthFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-svh bg-background lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="grid min-h-svh bg-background lg:grid-cols-2">
       <div className="flex min-w-0 flex-col px-4 sm:px-6">
-        <header className="flex h-16 items-center">
+        <header className="flex h-16 items-center justify-between">
           <Link
             href="/"
             className="flex min-h-11 items-center gap-2 rounded-md font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -42,32 +31,24 @@ export function AuthFrame({
             />
             CoreLive
           </Link>
+          <Link
+            href="/help/sign-in"
+            // The form stays as it is, with what somebody has typed.
+            target="_blank"
+            className="flex min-h-11 items-center rounded-md px-2 text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Help
+            <span className="sr-only"> (opens in a new tab)</span>
+          </Link>
         </header>
-        <main className="mx-auto flex w-full max-w-[400px] flex-1 flex-col pb-8 pt-[max(1rem,14svh)] max-sm:pt-[max(1rem,9svh)]">
+        <main className="mx-auto w-full max-w-[400px] flex-1 pb-10 pt-[max(1rem,8svh)] max-sm:pt-6">
           {children}
           <noscript>
-            <p className="type-body">
+            <p className="type-body mt-4">
               This form needs JavaScript. Allow it for this site, then reload
               the page.
             </p>
           </noscript>
-          <div className="type-small mt-6 space-y-3 border-t pt-4 text-muted-foreground">
-            {/* Somebody who comes back knows this already. */}
-            {flow === 'sign-up' ? (
-              <p className="text-pretty">
-                Next: connect your Mac. The Dashboard shows you how.
-              </p>
-            ) : null}
-            <SignInHelp topic={flow} />
-            <p className="flex flex-wrap gap-x-4">
-              <Link href="/download" className={LINK_CLASS}>
-                Get CoreLive for Mac
-              </Link>
-              <Link href="/privacy" className={LINK_CLASS}>
-                Privacy
-              </Link>
-            </p>
-          </div>
         </main>
       </div>
       {/* A drawing beside the form. It stays in place while the form grows, and says nothing new. */}

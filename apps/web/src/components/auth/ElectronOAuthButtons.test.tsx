@@ -239,24 +239,67 @@ describe('ElectronOAuthButtons', () => {
     )
   })
 
-  // Value: protects=somebody who chose the wrong Google account finds help where it happens; fails_when=the waiting step has no help; no_claim=that the help fits into the window.
-  test('has help while the browser has the sign-in', async () => {
+  // Value: protects=a no in the browser is no failure; fails_when=the window says that the sign-in did not work, in red; no_claim=the link that the browser page opens.
+  test('a no in the browser stops the sign-in quietly', async () => {
     // Arrange
-    vi.useFakeTimers()
     plantOAuthBridge({ success: true })
+    const steps: string[] = []
+    render(<ElectronOAuthButtons onStepChange={(step) => steps.push(step)} />)
+
+    // Act
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('electron-oauth-error', { detail: 'access_denied' }),
+      )
+    })
+
+    // Assert
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You stopped it in the browser. Press the button to start again.',
+    )
+    expect(screen.getByRole('alert')).not.toHaveClass('text-destructive')
+    expect(steps.at(-1)).toBe('stopped')
+  })
+
+  // Value: protects="Sign-in stopped" is true; fails_when=a no in an older tab leaves the sign-in of "Open browser again" open; no_claim=what the other tab shows.
+  test('a no in one browser tab ends the sign-in of every tab', async () => {
+    // Arrange
+    const bridge = plantOAuthBridge({ success: true })
+    let report = (_: { error: string }): void => undefined
+    window.electronAPI!.oauth.onError = (listener): (() => void) => {
+      report = listener
+      return () => undefined
+    }
     render(<ElectronOAuthButtons />)
 
     // Act
-    fireEvent.click(
-      screen.getByRole('button', { name: /continue in your browser/i }),
+    act(() => report({ error: 'access_denied' }))
+
+    // Assert
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You stopped it in the browser.',
     )
-    await act(async () => vi.advanceTimersByTimeAsync(2_000))
-    vi.useRealTimers()
-    fireEvent.click(screen.getByText('Trouble signing in?'))
+    expect(bridge.cancel).toHaveBeenCalledTimes(1)
+  })
+
+  // Value: protects=the advice "press the button again" works with the keyboard; fails_when=the focus stays on the page after a failure; no_claim=the real window.
+  test('gives the keyboard back to the button when the browser did not open', async () => {
+    // Arrange
+    plantOAuthBridge({ success: false, error: 'No supported browser found' })
+    render(<ElectronOAuthButtons />)
+    const button = screen.getByRole('button', {
+      name: /continue in your browser/i,
+    })
+    button.focus()
+
+    // Act
+    fireEvent.click(button)
+    button.blur()
+    await screen.findByRole('alert')
 
     // Assert
     expect(
-      screen.getByText('The browser took the wrong account.'),
-    ).toBeVisible()
+      screen.getByRole('button', { name: /continue in your browser/i }),
+    ).toHaveFocus()
   })
 })
