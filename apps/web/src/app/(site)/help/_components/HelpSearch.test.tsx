@@ -12,6 +12,8 @@ import type * as Navigation from 'next/navigation'
 import { usePathname } from 'next/navigation'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
+import { readWaitingPress, setWaitingPress } from '@/lib/waitingPress'
+
 import { listSearchEntries } from '../_content/searchHelp'
 
 import { HelpSearch } from './HelpSearch'
@@ -33,6 +35,20 @@ function serve(...answers: (Response | Error)[]) {
   })
   vi.stubGlobal('fetch', fetchData)
   return fetchData
+}
+
+/** Lets a closed search stay in the page as while it fades out, which the test page does not do by itself. */
+function fadeOut(): void {
+  const read = window.getComputedStyle.bind(window)
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(
+    (element) =>
+      new Proxy(read(element), {
+        get: (style, name) =>
+          name === 'animationName'
+            ? `fade-${element.getAttribute('data-state')}`
+            : Reflect.get(style, name, style),
+      }),
+  )
 }
 
 beforeEach(() => {
@@ -398,6 +414,45 @@ test('a result that waits for the connection does not open over a search that is
   // Assert
   expect(assign).not.toHaveBeenCalled()
   expect(screen.getByRole('combobox')).toHaveValue('font')
+})
+
+// Value: protects=the page that somebody reads; fails_when=a key after Escape still chooses a result of the search that
+// fades out; no_claim=how long it fades.
+test('Enter right after Escape opens no result', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  fadeOut()
+  render(<HelpSearch />)
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findAllByRole('option')
+
+  // Act
+  await user.keyboard('undo{Escape}')
+  expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'closed')
+  await user.keyboard('{Enter}')
+
+  // Assert
+  expect(assign).not.toHaveBeenCalled()
+})
+
+// Value: protects=a page that somebody asked for without a connection; fails_when=a look into the search gives it up;
+// no_claim=the notice about the page that waits.
+test('a page that waits for the connection still waits after a look into the search', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  setWaitingPress('“EXP+”')
+  onTestFinished(() => setWaitingPress(null))
+  render(<HelpSearch />)
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findAllByRole('option')
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(readWaitingPress()).toBe('“EXP+”')
 })
 
 // Value: protects=people who use the keyboard on the links below the field; fails_when=Enter there opens a result or

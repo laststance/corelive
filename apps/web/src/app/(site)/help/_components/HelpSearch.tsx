@@ -176,9 +176,8 @@ export function HelpSearch({ className }: { className?: string }) {
     if (!panel.current)
       opener.current =
         activeElement === document.body ? button.current : activeElement
-    // A result that was chosen before opens no more, also not when the connection is back.
+    // A result that was chosen just before opens no more.
     leavingFor.current = null
-    giveUpWaitingPress()
     setIsOpen(true)
     setQuery(word)
     setRead(readPages().filter((path) => path !== pathname))
@@ -347,11 +346,11 @@ export function HelpSearch({ className }: { className?: string }) {
             loop
             value={chosen || first}
             onValueChange={setChosen}
-            // cmdk opens a result with every Enter, also with one on a button or a link.
+            // cmdk opens a result with every Enter, also with one on a button or a link, and while it fades out.
             onKeyDownCapture={(event) => {
               if (
                 event.key === 'Enter' &&
-                !(event.target instanceof HTMLInputElement)
+                (!isOpen || !(event.target instanceof HTMLInputElement))
               )
                 event.stopPropagation()
             }}
@@ -361,6 +360,8 @@ export function HelpSearch({ className }: { className?: string }) {
               <CommandInput
                 value={query}
                 onValueChange={(next) => {
+                  // A page that waits for the connection would open over the words.
+                  giveUpWaitingPress()
                   setQuery(next)
                   setChosen('')
                 }}

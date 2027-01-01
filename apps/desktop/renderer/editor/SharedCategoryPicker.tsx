@@ -194,8 +194,9 @@ export function SharedCategoryPicker({
           onEscapeKeyDown={(event) => {
             if (event.isComposing || event.keyCode === 229)
               event.preventDefault()
-            // At once: after a press outside Radix would not do it, and a key would still act on the menu that fades out.
-            else triggerRef.current?.focus()
+            // At once: after a press outside Radix would not do it, and a key would still act on the menu that fades
+            // out. When that is closed already, the focus is in the note.
+            else if (state.open) triggerRef.current?.focus()
           }}
           className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1rem)] scroll-py-3 overflow-y-auto p-0"
           onFocus={({ target }) => {
