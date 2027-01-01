@@ -692,6 +692,40 @@ function useInitialRetry(
   return { isRetrying: retryingView === viewKey, retryInitialPage }
 }
 
+/**
+ * The text of the search field, in step with the address.
+ *
+ * Links and Back/Forward change it. A search that the field itself puts into the address arrives there a moment later,
+ * and leaves the letters alone that were typed since.
+ * {@link CompletedTodosContent} gives the text to {@link JournalSearch}.
+ * @param search - The search in the address.
+ * @returns The text, what changes it, and what puts a search into the address together with other changes.
+ * @example const { draft, setDraft, send } = useSearchDraft(search)
+ */
+function useSearchDraft(search: string) {
+  const [field, setField] = useState<{
+    search: string
+    value: string
+    /** The search that the field itself put into the address. */
+    sent?: string
+  }>({ search, value: search })
+  if (field.search !== search) {
+    setField({ search, value: field.sent === search ? field.value : search })
+  }
+
+  const setDraft = (value: string): void =>
+    setField((current) => ({ ...current, value }))
+  const send = (
+    sent: string,
+    changes: Parameters<typeof updateJournalUrl>[0] = {},
+    value = sent,
+  ): void => {
+    updateJournalUrl({ search: sent, ...changes })
+    setField({ search, value, sent })
+  }
+  return { draft: field.value, setDraft, send }
+}
+
 /** Says what the journal begins with.
  * @param isComplete - Nothing of it stands in Today already.
  * @example describeOrder(false) // => 'Your earlier lines, newest first.'
@@ -750,16 +784,7 @@ function CompletedTodosContent({
     availableCategories,
     categoryId,
   } = readJournalLink(searchParams, categories)
-  const [draft, setDraft] = useState<{
-    search: string
-    value: string
-    /** The search that the field itself put into the address, which changes a moment later. */
-    sent?: string
-  }>({ search, value: search })
-  // Links and Back/Forward change the field. Its own search leaves the letters alone that were typed since.
-  if (draft.search !== search) {
-    setDraft({ search, value: draft.sent === search ? draft.value : search })
-  }
+  const { draft, setDraft, send } = useSearchDraft(search)
   const { period, customDateRange, dateRange } = useJournalPeriod(searchParams)
   const includeSubcategories = searchParams.get('direct') === null
 
@@ -792,16 +817,6 @@ function CompletedTodosContent({
 
   const allEntries = getLoadedEntries(data)
 
-  /** Puts a search into the address, with other changes. The field shows it at once, and keeps what follows. */
-  const send = (
-    sent: string,
-    changes: Parameters<typeof updateJournalUrl>[0] = {},
-    value = sent,
-  ): void => {
-    updateJournalUrl({ search: sent, ...changes })
-    setDraft({ search, value, sent })
-  }
-
   const applySearch = (value: string): void => {
     const parsed = CompletedJournalSearchSchema.safeParse(value)
     if (parsed.success) send(parsed.data)
@@ -809,9 +824,9 @@ function CompletedTodosContent({
 
   /** Changes a filter, and takes a word along that was typed and not sent. Else the field would show what the list does not do. */
   const narrow = (changes: Parameters<typeof updateJournalUrl>[0]): void => {
-    const typed = CompletedJournalSearchSchema.safeParse(draft.value)
+    const typed = CompletedJournalSearchSchema.safeParse(draft)
     // A space at the end belongs to the next word.
-    if (typed.success && !invalidSearch) send(typed.data, changes, draft.value)
+    if (typed.success && !invalidSearch) send(typed.data, changes, draft)
     else updateJournalUrl(changes)
   }
 
@@ -997,13 +1012,13 @@ function CompletedTodosContent({
       <div className="flex flex-wrap items-center gap-2">
         <JournalSearch
           ref={searchInputRef}
-          value={draft.value}
+          value={draft}
           errorId={
             invalidSearch && !unsupportedFilter ? SEARCH_ERROR_ID : undefined
           }
           applied={search}
           isInvalid={invalidSearch}
-          onChange={(value) => setDraft((current) => ({ ...current, value }))}
+          onChange={setDraft}
           onClear={() => applySearch('')}
           onSubmit={applySearch}
         />
