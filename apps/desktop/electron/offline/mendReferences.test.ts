@@ -13,6 +13,8 @@ import { describe, expect, onTestFinished, test } from 'vitest'
 
 import { AtomicWorkspaceFile } from './AtomicWorkspaceFile'
 import { buildDeviceWorkspace, categoryUuid } from './deviceWorkspaceFixture'
+import { workspaceView } from './workspace-worker-protocol'
+import { WorkspaceService } from './WorkspaceService'
 import { WorkspaceWorkerClient } from './WorkspaceWorkerClient'
 
 const general = categoryUuid(1)
@@ -41,6 +43,27 @@ async function openFile(workspace: OfflineWorkspace) {
     await rm(directory, { recursive: true })
   })
   return { client, file, directory }
+}
+
+/** Writes the files of a Mac and mends them as the storage thread does when it opens, without the thread.
+ * @param later - What the last save before the end had made of the workspace.
+ */
+async function mend(
+  workspace: OfflineWorkspace,
+  later: (state: OfflineWorkspace) => OfflineWorkspace = (state) => state,
+): Promise<OfflineWorkspace> {
+  const directory = await mkdtemp(join(tmpdir(), 'corelive-mend-'))
+  onTestFinished(async () => rm(directory, { recursive: true }))
+  const file = new AtomicWorkspaceFile({
+    directory,
+    ownerId: DEVICE_OWNER_ID,
+    fileName: DEVICE_WORKSPACE_FILE_NAME,
+    parse: OfflineWorkspaceSchema.parse,
+  })
+  await file.initialize(workspace)
+  await file.update(later)
+  await new WorkspaceService(file).mendFile()
+  return file.read()
 }
 
 /** A Mac with an account, two notes, a finished line, a daily line and a category that was deleted before. */
@@ -338,16 +361,172 @@ describe('a file in which something is named that is not there', () => {
 
     // Act
     for (const path of references) {
-      const { client } = await openFile(withReference(workspace, path, goneToo))
-      const view = await client.call('open', null).catch(() => null)
-      if (view?.categories.length !== 2) closed.push(path.join('.'))
-      await client.close()
+      const mended = await mend(withReference(workspace, path, goneToo))
+      try {
+        workspaceView(mended)
+      } catch {
+        closed.push(path.join('.'))
+      }
     }
 
     // Assert
     expect(references.length).toBeGreaterThan(10)
     expect(closed).toEqual([])
-  }, 120_000)
+  })
+
+  test('a note that was thrown away comes back with its category, its lines and what waits for the dashboard', async () => {
+    // Arrange: an older build left an entry that was never sent.
+    const workspace = usedWorkspace()
+    const line = Object.values(workspace.completions)[0]!
+    const entryId = randomUUID()
+    const withEntry: OfflineWorkspace = {
+      ...workspace,
+      outbox: {
+        [entryId]: {
+          state: 'queued',
+          operation: {
+            operationId: entryId,
+            completionId: line.id,
+            deviceId: workspace.deviceId,
+            revision: 1,
+            expectedRemoteRevision: 0,
+            kind: 'create',
+            categoryId: work,
+            title: 'Report',
+            completedAt: line.completedAt,
+            originalCompletedAt: line.completedAt,
+            timezone: 'Asia/Tokyo',
+          },
+        },
+      },
+    }
+
+    // Act
+    const mended = await mend(withEntry, ({ drafts, ...state }) => ({
+      ...state,
+      drafts: { [general]: drafts[general]! },
+      categories: state.categories.filter(({ id }) => id !== work),
+      selectedCategoryId: gone,
+      categoryMoves: { [work]: gone, [gone]: general },
+    }))
+
+    // Assert: the file before cannot prove that the entry was never sent, so its receipt is looked up first.
+    expect(mended.selectedCategoryId).toBe(work)
+    expect(mended.drafts).toEqual(workspace.drafts)
+    expect(mended.completions).toEqual(workspace.completions)
+    expect(mended.outbox[entryId]?.state).toBe('sent')
+  })
+
+  test('a file that names nothing that is missing is not written', async () => {
+    // Arrange
+    const workspace: OfflineWorkspace = {
+      ...usedWorkspace(),
+      dailyLines: { categoryId: null, lines: [], lastAddedDay: null },
+    }
+
+    // Act
+    const mended = await mend(workspace)
+
+    // Assert
+    expect(mended).toEqual(workspace)
+  })
+
+  test('two deleted categories that name each other lead to General, and nothing is deleted on the dashboard', async () => {
+    // Arrange
+    const workspace = usedWorkspace()
+    const binding = workspace.binding!
+
+    // Act
+    const mended = await mend({
+      ...workspace,
+      categoryMoves: { [goneToo]: gone, [gone]: goneToo },
+      binding: {
+        ...binding,
+        serverCategoryIds: { ...binding.serverCategoryIds, [gone]: 7 },
+        base: {
+          ...binding.base,
+          [gone]: { name: 'Travel', color: 'blue', parentLocalId: null },
+        },
+      },
+    })
+
+    // Assert
+    expect(mended.selectedCategoryId).toBe(work)
+    expect(mended.categoryMoves).toEqual({
+      [goneToo]: general,
+      [gone]: general,
+    })
+    expect(mended.binding).toEqual(binding)
+  })
+
+  test('lists a category of the dashboard again when two deletions here name each other, and deletes nothing there', async () => {
+    // Arrange: a category went into a new one that then got its name. The dashboard still has it.
+    const workspace = usedWorkspace()
+    const binding = workspace.binding!
+    const { client } = await openFile({
+      ...workspace,
+      selectedCategoryId: general,
+      categoryMoves: { [goneToo]: gone, [gone]: goneToo },
+      binding: {
+        ...binding,
+        serverCategoryIds: { ...binding.serverCategoryIds, [gone]: 7 },
+        base: {
+          ...binding.base,
+          [gone]: { name: 'Travel', color: 'blue', parentLocalId: null },
+        },
+      },
+    })
+    const dashboard = (id: number, name: string, isDefault = false) => ({
+      id,
+      name,
+      color: 'blue' as const,
+      isDefault,
+      parentId: null,
+      removed: false,
+    })
+
+    // Act
+    await client.call('open', null)
+    const view = await client.call('reconcile', {
+      accountId: 'account-a',
+      displayEmail: null,
+      categories: [
+        dashboard(1, 'General', true),
+        dashboard(2, 'Work'),
+        dashboard(7, 'Travel'),
+      ],
+      deletions: [],
+    })
+
+    // Assert
+    expect(view.categories.map(({ name }) => name)).toEqual([
+      'General',
+      'Work',
+      'Travel',
+    ])
+    expect(await client.call('categoryPending', { limit: 16 })).toEqual({
+      uncertain: [],
+      sendable: [],
+    })
+  })
+
+  test('notes that can be read open when the disk refuses the repair', async () => {
+    // Arrange: two deletions name each other, which General does not need.
+    const { client, directory } = await openFile({
+      ...usedWorkspace(),
+      dailyLines: { categoryId: null, lines: [], lastAddedDay: null },
+      selectedCategoryId: general,
+      categoryMoves: { [goneToo]: gone, [gone]: goneToo },
+    })
+    await chmod(directory, 0o500)
+
+    // Act
+    const view = await client.call('open', null)
+    await chmod(directory, 0o700)
+
+    // Assert
+    expect(view.draft.rows.map((row) => row.text)).toEqual(['Buy tea'])
+  })
 
   test('a sound file opens also when the disk lets nobody write beside it', async () => {
     // Arrange

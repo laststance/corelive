@@ -35,6 +35,29 @@ function followMoves(state: OfflineWorkspace, id: string): string | null {
 }
 
 /**
+ * Forgets that categories of this Mac were ones of the dashboard.
+ *
+ * Nobody knows any more where the lines of a category in a circle should go. Its deletion would send them to
+ * General, so the next sync lists the category of the dashboard again instead.
+ */
+function withoutBound(
+  binding: OfflineWorkspace['binding'],
+  ids: string[],
+): OfflineWorkspace['binding'] {
+  if (!binding) return binding
+  const leave = <Value>(record: Record<string, Value>): Record<string, Value> =>
+    Object.fromEntries(
+      Object.entries(record).filter(([id]) => !ids.includes(id)),
+    )
+  return {
+    ...binding,
+    serverCategoryIds: leave(binding.serverCategoryIds),
+    base: leave(binding.base),
+    declined: leave(binding.declined),
+  }
+}
+
+/**
  * Lets a workspace open in which something names a category that is not there any more.
  *
  * CoreLive 0.37.0 and older could throw a new category away and leave it as the open one. The notes could not
@@ -58,6 +81,7 @@ export function mendReferences(state: OfflineWorkspace): OfflineWorkspace {
           ...state.categoryMoves,
           ...Object.fromEntries(lostMoves.map((id) => [id, fallback])),
         },
+        binding: withoutBound(state.binding, lostMoves),
       }
     : state
   // One that the dashboard has as it is follows the deletions by itself; one that waits would wait for ever.

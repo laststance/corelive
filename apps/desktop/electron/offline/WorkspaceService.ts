@@ -66,6 +66,7 @@ import {
 } from './effectiveCategory'
 import { forgetInArchive, forgetInWorkspace } from './forgetAccount'
 import { keepRows } from './keepRows'
+import { hasLostNote, mendReferences } from './mendReferences'
 import { fromRetired, isUndoable, toRetired } from './retiredCompletion'
 import { applySyncDetailAction, buildSyncDetails } from './syncDetails'
 import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
@@ -637,6 +638,56 @@ export class WorkspaceService {
     })
     this.archiving = run.catch(() => undefined)
     return run
+  }
+
+  /**
+   * Repairs a file that names a category that is gone, before anything reads the open note.
+   *
+   * The storage thread calls it when CoreLive opens. A file in which nothing is missing is not written.
+   * @throws Storage errors, when the file before the current one could have a lost note and cannot be read now.
+   * @example await service.mendFile()
+   */
+  async mendFile(): Promise<void> {
+    const state = await this.file.read()
+    if (mendReferences(state) === state) return
+    const previous = await this.file
+      .previewRecoveryInfo()
+      .catch((error: unknown) => {
+        // One that is not there or is damaged has nothing to save. Any other error is worth another try.
+        if (error instanceof WorkspaceFileError) return null
+        throw error
+      })
+    // Only the sync has written since, and it asks for its answers again.
+    if (previous && hasLostNote(state, previous.workspace))
+      await this.restorePrevious()
+    else
+      await this.file.update((current) => ({
+        ...mendReferences(current),
+        revision: current.revision + 1,
+      }))
+  }
+
+  /**
+   * Goes back to the file before the current one, which stays beside it under another name.
+   *
+   * {@link mendFile} calls it for a lost note, and the storage thread when somebody restores the recovery copy.
+   * @example const restored = await service.restorePrevious()
+   */
+  async restorePrevious(): Promise<OfflineWorkspace> {
+    return this.file.restoreRecovery((current) => ({
+      ...mendReferences(current),
+      revision: current.revision + 1,
+      // A previous file generation cannot prove that a retained queued operation was never sent later.
+      checkpoint: null,
+      outbox: Object.fromEntries(
+        Object.entries(current.outbox).map(([id, entry]) => [
+          id,
+          entry.state === 'queued'
+            ? { ...entry, state: 'sent' as const }
+            : entry,
+        ]),
+      ),
+    }))
   }
 
   /**
