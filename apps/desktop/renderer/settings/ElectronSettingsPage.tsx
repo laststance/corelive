@@ -80,9 +80,8 @@ const closeSettings = (): void =>
  * The bundled Settings window's page (#216 D5, DA1).
  *
  * Opens with General so Dock, menu bar and startup preferences are immediately visible.
- * The window hides when another app is clicked, so the open section and its
- * place stay for the next time. It stays beside LiveEditor, where most settings are seen. Opening Sync details keeps the sections mounted so Back can restore
- * focus without reloading preferences. Controls use the local preload bridge.
+ * Closing only hides the window, so the open section and its place stay for the next time.
+ * Opening Sync details keeps the sections mounted so Back can restore focus without reloading preferences. Controls use the local preload bridge.
  * Mounted inside {@link SettingsProvider} by the bundled Settings entry point.
  *
  * @returns The single-column Settings page.
