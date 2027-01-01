@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { setWaitingPress } from '@/lib/waitingPress'
+import { readWaitingPress, setWaitingPress } from '@/lib/waitingPress'
 
 import { OfflineNotice } from './OfflineNotice'
 
@@ -82,6 +82,137 @@ test('a pressed link is named until its page opens', () => {
 
   // Assert
   expect(screen.queryByText(/opens/)).toBeNull()
+})
+
+// Value: protects=a category that waits for the connection says so; fails_when=a link that stays on its page looks dead, or its notice outlives the press; no_claim=that Next.js keeps the press, which the E2E tests cover.
+test('a pressed link to another view of the same page is named until the view is there', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home')
+  address.pathname = '/home'
+  const show = (view: string) => (
+    <>
+      <a
+        href="/home?category=2#journal"
+        onClick={(event) => event.preventDefault()}
+      >
+        Reading
+      </a>
+      <OfflineNotice view={view} />
+    </>
+  )
+  const { rerender } = render(show(''))
+  setOnline(false)
+
+  // Act
+  fireEvent.click(screen.getByRole('link', { name: 'Reading' }))
+
+  // Assert
+  expect(
+    screen.getByText('“Reading” opens when the connection is back.'),
+  ).toBeVisible()
+
+  // Act: the view opens, or somebody has chosen another one meanwhile, which gives the press up.
+  act(() => rerender(show('category=2')))
+
+  // Assert
+  expect(screen.queryByText(/“Reading”/)).toBeNull()
+  window.history.replaceState(null, '', '/')
+})
+
+// Value: protects=the notice promises only what will happen; fails_when=somebody goes back to the open page by a link, Next.js drops the first press for it, and the notice goes on naming that; no_claim=that Next.js drops it.
+test.each([
+  ['the same address', '/home?category=1&search=milk'],
+  ['the same view in another spelling', '/home?search=milk&category=1#journal'],
+])('a press on the open page (%s) gives the waiting one up', (_, href) => {
+  // Arrange
+  window.history.replaceState(null, '', '/home?category=1&search=milk')
+  address.pathname = '/home'
+  render(
+    <>
+      <a href="/home?category=2" onClick={(event) => event.preventDefault()}>
+        Reading
+      </a>
+      <a href={href} onClick={(event) => event.preventDefault()}>
+        Here
+      </a>
+      <OfflineNotice view="category=1&search=milk" />
+    </>,
+  )
+  setOnline(false)
+  fireEvent.click(screen.getByRole('link', { name: 'Reading' }))
+  expect(
+    screen.getByText('“Reading” opens when the connection is back.'),
+  ).toBeVisible()
+
+  // Act
+  fireEvent.click(screen.getByRole('link', { name: 'Here' }))
+
+  // Assert
+  expect(screen.queryByText(/“Reading”|“Here”/)).toBeNull()
+  expect(
+    screen.getByText(
+      'You are offline. Some pages open only when the connection is back.',
+    ),
+  ).toBeVisible()
+  window.history.replaceState(null, '', '/')
+})
+
+// Value: protects=a failed Dashboard comes back by itself; fails_when=a category counts as a page that will open, or the press before it goes on waiting, and the failed page waits with it for ever; no_claim=the failed page itself.
+test('on a page that has failed, a press on another view of it leaves nothing to wait for', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home')
+  address.pathname = '/home'
+  render(
+    <>
+      <a href="/exp" onClick={(event) => event.preventDefault()}>
+        EXP+
+      </a>
+      <a href="/home?category=2" onClick={(event) => event.preventDefault()}>
+        Reading
+      </a>
+      <div data-page-failure />
+      <OfflineNotice view="" />
+    </>,
+  )
+  setOnline(false)
+  fireEvent.click(screen.getByRole('link', { name: 'EXP+' }))
+  expect(readWaitingPress()).toBe('“EXP+”')
+
+  // Act: Next.js drops EXP+ for it.
+  fireEvent.click(screen.getByRole('link', { name: 'Reading' }))
+
+  // Assert
+  expect(readWaitingPress()).toBeNull()
+  window.history.replaceState(null, '', '/')
+})
+
+// Value: protects=the way past the sidebar for a keyboard; fails_when="Skip to content" counts as a change of mind and throws a waiting page away; no_claim=links of Next.js to a place on the page.
+test('a jump on the open page leaves a waiting page alone', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home')
+  address.pathname = '/home'
+  render(
+    <>
+      <a href="#main-content" onClick={(event) => event.preventDefault()}>
+        Skip to content
+      </a>
+      <a href="/exp" onClick={(event) => event.preventDefault()}>
+        EXP+
+      </a>
+      <OfflineNotice view="" />
+    </>,
+  )
+  setOnline(false)
+  fireEvent.click(screen.getByRole('link', { name: 'EXP+' }))
+
+  // Act
+  fireEvent.click(screen.getByRole('link', { name: 'Skip to content' }))
+
+  // Assert
+  expect(
+    screen.getByText('“EXP+” opens when the connection is back.'),
+  ).toBeVisible()
+  window.history.replaceState(null, '', '/')
 })
 
 test.each([

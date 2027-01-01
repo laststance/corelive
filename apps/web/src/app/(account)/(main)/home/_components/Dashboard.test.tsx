@@ -742,3 +742,24 @@ test('after a look at an earlier year, the last 7 days still have their lines', 
   expect(screen.queryByText('No finished lines in this period.')).toBeNull()
   client.clear()
 })
+
+// Value: protects=Today is about every category, so its days are too; fails_when=beside Reading, "Open that day" opens a day that hides the lines of the others; no_claim=the window of the day.
+test('beside one category, Today opens its last day whole', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home?category=2')
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <Dashboard />
+    </QueryClientProvider>,
+  )
+
+  // Act
+  fireEvent.click(await screen.findByRole('button', { name: 'Open that day' }))
+
+  // Assert
+  expect(new URLSearchParams(window.location.search).get('whole')).toBe('1')
+  client.clear()
+})
