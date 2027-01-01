@@ -214,11 +214,14 @@ export function deriveChanges(
     ...CATEGORY_FIELDS.flatMap((field) =>
       entries.flatMap(({ id, entry }): Change[] => {
         const there = list.get(id)
-        // The deletion of its main category brings a subcategory to the top by itself.
+        // The deletion of its main category brings a subcategory to the top by itself, when it can go now.
+        const main = there?.parentLocalId ?? null
         const comesByItself =
           field === 'parentLocalId' &&
-          entry[field] === null &&
-          isDeletedHere(there?.[field] ?? id)
+          entry.parentLocalId === null &&
+          main !== null &&
+          isDeletedHere(main) &&
+          !isNew(findDestination(state, binding, main))
         return !there || there[field] === entry[field] || comesByItself
           ? []
           : [{ id, field, value: entry[field] }]
@@ -267,42 +270,33 @@ export function deriveChanges(
       ([, there]) =>
         there.parentLocalId === parentLocalId && isSameName(there.name, name),
     )?.[0]
-  /** Whether the old one has the same name and place on this Mac too. Then the two shall become one. */
-  const isWantedTwice = (oldId: string | undefined, value: Entry): boolean =>
+  /**
+   * Whether the old one has the same name and place on this Mac too. Then the two shall become one, unless the
+   * dashboard gave it that name or place back.
+   */
+  const isWantedTwice = (id: string, value: Entry, oldId?: string): boolean =>
     entries.some(
-      ({ id, entry }) =>
-        id === oldId &&
-        entry.parentLocalId === value.parentLocalId &&
-        isSameName(entry.name, value.name),
-    )
+      (old) =>
+        old.id === oldId &&
+        old.entry.parentLocalId === value.parentLocalId &&
+        isSameName(old.entry.name, value.name),
+    ) &&
+    ![
+      getMarker(binding, id, 'name'),
+      getMarker(binding, oldId!, 'name'),
+      getMarker(binding, oldId!, 'parentLocalId'),
+    ].some(Boolean)
 
   const canGo = (list: List, change: Change): boolean => {
     if (change.field !== 'create') return isAllowedOn(list, change)
-    if (isWantedTwice(findOld(list, change.value), change.value)) return true
+    if (isWantedTwice(change.id, change.value, findOld(list, change.value)))
+      return true
     // If the change before it is refused, a new category would become one with the old one of its name. So its
     // name and its place have to be free on the dashboard already.
     return (
       isAllowedOn(list, change) &&
       (isNew(change.value.parentLocalId) || isAllowedOn(last, change))
     )
-  }
-
-  /** What a new category that cannot go waits for: its parent, or what the change of the old one needs. */
-  const findNeeded = (
-    id: string | null,
-  ): { needs: string | null; oldId?: string } => {
-    const entry = entries.find((each) => each.id === id)?.entry
-    if (!entry || !isNew(id)) return { needs: null }
-    if (isNew(entry.parentLocalId)) return { needs: entry.parentLocalId }
-    const oldId = findOld(last, entry)
-    if (oldId === undefined) return { needs: null }
-    return {
-      oldId,
-      needs: isDeletedHere(oldId)
-        ? findDestination(state, binding, oldId)
-        : (entries.find((each) => each.id === oldId)?.entry.parentLocalId ??
-          null),
-    }
   }
 
   const operations: CategoryOperation[] = []
@@ -316,16 +310,31 @@ export function deriveChanges(
     for (;;) {
       const sent = operations.length
       const wanted = findWanted(list).filter((change) => !isDeclined(change))
-      const canGoNow = (change: Change): boolean =>
-        isLater(change) === later && canGo(list, change)
-      for (const change of wanted)
-        if (change.field !== 'delete' && canGoNow(change)) take(change)
-      if (operations.length > sent) continue
-      // Nothing else can go. So look for a ring, and only then for a deletion: others may wait for it.
+      /** Whether a deletion would take the name of a new category that goes with the next sync. */
+      const isTooEarly = (change: Change): boolean =>
+        change.field === 'delete' &&
+        wanted.some(
+          (other) =>
+            other.field === 'create' &&
+            isAllowedOn(list, other) &&
+            !isAllowedOn(applyTo(list, change), other),
+        )
+      const takeAll = (...fields: Change['field'][]): boolean => {
+        for (const change of wanted)
+          if (
+            fields.includes(change.field) &&
+            isLater(change) === later &&
+            canGo(list, change) &&
+            !isTooEarly(change)
+          ) {
+            take(change)
+            // The others may wait for it, so a deletion goes alone.
+            if (change.field === 'delete') break
+          }
+        return operations.length > sent
+      }
+      if (takeAll('create', 'name')) continue
       const ring = later ? [] : findRing(wanted, list)
-      const deletion = wanted.find(
-        (change) => change.field === 'delete' && canGoNow(change),
-      )
       if (ring.length) {
         operations.push({
           operationId: nextId(),
@@ -337,40 +346,41 @@ export function deriveChanges(
           })),
         })
         for (const change of ring) list = applyTo(list, change)
-      } else if (deletion) take(deletion)
-      else break
+      } else if (!takeAll('color', 'parentLocalId') && !takeAll('delete')) break
     }
-  /** Whether a new category is in a ring: what it waits for waits for it in turn, so that none could go first. */
-  const isInRing = (id: string): boolean => {
-    const passed = new Set<string>()
-    let { needs } = findNeeded(id)
-    while (needs !== null && needs !== id && !passed.has(needs)) {
-      passed.add(needs)
-      ;({ needs } = findNeeded(needs))
-    }
-    return needs === id
+
+  // New categories that wait, because an old one on the dashboard has their name.
+  const waiting = entries.flatMap(({ id, entry }) => {
+    const oldId = isNew(id) ? findOld(last, entry) : undefined
+    if (oldId === undefined && isNew(id)) clearMarker(binding, id, 'name')
+    return oldId === undefined ? [] : [{ id, name: entry.name, oldId }]
+  })
+  if (operations.length) return operations
+
+  // Nothing can go. If the old one is still wanted, the dashboard would make the two one. So the person decides,
+  // and the changes that wait for it wait too.
+  const asking = waiting.filter(({ oldId }) => !isDeletedHere(oldId))
+  for (const { id, name } of asking)
+    setMarker(binding, id, 'name', {
+      kind: 'name-taken',
+      localValue: name,
+      serverValue: null,
+    })
+  if (asking.length) return []
+  // If the old one was deleted into one that needs the new one there, the new one goes on as the old one.
+  const heir = waiting.find(({ oldId }) =>
+    isNew(findDestination(state, binding, oldId)),
+  )
+  if (heir) {
+    takePlace(binding, heir.id, heir.oldId)
+    return deriveChanges(state, binding, isListed, nextId)
   }
-  const isStuck = !operations.length
-  for (const { id, entry } of entries.filter((each) => isNew(each.id))) {
-    const { oldId } = findNeeded(id)
-    const isRing = oldId !== undefined && isInRing(id)
-    if (isRing && isStuck && isDeletedHere(oldId)) {
-      // The deletion of the old one needs this one there. So it goes on as the old one, and nothing is deleted.
-      takePlace(binding, id, oldId)
-      return deriveChanges(state, binding, isListed, nextId)
-    }
-    // The old one is still wanted. The dashboard would make the two one, so the person decides.
-    if (!isRing || isDeletedHere(oldId)) clearMarker(binding, id, 'name')
-    else if (isStuck)
-      setMarker(binding, id, 'name', {
-        kind: 'name-taken',
-        localValue: entry.name,
-        serverValue: null,
-      })
-  }
-  if (isStuck)
-    for (const change of findWanted(list))
-      if (change.field !== 'create' && !isLater(change) && !isDeclined(change))
-        operations.push(toOperation(change, list, nextId()))
+  for (const change of findWanted(list))
+    if (
+      !(change.field === 'create' && findOld(last, change.value)) &&
+      !isLater(change) &&
+      !isDeclined(change)
+    )
+      operations.push(toOperation(change, list, nextId()))
   return operations
 }

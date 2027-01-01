@@ -413,11 +413,14 @@ export class SyncLoop {
     }
     this.assertCategoryReceipts(receipts, ids)
     // A change that the dashboard refuses each time would go up again at once, and without an end.
-    this.tookCategories ||= receipts.some(
-      (receipt) =>
-        receipt.kind === 'category' &&
-        ['applied', 'adopted', 'conflict'].includes(receipt.result),
-    )
+    // After a repeated request the changes since then are not in the queue yet, so they need the quick sync too.
+    this.tookCategories ||=
+      replay.length > 0 ||
+      receipts.some(
+        (receipt) =>
+          receipt.kind === 'category' &&
+          ['applied', 'adopted', 'conflict'].includes(receipt.result),
+      )
     // C9/EA16: a receipt that arrives after detach still retires its own operations.
     await this.commitCategoryReceipts(context, receipts)
     // A short answer means uncertainty; the next pass recovers it instead of hammering.

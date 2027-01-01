@@ -68,6 +68,18 @@ async function syncLists(
   }
 }
 
+test('two lists are the same only with the same names, places and colors', () => {
+  // Arrange
+  const work = { id: 2, name: 'Work', color: 'green', parentId: null }
+  const books = { id: 3, name: 'Books', color: 'amber', parentId: 2 }
+
+  // Act
+  const described = describeList([books, work])
+
+  // Assert
+  expect(described).toEqual(['Work (green)', 'Work / Books (amber)'])
+})
+
 const madeUp = Array.from({ length: 300 }, (_, index) => {
   const lists = makeCategoryLists(index + 1)
   return { name: `${index + 1}`, lists, moved: moveIntoNew(lists) }
@@ -166,6 +178,65 @@ test.for<[string, CategoryLists, string[]]>([
       deletedInto: new Map([[2, 1]]),
     },
     ['General (blue)', 'Home (blue)', 'Home / A (blue)'],
+  ],
+  [
+    'a deletion waits while it would take the name of a new category that goes with the next sync',
+    {
+      website: list({ 2: ['Work'], 3: ['Home'], 4: ['Work', 3] }),
+      wanted: list({ 2: ['Jobs'], 4: ['Work', 5], 5: ['Work'] }),
+      deletedInto: new Map([[3, 1]]),
+    },
+    ['General (blue)', 'Jobs (blue)', 'Work (blue)', 'Work / Work (blue)'],
+  ],
+  [
+    'a move waits for the deletion of its subcategory into a new one',
+    {
+      website: list({ 2: ['Work'], 3: ['Reading', 2] }),
+      wanted: list({ 2: ['Work', 4], 4: ['Projects'], 5: ['Old', 4] }),
+      deletedInto: new Map([[3, 5]]),
+    },
+    [
+      'General (blue)',
+      'Projects (blue)',
+      'Projects / Old (blue)',
+      'Projects / Work (blue)',
+    ],
+  ],
+  [
+    'a subcategory comes to the top before its old main category goes into a new one inside it',
+    {
+      website: list({ 2: ['Projects'], 3: ['Work', 2] }),
+      wanted: list({ 3: ['Work'], 4: ['Calls', 3] }),
+      deletedInto: new Map([[2, 4]]),
+    },
+    ['General (blue)', 'Work (blue)', 'Work / Calls (blue)'],
+  ],
+  [
+    'two subcategories trade their names before they come to the top',
+    {
+      website: list({ 2: ['Projects'], 3: ['B', 2], 4: ['B'], 5: ['A', 2] }),
+      wanted: list({ 2: ['Projects'], 3: ['A'], 4: ['B', 3], 5: ['B'] }),
+      deletedInto: new Map(),
+    },
+    [
+      'A (blue)',
+      'A / B (blue)',
+      'B (blue)',
+      'General (blue)',
+      'Projects (blue)',
+    ],
+  ],
+  [
+    'a deletion into a new subcategory is not overtaken by one into a new main category',
+    {
+      website: list({ 2: ['X'], 3: ['Projects'], 4: ['X', 3] }),
+      wanted: list({ 4: ['X'], 5: ['New'], 6: ['Archive', 5] }),
+      deletedInto: new Map([
+        [2, 6],
+        [3, 5],
+      ]),
+    },
+    ['General (blue)', 'New (blue)', 'New / Archive (blue)', 'X (blue)'],
   ],
   [
     'a move out of a category is not overtaken when a new one goes into it',
@@ -293,4 +364,67 @@ test('made-up lists 431 need a detour that nobody looks for: no note is lost, an
     expect(state.drafts[categoryUuid(index)]?.rows).toMatchObject([
       { text: `note ${index}` },
     ])
+})
+
+test('a new category that keeps an old one from moving stays on the Mac, and the move is not undone', async () => {
+  // Arrange: "Work" goes into "Archive" when "Reading" has left it, and "Reading" goes into the new "Work".
+  const lists: CategoryLists = {
+    website: list({ 2: ['Work'], 3: ['Reading', 2], 4: ['Archive'] }),
+    wanted: list({
+      2: ['Work', 4],
+      3: ['Reading', 5],
+      4: ['Archive'],
+      5: ['Work'],
+    }),
+    deletedInto: new Map(),
+  }
+
+  // Act
+  const { state, questions } = await syncLists(lists)
+
+  // Assert
+  expect(questions).toMatchObject([
+    { type: 'name-taken', categoryPath: 'Work', field: 'name' },
+  ])
+  expect(describeList(state.categories)).toEqual([
+    'Archive (blue)',
+    'Archive / Work (blue)',
+    'General (blue)',
+    'Work (blue)',
+    'Work / Reading (blue)',
+  ])
+  expect(state.drafts[categoryUuid(5)]?.rows).toMatchObject([
+    { text: 'note 5' },
+  ])
+})
+
+test('a move that waits behind a question is not undone', async () => {
+  // Arrange: "Team" goes into "Work" when "A" has left it, and "A" goes into the new "Home", which has to ask.
+  const lists: CategoryLists = {
+    website: list({ 2: ['Home'], 3: ['Team'], 4: ['A', 3], 5: ['Work'] }),
+    wanted: list({
+      2: ['Home', 6],
+      3: ['Team', 5],
+      4: ['A', 6],
+      5: ['Work'],
+      6: ['Home'],
+    }),
+    deletedInto: new Map(),
+  }
+
+  // Act
+  const { state, questions } = await syncLists(lists)
+
+  // Assert
+  expect(questions).toMatchObject([
+    { type: 'name-taken', categoryPath: 'Home', field: 'name' },
+  ])
+  expect(describeList(state.categories)).toEqual([
+    'General (blue)',
+    'Home (blue)',
+    'Home / A (blue)',
+    'Home / Home (blue)',
+    'Work (blue)',
+    'Work / Team (blue)',
+  ])
 })

@@ -141,6 +141,7 @@ async function createFixture() {
     rejectedNames,
     log,
     settle,
+    wake: (): void => loop.wake(),
     command,
   }
 }
@@ -293,12 +294,72 @@ test('a change that the website refuses each time goes up with the next syncs, a
   await new Promise((done) => setTimeout(done, 1_000))
   const afterASecond = calls.length
   await new Promise((done) => setTimeout(done, 1_000))
+  const afterTwoSeconds = calls.length
+  await fixture.settle()
 
   // Assert
   expect(afterASecond).toBeGreaterThan(0)
-  expect(calls).toHaveLength(afterASecond)
+  expect(afterTwoSeconds).toBe(afterASecond)
+  expect(calls.length).toBeGreaterThan(afterTwoSeconds)
   const details = await fixture.worker.call('syncDetails', null)
   expect(details.rows).toMatchObject([
     { type: 'name-taken', macValue: 'Plans', dashboardValue: 'Ideas' },
   ])
 })
+
+test('a change that was made while a request had no answer goes up right after the answer', async () => {
+  // Arrange: the first request breaks off, and the website refuses it when it comes again.
+  const fixture = await createFixture()
+  const ideas = randomUUID()
+  await fixture.command({
+    type: 'categoryCreate',
+    categoryId: ideas,
+    name: 'Ideas',
+    color: 'rose',
+    parentId: null,
+  })
+  await fixture.settle()
+  await fixture.settle()
+  await fixture.command({
+    type: 'categoryRename',
+    categoryId: ideas,
+    name: 'Plans',
+  })
+  let isFirst = true
+  fixture.transport.categoryApply.mockImplementation(async ({ operations }) => {
+    if (isFirst) {
+      isFirst = false
+      await fixture.command({
+        type: 'categoryRecolor',
+        categoryId: ideas,
+        color: 'amber',
+      })
+      throw Object.assign(new Error('offline'), { code: 'NETWORK' })
+    }
+    return {
+      receipts: operations.flatMap((operation) =>
+        operation.type === 'rename'
+          ? [
+              {
+                kind: 'category' as const,
+                operationId: operation.operationId,
+                result: 'name-taken' as const,
+              },
+            ]
+          : fixture.dashboard.apply([operation]).receipts,
+      ),
+    }
+  })
+
+  // Act
+  fixture.wake()
+
+  // Assert: the regular sync would come after 50 seconds.
+  await vi.waitFor(
+    () =>
+      expect(
+        fixture.dashboard.categories().find(({ name }) => name === 'Ideas'),
+      ).toMatchObject({ color: 'amber' }),
+    { timeout: 15_000, interval: 100 },
+  )
+}, 20_000)

@@ -65,24 +65,23 @@ describeIfDb('the real website', () => {
       expect(describeList(state.categories)).toEqual(wanted)
       expect(questions.length > 0).toBe(!hasOrder(lists))
       if (questions.length) return
-      expect(describeList((await person.look()).categories)).toEqual(wanted)
+      const website = await person.look()
+      expect(describeList(website.categories)).toEqual(wanted)
       const serverIds = state.binding!.serverCategoryIds
       for (const [index, id] of ids)
         if (lists.wanted.has(index))
           expect(serverIds[categoryUuid(index)]).toBe(id)
-      const names = new Map(
-        [...lists.wanted].map(([index, { name }]) => [
-          index,
-          name.normalize('NFC'),
-        ]),
-      )
-      expect(
-        (await person.lines()).map(({ title, category }) => [title, category]),
-      ).toEqual(
-        [...ids.keys()].map((index) => [
-          `line ${index}`,
-          names.get(lists.deletedInto.get(index) ?? index),
-        ]),
+      // By id, because two categories can have the same name in different places.
+      const linePlaces = website.lines
+        .map(({ title, categoryId }) => [title, categoryId])
+        .sort()
+      expect(linePlaces).toEqual(
+        [...ids.keys()]
+          .map((index) => [
+            `line ${index}`,
+            serverIds[categoryUuid(lists.deletedInto.get(index) ?? index)],
+          ])
+          .sort(),
       )
     },
   )

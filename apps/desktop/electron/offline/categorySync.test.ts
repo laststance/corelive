@@ -2120,4 +2120,61 @@ describe('a category that is made again with the name of an old one (#370)', () 
     expect(Object.keys(second)).toEqual(['create', 'rename'])
     expect(second.rename).toBe(first.rename)
   })
+
+  test('a new category that got another name meanwhile does not go into the one that the website has under its first name', async () => {
+    // Arrange: the website gives "Old" the name of the new category right before the request, and the answer is lost.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Old'),
+    ])
+    await write(fx, { id: home, name: 'Books', text: 'Water the plants' })
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.webRename(2, 'Books')
+    for (const id of Object.keys((await fx.file.read()).categoryOutbox))
+      fx.dashboard.loseResponseFor.add(id)
+    await sendPending(fx.service, fx.dashboard, accountId).catch(() => {})
+    await fx.command({
+      type: 'categoryRename',
+      categoryId: home,
+      name: 'Garden',
+    })
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(dashboardPaths(fx.dashboard)).toMatchObject({
+      Books: 'blue',
+      Garden: 'green',
+    })
+    expect(localPaths(state)).toEqual(dashboardPaths(fx.dashboard))
+    expect(noteOf(state, home)).toBe('Water the plants')
+  })
+
+  test('a new category asks for another name when the website gives the old one its name back', async () => {
+    // Arrange: Work is Garden now, and there is a new Work. The website makes a Garden of its own meanwhile.
+    const fx = await startSynced()
+    await fx.command({
+      type: 'categoryRename',
+      categoryId: work,
+      name: 'Garden',
+    })
+    await write(fx, { id: again, name: 'Work', text: 'Call Ada' })
+    fx.dashboard.webCreate('Garden')
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(noteOf(state, again)).toBe('Call Ada')
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { type: 'name-taken', macValue: 'Garden', dashboardValue: 'Work' },
+      { type: 'name-taken', categoryPath: 'Work', macValue: 'Work' },
+    ])
+  })
 })

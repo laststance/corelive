@@ -155,19 +155,18 @@ export function categoryWork(
     uncertain.flatMap((entry) => operationLocalIds(entry.operation)),
   )
   const binding = state.binding
-  const sendable = binding
-    ? entries
-        .filter(
-          (entry) =>
-            entry.state === 'queued' &&
-            wireOperation(binding, entry.operation) !== null &&
-            // Only dependents of an uncertain operation wait for it (EA4).
-            !operationLocalIds(entry.operation).some((id) =>
-              blockedIds.has(id),
-            ),
-        )
-        .slice(0, limit)
-    : []
+  const sendable: CategoryOutboxEntry[] = []
+  for (const entry of binding ? entries : []) {
+    if (entry.state !== 'queued' || sendable.length === limit) continue
+    // It needs the id of a new category, or the answer to an uncertain operation. The ones after it can need
+    // its effect, so they wait with it (EA4, #412).
+    if (
+      !wireOperation(binding!, entry.operation) ||
+      operationLocalIds(entry.operation).some((id) => blockedIds.has(id))
+    )
+      break
+    sendable.push(entry)
+  }
   return { uncertain, sendable }
 }
 
@@ -204,10 +203,6 @@ export function freezeCategoryBatch(
     entry.state = 'sent'
     entry.frozenRevisions = frozenRevisions(state, entry.operation)
     frozen.push(id)
-    // Only a new category has no id there yet. Its parent has one, and a change of that parent must not be
-    // overtaken by the ones after it (#412).
-    if (entry.operation.type === 'create')
-      blockedIds.add(entry.operation.localId)
   }
   return frozen
 }
@@ -487,6 +482,13 @@ function applyAdopted(
   // The dashboard still has the category that was deleted here, and took the new one for it. Its deletion goes
   // first now, and then a later merge sends the new one again, as one of its own.
   if (holder && !state.categories.some(({ id }) => id === holder)) return
+  const local = state.categories.find(({ id }) => id === operation.localId)
+  const isSame =
+    local === undefined ||
+    createKey({ ...operation, parentId: operation.parentLocalId }) ===
+      createKey({ ...local, color: operation.color })
+  // It got another name or place while the answer was lost, so it is no longer the same as the other one.
+  if (holder && !isSame) return
   if (holder && holder !== operation.localId) {
     // The Dashboard category is already bound to another local one: this create was a duplicate.
     dropCategoryOperations(state, operation.localId)
