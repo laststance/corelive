@@ -75,19 +75,20 @@ describe('assert-local-db gate (fail-closed local-DB chokepoint)', () => {
   })
 
   test.each([
-    ['another port', 'postgresql://localhost:5432/another_project'],
-    ['no port, where pg follows PGPORT', 'postgresql://localhost/db'],
+    [
+      'another database on the port of CoreLive',
+      'postgresql://localhost:5491/another_project',
+    ],
+    ['another port', 'postgresql://localhost:5432/corelive'],
+    ['no port, where pg follows PGPORT', 'postgresql://localhost/corelive'],
     [
       'a ?port= that pg reads first',
-      'postgresql://localhost:5491/db?port=5432',
+      'postgresql://localhost:5491/corelive?port=5432',
     ],
-    [
-      'a container of another project',
-      'postgresql://postgres:5432/another_project',
-    ],
+    ['a container of another project', 'postgresql://postgres:5432/corelive'],
     [
       'a ?hostname= that pg ignores',
-      'postgresql://localhost:5432/another_project?hostname=postgres',
+      'postgresql://localhost:5432/corelive?hostname=postgres',
     ],
   ])(
     'aborts on the local database of another project: %s',

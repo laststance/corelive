@@ -42,7 +42,7 @@ describe('reset-local-db schema wipe', () => {
   })
 
   test('does not wipe the local database of another project when the shell still holds its DATABASE_URL', () => {
-    // Arrange — local, but not the port of CoreLive. Nothing listens on port 1, so even a broken check deletes nothing.
+    // Arrange — local, but not the database of CoreLive. Nothing listens on port 1, so even a broken check deletes nothing.
     const urlOfAnotherProject = 'postgresql://localhost:1/another_project'
 
     // Act

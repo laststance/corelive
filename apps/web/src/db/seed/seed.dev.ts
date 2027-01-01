@@ -1,6 +1,3 @@
-import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
-
 import { and, eq, isNull } from 'drizzle-orm'
 
 // Relative imports (NOT the `@/` alias): tsx does not reliably honor tsconfig
@@ -19,62 +16,8 @@ import {
   todoTable,
 } from '../schema'
 
+import { assertLocalDatabase } from './assertLocalDatabase'
 import { ensureSeedAccount } from './ensureSeedAccount'
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Localhost safety gate (in-script, defense-in-depth)
-//
-// The `seed:dev` npm script already runs `scripts/assert-local-db.cjs` first,
-// but a bare `tsx src/db/seed/seed.dev.ts` would bypass it. This seed performs a
-// USER-WIDE wipe (every Todo/Completed for the seeded user — far broader than
-// seed.ts's scoped 10-row delete), so we re-assert localhost here ourselves.
-// fail-closed: only proceed when the host is provably local.
-// ─────────────────────────────────────────────────────────────────────────────
-
-/** The one fail-closed local-DB gate, also run by every `db:*` npm script. */
-const LOCAL_DB_GATE = fileURLToPath(
-  new URL('../../../scripts/assert-local-db.cjs', import.meta.url),
-)
-
-/**
- * Throws unless the given connection string provably points at a local Docker/localhost DB.
- *
- * Runs `scripts/assert-local-db.cjs` itself instead of re-implementing its URL parsing: the gate also
- * inspects every `?host=` / `?hostname=` value (comma-separated multi-host included), Unix-socket
- * paths and parser-ambiguous URLs, and a second copy here would drift from it. This makes a direct
- * `tsx src/db/seed/seed.dev.ts` (which skips the npm-script gate) as safe as `pnpm seed:dev`.
- * Called once at the top of `seedDev`, before any delete.
- * @param connectionString - The raw `DATABASE_URL` value.
- * @returns void — returns normally only when the gate exits 0; otherwise throws.
- * @throws when the URL is unset or the gate cannot prove it is local.
- * @example
- * assertLocalDatabase('postgresql://postgres:password@localhost:5491/corelive') // ok
- * assertLocalDatabase('postgresql://u:p@prod.neon.tech/db') // throws
- */
-function assertLocalDatabase(connectionString: string | undefined): void {
-  if (!connectionString) {
-    throw new Error(
-      '[seed:dev] DATABASE_URL is not set — refusing to run a destructive seed.',
-    )
-  }
-  try {
-    // The gate reads its target from DATABASE_URL, so hand it the very string being asserted
-    // rather than trusting that the environment still holds the same value.
-    execFileSync(process.execPath, [LOCAL_DB_GATE], {
-      stdio: 'pipe',
-      env: { ...process.env, DATABASE_URL: connectionString },
-    })
-  } catch (error) {
-    const gateReason =
-      error && typeof error === 'object' && 'stderr' in error
-        ? String(error.stderr ?? '')
-        : ''
-    throw new Error(
-      '[seed:dev] the local-DB gate (scripts/assert-local-db.cjs) could not prove ' +
-        `DATABASE_URL is local — refusing destructive seed.\n${gateReason}`,
-    )
-  }
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tunable counts & ratios (all magic numbers live here, SCREAMING_SNAKE_CASE)
@@ -404,9 +347,8 @@ function buildCompletionCalendar(target: number): Date[] {
  * await seedDev() // same-day re-runs are identical (fixed PRNG + today-anchored window)
  */
 async function seedDev(): Promise<void> {
-  // Defense-in-depth: refuse to run against a non-local DB even if the npm
-  // guard was bypassed (e.g. a bare `tsx src/db/seed/seed.dev.ts`).
-  assertLocalDatabase(process.env.DATABASE_URL)
+  // This seed deletes every task and finished line of the seeded user, so it must never reach another database.
+  assertLocalDatabase('seed:dev')
 
   // ── 1–2. User + General (the SAME identity seed.ts targets — never a new scheme) ──
   // General stays the default; the other categories below give realistic life/work buckets.

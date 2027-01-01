@@ -108,17 +108,18 @@ if (!host) {
 }
 
 // Many projects call their address DATABASE_URL, and a value from the shell wins over the .env file. So a local host
-// is not enough: on this machine only the port tells whether the database is CoreLive's. `pg` reads `?port=` before the
-// port of the URL, and with neither it follows PGPORT.
+// is not enough: the port and the name tell whether the database is CoreLive's. `pg` reads `?port=` before the port of
+// the URL, and with neither it follows PGPORT. The name `db` is the one of LOCAL_FALLBACK_DATABASE_URL.
 const ports = [...parsed.searchParams.getAll('port'), parsed.port].filter(
   Boolean,
 )
 const isCoreLivePort =
   ports.length > 0 &&
   ports.every((port) => port === String(LOCAL_POSTGRES_HOST_PORT))
-if (!isCoreLivePort) {
+const isCoreLiveName = /^\/(db$|corelive)/.test(parsed.pathname)
+if (!isCoreLivePort || !isCoreLiveName) {
   abort(
-    `接続先のポートが ${LOCAL_POSTGRES_HOST_PORT} ではありません。別プロジェクトの DATABASE_URL がシェルに残っていないか確認してください。`,
+    `接続先が CoreLive のデータベース（ポート ${LOCAL_POSTGRES_HOST_PORT}、名前は corelive で始まる）ではありません。別プロジェクトの DATABASE_URL がシェルに残っていないか確認してください。`,
   )
 }
 
