@@ -128,11 +128,14 @@ test.each([
         'Goes to your finished lines in CoreLive. AI agents that you connect there can read it.',
       ),
     ).toBeVisible()
-    expect(
+    // Enter in the title adds the page too, without ever reaching the button.
+    for (const control of [
       screen.getByRole('button', { name: 'Add to finished' }),
-    ).toHaveAccessibleDescription(
-      'Goes to your finished lines in CoreLive. AI agents that you connect there can read it.',
-    )
+      screen.getByRole('textbox', { name: 'Finished line' }),
+    ])
+      expect(control).toHaveAccessibleDescription(
+        'Goes to your finished lines in CoreLive. AI agents that you connect there can read it.',
+      )
     expect(send).not.toHaveBeenCalledWith(
       'com.corelive.app',
       expect.objectContaining({ type: 'add' }),

@@ -88,7 +88,7 @@ button:disabled {
 #note {
   margin-top: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   text-wrap: pretty;
 }
 

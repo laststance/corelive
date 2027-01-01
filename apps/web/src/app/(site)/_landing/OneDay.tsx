@@ -121,7 +121,7 @@ export function OneDay() {
               light={popupLight}
               dark={popupDark}
               width={340}
-              height={343}
+              height={346}
               alt="The CoreLive popup in Chrome with the title of the page, a category, and the button Add to finished"
             />
           }

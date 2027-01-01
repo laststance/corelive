@@ -391,12 +391,18 @@ async function readAnswers(
         answers.push({ name, at: `apps/desktop/electron/${file}` })
 
   const extension = 'apps/desktop/chrome-extension/popup.html'
-  for (const [, name = ''] of readFileSync(
+  for (const [, , content = ''] of readFileSync(
     join(repository, extension),
     'utf8',
-  ).matchAll(/<(?:label|button)[^>]*>([^<]+)</g))
-    // In the file a name can stand on a line of its own; on the screen it has no spaces around it.
-    answers.push({ name: name.trim(), at: extension })
+  ).matchAll(/<(label|button)\b[^>]*>([\s\S]*?)<\/\1>/g))
+    // The name as the screen has it: without tags, and without the line breaks of the file.
+    answers.push({
+      name: content
+        .replace(/<[^>]*>/g, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      at: extension,
+    })
 
   const signIn = 'apps/web/src/app/(account)/login-shell/page.tsx'
   for (const { names, at } of (await reader.read([signIn])).controls)
