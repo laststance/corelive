@@ -189,6 +189,33 @@ test('letters typed right after the open category was deleted stand behind its w
     .toBe('Water the plants\n\nReply to Ada soon')
 })
 
+// Value: protects=a word that is being typed when main answers a deletion; fails_when=the menu, which is closed by then, shows its list again while it fades out, and the search field there takes the focus and the letters; no_claim=none beyond protects.
+test('the answer to a deletion takes no letter away from somebody who has closed the menu and types on', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+  await app.type('Water the plants')
+  await app.createCategory('Work')
+  await app.type('Reply to Ada')
+  const form = await app.openToDelete('Work', 'General')
+
+  // Act: a letter each 5 ms, so that the answer comes between two of them
+  const words = ' soon, and then to Grace, and to everybody else who wrote'
+  await app.pressAndType(
+    form.getByRole('button', { name: 'Delete category' }),
+    `\u001B${words}`,
+    0,
+    5,
+  )
+
+  // Assert
+  await expect.poll(async () => app.category.innerText()).toBe('General')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe(`Water the plants\n\nReply to Ada${words}`)
+})
+
 // Value: protects=finished lines and the keys that correct a word; fails_when=the letters after a choice go into a finished line, or an arrow, Backspace, ⌘Return or ⌘Z right after them does something else than in a note that was open all the time; no_claim=two equal finished lines, see #392, and a real paste or input method, which need a virtual machine.
 test('after a choice, letters, arrows, Backspace, ⌘Return and ⌘Z do what they do in every open note', async ({
   mac,

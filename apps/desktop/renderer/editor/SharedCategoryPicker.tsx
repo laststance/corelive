@@ -147,6 +147,8 @@ export function SharedCategoryPicker({
           align="start"
           collisionPadding={8}
           {...closing}
+          // An answer can still change what stands in the menu while it fades out. Nothing in it may take the focus then.
+          inert={!state.open}
           onEscapeKeyDown={(event) => {
             if (event.isComposing || event.keyCode === 229)
               event.preventDefault()
