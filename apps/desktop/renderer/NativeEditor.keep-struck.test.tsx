@@ -107,6 +107,7 @@ function mountEditor(
     command: async () => ({ ok: false, reason: 'unused-in-focus-test' }),
     retry: async () => undefined,
     details: async () => ({ total: 0, records: [] }),
+    finishedLine: async () => null,
     undoHistory: async () => ({
       total: 0,
       completions: [],
@@ -145,6 +146,7 @@ function mountEditor(
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
     onOpenDetails: () => () => undefined,
+    onFinishLine: () => () => undefined,
     onShown: (listener) => {
       shown.add(listener)
       return () => shown.delete(listener)

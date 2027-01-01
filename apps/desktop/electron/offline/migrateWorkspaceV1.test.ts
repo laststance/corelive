@@ -238,6 +238,8 @@ async function installV1(
     // The identifiers come from the bytes of the file, and no version that wrote v1 knew Compact Header.
     const { liveEditorCompactHeader: _later, ...settings } =
       workspace.preferences.settings
+    // They all wrote the time of "Show Undo for", a setting that is gone.
+    Object.assign(settings, { liveEditorToastDurationMs: 5000 })
     await new AtomicWorkspaceFile({
       directory: join(directory, 'workspaces'),
       ownerId: account.id,

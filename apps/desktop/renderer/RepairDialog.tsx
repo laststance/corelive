@@ -31,12 +31,8 @@ export type RecoveryCopy = OfflineWorkspace['recoveryCopies'][number]
 export type Repair =
   | { kind: 'category'; source: LocalCategory }
   | { kind: 'time' | 'conflict'; completion: OfflineCompletion }
-  | {
-      kind: 'move'
-      completion: Pick<OfflineCompletion, 'id' | 'title' | 'categoryId'>
-      /** The dashboard refused the category it had, so the one it is in now can be chosen too. */
-      isRefused?: true
-    }
+  /** The dashboard refused the category it had, so the one it is in now can be chosen too. */
+  | { kind: 'move'; completion: OfflineCompletion }
   | { kind: 'recovery'; copy: RecoveryCopy }
 /** Writes a moment as "December 31, 2026, 21:33".
  * @param timezone - The zone that was recorded with the line. It is named when this Mac has another one.
@@ -81,12 +77,7 @@ export function RepairDialog({
   onFeedback: (text: string) => void
 }) {
   /** The category this repair moves something out of, which is no destination either. */
-  const sourceId =
-    repair.kind === 'category'
-      ? repair.source.id
-      : repair.kind === 'move' && !repair.isRefused
-        ? repair.completion.categoryId
-        : null
+  const sourceId = repair.kind === 'category' ? repair.source.id : null
   // Migration placeholders are hidden from the editor, so they are never a destination.
   const destinations = createCategoryHierarchy(
     main.workspace.categories.filter(
@@ -165,10 +156,6 @@ export function RepairDialog({
     store.dismissRefusal()
     onClose(false)
   }
-  const title =
-    repair.kind === 'move' && repair.isRefused
-      ? 'Choose category'
-      : repairTitles[repair.kind]
   const categoryName = (id: string): string =>
     nameCategory(main.workspace.categories, id)
   return (
@@ -193,7 +180,7 @@ export function RepairDialog({
           if (pending) event.preventDefault()
         }}
       >
-        <DialogTitle>{title}</DialogTitle>
+        <DialogTitle>{repairTitles[repair.kind]}</DialogTitle>
         <RepairDescription repair={repair} categoryName={categoryName} />
         <RepairFields
           repair={repair}
@@ -492,7 +479,7 @@ function RepairDescription({
           : repair.kind === 'recovery'
             ? 'This adds the copy to the end of a note. What is in the note stays.'
             : repair.kind === 'move'
-              ? `${repair.isRefused ? 'Choose the category for' : 'Move'} “${repair.completion.title}”${repair.isRefused ? '' : ' to another category'}. Its time and your notes stay as they are.`
+              ? `Choose the category for “${repair.completion.title}”. Its time and your notes stay as they are.`
               : 'Choose the version to keep. The other text stays under “Recovery copies”.'}
     </DialogDescription>
   )
@@ -500,7 +487,7 @@ function RepairDescription({
 const repairTitles = {
   category: 'Move writing',
   time: 'Correct time',
-  move: 'Change category',
+  move: 'Choose category',
   recovery: 'Restore writing',
   conflict: 'Compare versions',
 } as const

@@ -293,6 +293,34 @@ describe('MenuManager builds the application menu without a main window', () => 
     expect(stubWindowManager.toggleLiveEditor).not.toHaveBeenCalled()
   })
 
+  // Value: protects=a way to finish a line without its key; fails_when=the item does nothing, or opens the browser; no_claim=what LiveEditor does with it, see OfflineEditorIPC.test.ts and finished-lines.test.ts.
+  test('Edit > Finish the Line asks LiveEditor for it once', () => {
+    // Arrange
+    const finishLine = vi.fn()
+    const menuManager = new MenuManager(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      finishLine,
+    )
+    menuManager.initialize(
+      createStubWindowManager(),
+      {} as unknown as ConfigManager,
+    )
+
+    // Act
+    ;(
+      findItemByLabel(lastBuiltTemplate(), 'Finish the Line')
+        ?.click as () => void
+    )?.()
+
+    // Assert
+    expect(finishLine).toHaveBeenCalledOnce()
+  })
+
   test('About dialog first line describes writing in LiveEditor, not a TODO application', () => {
     // Arrange
     const menuManager = new MenuManager()
@@ -341,6 +369,12 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
   const { detail } = vi.mocked(dialog.showMessageBox).mock
     .lastCall![0] as unknown as { detail: string }
   expect(detail.split('\n')).toEqual([
+    'Command + Return: Finish the line',
+    'Command + Z: Undo',
+    'Shift + Command + Z: Redo',
+    'Command + D: Details',
+    'Command + F: Search finished lines',
+    'Command + Y: Your year',
     'Shift + Option + Space: Show or Hide LiveEditor',
     'Right ⌥: Show or Hide LiveEditor',
     'Command + N: New Line',
@@ -350,8 +384,6 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
     'Command + O: Open File…',
     'Command + S: Save to File',
     'Shift + Command + S: Save to File As…',
-    'Command + Y: Your Year',
-    'Command + D: Details',
     'Command + R: Reload',
     'Command + Shift + R: Force Reload',
     'Option + Command + I: Toggle Developer Tools',

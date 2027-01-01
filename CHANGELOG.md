@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- The category menu takes every letter that you type when you close it and open it again at once. Before, the letters went nowhere.
+- The category menu of the note, and **Change category** in Details, take every letter that you type when you close them and open them again at once. Before, the letters went nowhere.
 
 ## [0.38.0] - 2027-01-01
 

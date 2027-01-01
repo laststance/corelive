@@ -1,6 +1,5 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
-import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
 import { rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
@@ -19,6 +18,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 
+import { useCaretLine } from './caretLine'
 import { getDraftInputLimit } from './editor/draftInputLimit'
 import type {
   DurableEditorStore,
@@ -32,6 +32,7 @@ import { TodayEmber } from './editor/TodayEmber'
 import { useEditorTheme } from './editor/useEditorTheme'
 import { useEditorWindowSettings } from './editor/useEditorWindowSettings'
 import { WindowOptions } from './editor/WindowOptions'
+import type { ListedLine } from './FinishedLineRow'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
 import { lineName } from './lineName'
 import { MoveToApplicationsLine } from './MoveToApplications'
@@ -47,14 +48,22 @@ import {
   type NextAfterResult,
 } from './NativeFooter'
 import { NativeStateScene } from './NativeStateScene'
+import { GoBackContext, POPUP, useNoteKeyboard } from './noteKeyboard'
+import type { OpenedLine } from './openedRows'
+import { nameCategory } from './RepairDialog'
 import { UpdateLine } from './UpdateLine'
 import { YourYear } from './year/YourYear'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
-/** How long the answer to a key that had nothing to do stays. */
-const KEY_ANSWER_MS = 3000
-/** An open dialog, menu or form over the editor. */
-const POPUP = '[role=dialog], [data-slot=popover-content]'
+/** How long an answer without a next step stays below the note. */
+const ANSWER_MS = 5_000
+
+/** The headings of the views, where the keyboard starts and where it goes back to. */
+const VIEW_TITLES: Record<EditorView, string | null> = {
+  note: null,
+  details: 'completion-details-title',
+  year: 'your-year-title',
+}
 
 /** Turns the answer of main into whether a window opened.
  * @example await didOpen(store.host.openSettings()) // => true
@@ -99,26 +108,22 @@ const hasWritingStatus = (
  * The save line so keeps its place under the pointer when news comes. The Tab key still reaches it first: Tab and
  * Return finish a line, and must never restart CoreLive.
  * @param result - What an action of a view over the note did. It stands in the place of the save line.
- * @example <LowerEdge api={api} status={statusProps} result={viewFeedback} />
+ * @example <LowerEdge api={api} status={statusProps} result={viewFeedback} onGoOn={goBack} />
  */
 function LowerEdge({
   api,
   status,
   result,
+  onGoOn,
 }: {
   api: LiveEditorAPI
   status: ComponentProps<typeof NativeFooter>
   result: ActionFeedback | null
+  /** Puts the focus back to the note, or to the view that covers it. */
+  onGoOn: () => void
 }) {
   const { view, state, hasStatusLine } = status
   const hasSaveLine = hasStatusLine && hasWritingStatus(view, result, state)
-  /** Puts the focus back to the note, or to the button of the view that covers it. */
-  const goOn = (): void =>
-    ({
-      note: status.field,
-      details: status.detailsButton,
-      year: status.yearButton,
-    })[view].current?.focus()
   return (
     <div className="flex shrink-0 flex-col-reverse">
       {hasSaveLine && <NativeFooter {...status} />}
@@ -138,7 +143,7 @@ function LowerEdge({
           note={status.field}
           hasStatusLine={hasStatusLine}
           isUnsaved={state.save === 'failed' || status.retrying}
-          onGoOn={goOn}
+          onGoOn={onGoOn}
         />
       </div>
     </div>
@@ -272,7 +277,6 @@ function PreparedEditor({
   const detailsButton = useRef<HTMLButtonElement>(null)
   const yearButton = useRef<HTMLButtonElement>(null)
   const [retrying, setRetrying] = useState(false)
-  const [hasSeenYear, setHasSeenYear] = useState(view === 'year')
   const [feedback, setFeedback] = useState<ActionFeedback | null>(
     isRecovered
       ? {
@@ -310,10 +314,21 @@ function PreparedEditor({
     refreshWindow,
     reportWindowError,
   )
+  const goBack = useNoteKeyboard(
+    textarea,
+    { title: VIEW_TITLES[view], onLeave: () => showNote() },
+    () => store.getSnapshot().isLeavingNote,
+  )
+  /** Closes a view. "Back to note" means writing on. */
+  const showNote = (): void => {
+    // The note that comes closes the view itself.
+    if (store.getSnapshot().isLeavingNote) return
+    flushSync(() => onView('note'))
+    goBack()
+  }
   const focusWriting = useEffectEvent(() => {
     // A view over the note owns its focus until the user returns to writing, and so does an open category form.
-    if (view === 'note' && !document.activeElement?.closest(POPUP))
-      textarea.current?.focus({ preventScroll: true })
+    if (view === 'note' && !document.querySelector(POPUP)) goBack()
   })
   const onNativeShown = useEffectEvent((requestId?: string) => {
     if (requestId !== undefined) return
@@ -329,22 +344,11 @@ function PreparedEditor({
       // Its dialog goes too, and with it the refusal that it showed.
       store.dismissRefusal()
     })
-    textarea.current?.focus()
+    goBack()
   })
-  /** Another note is being opened. Until it is there, the field still has the text of the one before, with its selection. */
-  const isLeavingNote = useRef(false)
-  /** Closes a view. The caret goes to the note, because "Back to note" means writing on: a focus on the button would take the next letters. */
-  const showNote = (): void => {
-    // The note that comes closes the view itself. The next letters would replace what is selected in the one before.
-    if (isLeavingNote.current) return
-    flushSync(() => onView('note'))
-    textarea.current?.focus()
-  }
   const toggleYear = (): void => {
-    if (view !== 'year') {
-      setHasSeenYear(true)
-      onView('year')
-    } else showNote()
+    if (view !== 'year') onView('year')
+    else showNote()
   }
   const onRevealed = useEffectEvent(() => {
     // Whoever asks for LiveEditor wants to write, so the year of the last visit must not be in the way.
@@ -384,11 +388,12 @@ function PreparedEditor({
   // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
   useEffect(() => store.host.onFileOpened(onFileOpened), [store])
   useLayoutEffect(() => {
-    // Focus after the first render and after a matching flush release re-enables the DOM field.
-    if (!state.exitPending) focusWriting()
-  }, [state.exitPending])
+    // Focus after the first render, and after a matching flush release or the next note re-enables the DOM field.
+    if (!state.exitPending && !state.isLeavingNote) focusWriting()
+  }, [state.exitPending, state.isLeavingNote])
   const { workspace } = main
   const { settings } = workspace.preferences
+  const caretLine = useCaretLine(textarea, store, main)
   const online =
     main.sync.state !== 'waiting' && main.sync.state !== 'sign-in-to-sync'
   const isNotesOnly = workspace.categories.some(
@@ -400,7 +405,7 @@ function PreparedEditor({
     setFeedback({
       text,
       origin: 'note',
-      expiresAt: Date.now() + KEY_ANSWER_MS,
+      expiresAt: Date.now() + ANSWER_MS,
       ...(onUndo ? { onUndo } : {}),
     })
   const input = useEditorInput({
@@ -411,12 +416,13 @@ function PreparedEditor({
     isFinishingAt: (caret) => store.isFinishingAt(caret),
     hasCheckMarks: !isNotesOnly && !settings.liveEditorClearOnComplete,
     onChange: (text, range) => {
-      // Whoever writes has read the answer to the last key.
-      if (feedback?.expiresAt !== undefined) setFeedback(null)
+      // Whoever writes on has read the answer, and Command+Z belongs to the new letters now.
+      if (feedback?.expiresAt !== undefined || feedback?.onUndo)
+        setFeedback(null)
       store.edit(text, range)
     },
     onKeep: (field, caret) => {
-      if (state.exitPending) return
+      if (state.exitPending || state.isLeavingNote) return
       const { value, selectionStart, selectionEnd } = field
       // The result of an earlier Undo beside the new line would read as one result.
       setFeedback(null)
@@ -440,9 +446,8 @@ function PreparedEditor({
             }
             if (finished.length > 1)
               setFeedback({
-                text: `${finished.length} lines finished. They stay with today.`,
+                text: `${finished.length} lines finished.`,
                 origin: 'note',
-                expiresAt: Date.now() + settings.liveEditorToastDurationMs,
                 onUndo: () => void undoTogether(finished),
               })
           })
@@ -457,7 +462,7 @@ function PreparedEditor({
         const completionId = store.completionAt(caret)
         answerKey(
           'This line is finished already.',
-          completionId ? () => void undoTogether([completionId]) : undefined,
+          completionId ? () => void undo({ id: completionId }) : undefined,
         )
       }
       void store.completeAt(caret)
@@ -473,9 +478,20 @@ function PreparedEditor({
       if (isRedone) setFeedback(null)
       return isRedone
     },
-    onSelection: (selection) => store.setSelection(selection),
+    onSelection: (selection) => {
+      // Its Undo belongs to the lines where the caret was.
+      if (feedback?.onUndo && store.hasCaretMoved(selection)) setFeedback(null)
+      store.setSelection(selection)
+    },
     onComposition: (composing) => store.setComposing(composing),
   })
+  const onFinishLine = useEffectEvent(() => {
+    // The caret is in the note. The menu is there in a view and in a form over it too.
+    if (view === 'note' && !document.querySelector(POPUP))
+      input.handleKeepLineClick()
+  })
+  // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
+  useEffect(() => store.host.onFinishLine(onFinishLine), [store])
   // Native commands may mark, clear, restore or switch rows; restore only the store's rebased selection.
   useLayoutEffect(() => {
     const field = textarea.current
@@ -495,49 +511,20 @@ function PreparedEditor({
       field.focus()
     }
   }, [workspace.selectedCategoryId])
-  useEffect(() => {
-    if (!state.notice) return
-    const timer = setTimeout(
-      () => store.dismissNotice(),
-      Math.max(0, state.notice.undoUntil - Date.now() + 1),
-    )
-    return (): void => clearTimeout(timer)
-  }, [state.notice, store])
-
   const select = useCallback(
     async (categoryId: string): Promise<void> => {
-      // Whoever chooses the note that is open stays in it.
-      isLeavingNote.current = categoryId !== workspace.selectedCategoryId
       const isOpen = await store.command({
         type: 'select',
         commandId: crypto.randomUUID(),
         categoryId,
       })
-      isLeavingNote.current = false
       if (isOpen) {
         onView('note')
-        requestAnimationFrame(() => textarea.current?.focus())
+        requestAnimationFrame(goBack)
       }
     },
-    [store, onView, workspace.selectedCategoryId],
+    [store, onView, goBack],
   )
-
-  const finishAgain = async (
-    line: UndoneLine,
-    noteId: string,
-  ): Promise<void> => {
-    const result = await store.finishAgain(line, noteId)
-    setFeedback({
-      text: {
-        finished: 'Finished again, with its old time.',
-        'in-note':
-          'Finished again, with its old time. Its category could not be changed.',
-        refused: 'Could not finish it again. Its text is safe in your note.',
-      }[result],
-      origin: view,
-      undoneBy: document.activeElement,
-    })
-  }
 
   /** Takes back the lines that were finished together, from the last to the first. */
   const undoTogether = async (finished: string[]): Promise<void> => {
@@ -551,46 +538,90 @@ function PreparedEditor({
           ? 'The line is open again.'
           : `${opened} lines are open again.`,
       origin: 'note',
-      expiresAt: Date.now() + settings.liveEditorToastDurationMs,
+      expiresAt: Date.now() + ANSWER_MS,
     })
-    textarea.current?.focus()
+    goBack()
   }
 
-  const undo = async (completion: UndoneLine): Promise<void> => {
+  /** Opens the line of the note that the save line or Command+Z means. */
+  const undo = async ({ id }: Pick<UndoneLine, 'id'>): Promise<void> => {
     const pressedButton = document.activeElement
-    const noteId = await store.undo(completion.id)
+    const noteId = await store.undo(id)
     if (noteId === null) {
       // An earlier result beside the error would read as one. A newer one stays.
       setFeedback((current) => (current === feedback ? null : current))
       return
     }
-    // A category can get another name while the answer is on its way.
+    // Somebody can have gone to another category while the answer was on its way.
     const answered = store.getSnapshot().main
     const { categories, selectedCategoryId } =
       answered.phase === 'ready' ? answered.workspace : workspace
-    const note = categories.find((entry) => entry.id === noteId)
-    const isInNote = view === 'note'
     const isHere = noteId === selectedCategoryId
     setFeedback({
-      text:
-        isInNote && isHere
-          ? 'The line is open again.'
-          : `${lineName(completion.title)} is open again in ${note ? getCategoryPath(note, categories) : 'its category'}.`,
-      origin: view,
+      text: isHere
+        ? 'The line is open again.'
+        : `The line is open again in ${nameCategory(categories, noteId)}.`,
+      origin: 'note',
       ...(isHere ? {} : { categoryId: noteId }),
-      // Beside the note, a message only stays for a moment: the save status has its place there.
-      ...(isInNote
-        ? { expiresAt: Date.now() + settings.liveEditorToastDurationMs }
-        : note && !note.notesOnly
-          ? { onFinishAgain: () => void finishAgain(completion, noteId) }
-          : {}),
-      undoneBy: pressedButton,
+      expiresAt: Date.now() + ANSWER_MS,
     })
     // The pressed button goes away with its message, and the writer goes on in the note. Someone who went on
     // to another control meanwhile stays there.
     const focused = document.activeElement
-    if (isInNote && (focused === pressedButton || focused === document.body))
-      textarea.current?.focus()
+    if (focused === pressedButton || focused === document.body) goBack()
+  }
+  /** What Details and Your year do with a line. Its row says what became of it. */
+  const lineActions = {
+    onUndo: async ({
+      id,
+    }: Pick<UndoneLine, 'id'>): Promise<OpenedLine | null> => {
+      setFeedback(null)
+      const noteId = await store.undo(id)
+      if (noteId === null) return null
+      return {
+        noteId,
+        // With "Clear finished lines", every line leaves the note, so a new one is no news.
+        isNewLine:
+          store.hasWrittenNewLine() && !settings.liveEditorClearOnComplete,
+      }
+    },
+    onFinishAgain: async (
+      line: Pick<UndoneLine, 'id'>,
+      noteId: string,
+      againId: string,
+    ): Promise<boolean> => {
+      const result = await store.finishAgain(line, noteId, againId)
+      setFeedback(
+        result === 'finished'
+          ? null
+          : {
+              text:
+                result === 'in-note'
+                  ? 'Finished again, with its old time. Its category could not be changed.'
+                  : 'Could not finish it again. Its text is safe in your note.',
+              origin: view,
+            },
+      )
+      return result !== 'refused'
+    },
+    onMove: async (line: ListedLine, categoryId: string): Promise<void> => {
+      setFeedback(null)
+      const isMoved = await store.command({
+        type: 'moveCompletion',
+        commandId: crypto.randomUUID(),
+        completionId: line.id,
+        categoryId,
+      })
+      if (!isMoved) return
+      const { categories } = workspace
+      const before = categories.find(({ id }) => id === line.categoryId)
+      const from = before ? ` from ${nameCategory(categories, before.id)}` : ''
+      // The menu of this row is the way back. An Undo here could overwrite what somebody else chose since.
+      announce(
+        `${lineName(line.title)} moved${from} to ${nameCategory(categories, categoryId)}.`,
+      )
+    },
+    onOpenNote: async (categoryId: string): Promise<void> => select(categoryId),
   }
   /** Shows what an action of a view over the note did, with a way back or to its file when there is one. */
   const announce = (text: string, next: NextAfterResult = {}): void =>
@@ -624,7 +655,7 @@ function PreparedEditor({
     } finally {
       setRetrying(false)
       // The pressed button is gone with its message. Someone in Details keeps the place there.
-      if (view === 'note') textarea.current?.focus()
+      if (view === 'note') goBack()
     }
   }
   const statusProps = {
@@ -638,7 +669,7 @@ function PreparedEditor({
     isNotesOnly,
     shortcut: windowSettings.shortcut,
     field: textarea,
-    hasSeenYear,
+    caretLine,
     onFinishLine: input.handleKeepLineClick,
     detailsButton,
     onDetails: toggleDetails,
@@ -680,101 +711,105 @@ function PreparedEditor({
   )?.name
 
   return (
-    <SharedEditorSurface
-      noteMaxLength={getDraftInputLimit(workspace.draft)}
-      windowOptions={
-        <WindowOptions
-          windowSettings={windowSettings}
-          error={feedback?.isProblem ? feedback.text : null}
-          shortcut={windowSettings.shortcut}
-          onOpenSettings={async () => didOpen(store.host.openSettings())}
-          onOpenHelp={async () => didOpen(store.host.openDocumentation())}
-        />
-      }
-      textareaProps={input.textareaProps}
-      // Keep mode ("Clear finished lines" off) leaves finished rows in place, struck through.
-      strikeFinishedLines={!settings.liveEditorClearOnComplete}
-      isNotesOnly={isNotesOnly}
-      isFirstStart={countFinished(main) === 0}
-      settings={settings}
-      categoryCount={workspace.categories.length}
-      categoryPicker={
-        view === 'note' ? (
-          <SharedCategoryPicker
-            categories={pickerCategories}
-            activeCategoryId={workspace.selectedCategoryId}
-            unlistedActiveCategoryName={selectedPlaceholderName}
-            onCategoryValueChange={(value) => void select(value)}
-            onCategoryCommand={async (command) =>
-              store.categoryCommand(command)
-            }
-            onCreated={showNote}
+    <GoBackContext value={goBack}>
+      <SharedEditorSurface
+        noteMaxLength={getDraftInputLimit(workspace.draft)}
+        windowOptions={
+          <WindowOptions
+            windowSettings={windowSettings}
+            error={feedback?.isProblem ? feedback.text : null}
+            shortcut={windowSettings.shortcut}
+            onOpenSettings={async () => didOpen(store.host.openSettings())}
+            onOpenHelp={async () => didOpen(store.host.openDocumentation())}
           />
-        ) : (
-          // The lists have the lines of all categories, so a category here would look like their filter.
-          <BackToNote onBack={showNote} />
-        )
-      }
-      ember={
-        view === 'note' && settings.showTodayEmber ? (
-          <TodayEmber
-            count={today.total}
-            compact
-            contextLabel={emberContext}
-            celebrationKey={state.notice?.id ?? null}
+        }
+        textareaProps={input.textareaProps}
+        // Keep mode ("Clear finished lines" off) leaves finished rows in place, struck through.
+        strikeFinishedLines={!settings.liveEditorClearOnComplete}
+        isNotesOnly={isNotesOnly}
+        isFirstStart={countFinished(main) === 0}
+        settings={settings}
+        categoryCount={workspace.categories.length}
+        categoryPicker={
+          view === 'note' ? (
+            <SharedCategoryPicker
+              categories={pickerCategories}
+              activeCategoryId={workspace.selectedCategoryId}
+              unlistedActiveCategoryName={selectedPlaceholderName}
+              onCategoryValueChange={(value) => void select(value)}
+              onCategoryCommand={async (command) =>
+                store.categoryCommand(command)
+              }
+              onCreated={showNote}
+            />
+          ) : (
+            // The lists have the lines of all categories, so a category here would look like their filter.
+            <BackToNote onBack={showNote} />
+          )
+        }
+        ember={
+          view === 'note' && settings.showTodayEmber ? (
+            <TodayEmber
+              count={today.total}
+              compact
+              contextLabel={emberContext}
+              celebrationKey={state.notice?.id ?? null}
+            />
+          ) : undefined
+        }
+        nativeHeader={<NativeHeaderActions {...statusProps} />}
+        nativeFooter={
+          <LowerEdge
+            api={api}
+            status={statusProps}
+            result={viewFeedback}
+            onGoOn={goBack}
           />
-        ) : undefined
-      }
-      nativeHeader={<NativeHeaderActions {...statusProps} />}
-      nativeFooter={
-        <LowerEdge api={api} status={statusProps} result={viewFeedback} />
-      }
-      details={
-        view === 'year' ? (
-          <YourYear
-            store={store}
-            main={main}
-            busy={state.busy}
-            onUndo={undo}
-            onFeedback={announce}
-            onClose={toggleYear}
-            onWrite={writeLine}
-            error={state.error}
-            feedback={viewFeedback}
-            onDismiss={() => setFeedback(null)}
-            onSelect={select}
-          />
-        ) : view === 'details' ? (
-          <NativeDetails
-            key={main.generation}
-            store={store}
-            main={main}
-            busy={state.busy}
-            actions={<NativeStatusActions {...statusProps} />}
-            error={state.error}
-            feedback={viewFeedback}
-            onDismiss={() => setFeedback(null)}
-            onClose={showNote}
-            onUndo={undo}
-            onSelect={select}
-            onFeedback={announce}
-            onWrite={writeLine}
-            searchRequest={searchRequest}
-          />
-        ) : undefined
-      }
-      isCategoryListPending={false}
-      isCategoryListError={false}
-      isLiveEditorConfigReady
-      activeCategoryId={workspace.selectedCategoryId}
-      isNoteFieldDisabled={state.exitPending}
-      handleKeepLineClick={input.handleKeepLineClick}
-      closeWindow={() => void run(async () => api.window.close())}
-      closeHint={
-        windowSettings.shortcut
-          ? `Close LiveEditor. ${formatAcceleratorForDisplay(windowSettings.shortcut, 'darwin')} brings it back.`
-          : undefined
-      }
-    />
+        }
+        details={
+          view === 'year' ? (
+            <YourYear
+              store={store}
+              main={main}
+              busy={state.busy}
+              lineActions={lineActions}
+              onWrite={writeLine}
+              error={state.error}
+              feedback={viewFeedback}
+              onDismiss={() => setFeedback(null)}
+              onSelect={select}
+            />
+          ) : view === 'details' ? (
+            <NativeDetails
+              key={main.generation}
+              store={store}
+              main={main}
+              busy={state.busy}
+              actions={<NativeStatusActions {...statusProps} />}
+              error={state.error}
+              feedback={viewFeedback}
+              onDismiss={() => setFeedback(null)}
+              lineActions={lineActions}
+              onSelect={select}
+              onFeedback={announce}
+              onWrite={writeLine}
+              searchRequest={searchRequest}
+            />
+          ) : undefined
+        }
+        isCategoryListPending={false}
+        isCategoryListError={false}
+        isLiveEditorConfigReady
+        activeCategoryId={workspace.selectedCategoryId}
+        isNoteFieldDisabled={state.exitPending || state.isLeavingNote}
+        handleKeepLineClick={input.handleKeepLineClick}
+        closeWindow={() => void run(async () => api.window.close())}
+        closeHint={
+          windowSettings.shortcut
+            ? `Close LiveEditor. ${formatAcceleratorForDisplay(windowSettings.shortcut, 'darwin')} brings it back.`
+            : undefined
+        }
+      />
+    </GoBackContext>
   )
 }

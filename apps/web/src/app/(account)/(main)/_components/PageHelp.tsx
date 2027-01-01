@@ -311,7 +311,8 @@ export function PageHelp({
             <HelpGroup title="Finished lines">
               <HelpTopic question="What is a finished line?">
                 A line that you finished with <Kbd>⌘</Kbd> <Kbd>Enter</Kbd> in
-                CoreLive for Mac. It stays with its day.
+                CoreLive for Mac. You find it under the day when you finished
+                it.
               </HelpTopic>
               <HelpTopic question="How do finished lines get here?">
                 On your Mac, open Settings ▸ Account in CoreLive, sign in, and

@@ -185,6 +185,18 @@ export class OfflineEditorIPC {
       },
     )
     typedHandle(
+      'offline-editor-finished-line',
+      async (event, generation, completionId) => {
+        this.assertEditor(event, generation)
+        const line = await this.controller.finishedLine(
+          generation,
+          completionId,
+        )
+        this.assertEditor(event, generation)
+        return line
+      },
+    )
+    typedHandle(
       'offline-editor-recovery-copies',
       async (event, generation, offset, limit) => {
         this.assertEditor(event, generation)
@@ -391,6 +403,15 @@ export class OfflineEditorIPC {
       const page = this.windows.getLiveEditorWindow()?.webContents
       if (page) typedSend(page, this.wantedView, false)
     })
+  }
+
+  /** Finishes the line with the caret for Edit ▸ Finish the Line. Without LiveEditor in front, no caret is meant.
+   * @example ipc.finishLine()
+   */
+  finishLine(): void {
+    if (!this.windows.getLiveEditorWindow()?.isFocused()) return
+    const page = this.liveEditorContents()
+    if (page) typedSend(page, 'offline-editor-finish-line')
   }
 
   /** Tells the editor that a file was opened, so that Details does not stay over its note.

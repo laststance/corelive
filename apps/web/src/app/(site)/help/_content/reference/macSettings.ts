@@ -7,15 +7,12 @@ import {
 import {
   DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS,
   DEFAULT_LIVE_EDITOR_FONT_SIZE_PX,
-  DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS,
   LIVE_EDITOR_CLEAR_DELAY_MAX_MS,
   LIVE_EDITOR_FONT_FAMILIES,
   LIVE_EDITOR_FONT_SIZE_MAX_PX,
   LIVE_EDITOR_FONT_SIZE_MIN_PX,
   LIVE_EDITOR_OPACITY_MIN,
   LIVE_EDITOR_TEXT_COLOR_PRESETS,
-  LIVE_EDITOR_TOAST_DURATION_MAX_MS,
-  LIVE_EDITOR_TOAST_DURATION_MIN_MS,
 } from '@corelive/desktop-contract/live-editor-constants'
 import {
   DAILY_LINE_MAX_LENGTH,
@@ -181,13 +178,8 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Clear delay',
-          text: `How long a finished line stays before it leaves the note, up to ${seconds(LIVE_EDITOR_CLEAR_DELAY_MAX_MS)} seconds. It needs **Clear finished lines**, and it is never longer than **Show Undo for**.`,
+          text: `How long a finished line stays before it leaves the note, up to ${seconds(LIVE_EDITOR_CLEAR_DELAY_MAX_MS)} seconds. It needs **Clear finished lines**.`,
           starts: `${seconds(DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS)} seconds`,
-        },
-        {
-          name: 'Show Undo for',
-          text: `How long **Undo** stays below the note after you finish a line, from ${seconds(LIVE_EDITOR_TOAST_DURATION_MIN_MS)} to ${seconds(LIVE_EDITOR_TOAST_DURATION_MAX_MS)} seconds. In **Details** you can undo at any time.`,
-          starts: `${seconds(DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS)} seconds`,
         },
       ],
     },

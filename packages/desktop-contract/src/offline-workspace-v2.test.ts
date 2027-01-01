@@ -82,7 +82,7 @@ describe('v2 device workspace contract', () => {
 
   // Value: protects=the notes of everyone who updates, and the header they know; fails_when=a file without the key does not
   // open, loses another setting, or opens with Compact Header on; no_claim=how LiveEditor draws the header.
-  test('a workspace saved before Compact Header existed opens with it off', () => {
+  test('a workspace of 0.35.0 opens with Compact Header off, and without the time of the old setting "Show Undo for"', () => {
     // Arrange: exactly the settings that 0.35.0 wrote
     const saved = {
       ...minimalWorkspace(),
@@ -117,7 +117,6 @@ describe('v2 device workspace contract', () => {
         liveEditorTextColor: 'var(--primary)',
         liveEditorClearOnComplete: true,
         liveEditorClearDelayMs: 1000,
-        liveEditorToastDurationMs: 8000,
       },
       theme: 'dark',
     })

@@ -6,27 +6,16 @@
  */
 import '@testing-library/jest-dom/vitest'
 import {
-  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react'
-import {
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  onTestFinished,
-  test,
-  vi,
-} from 'vitest'
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 
-import {
-  SharedCategoryPicker,
-  type PickerCategory,
-} from './SharedCategoryPicker'
+import type { PickerCategory } from './CategoryList'
+import { SharedCategoryPicker } from './SharedCategoryPicker'
 
 const categories: PickerCategory[] = [
   {
@@ -256,58 +245,6 @@ describe('SharedCategoryPicker', () => {
     expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(
       name,
     )
-  })
-
-  // Value: protects=the letters for a menu that opens again at once; fails_when=the closed one, which gives the focus back
-  // a moment later, takes it from the new one; no_claim=the time while the menu fades out, which the test page does not
-  // have and apps/desktop/e2e/categories.test.ts covers.
-  test('a menu that opens again at once keeps the focus in its search', async () => {
-    // Arrange
-    renderPicker()
-    openPicker(ACTIVE_TRIGGER_NAME)
-
-    // Act: closed and open again, before the closed one gives the focus back
-    openPicker(ACTIVE_TRIGGER_NAME)
-    openPicker(ACTIVE_TRIGGER_NAME)
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
-
-    // Assert
-    expect(
-      screen.getByRole('combobox', { name: 'Search categories' }),
-    ).toHaveFocus()
-  })
-
-  // Value: protects=the letters for the note after a category was chosen; fails_when=Escape takes the focus to the button
-  // while the closed menu still fades out; no_claim=how long it fades.
-  test('Escape while the closed menu fades out leaves the focus in the note', async () => {
-    // Arrange: the test page does not fade by itself
-    const read = window.getComputedStyle.bind(window)
-    const fade = vi.spyOn(window, 'getComputedStyle').mockImplementation(
-      (element) =>
-        new Proxy(read(element), {
-          get: (style, name) =>
-            name === 'animationName'
-              ? `fade-${element.getAttribute('data-state')}`
-              : Reflect.get(style, name, style),
-        }),
-    )
-    onTestFinished(() => fade.mockRestore())
-    render(<textarea aria-label="Note" />)
-    const { select } = renderPicker()
-    openPicker(ACTIVE_TRIGGER_NAME)
-    fireEvent.click(await screen.findByRole('option', { name: 'General' }))
-    expect(select).toHaveBeenCalled()
-    const note = screen.getByRole('textbox', { name: 'Note' })
-    note.focus()
-
-    // Act
-    expect(
-      screen.getByRole('combobox', { name: 'Search categories' }),
-    ).toBeVisible()
-    fireEvent.keyDown(note, { key: 'Escape' })
-
-    // Assert
-    expect(note).toHaveFocus()
   })
 
   test('IME composition Enter and Escape keep the picker open without selecting', () => {

@@ -2,6 +2,7 @@
 // fallow-ignore-file unused-class-member -- the tests reach the methods through the fixture `mac`
 import { createHash, randomUUID } from 'node:crypto'
 import {
+  chmodSync,
   copyFileSync,
   cpSync,
   mkdirSync,
@@ -24,6 +25,9 @@ export class Mac {
 
   /** The test has ended, and nobody would quit another CoreLive. */
   private isPutAway = false
+
+  /** Nothing could remove the folder of the notes otherwise. */
+  private canSave = true
 
   constructor(private readonly home: string) {}
 
@@ -78,6 +82,17 @@ export class Mac {
     }
   }
 
+  /** Refuses every change of the saved notes, as a disk without space does, or allows it again.
+   * @example mac.allowSaving(false)
+   */
+  allowSaving(isAllowed: boolean): void {
+    this.canSave = isAllowed
+    chmodSync(
+      join(this.home, 'data/offline/workspaces'),
+      isAllowed ? 0o755 : 0o555,
+    )
+  }
+
   /** Puts everything of another Mac on this one, as Migration Assistant does. CoreLive must be closed on both.
    * @example await newMac.copyFrom(mac)
    */
@@ -127,6 +142,7 @@ export class Mac {
       })
     } finally {
       app?.kill()
+      if (!this.canSave) this.allowSaving(true)
       // Helpers of Chromium can still write for a moment.
       rmSync(this.home, { recursive: true, force: true, maxRetries: 5 })
     }

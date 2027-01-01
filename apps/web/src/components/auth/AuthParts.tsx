@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
+import { useUpdateEffect } from '@/hooks/use-update-effect'
 import { cn } from '@/lib/utils'
 
 import { NOT_LOADED } from './authReasons'
@@ -57,7 +58,11 @@ export function AuthStep({
   useTabTitle(isFirst ? null : title)
   useInitialEffect(() => {
     const hasMouse = window.matchMedia('(pointer: fine)').matches
-    const fields = [...(ref.current?.querySelectorAll('input') ?? [])]
+    const fields = [
+      ...(ref.current?.querySelectorAll<HTMLInputElement>(
+        'input:not([hidden])',
+      ) ?? []),
+    ]
     // A name that came along from the other form is done already.
     const field = fields.find(({ value }) => value === '') ?? fields[0]
     const title = ref.current?.querySelector('h1')
@@ -88,20 +93,26 @@ export function AuthStep({
   )
 }
 
+/** The one way to ask Clerk, as the parts of a form get it. */
+type Asks = ReturnType<typeof useAsk>
+
 /**
  * A wide button that says while it waits.
  * @param isWaiting - Its own press is under way. The word stays, so that nobody wonders what was pressed.
+ * @param isAsked - Its own press waits for the person. Faded, it would look as if another button had been pressed.
  * @param isBlocked - Another button waits, so a press would do nothing now.
  * @example <AuthButton isWaiting={asking === 'sign-in'}>Sign in</AuthButton>
  */
 export function AuthButton({
   isWaiting,
+  isAsked = false,
   isBlocked = false,
   children,
   className,
   ...props
 }: ComponentProps<typeof Button> & {
   isWaiting: boolean
+  isAsked?: boolean
   isBlocked?: boolean
 }) {
   return (
@@ -109,7 +120,7 @@ export function AuthButton({
       type="submit"
       className={cn(
         'w-full',
-        isBlocked && !isWaiting && 'opacity-50',
+        isBlocked && !isWaiting && !isAsked && 'opacity-50',
         className,
       )}
       // A disabled button would lose the keyboard.
@@ -136,22 +147,61 @@ export function useLastWay(): string | null {
   return isLoaded ? (clerk.client?.lastAuthenticationStrategy ?? null) : null
 }
 
-/** "Continue with Google", a sentence about it, and the line with "or" below it.
+/** What a press on "Continue with Google" is called. */
+const GOOGLE: readonly string[] = ['google']
+
+/** Whether the person is asked to prove that they are one, for one of these presses. Then its button does not turn,
+ * and does not fade either.
+ * @example isAskedFor(['google'], asks) // => true while the check of Cloudflare stands below "Continue with Google"
+ */
+export const isAskedFor = (
+  presses: readonly string[],
+  { asking, pressed }: Asks,
+): boolean => asking === PROOF && presses.includes(pressed ?? '')
+
+/**
+ * The place for Clerk's check for a person. Clerk finds it by its name, so only one may have the name at a time: the
+ * one at the pressed button.
+ * @param isHere - Whether the press that needs it belongs to the button beside it.
+ * @param className - The room around the check, which Clerk sets for a place above the button.
+ * @example <ProofPlace isHere={asks.pressed === 'google'} asks={asks} />
+ */
+export function ProofPlace({
+  isHere,
+  asks,
+  className,
+}: {
+  isHere: boolean
+  asks: Asks
+  className?: string
+}) {
+  return (
+    <div
+      className={className}
+      id={isHere ? 'clerk-captcha' : undefined}
+      // The check can come after somebody has stopped.
+      hidden={!isHere || asks.asking === null}
+    />
+  )
+}
+
+/** "Continue with Google", the news about it, and the line with "or" below it.
  * @param reason - Why Google did not work. It stands at the button that it is about.
  * @param buttonRef - For a sentence elsewhere that offers Google too, and then leads to this button.
- * @example <GoogleChoice asking={asking} onPress={openGoogle} />
+ * @example <GoogleChoice asks={asks} buttonRef={googleRef} onPress={openGoogle} />
  */
 export function GoogleChoice({
-  asking,
+  asks,
   reason,
   buttonRef,
   onPress,
 }: {
-  asking: string | null
+  asks: Asks
   reason?: string
-  buttonRef?: RefObject<HTMLButtonElement | null>
+  buttonRef: RefObject<HTMLButtonElement | null>
   onPress: () => void
 }) {
+  const { asking } = asks
   const isWaiting = asking === 'google'
   const isLast = useLastWay() === 'oauth_google'
   return (
@@ -161,6 +211,7 @@ export function GoogleChoice({
         type="button"
         variant="outline"
         isWaiting={isWaiting}
+        isAsked={isAskedFor(GOOGLE, asks)}
         isBlocked={asking !== null}
         onClick={onPress}
         className="relative"
@@ -173,15 +224,20 @@ export function GoogleChoice({
           </span>
         ) : null}
       </AuthButton>
-      {reason ? (
-        <p
-          role="alert"
-          className="mt-1.5 type-small text-pretty text-destructive"
-        >
-          {reason}
-        </p>
-      ) : null}
-      <div className="my-5 flex items-center gap-3 type-small text-muted-foreground">
+      <ProofPlace
+        isHere={asks.pressed === 'google'}
+        asks={asks}
+        className="mb-0! *:pt-2"
+      />
+      <AuthMessage
+        presses={GOOGLE}
+        label="Continue with Google"
+        buttonRef={buttonRef}
+        reason={reason}
+        asks={asks}
+        className="mt-1 min-h-5"
+      />
+      <div className="mt-1.5 mb-5 flex items-center gap-3 type-small text-muted-foreground">
         <span className="h-px flex-1 bg-border" />
         or
         <span className="h-px flex-1 bg-border" />
@@ -191,29 +247,59 @@ export function GoogleChoice({
 }
 
 /**
- * What is said about the whole form, below its button, so that the button stays where it is: a reason, that it is
- * the turn of the person, or that it takes long, with a way to stop.
+ * The news about one button, right at it: why its press did not work, that it is the turn of the person, or that it
+ * takes long, with a way to stop. Every button that asks Clerk has one, so nobody looks for news at another button.
+ * @param presses - The names that {@link useAsk} has for the presses of this button and for what follows them.
+ * @param label - What stands on the button, for the sentence that leads back to it.
+ * @param buttonRef - The button. It gets the keyboard back after a stop.
+ * @param reason - Why it did not work.
+ * @param stopped - What is said after a stop, where the button cannot be pressed again at once.
  * @param canStop - Whether the wait can be stopped. A request that changes something for good has to be waited for.
- * @example <AuthMessage reason={reasonFor(null)?.text} asks={asks} />
+ * @param className - The room of the message. Where its line is always free, no button moves when it comes.
+ * @example <AuthMessage presses={['sign-in']} label="Sign in" buttonRef={ref} reason={reasonFor(null)?.text} asks={asks} />
  */
 export function AuthMessage({
+  presses,
+  label,
+  buttonRef,
   reason,
+  stopped = `Press “${label}” to try again.`,
   canStop = true,
-  asks: { asking, isSlow, hasStopped, stop },
+  asks,
+  className = 'mt-2 min-h-5',
 }: {
+  presses: readonly string[]
+  label: string
+  buttonRef: RefObject<HTMLButtonElement | null>
   reason?: ReactNode
+  stopped?: string
   canStop?: boolean
-  asks: ReturnType<typeof useAsk>
+  asks: Asks
+  className?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const isPersonAsked = asking === PROOF
-  // The check comes above the button, and on a phone that can be below the screen.
+  const isHere = presses.includes(asks.pressed ?? '')
+  const isPersonAsked = isAskedFor(presses, asks)
+  const isSlow = isHere && asks.isSlow
+  // The check can stand below the screen of a phone.
   useCycleEffect(() => {
     // New browsers answer with a promise, which must not become the clean-up of this effect.
     if (isPersonAsked) void ref.current?.scrollIntoView({ block: 'nearest' })
   }, [isPersonAsked])
+  const hasStop = isPersonAsked || isSlow
+  /** Whether the button that stops the wait had the keyboard when it went away. */
+  const hadKeyboard = useRef(false)
+  // A wait can end by itself. A refused field may have taken the keyboard already.
+  useUpdateEffect(() => {
+    if (
+      !hasStop &&
+      hadKeyboard.current &&
+      document.activeElement === document.body
+    )
+      buttonRef.current?.focus()
+  }, [hasStop])
   return (
-    <div ref={ref} className="mt-2 min-h-5 type-small text-pretty">
+    <div ref={ref} className={cn('type-small text-pretty', className)}>
       {reason && !isSlow ? (
         // A button in it is as high as a finger needs, and may not make the line higher.
         <div
@@ -223,30 +309,36 @@ export function AuthMessage({
           {reason}
         </div>
       ) : null}
-      <div role="status" className="text-muted-foreground">
-        {isPersonAsked || isSlow ? (
+      <div
+        role="status"
+        className="text-muted-foreground pointer-coarse:[&_button]:-my-3"
+      >
+        {hasStop ? (
           <>
             {isPersonAsked
               ? 'Tick the box above, and it goes on by itself.'
               : 'This takes longer than usual.'}{' '}
             {/* The last step signs somebody in, also after they have given up. */}
-            {canStop && asking !== 'finish' ? (
+            {canStop && asks.asking !== 'finish' ? (
               <button
+                // React takes the button out of the page right after this clean-up.
+                ref={(button) => (): void => {
+                  hadKeyboard.current = document.activeElement === button
+                }}
                 type="button"
                 className={AUTH_LINK_CLASS}
                 onClick={() => {
-                  stop()
-                  // This button goes away, and the one above it is where somebody goes on.
-                  const button = ref.current?.previousElementSibling
-                  if (button instanceof HTMLElement) button.focus()
+                  asks.stop()
+                  // This button goes away.
+                  buttonRef.current?.focus()
                 }}
               >
                 {isPersonAsked ? 'Stop' : 'Stop waiting'}
               </button>
             ) : null}
           </>
-        ) : hasStopped && !reason ? (
-          'Stopped. Press the button to try again.'
+        ) : isHere && asks.hasStopped && !reason ? (
+          `Stopped. ${stopped}`
         ) : null}
       </div>
     </div>
