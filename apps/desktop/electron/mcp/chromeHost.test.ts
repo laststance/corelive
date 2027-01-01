@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { beforeAll, expect, test, vi } from 'vitest'
 
 import { answerChrome, frameAnswer, readMessage } from './chromeHost'
-import { CHROME_EXTENSION_ORIGIN } from './protocol'
+import { CHROME_EXTENSION_ORIGINS } from './protocol'
 import { mcpFailure, mcpSuccess, type McpResult } from './result'
 import type { McpCall } from './tools'
 
@@ -222,7 +222,7 @@ test('the allowed extension is the one that the build makes', () => {
 
   // Assert
   expect(id).toBe('imhjoceiogmonhoghbncoenjhjgbpina')
-  expect(CHROME_EXTENSION_ORIGIN).toBe(`chrome-extension://${id}/`)
+  expect(CHROME_EXTENSION_ORIGINS).toContain(`chrome-extension://${id}/`)
 })
 
 const helper = join(desktop, 'dist-electron/mcp-runtime/chrome.cjs')
