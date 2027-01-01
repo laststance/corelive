@@ -163,8 +163,8 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         errorDescription,
       })
       setErrorMessage(
-        // The title says already that somebody stopped it.
-        `${isStoppedByChoice(error) ? '' : 'The sign-in was refused. '}You can try it here once more, or go back to CoreLive.`,
+        // A screen reader hears this sentence and not the title, so it has to say what came of it.
+        `${isStoppedByChoice(error) ? 'Nobody was signed in.' : 'The sign-in was refused.'} ${state ? 'You can try it here once more, or go back to CoreLive.' : 'Go back to CoreLive, and start it there once more.'}`,
       )
       return
     }
@@ -296,9 +296,12 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
             </p>
             {email ? (
               <p className="wrap-anywhere">
-                CoreLive for Mac uses the account{' '}
+                This browser uses the account{' '}
                 <span className="font-medium text-foreground">{email}</span>. If
-                this is not yours, sign out there.
+                it is not yours, press{' '}
+                <span className="font-medium text-foreground">Not now</span> or{' '}
+                <span className="font-medium text-foreground">Sign out</span>{' '}
+                there.
               </p>
             ) : null}
           </AuthNotice>

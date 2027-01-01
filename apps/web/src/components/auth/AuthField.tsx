@@ -114,11 +114,12 @@ export function AuthField({
               </>
             ) : null}
             {note}
-            {/* Behind the check mark it would read as checked too. Its room stays, so nothing moves while somebody types. */}
+            {/* Behind the check mark it would read as checked too. Its room stays, less the room of the check mark, so
+                nothing moves while somebody types. */}
             {remark ? (
               <span
                 aria-hidden={isMet}
-                className={cn(isMet && 'invisible')}
+                className={cn(isMet && 'invisible -mr-4.5')}
               >{` ${remark}`}</span>
             ) : null}
           </p>

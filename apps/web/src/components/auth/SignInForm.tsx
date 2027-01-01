@@ -73,7 +73,7 @@ const CODES = {
     purpose: 'Then you set a new password.',
     count: 'Step 1 of 2',
     action: 'Continue',
-    help: 'code-sign-in',
+    help: 'code-reset',
   },
 } as const
 
