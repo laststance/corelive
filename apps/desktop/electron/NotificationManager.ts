@@ -17,8 +17,8 @@ import { app, Notification, nativeImage, type NativeImage } from 'electron'
 import type { ConfigManager } from './ConfigManager'
 import { log } from './logger'
 import type { SystemTrayManager as SystemTrayManagerType } from './SystemTrayManager'
-// NotificationSettingsState and NotificationOptions are the canonical contract
-// types from ./types/ipc.ts — imported here so the manager stays aligned with
+// NotificationSettingsState and NotificationOptions are the canonical
+// contract types, imported here so the manager stays aligned with
 // the IPC boundary contract (single source of truth).
 
 // ============================================================================
@@ -306,7 +306,7 @@ export class NotificationManager {
       )
     }
 
-    // Main window retired (T18): the tray tooltip above is the only surface for
+    // There is no main window: the tray tooltip above is the only surface for
     // this guidance — don't escalate a permissions nag to the browser.
   }
 
@@ -339,8 +339,8 @@ export class NotificationManager {
         this.systemTrayManager.setTrayTooltip(`${title}: ${body}`)
       }
 
-      // The window-title flash and in-app banner both needed a live main window;
-      // with it retired (T18) the tray tooltip above is the surviving fallback.
+      // The window-title flash and in-app banner both needed a main window;
+      // without one the tray tooltip above is the only fallback.
     } catch (error) {
       log.warn('Fallback notification methods failed:', error)
     }

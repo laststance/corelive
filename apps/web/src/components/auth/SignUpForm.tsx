@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useMounted } from '@/hooks/use-mounted'
+import { cn } from '@/lib/utils'
 
 import { answeredSignUp, finish, openGoogle } from './authAnswers'
 import { AuthField } from './AuthField'
@@ -27,6 +28,7 @@ import {
   keepsRule,
   PASSWORD_REMARK,
   SIGN_UP_NOTES,
+  USERNAME_REMARK,
 } from './checkSignUpField'
 import { CodeStep, noteSending, type SentCode } from './CodeStep'
 import { FinishStep } from './FinishStep'
@@ -294,7 +296,7 @@ export function SignUpForm({
       isFirst={!isAfterGoogle}
       help="sign-up"
       count={isAfterGoogle ? 'Step 2 of 2' : 'Step 1 of 2'}
-      title={isAfterGoogle ? 'Choose a username' : 'Create a CoreLive account'}
+      title={isAfterGoogle ? 'Choose a username' : 'Create an account'}
       sentence={
         isAfterGoogle ? (
           <p className="wrap-anywhere">
@@ -366,6 +368,7 @@ export function SignUpForm({
           label="Username"
           autoComplete="username"
           note={SIGN_UP_NOTES.username}
+          remark={USERNAME_REMARK}
           isMet={keepsRule('username', username.value)}
           value={username.value}
           onChange={({ target }) =>
@@ -424,7 +427,15 @@ export function SignUpForm({
         </p>
         <p>
           Your lines go to the account only after you connect your Mac.{' '}
-          <Link href="/privacy" target="_blank" className={AUTH_LINK_CLASS}>
+          <Link
+            href="/privacy"
+            target="_blank"
+            // For a finger it is higher than a line, and would pull the sentence apart.
+            className={cn(
+              AUTH_LINK_CLASS,
+              'pointer-coarse:flex pointer-coarse:w-fit',
+            )}
+          >
             What CoreLive keeps
             <span className="sr-only"> (opens in a new tab)</span>
           </Link>

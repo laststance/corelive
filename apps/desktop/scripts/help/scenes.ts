@@ -307,7 +307,7 @@ export const PICTURE_SCENES: Readonly<
   chrome: {
     window: 'chrome',
     width: 340,
-    height: 330,
+    height: 380,
     steps: [],
   },
   dashboard: {
@@ -431,7 +431,11 @@ export const PICTURE_SCENES: Readonly<
   'settings-chrome': {
     window: 'settings',
     height: 560,
-    steps: [open('Chrome'), { click: 'How to add it to Chrome' }],
+    steps: [
+      open('Connections'),
+      { click: 'How to add it to Chrome' },
+      { show: 'Show extension folder', below: 220 },
+    ],
     marks: {
       2: 'How to add it to Chrome',
       3: 'Show extension folder',
@@ -442,7 +446,7 @@ export const PICTURE_SCENES: Readonly<
     window: 'settings',
     height: 340,
     steps: [],
-    marks: { 1: 'Application', 2: 'Show in Dock', 3: 'Show in menu bar' },
+    marks: { 1: 'General', 2: 'Show in Dock', 3: 'Show in menu bar' },
   },
   'search-lines': {
     window: 'year',
@@ -457,9 +461,9 @@ export const PICTURE_SCENES: Readonly<
   'settings-text': {
     window: 'settings',
     height: 460,
-    steps: [open('LiveEditor')],
+    steps: [open('Appearance'), { show: 'Font size', below: 120 }],
     marks: {
-      1: 'LiveEditor',
+      1: 'Appearance',
       2: 'title:Font',
       3: 'title:Font size',
       4: 'title:Text color',
@@ -474,14 +478,22 @@ export const PICTURE_SCENES: Readonly<
   'settings-window': {
     window: 'settings',
     height: 560,
-    steps: [open('LiveEditor'), { show: 'Window opacity', below: 40 }],
+    steps: [open('LiveEditor')],
     marks: { 1: 'LiveEditor', 2: 'Keep on top' },
   },
   'settings-clear': {
     window: 'settings',
-    height: 340,
-    steps: [open('Finished lines'), { click: 'Clear finished lines' }],
-    marks: { 1: 'Finished lines', 2: 'Clear finished lines', 3: 'Clear delay' },
+    height: 420,
+    steps: [
+      open('LiveEditor'),
+      { click: 'Clear finished lines' },
+      { show: 'Clear delay', below: 200 },
+    ],
+    marks: {
+      1: 'LiveEditor',
+      2: 'Clear finished lines',
+      3: 'title:Clear delay',
+    },
   },
   'settings-daily-lines': {
     window: 'settings',
@@ -504,7 +516,7 @@ export const PICTURE_SCENES: Readonly<
     state: 'agents-found',
     height: 460,
     steps: [],
-    marks: { 2: 'AI agents', 4: 'Connect Codex' },
+    marks: { 2: 'Connections', 4: 'Connect Codex' },
   },
   'settings-agent-states': {
     window: 'settings',
@@ -533,7 +545,7 @@ export const PICTURE_SCENES: Readonly<
   'settings-updates': {
     window: 'settings',
     height: 450,
-    steps: [open('Updates')],
+    steps: [open('General')],
     marks: { 1: 'Check for updates' },
   },
   'settings-account': {

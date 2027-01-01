@@ -52,7 +52,7 @@ The sentence for the website, the help, and the README is:
 
 The research of 2026-12-31 compared 5 large products and the nearest small ones. Obsidian with a free plugin can do all of it after setup. Tasks.txt has the same key, but it moves finished tasks away the next day. No product was found that does the following without setup and without an account: free text, one key, the line stays, a dated record, and a view of the year.
 
-CoreLive has a gap here too. The heatmap of the year needs an account today. The gap closes when CoreLive for Mac shows the year itself. Do not write that only CoreLive can do something before that.
+CoreLive for Mac shows the year itself, in **Your year** of LiveEditor, without an account and without a connection.
 
 Nobody has checked the name for trademarks.
 

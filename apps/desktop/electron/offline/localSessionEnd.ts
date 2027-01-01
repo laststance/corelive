@@ -1,6 +1,6 @@
 import type { SignOutResult } from '@corelive/desktop-contract/offline-account'
 
-/** The slice of an Electron cookie this module reads; values are deliberately absent (DX7). */
+/** The parts of an Electron cookie that this module reads, never its value. */
 export interface SessionCookie {
   name: string
   domain?: string
@@ -8,7 +8,7 @@ export interface SessionCookie {
   secure?: boolean
 }
 
-/** The slice of `Electron.Session` D3 step 4 uses; a fake implements it in tests. */
+/** The slice of `Electron.Session` {@link endLocalSession} uses; a fake implements it in tests. */
 export interface SessionLike {
   cookies: {
     get: (filter: { domain?: string }) => Promise<SessionCookie[]>
@@ -20,11 +20,11 @@ export interface SessionLike {
   }) => Promise<void>
 }
 
-/** Storage kinds `clearStorageData` accepts that D3 step 4 uses. */
+/** Storage kinds `clearStorageData` accepts and {@link endLocalSession} uses. */
 type SignOutStorage =
   'cookies' | 'localstorage' | 'indexdb' | 'serviceworkers' | 'cachestorage'
 
-/** Storage kinds cleared for both origins (D3 step 4, C3). */
+/** Storage kinds cleared for the app and for each origin of Clerk. */
 const SIGN_OUT_STORAGES: SignOutStorage[] = [
   'cookies',
   'localstorage',
@@ -33,7 +33,7 @@ const SIGN_OUT_STORAGES: SignOutStorage[] = [
   'cachestorage',
 ]
 
-/** Clerk cookie names that may be removed from the shared parent domain (EA11b). */
+/** Clerk cookie names that may be removed from the shared parent domain. */
 const CLERK_COOKIE_NAME = /^(__client|__session|__clerk)/
 
 /** Development Frontend API hosts look like `<slug>.clerk.accounts.dev`; the bare suffix is never swept. */
@@ -56,7 +56,7 @@ function hasRegistrableParent(hostname: string): boolean {
 }
 
 /**
- * Derives the exact hosts and the single registrable parent D3 step 4 may touch (EA11b).
+ * Derives the exact hosts and the single registrable parent the sweep may touch.
  * Production: the app host (plus its `www` alias) and `clerk.<app domain>`. Development: the
  * app host plus the `*.clerk.accounts.dev` Frontend API hosts found among the cookies; the
  * `clerk.accounts.dev` suffix and any public suffix are never included.
@@ -94,7 +94,7 @@ export function deriveSweepScope(
 
 /**
  * Whether the sweep may remove this cookie: exact-host cookies always, parent-domain
- * cookies only with a Clerk cookie name (EA11b); everything else is left alone.
+ * cookies only with a Clerk cookie name; everything else is left alone.
  */
 function isSweepable(
   cookie: SessionCookie,
@@ -108,7 +108,7 @@ function isSweepable(
   return scope.exactHosts.includes(domain)
 }
 
-/** Builds the removal URL from the cookie's own domain, path and secure flag (E2). */
+/** Builds the removal URL from the cookie's own domain, path and secure flag. */
 function cookieUrl(cookie: SessionCookie): string {
   const scheme = cookie.secure ? 'https' : 'http'
   return `${scheme}://${normalizeDomain(cookie.domain)}${cookie.path ?? '/'}`
@@ -116,7 +116,7 @@ function cookieUrl(cookie: SessionCookie): string {
 
 /**
  * Reads the cookies the sweep covers. `cookies.get({ domain })` matches the domain and its
- * subdomains (confirmed against the Electron docs, C27), so one query per exact host plus the
+ * subdomains (confirmed against the Electron docs), so one query per exact host plus the
  * parent finds host-only and parent-domain cookies; {@link isSweepable} then filters.
  */
 async function readSweepable(
@@ -138,12 +138,12 @@ async function readSweepable(
 }
 
 /**
- * Ends the local web session: D3 step 4 (C3, C15, E2, EA11b, DX6).
+ * Ends the local web session: clears its storage, then removes the cookies of the sign-in and looks for what is left.
  *
  * Clears origin-scoped storage for the app origin and each Clerk Frontend API origin only (never
  * without an `origin`), then removes remaining cookies one by one and reads them back. It
  * reports names and domains, never values. Called by `signOutDevice`, by the launch-time journal
- * resume (EA1) and by the "Clear again" action.
+ * resume and by the "Clear again" action.
  *
  * @param options.session - The default session (or a fake).
  * @param options.dashboardOrigin - The configured `dashboardUrl` origin.
@@ -165,7 +165,7 @@ export async function endLocalSession(options: {
     options.dashboardOrigin,
     initial.map((cookie) => cookie.domain ?? ''),
   )
-  // C3: only these origins, each with an explicit origin option.
+  // Only these origins, each with an explicit origin option.
   const origins = [
     new URL(options.dashboardOrigin).origin,
     ...scope.clerkHosts.map((host) => `https://${host}`),
@@ -175,7 +175,7 @@ export async function endLocalSession(options: {
       .clearStorageData({ origin, storages: SIGN_OUT_STORAGES })
       .catch(() => undefined)
 
-  // C15 sweep: remove what survived, one cookie at a time, from its own URL (E2).
+  // Remove what survived, one cookie at a time, from its own URL.
   for (const cookie of await readSweepable(session, scope))
     await session.cookies.remove(cookieUrl(cookie), cookie.name).catch(() => {
       // The read-back below reports anything that stays.

@@ -518,7 +518,7 @@ export class ShortcutManager {
       log.warn(
         `[registerNativeShortcut] Latch-blocked; leaving ${id} inactive (prior arming unconfirmed). Select the shortcut again in Settings to retry.`,
       )
-      // Notify ONCE per block (codex #6): registerGlobalShortcuts() can run many
+      // Notify ONCE per block: registerGlobalShortcuts() can run many
       // times while still latch-blocked (startup, rebinds), and an OS toast on
       // each would spam the user.
       if (this.notificationManager && !this.hasNotifiedLatchBlock) {

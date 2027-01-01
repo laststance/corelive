@@ -9,7 +9,7 @@ import type { runTransaction } from '@/db/transaction'
 type Transaction = Parameters<Parameters<typeof runTransaction>[0]>[0]
 
 /**
- * Digest of the exact wire operation; a retry that re-sends identical bytes matches (EA3).
+ * Digest of the exact wire operation; a retry that re-sends identical bytes matches.
  *
  * Shared by the completion and category sync procedures so both stamp receipts the same way.
  *
@@ -49,7 +49,7 @@ export async function findStoredReceipt(
 }
 
 /**
- * Resolves uncertain deliveries from stored receipts without mutating anything (EA4).
+ * Resolves uncertain deliveries from stored receipts without mutating anything.
  *
  * @param userId - Owner account.
  * @param operationIds - Operation identities to look up.

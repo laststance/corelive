@@ -13,7 +13,7 @@ import { describe, test, expect } from 'vitest'
  * to Warm Cathedral in `pnpm dev` with NO build error. The webpack production
  * build is unaffected, so this only bites locally and is trivially reintroduced
  * by "tidying" a comment back between the imports. This test is the only
- * automated guard against that regression — see the theme-expansion QA finding.
+ * automated guard against that regression.
  */
 const globalsCss = readFileSync(
   resolve(process.cwd(), 'src/globals.css'),

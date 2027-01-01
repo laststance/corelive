@@ -51,8 +51,10 @@ interface UseShortcutCapture {
    * later conflict rolls back to the saved value rather than the empty default.
    */
   setLoadedShortcut: (accelerator: string) => void
-  /** `onChange` handler for `KeybindingCaptureInput`: optimistic set → persist → rollback. */
-  capture: (accelerator: string) => Promise<void>
+  /** `onChange` handler for `KeybindingCaptureInput`: optimistic set → persist → rollback.
+   * @returns False when these keys cannot be the shortcut, so the box waits for other ones.
+   */
+  capture: (accelerator: string) => Promise<boolean>
 }
 
 /**
@@ -85,12 +87,12 @@ export function useShortcutCapture({
     lastGoodShortcutRef.current = accelerator
   }
 
-  const capture = async (accelerator: string): Promise<void> => {
+  const capture = async (accelerator: string): Promise<boolean> => {
     // The capture box commits on key-press (no blur), so the optimistic update +
     // registration + rollback all run here.
     const refusal = refuse?.(accelerator) ?? null
     onError(refusal)
-    if (refusal !== null) return
+    if (refusal !== null) return false
     setShortcut(accelerator)
     try {
       const ok = await persist(accelerator)
@@ -101,19 +103,22 @@ export function useShortcutCapture({
         // availability, making this largely unreachable, but the documented
         // `undefined` branch must not masquerade as a successful save).
         setShortcut(lastGoodShortcutRef.current)
-        return
+        return true
       }
       if (ok === false) {
         // Already registered elsewhere (or substituted) — revert to last accepted.
         onError(describeConflict(accelerator))
         setShortcut(lastGoodShortcutRef.current)
-        return
+        return false
       }
       lastGoodShortcutRef.current = accelerator
+      return true
     } catch (error) {
       log.error('Failed to update shortcut:', error)
       onError(SHORTCUT_SAVE_FAILED_MESSAGE)
       setShortcut(lastGoodShortcutRef.current)
+      // Other keys would not help, so the box stops waiting.
+      return true
     }
   }
 

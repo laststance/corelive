@@ -2,12 +2,12 @@
  * @fileoverview IPC contract tests.
  *
  * Guarantees that the IPC contract stays internally consistent across three
- * surfaces: type contract (`types/ipc.ts`), runtime schema (`ipc-schemas.ts`),
+ * surfaces: type contract (`packages/desktop-contract/src/ipc.ts`), runtime schema (`ipc-schemas.ts`),
  * and the typed wrappers. If any of the three drifts, a test here fails —
  * so migrations cannot sneak past with a half-wired channel.
  *
  * Triggered when: `pnpm test:electron` (Vitest).
- * Depends on: `electron/ipc/ipc-schemas.ts`, `electron/types/ipc.ts`.
+ * Depends on: `electron/ipc/ipc-schemas.ts`, `packages/desktop-contract/src/ipc.ts`.
  *
  * @example
  *   pnpm test:electron -- ipc-contract

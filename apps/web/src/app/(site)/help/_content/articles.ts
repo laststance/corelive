@@ -21,7 +21,7 @@ const NEW_REPORT_URL = `${REPOSITORY_URL}/issues/new?body=${encodeURIComponent(
     '**What I did**',
     '**What happened**',
     '**What I expected**',
-    '**Version of CoreLive**, from Settings ▸ Updates',
+    '**Version of CoreLive**, from Settings ▸ General',
     '**Version of macOS**, from Apple menu ▸ About This Mac',
   ].join('\n\n\n'),
 )}`
@@ -98,7 +98,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             sign: 'You do not see **Move to Applications**?',
-            text: 'Look in **Settings ▸ Application**. If the button is not there either, CoreLive is in your Applications folder already.',
+            text: 'Look in **Settings ▸ General**. If the button is not there either, CoreLive is in your Applications folder already.',
           },
         ],
         notes: [
@@ -106,7 +106,7 @@ export const TOPICS: readonly Topic[] = [
           'macOS can ask for the name and password of an administrator, if your account may not change that folder.',
         ],
         explains: [
-          'mac-settings#application-move-to-applications',
+          'mac-settings#general-move-to-applications',
           'live-editor#around-your-writing-move-to-applications',
         ],
         related: [
@@ -200,14 +200,14 @@ export const TOPICS: readonly Topic[] = [
         ],
         stepsTitle: 'Bring back a line from earlier',
         notes: [
-          `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ Finished lines**.`,
+          `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ LiveEditor**.`,
           'If a line is only in the wrong category, click **Change category** instead. Its time stays.',
           'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or click **Finish again** in **Details**. The line has its old time.',
           'If **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',
         ],
         picture: 'details',
         explains: [
-          'mac-settings#finished-lines-show-undo-for',
+          'mac-settings#liveeditor-show-undo-for',
           'live-editor#around-your-writing-undo',
           'live-editor#around-your-writing-finish-again',
         ],
@@ -350,10 +350,10 @@ export const TOPICS: readonly Topic[] = [
         slug: 'clear-finished-lines',
         question: 'Can finished lines leave my note?',
         answer:
-          'Yes. Turn on **Clear finished lines** in **Settings ▸ Finished lines**, and each line leaves the note after you finish it. It stays in **Details**.',
+          'Yes. Turn on **Clear finished lines** in **Settings ▸ LiveEditor**, and each line leaves the note after you finish it. It stays in **Details**.',
         steps: [
-          'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **Finished lines** on the left.',
-          'Turn on **Clear finished lines**.',
+          'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **LiveEditor** on the left.',
+          'Turn on **Clear finished lines**. It is under “When a line is finished”.',
           'Set **Clear delay** to how long a line stays after you finish it.',
         ],
         worked: 'You finish a line, and it leaves the note after a moment.',
@@ -374,13 +374,13 @@ export const TOPICS: readonly Topic[] = [
         ],
         picture: 'settings-clear',
         explains: [
-          'mac-settings#finished-lines-clear-finished-lines',
-          'mac-settings#finished-lines-clear-delay',
+          'mac-settings#liveeditor-clear-finished-lines',
+          'mac-settings#liveeditor-clear-delay',
         ],
         related: [
           'finish-a-line',
           'undo',
-          'reference/mac-settings#finished-lines-clear-finished-lines',
+          'reference/mac-settings#liveeditor-clear-finished-lines',
         ],
         words:
           'delete remove erase hide disappear clean empty archive done completed',
@@ -539,7 +539,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'It was finished',
-            text: 'The switch **Clear finished lines** in **Settings ▸ Finished lines** takes finished lines out of the note after a moment. Turn it off to keep them there. **Undo** in **Details** brings a line back.',
+            text: 'The switch **Clear finished lines** in **Settings ▸ LiveEditor** takes finished lines out of the note after a moment. Turn it off to keep them there. **Undo** in **Details** brings a line back.',
           },
           {
             title: 'It is in another category',
@@ -603,7 +603,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         notes: [
-          'Turn on **Start at login** in **Settings ▸ Application**, and CoreLive opens each time you log in to your Mac.',
+          'Turn on **Start at login** in **Settings ▸ General**, and CoreLive opens each time you log in to your Mac.',
           '[[⌘/]] lists the keys you chose. It cannot tell whether another app uses them too.',
         ],
         picture: 'settings-shortcuts',
@@ -740,7 +740,15 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: '“This page could not open”',
-            text: 'One page failed. Press **Try again**. If it fails again, open another page, or close the tab and open the page in a new one.',
+            text: 'One page failed. Press **Try again**. If it fails again, open another page, or close the tab and open the page in a new one. A private window shows whether an extension of your browser is the cause.',
+          },
+          {
+            title: 'The page says that the connection was lost',
+            text: 'A part of the page did not arrive. Press **Try again** when other websites open.',
+          },
+          {
+            title: '“This website does not answer right now”',
+            text: 'Your browser sees a network, and no answer comes. If other websites do not open either, check your connection. If they do, leave the page open. It opens by itself when the website answers.',
           },
           {
             title: '“This site could not open”',
@@ -841,11 +849,11 @@ export const TOPICS: readonly Topic[] = [
           {
             title:
               '“Turn on “Chrome extension” in the settings of CoreLive for Mac.”',
-            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Chrome**, and up to version 0.36.0 in **Settings ▸ Application**. Turn it on, close the small window, and click the CoreLive button in the toolbar again. If you do not have CoreLive yet, [download it](/download).',
+            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Connections**. An older CoreLive has it in another section, so [get the newest version](/help/updates). Turn it on, close the small window, and click the CoreLive button in the toolbar again. If you do not have CoreLive yet, [download it](/download).',
           },
           {
             title: '“Update CoreLive for Mac, then try again.”',
-            text: 'Your CoreLive is older than the extension. Open **Settings ▸ Updates**, and click **Check for updates**. After the update, click the CoreLive button in the toolbar again.',
+            text: 'Your CoreLive is older than the extension. Open **Settings ▸ General**, and click **Check for updates**. After the update, click the CoreLive button in the toolbar again.',
           },
           {
             title: '“Open a web page first.”',
@@ -868,7 +876,10 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked:
           'The small window says “Added to” with the name of the category, and closes.',
-        related: ['chrome', 'reference/mac-settings#chrome-chrome-extension'],
+        related: [
+          'chrome',
+          'reference/mac-settings#connections-chrome-extension',
+        ],
         words:
           'extension error browser not working open web page first turn on gone answer',
       },
@@ -876,7 +887,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'agent-does-not-connect',
         question: 'Why does my AI agent not find CoreLive?',
         answer:
-          'Open Settings with [[⌘,]] or in the ⋯ menu, choose **AI agents**, and read the line below the name of your agent. It says what is wrong.',
+          'Open Settings with [[⌘,]] or in the ⋯ menu, choose **Connections**, and read the line below the name of your agent. It says what is wrong.',
         ways: [
           {
             group: 'Below the name of the agent',
@@ -923,7 +934,7 @@ export const TOPICS: readonly Topic[] = [
             group: 'Above the list',
             title:
               '“CoreLive is not in your Applications folder yet”, or “This is not the CoreLive in your Applications folder”',
-            text: 'Click **Move to Applications**. CoreLive moves there, and opens again. Then open **Settings ▸ AI agents** once more, and connect the agent.',
+            text: 'Click **Move to Applications**. CoreLive moves there, and opens again. Then open **Settings ▸ Connections** once more, and connect the agent.',
           },
           {
             group: 'Above the list',
@@ -935,7 +946,7 @@ export const TOPICS: readonly Topic[] = [
             group: 'Not in the list',
             title: 'You use another agent, such as Cursor',
             steps: [
-              'Open **Settings ▸ AI agents**. If you see **Move to Applications** above the list, click it. CoreLive opens again, and you open this page of Settings once more. Then go to its end. There is a command below “Another agent”.',
+              'Open **Settings ▸ Connections**. If you see **Move to Applications** above the list, click it. CoreLive opens again, and you open this page of Settings once more. Then go to its end. There is a command below “Another agent”.',
               'Click **Copy** beside the command.',
               'Compare it with the command for CoreLive in the settings of your agent. If they differ, paste the one from CoreLive there.',
               'Restart the agent.',
@@ -945,7 +956,7 @@ export const TOPICS: readonly Topic[] = [
         worked: 'You ask the agent what you finished today, and it knows.',
         stuck: [
           {
-            sign: 'You do not see **AI agents** in Settings?',
+            sign: 'You do not see **Connections** in Settings?',
             text: 'Your CoreLive is older: [get the newest version](/help/updates).',
           },
         ],
@@ -954,8 +965,8 @@ export const TOPICS: readonly Topic[] = [
         ],
         picture: 'settings-agent-states',
         explains: [
-          'mac-settings#ai-agents-connect-again',
-          'mac-settings#ai-agents-install-page',
+          'mac-settings#connections-connect-again',
+          'mac-settings#connections-install-page',
         ],
         related: ['ai-agents', 'cursor', 'reference/agent-tools'],
         words:
@@ -972,7 +983,7 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           `Look through [the list](${REPOSITORY_URL}/issues) of reports. **Help ▸ Report Issue** in CoreLive opens it too. If your problem is there already, add what you saw.`,
           `If not, [start a new report](${NEW_REPORT_URL}). It has the questions in it already: what you did, what happened, and what you expected.`,
-          'Add the version of CoreLive. It is in **Settings ▸ Updates**. If CoreLive does not open, click it once in the Applications folder, and choose __File ▸ Get Info__ in Finder.',
+          'Add the version of CoreLive. It is in **Settings ▸ General**. If CoreLive does not open, click it once in the Applications folder, and choose __File ▸ Get Info__ in Finder.',
           'Give the report a title, and send it.',
         ],
         worked:
@@ -1045,7 +1056,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Delete a category',
-            text: 'Choose **Manage categories…**, and click the category. When you delete it, you choose which category gets its writing. You cannot bring the category back, and General cannot be deleted.',
+            text: 'Choose **Manage categories…**, and click the category. When you delete it, you choose which category gets its writing. General cannot be deleted. In **Settings ▸ Categories** the same form stands below the category, and **Undo** brings a deleted one back until you go on.',
           },
           {
             title: 'Put one category into another',
@@ -1218,7 +1229,7 @@ export const TOPICS: readonly Topic[] = [
           'mac-settings#liveeditor-keep-on-top',
           'mac-settings#liveeditor-show-on-all-desktops',
           'mac-settings#liveeditor-hide-when-switching-apps',
-          'mac-settings#liveeditor-window-opacity',
+          'mac-settings#appearance-window-opacity',
           'live-editor#around-your-writing-options-and-help',
           'live-editor#the-menu-show-on-all-desktops',
           'live-editor#the-menu-window-opacity',
@@ -1237,12 +1248,12 @@ export const TOPICS: readonly Topic[] = [
         slug: 'dock-and-menu-bar',
         question: 'How do I hide the CoreLive icon?',
         answer:
-          'There are two icons, one in the Dock and a small one at the top right of the screen. **Settings ▸ Application** has a switch for each.',
+          'There are two icons, one in the Dock and a small one at the top right of the screen. **Settings ▸ General** has a switch for each.',
         before:
           'Try your shortcut before you hide both icons. Without them, it is the quickest way back to the window.',
         stepsTitle: 'Hide an icon',
         steps: [
-          'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **Application** on the left.',
+          'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **General** on the left.',
           'To hide the icon in the Dock, turn off **Show in Dock**. The menus of CoreLive at the top of the screen are gone then too.',
           'To hide the small icon at the top right of the screen, turn off **Show in menu bar**.',
         ],
@@ -1265,13 +1276,13 @@ export const TOPICS: readonly Topic[] = [
         ],
         picture: 'settings-application',
         explains: [
-          'mac-settings#application-show-in-dock',
-          'mac-settings#application-show-in-menu-bar',
+          'mac-settings#general-show-in-dock',
+          'mac-settings#general-show-in-menu-bar',
         ],
         related: [
           'open-from-any-app',
           'window-is-gone',
-          'reference/mac-settings#application-show-in-dock',
+          'reference/mac-settings#general-show-in-dock',
         ],
         words: 'dock menu bar tray remove launch at startup start login boot',
       },
@@ -1279,18 +1290,18 @@ export const TOPICS: readonly Topic[] = [
         slug: 'theme-and-text',
         question: 'How do I change the colors and the text?',
         answer:
-          'Colors are in **Settings ▸ Appearance**, and the font and its size are in **Settings ▸ LiveEditor**.',
+          'All of it is in **Settings ▸ Appearance**: the colors, the font, its size and the color of your writing.',
         stepsTitle: 'Change the colors of all windows',
         steps: [
           'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **Appearance** on the left.',
-          'Under **Palette**, choose one of the seven cards.',
-          'Under **Mode**, choose **Light**, **Dark** or **System**. System follows your Mac, with every palette.',
+          'Beside **Palette**, choose one of the seven.',
+          'Beside **Mode**, choose **Light**, **Dark** or **System**. System follows your Mac, with every palette.',
         ],
         ways: [
           {
             title: 'Change only your writing',
             steps: [
-              'Choose **LiveEditor** on the left in Settings. It is the name of the window you write in.',
+              'Stay in **Appearance**, below the palettes.',
               'Choose a **Font**.',
               'Move the slider **Font size**.',
               'Choose a **Text color**.',
@@ -1299,15 +1310,15 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Reset to the default look',
-            text: 'Choose **Default** under **Palette**, and then **System** under **Mode**. For your writing, click **Reset** beside each changed setting in **Settings ▸ LiveEditor**. If you do not see it, your text has the default look already.',
+            text: 'Choose **Default** beside **Palette**, and then **System** beside **Mode**. For your writing, click **Reset** beside the name of each changed setting. If you do not see it, your text has the default look already.',
           },
         ],
         worked:
           'You see the change at once. Mode and palette change all windows. Font, size and text color change only your writing.',
         stuck: [
           {
-            sign: 'You cannot choose **System**?',
-            text: 'Another palette is on. Choose **Default** under **Palette** first.',
+            sign: 'CoreLive says that your color is hard to read?',
+            text: 'A **Custom** color is the same in light and in dark. Choose **Default** or **Soft**, which fit both.',
           },
           {
             sign: 'CoreLive Dashboard looks as before?',
@@ -1318,9 +1329,9 @@ export const TOPICS: readonly Topic[] = [
         explains: [
           'mac-settings#appearance-mode',
           'mac-settings#appearance-palette',
-          'mac-settings#liveeditor-font',
-          'mac-settings#liveeditor-font-size',
-          'mac-settings#liveeditor-text-color',
+          'mac-settings#appearance-font',
+          'mac-settings#appearance-font-size',
+          'mac-settings#appearance-text-color',
         ],
         related: [
           'reference/mac-settings#appearance-palette',
@@ -1690,7 +1701,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         notes: [
-          'Fonts, colors, **Finished lines** and **Daily lines** come along. Set these again: all of **Settings ▸ Application** and **Settings ▸ Shortcuts & sound**, and in **Settings ▸ LiveEditor** the opacity and the three switches for the window. Connect your AI agents again too.',
+          'Fonts, colors, **Clear finished lines** and **Daily lines** come along. Set these again: all of **Settings ▸ General** and **Settings ▸ Shortcuts & sound**, **Window opacity** in **Settings ▸ Appearance**, and the three switches for the window in **Settings ▸ LiveEditor**. Connect your AI agents again too.',
           'If you use an account, open **Details** on the new Mac, and click **Sign in**. If it is not there, click **Sign in** in **Settings ▸ Account**.',
         ],
         related: ['where-is-my-writing', 'account', 'copy-of-my-writing'],
@@ -1711,7 +1722,7 @@ export const TOPICS: readonly Topic[] = [
           'The page is a finished line like every other. An AI agent that you connect to CoreLive can read these lines too, and may send them to the company that runs its model.',
         stepsTitle: 'Add the extension once',
         steps: [
-          'In CoreLive, open **Settings ▸ Chrome**. If it asks you to move CoreLive first, click **Move to Applications** in **Settings ▸ Application**. CoreLive opens again, and you open **Settings ▸ Chrome** once more.',
+          'In CoreLive, open **Settings ▸ Connections**. If it asks you to move CoreLive first, click **Move to Applications** in **Settings ▸ General**. CoreLive opens again, and you open **Settings ▸ Connections** once more.',
           'Open **How to add it to Chrome**.',
           {
             text: 'Click **Show extension folder**. Finder shows the folder.',
@@ -1754,13 +1765,13 @@ export const TOPICS: readonly Topic[] = [
           'To take the extension out of Chrome, click __Remove__ on the same page `chrome://extensions`.',
         ],
         explains: [
-          'mac-settings#chrome-chrome-extension',
-          'mac-settings#chrome-show-extension-folder',
+          'mac-settings#connections-chrome-extension',
+          'mac-settings#connections-show-extension-folder',
         ],
         related: [
           'chrome-does-not-add',
           'categories',
-          'reference/mac-settings#chrome-chrome-extension',
+          'reference/mac-settings#connections-chrome-extension',
         ],
         words: 'browser extension web article link url read bookmark website',
       },
@@ -1768,14 +1779,14 @@ export const TOPICS: readonly Topic[] = [
         slug: 'ai-agents',
         question: 'How do I connect an AI agent?',
         answer:
-          'Click **Connect** in **Settings ▸ AI agents**. Then the agent can read and change your notes and finished lines.',
+          'Click **Connect** in **Settings ▸ Connections**. Then the agent can read and change your notes and finished lines.',
         before:
           'A connected agent can read and change your notes, finished lines (also those from Chrome), categories and settings, and may send what it reads to the company that runs its model. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust.',
         stepsTitle: 'Connect an agent',
         steps: [
           '[Make a copy of your writing](/help/copy-of-my-writing), so that you can go back to it.',
-          'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **AI agents** on the left. If you do not see it, your CoreLive is older: [get the newest version](/help/updates).',
-          'If you see **Move to Applications** there, click it. CoreLive opens again, and you open **Settings ▸ AI agents** once more.',
+          'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **Connections** on the left. If you do not see it, your CoreLive is older: [get the newest version](/help/updates).',
+          'If you see **Move to Applications** there, click it. CoreLive opens again, and you open **Settings ▸ Connections** once more.',
           'Click **Connect** beside Claude Code, Codex, Gemini CLI, Antigravity CLI or Devin CLI. After a moment, it says “Connected”.',
           {
             text: 'Start a new session in the agent, and ask it something.',
@@ -1832,9 +1843,9 @@ export const TOPICS: readonly Topic[] = [
         ],
         picture: 'settings-agents',
         explains: [
-          'mac-settings#ai-agents-connect',
-          'mac-settings#ai-agents-disconnect',
-          'mac-settings#ai-agents-copy',
+          'mac-settings#connections-connect',
+          'mac-settings#connections-disconnect',
+          'mac-settings#connections-copy',
         ],
         related: [
           'reference/agent-tools',
@@ -2271,11 +2282,11 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'CoreLive looks for a new version by itself, and asks before it downloads one.',
         steps: [
-          'Open Settings with [[⌘,]] or in the ⋯ menu, choose **Updates** on the left, and click **Check for updates**. It also says if you have the newest version.',
+          'Open Settings with [[⌘,]] or in the ⋯ menu, choose **General** on the left, and click **Check for updates**. It also says if you have the newest version.',
           'If a new version is there, click **Download**.',
           'When CoreLive says that it is ready, click **Restart**. CoreLive saves your writing first, and opens again with the same text.',
         ],
-        worked: '**Settings ▸ Updates** shows the new version.',
+        worked: '**Settings ▸ General** shows the new version.',
         stuck: [
           {
             sign: 'The update does not work?',
@@ -2283,7 +2294,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         notes: [
-          'Which version do you have? Press [[⌘,]] in CoreLive, and choose **Updates**. In an older CoreLive, choose **CoreLive ▸ About CoreLive**.',
+          'Which version do you have? Press [[⌘,]] in CoreLive, and choose **General**. In an older CoreLive, choose **CoreLive ▸ About CoreLive**.',
           'LiveEditor says it too, in a line below the note with the same two buttons. The line comes when you have not typed for a moment, and it never takes a key from you. Click × to put it away. It comes again with its next news, or when CoreLive opens the next time.',
           '**CoreLive ▸ Check for Updates...** leads to the same page. When a new version is there, this item and the CoreLive icon in the menu bar name it.',
           'In CoreLive 0.36.0 and older, a window comes up and asks. Its buttons are __Download Now__, __Restart Now__ and __Later__. Look at the screen before you type on: the return key presses the blue button.',
@@ -2292,15 +2303,15 @@ export const TOPICS: readonly Topic[] = [
         ],
         picture: 'settings-updates',
         explains: [
-          'mac-settings#updates-check-for-updates',
-          'mac-settings#updates-download',
-          'mac-settings#updates-restart',
+          'mac-settings#general-check-for-updates',
+          'mac-settings#general-download',
+          'mac-settings#general-restart',
           'live-editor#around-your-writing-download',
           'live-editor#around-your-writing-restart',
           'menus#corelive-check-for-updates',
         ],
         related: [
-          'reference/mac-settings#updates-check-for-updates',
+          'reference/mac-settings#general-check-for-updates',
           'requirements',
         ],
         words:
@@ -2315,8 +2326,8 @@ export const TOPICS: readonly Topic[] = [
           'If you want a file with your writing, [make a copy](/help/copy-of-my-writing) before you remove CoreLive.',
         stepsTitle: 'Remove the app',
         steps: [
-          'In **Settings ▸ Application**, turn off **Start at login**. In **Settings ▸ Chrome**, turn off **Chrome extension**.',
-          'If you connected an AI agent, click **Disconnect** beside it in **Settings ▸ AI agents**. For Cursor or another agent that you connected by hand, and if **Disconnect** does not work, open the settings file of the agent, look at the entry `corelive`, and delete it if it starts CoreLive.',
+          'In **Settings ▸ General**, turn off **Start at login**. In **Settings ▸ Connections**, turn off **Chrome extension**.',
+          'If you connected an AI agent, click **Disconnect** beside it in **Settings ▸ Connections**. For Cursor or another agent that you connected by hand, and if **Disconnect** does not work, open the settings file of the agent, look at the entry `corelive`, and delete it if it starts CoreLive.',
           'Quit CoreLive with [[⌘Q]].',
           'In Finder, open the Applications folder, and drag CoreLive to the Trash.',
         ],

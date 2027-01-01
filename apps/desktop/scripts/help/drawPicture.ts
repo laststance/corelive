@@ -210,10 +210,12 @@ async function findBadges(page: Page, marks: Scene['marks']): Promise<Badge[]> {
     const isText = kind === 'text' || kind === 'title'
     const control = isText
       ? null
-      : ((own
-          ? page.getByRole(kind === 'field' ? 'textbox' : 'button', {
-              name: own,
-            })
+      : ((kind === 'field'
+          ? page.getByRole('textbox', { name: own! })
+          : null) ??
+        // The link to the help has the name of the section too.
+        (kind === 'section'
+          ? page.getByRole('navigation').getByRole('button', { name: own! })
           : null) ??
         (await firstSeen(named(page, name, true))) ??
         (await firstSeen(named(page, name))))

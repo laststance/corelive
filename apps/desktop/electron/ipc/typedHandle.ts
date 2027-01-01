@@ -46,8 +46,8 @@ export function typedHandle<C extends IPCChannel>(
   ipcMain.handle(channel, async (event, ...rawArgs) => {
     const schema = IPC_ARG_SCHEMAS[channel]
     let args: unknown[] = rawArgs
-    // Only validate when a schema is registered for this channel during migration.
-    // Post-migration (Task 16) every channel has a schema and this branch always runs.
+    // `IPC_ARG_SCHEMAS` has to name every channel, or TypeScript reports an error.
+    // So this branch always runs.
     if (schema) {
       try {
         args = schema.parse(rawArgs) as unknown[]

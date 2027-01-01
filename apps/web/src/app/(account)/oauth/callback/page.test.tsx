@@ -222,7 +222,7 @@ test('offers a retry instead of opening a ticket consumed by slow network time',
   expect(assign).not.toHaveBeenCalled()
 })
 
-test('asks for a new desktop sign-in when the browser session has expired', async () => {
+test('asks for a sign-in when the browser has none, or an old one', async () => {
   // Arrange
   fetchMock.mockResolvedValueOnce({ ok: false, status: 401 })
   vi.spyOn(window.location, 'assign').mockImplementation(() => undefined)
@@ -232,7 +232,7 @@ test('asks for a new desktop sign-in when the browser session has expired', asyn
 
   // Assert
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Your browser sign-in expired. Start sign-in again from CoreLive.',
+    'This browser is not signed in. Sign in here, and CoreLive opens by itself. Or start the sign-in again from CoreLive.',
   )
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
 })

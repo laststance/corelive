@@ -52,9 +52,11 @@ You need [Docker](https://docs.docker.com/get-docker/), [pnpm](https://pnpm.io/)
 
 `pnpm electron:dev` starts the Mac app together with the web app. `pnpm build:assets && pnpm electron:build:ts && pnpm electron` starts it alone.
 
-Run `pnpm validate` before you commit. It runs the tests, ESLint, the type check, the build, sherif, Fallow, and the checks of the theme, the help and the workspace. Tests that need a real database run with `pnpm test:db`.
+Run `pnpm validate` before you commit. It runs the tests, ESLint, the type check, the build, sherif, Fallow, and the checks of the theme, the help, the comments and the workspace. Tests that need a real database run with `pnpm test:db`.
 
 `pnpm check:help` compares the help in `apps/web/src/app/(site)/help/_content` with the app. It fails when a setting, menu item, button, key, or agent tool has no help, or when the help names one that is gone. After a change of LiveEditor or Settings, `pnpm build:assets && pnpm electron:build:ts && pnpm help:pictures` makes the pictures of the help again.
+
+`pnpm check:comments` reads the comments in the code and the documents. It fails for a file that the repository does not have, and for a label of a plan, because nobody can look it up.
 
 ### Check a change without touching the desktop
 
@@ -113,6 +115,29 @@ To see whether a test of the Mac app or of the website fails by chance, start th
 A failure prints the shortest way to the fault, step by step, and the seed that repeats it: `NEVER_LOSE_SEED=7 pnpm test:never-lose`. `apps/web/src/test/twoMacs/neverLose/knownFaults.ts` has the faults that are not repaired yet. When one is repaired, its test fails until the entry moves to the cases that have to stay right.
 
 For more sequences, start the workflow `Never lose writing` by hand.
+
+### Watch the way to main
+
+`node scripts/ci-watch.mjs` asks GitHub and names each problem: a check that failed or never came, a conflict, a green pull request that nobody merges, a red `main`, runs that wait for a runner, and a rule of `main` that asks for less than it should. It says nothing when all is well. Whoever changes the rule changes `REQUIRED` in this file too.
+
+With `--loop` it names each new problem once, every 2 minutes. With `--hook` it is a Stop hook of Claude Code, which then cannot end a turn while there is a problem that it has not read, or while nothing runs the loop. In `.claude/settings.local.json`:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/ci-watch.mjs\" --hook"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
 
 ### Release the Mac app
 

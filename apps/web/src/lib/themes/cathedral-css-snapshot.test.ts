@@ -139,7 +139,7 @@ describe('Warm Cathedral CSS — byte-for-byte brand pin', () => {
 describe('generator cathedral ladder mirrors base.css', () => {
   test('emits every cathedral token at the base.css value so derived themes never derive from a stale ladder', () => {
     // Arrange — the generator hardcodes the cathedral L/C ladder; it must match
-    // the hand-authored source, or colored families (T7) would derive wrong values
+    // the hand-authored source, or colored families would derive wrong values
     const drifted: string[] = []
 
     // Act — every ladder entry must appear verbatim in base.css

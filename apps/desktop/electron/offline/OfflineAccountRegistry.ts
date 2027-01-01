@@ -22,8 +22,8 @@ export const registrySchema = z.object({
 })
 
 /**
- * Reads and updates the v2 device registry: the attachment pointer (D2), the sign-out
- * journal (EA1) and the pending Connect prompt (EA2b).
+ * Reads and updates the v2 device registry: the attachment pointer, the sign-out
+ * journal and the pending Connect prompt.
  *
  * The registry is created by the v1 migration ({@link migrateWorkspaceV1}) before the first
  * controller start. A damaged registry file is surfaced as an error and never silently

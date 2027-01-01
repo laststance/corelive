@@ -35,12 +35,12 @@ function hintInWay(way: Way): Way {
 /**
  * Says how Settings opens, right below the first text of an article that names a place in it.
  *
- * A person cannot follow "Settings ▸ Updates" without knowing that. The article page calls it, so no
+ * A person cannot follow "Settings ▸ General" without knowing that. The article page calls it, so no
  * text has to repeat the keys. When several parts name such a place, the hint stands below the
  * answer, because a person reads only the part that fits.
  * @param article - The article as it is written.
  * @returns The article with the hint, or the same one when it needs none or says the keys itself.
- * @example withSettingsHint(updates).steps?.[0] // => 'Press **Check for updates** in **Settings ▸ Updates**. …\nTo open Settings, press [[⌘,]] in CoreLive.'
+ * @example withSettingsHint(updates).steps?.[0] // => 'Press **Check for updates** in **Settings ▸ General**. …\nTo open Settings, press [[⌘,]] in CoreLive.'
  */
 export function withSettingsHint(article: Article): Article {
   const {

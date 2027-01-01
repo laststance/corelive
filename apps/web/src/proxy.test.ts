@@ -5,8 +5,7 @@
  * the Electron signed-out "front door" — the login window loads it while signed
  * out and Clerk re-renders it in place after a native OAuth sign-in. If a
  * future edit drops `/login-shell(.*)` into `createRouteMatcher`, a signed-out
- * load would bounce to `/login`, the LoginShell card would never render, and
- * every sign-in + DT7 recovery path would silently go dark — with the rest of
+ * load would bounce to `/login`, and the LoginShell card would never render — with the rest of
  * the suite still green. This test fails the instant that carve-out is lost
  * (and its sibling proves the carve-out is scoped, not a blanket open door).
  *

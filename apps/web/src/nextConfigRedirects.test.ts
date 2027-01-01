@@ -94,7 +94,7 @@ test.each([
   expect(answer.headers.get('location')).toBe(page)
 })
 
-// The server ignores capital letters in a rule (`redirects.md` of Next.js), and the helper above does not. So this begins at the route.
+// The server ignores capital letters in a rule (the guide to redirects of Next.js says so), and the helper above does not. So this begins at the route.
 test.each([
   ['Download', '/download'],
   ['HELP', '/help'],

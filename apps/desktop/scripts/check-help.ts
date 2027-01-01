@@ -16,6 +16,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { HELP_ARTICLES } from '@corelive/desktop-contract/constants'
 import ts from '@typescript/typescript6'
 
 import {
@@ -239,6 +240,11 @@ async function checkHelp(repository: string): Promise<HelpReport> {
       .filter((address, index) => allAddresses.indexOf(address) !== index)
       .map((address) => ({ text: `Two rows have the address ${address}.` })),
     ...checkArticles(ARTICLES, addresses),
+    ...HELP_ARTICLES.filter((slug) => !addresses.has(`/help/${slug}`)).map(
+      (slug) => ({
+        text: `Settings leads to the article ${slug}, which does not exist.`,
+      }),
+    ),
     ...checkPictures(
       ARTICLES,
       REFERENCE_PAGES,
@@ -391,11 +397,18 @@ async function readAnswers(
         answers.push({ name, at: `apps/desktop/electron/${file}` })
 
   const extension = 'apps/desktop/chrome-extension/popup.html'
-  for (const [, name = ''] of readFileSync(
+  for (const [, , content = ''] of readFileSync(
     join(repository, extension),
     'utf8',
-  ).matchAll(/<(?:label|button)[^>]*>([^<]+)</g))
-    answers.push({ name, at: extension })
+  ).matchAll(/<(label|button)\b[^>]*>([\s\S]*?)<\/\1>/g))
+    // The name as the screen has it: without tags, and without the line breaks of the file.
+    answers.push({
+      name: content
+        .replace(/<[^>]*>/g, '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      at: extension,
+    })
 
   const signIn = 'apps/web/src/app/(account)/login-shell/page.tsx'
   for (const { names, at } of (await reader.read([signIn])).controls)

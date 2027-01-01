@@ -1,5 +1,5 @@
 /**
- * Receipted, idempotent category operations for the offline-first desktop editor (#216 D4).
+ * Receipted, idempotent category operations for the offline-first desktop editor (#216).
  * @module server/procedures/categorySync
  * @example await orpcClient.category.syncApply({ operations })
  */
@@ -229,7 +229,7 @@ async function writeValidatedEdit(
  * @param scope - Transaction, owner and the categories read under the lock.
  * @param operation - The create operation.
  * @param leaving - Categories that the same request deletes later.
- * @returns `applied`, `adopted` (D4), `invalid-parent` or `forbidden`; null while its twin is one of `leaving`.
+ * @returns `applied`, `adopted`, `invalid-parent` or `forbidden`; null while its twin is one of `leaving`.
  * @example await mutateCreate(scope, operation, new Set())
  */
 async function mutateCreate(
@@ -244,7 +244,7 @@ async function mutateCreate(
       return outcome(id, { result: 'invalid-parent' })
   }
   const name = normalizeCategoryName(operation.name)
-  // Adopt a same-path category instead of failing the unique index (D4 create).
+  // Adopt a same-path category instead of failing the unique index.
   const twin = rows.find(
     (row) =>
       row.parentId === operation.parentId &&
@@ -385,7 +385,7 @@ async function mutateReparent(
  * @param operation - The delete operation.
  * @param rows - The owner's categories read under the lock.
  * @param byId - `rows` indexed by id.
- * @returns `applied`, `delete-blocked` (EA8), `invalid-parent` for a bad destination or `forbidden`.
+ * @returns `applied`, `delete-blocked`, `invalid-parent` for a bad destination or `forbidden`.
  * @example await mutateDelete(tx, user.id, operation, rows, byId)
  */
 async function mutateDelete(
@@ -430,7 +430,7 @@ async function mutateDelete(
 }
 
 /**
- * Applies an EA7 `renameSet` all-or-nothing: checks every `expected`, validates the final
+ * Applies a `renameSet` all-or-nothing: checks every `expected`, validates the final
  * set, then renames through reserved temporary names so a swap never trips the unique index.
  *
  * @param tx - Transaction that owns the account lock.
@@ -491,7 +491,7 @@ async function mutateRenameSet(
 }
 
 /**
- * Applies a bounded batch in order, one transaction per operation (EA3).
+ * Applies a bounded batch in order, with one exception, and never two operations in one transaction.
  *
  * Only a new category that has the name of one that the same batch deletes comes right behind this deletion.
  * Somebody can delete "Work" and make a new "Work" while the Mac is offline, and released Macs send the new
@@ -531,7 +531,7 @@ export const syncCategoryApply = authMiddleware
   })
 
 /**
- * Resolves uncertain category deliveries from stored receipts without mutating anything (EA4).
+ * Answers for uncertain category deliveries from the stored receipts, and runs no operation again.
  *
  * @example await call(syncCategoryReceipts, { operationIds }, { context })
  */

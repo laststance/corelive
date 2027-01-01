@@ -72,7 +72,7 @@ function isCurrentWindowFrame(
 }
 
 /** Verifies that an authentication notification comes from the login window's main frame.
- * Only the login window hosts Clerk (D5); the bundled Settings window is no longer an auth surface.
+ * No other window may send one: the bundled Settings window hosts no Clerk.
  * Main uses this predicate for the existing login and expiry IPC handlers.
  * @example if (!isTrustedAuthSender(event, windows)) throw new Error('Unauthorized sender')
  */
@@ -115,11 +115,11 @@ export class OfflineEditorIPC {
     private readonly windows: WindowManager,
     private readonly controller: OfflineEditorController,
     private readonly deps: {
-      /** Runs one sign-out implementation (C23) so `account.signOut` and `auth-logout` share steps 1-4. */
+      /** Every sign-out runs through it: `account.signOut`, `auth-logout` and the tool `sign_out`. */
       signOutDevice: (
         run: () => Promise<SignOutResult>,
       ) => Promise<SignOutResult>
-      /** `net.isOnline()`; gates the Settings sign-in (DA6). */
+      /** `net.isOnline()`; gates the Settings sign-in. */
       isOnline: () => boolean
     },
   ) {
@@ -585,7 +585,7 @@ export class OfflineEditorIPC {
     })
     typedHandle('settings-window-account-sign-in', (event) => {
       this.assertSettings(event)
-      // Offline answers without opening the login window (DA6).
+      // Offline answers without opening the login window.
       return this.signIn.start()
     })
     typedHandle('settings-window-account-cancel-sign-in', (event) => {
@@ -606,13 +606,13 @@ export class OfflineEditorIPC {
     })
     typedHandle('settings-window-account-open-dashboard', (event) => {
       this.assertSettings(event)
-      // The address comes from the configured server URL only, never from the renderer (EA16).
+      // The address comes from the configured server URL only, never from the renderer.
       openDashboardInBrowser(this.windows.getDashboardOrigin(), '/home')
       return true
     })
   }
 
-  /** The controller's account status plus the login window's progress (DA6).
+  /** The controller's account status plus the login window's progress.
    * @example const account = this.accountStatus()
    */
   accountStatus(): AccountStatus {
@@ -661,7 +661,7 @@ export class OfflineEditorIPC {
       throw new Error('Account changed')
   }
 
-  /** Accepts only the Settings window's own main frame at its exact bundled document (D5, EA16).
+  /** Accepts only the Settings window's own main frame at its exact bundled document.
    * @example this.assertSettings(event, generation)
    */
   private assertSettings(event: IpcMainInvokeEvent, generation?: number): void {

@@ -38,14 +38,36 @@ body {
   color: var(--foreground);
 }
 
-/* Keep keyboard-focused controls below the sticky section menu. */
+/* Keep keyboard-focused controls above a notice at the lower edge. */
 html,
 body {
-  scroll-padding-block-start: 4rem;
+  scroll-padding-block-end: 5rem;
+}
+/* Keep keyboard-focused controls below the sticky menu and search of a narrow window. */
+@media (max-width: 519px) {
+  html,
+  body {
+    scroll-padding-block-start: 7rem;
+  }
 }
 
 /* Reserve the thumb's full hit area while a newly shown slider measures its track. */
 .settings-section [data-slot='slider'] {
   width: calc(100% - 1rem);
   margin-inline: auto;
+}
+
+/* A setting that somebody looked for stands out until they have found it with their eyes. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-setting] {
+    transition:
+      background-color 400ms,
+      box-shadow 400ms;
+  }
+}
+[data-setting][data-found] {
+  --mark: color-mix(in oklab, var(--foreground) 10%, var(--background));
+  border-radius: 1px;
+  background-color: var(--mark);
+  box-shadow: 0 0 0 8px var(--mark);
 }

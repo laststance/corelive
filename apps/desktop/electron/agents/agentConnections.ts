@@ -1,5 +1,5 @@
 /**
- * Connects the agents of {@link AGENTS} with this CoreLive, for Settings ▸ AI agents.
+ * Connects the agents of {@link AGENTS} with this CoreLive, for Settings ▸ Connections.
  *
  * The state comes from the agent's own settings. Every change goes through the agent's own command,
  * so CoreLive never writes a file that belongs to an agent. No agent session and no model starts.
@@ -88,7 +88,7 @@ interface Look {
 }
 
 /**
- * Creates the list behind Settings ▸ AI agents. `main.ts` calls it once and connects it to IPC.
+ * Creates the list behind Settings ▸ Connections. `main.ts` calls it once and connects it to IPC.
  * @param options - Paths and abilities of the running app.
  * @returns
  * - `list`: every agent with its state

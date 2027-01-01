@@ -1,4 +1,4 @@
-// D6 boundary: the desktop-only editor modules moved out of `@corelive/live-editor` into
+// Boundary: the desktop-only editor modules moved out of `@corelive/live-editor` into
 // `apps/desktop/renderer/editor/`. Dashboard may import only what stays in the shared package.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
@@ -20,7 +20,7 @@ const DESKTOP_ONLY_MODULES: Record<string, string> = {
   'window-settings': 'useEditorWindowSettings',
 }
 
-/** Subpath prefixes that stay in the shared package (D6 "Stays in the package" + DA10). */
+/** Subpath prefixes that stay in the shared package, because the website uses them too. */
 const SHARED_SUBPATHS = [
   'activity-card',
   'day',
@@ -29,7 +29,7 @@ const SHARED_SUBPATHS = [
   'formatCalendarDay',
   'calcMonthlyMaxDates',
   'ui/',
-  // Generic lifecycle-effect hooks shared by the web and the desktop Settings renderer (#216 D5).
+  // Generic lifecycle-effect hooks shared by the web and the desktop Settings renderer (#216).
   'hooks/',
   'cn',
   'categoryHierarchy',
@@ -52,7 +52,7 @@ const SHARED_SUBPATHS = [
 const IMPORT_PATTERN = /@corelive\/live-editor\/([A-Za-z0-9_\-/.]+)/g
 
 /**
- * Builds the DX10 failure message for a web import of a desktop-only module.
+ * Builds the failure message for a web import of a desktop-only module.
  *
  * Why it exists: a bare "module not found" does not tell a contributor where the code went.
  * Called by {@link findBoundaryViolations}.

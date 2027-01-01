@@ -17,13 +17,12 @@ import { createReportUrl } from '@/lib/createReportUrl'
 import { mayBeSignedIn } from '@/lib/mayBeSignedIn'
 import { cn } from '@/lib/utils'
 
-import { LinkWait } from './LinkWait'
+import { LINK_WAIT_ROOM, LinkWait } from './LinkWait'
 
 const LINK_CLASS = `text-foreground ${STANDALONE_LINK_CLASS}`
 
 /** A filled button whose words can be longer than a phone is wide, such as a question of the help. */
-export const LONG_BUTTON_CLASS =
-  'relative h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal wrap-anywhere'
+export const LONG_BUTTON_CLASS = `${LINK_WAIT_ROOM} h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal wrap-anywhere`
 
 /**
  * Says that an address has no page, and offers the page that the person most likely meant.
@@ -111,7 +110,7 @@ export function WrongAddress({
             help
           ) : meant ? (
             <div>
-              Did you look for this?
+              Did you mean this page?
               <div className="mt-4 flex flex-wrap gap-2 text-foreground">
                 <Button asChild className={LONG_BUTTON_CLASS}>
                   <Link href={`${meant.href}${meant.place ?? ''}`}>
@@ -133,8 +132,8 @@ export function WrongAddress({
                 ? 'You are signed out in this browser.'
                 : 'Check the address for a typing mistake. If a link brought you here, the link may be old.'}
               <div className="mt-4 flex flex-wrap gap-2 text-foreground">
+                <WrongAddressExits isFirst />
                 <SearchForWords words={words} />
-                <WrongAddressExits isFirst={words.length === 0} />
               </div>
             </div>
           )}
@@ -168,8 +167,8 @@ export function WrongAddress({
 /**
  * Opens the search of the help with the words of a wrong address, so that nobody types them twice.
  *
- * {@link WrongAddress} and `WrongHelpAddress` show it when no page is near enough to offer. `HelpSearch` listens, so
- * it has to stand on the page too.
+ * {@link WrongAddress} and `WrongHelpAddress` show it when no page is near enough to offer. It is never the filled
+ * button, because the search can find nothing. `HelpSearch` listens, so it has to stand on the page too.
  * @param words - What `readWords` found in the address. Without one there is no button.
  * @example <SearchForWords words={['forgot', 'password']} />
  */
@@ -178,6 +177,7 @@ export function SearchForWords({ words }: { words: readonly string[] }) {
   return query === '' ? null : (
     <Button
       type="button"
+      variant="outline"
       className={LONG_BUTTON_CLASS}
       onClick={({ currentTarget }) => {
         // Safari does not do it, and the closed search returns to where the keyboard was.
@@ -214,7 +214,7 @@ export function WrongAddressExits({
         <Button
           asChild
           variant={isFirst ? 'default' : 'outline'}
-          className="relative"
+          className={LINK_WAIT_ROOM}
         >
           <Link href={isSignedIn ? '/home' : '/'}>
             <LinkWait />

@@ -50,6 +50,54 @@ test('the writing and the finished lines of a deleted category move to the one t
   await expect.poll(async () => app.note.inputValue()).toBe('Water the plants')
 })
 
+test('Settings makes a category without leaving the open note, and Undo brings a deleted one back whole', async ({
+  mac,
+}) => {
+  // Arrange: a category with writing, and another one open in LiveEditor
+  const app = await mac.openCoreLive()
+  await app.type('Water the plants')
+  await app.createCategory('Home')
+  await expect.poll(async () => app.category.innerText()).toBe('Home')
+  await app.type('Buy stamps')
+  await app.openCategory('General')
+  await app.pressMenuKey('⌘,')
+  const settings = await app.findSettings()
+  const press = async (name: string): Promise<void> =>
+    settings.getByRole('button', { name, exact: true }).click()
+
+  // Act and assert: LiveEditor stays at its note
+  await press('Categories')
+  await press('New category')
+  await settings.getByLabel('Name').fill('Garden')
+  await press('Create')
+  await settings.getByText('“Garden” is there.').waitFor()
+  expect(await app.category.innerText()).toBe('General')
+  expect(await app.note.inputValue()).toBe('Water the plants')
+
+  // Act and assert: Undo leaves everything as it was
+  const deleteHome = async (): Promise<void> => {
+    await press('Edit Home')
+    await settings
+      .getByLabel('Move its writing to, then delete')
+      .selectOption('Garden')
+    await press('Delete category')
+    await settings.getByText('“Home” was deleted.').waitFor()
+  }
+  await deleteHome()
+  await press('Undo')
+  await settings.getByRole('button', { name: 'Edit Home' }).waitFor()
+  expect(await app.readCategories()).toEqual(['General', 'Home', 'Garden'])
+
+  // Act and assert: without Undo, another section makes the deletion final, and no writing is lost
+  await deleteHome()
+  await press('Account')
+  await expect
+    .poll(async () => app.readCategories())
+    .toEqual(['General', 'Garden'])
+  await app.openCategory('Garden')
+  await expect.poll(async () => app.note.inputValue()).toBe('Buy stamps')
+})
+
 test('the category menu takes every letter when it opens again while it closes', async ({
   mac,
 }) => {
