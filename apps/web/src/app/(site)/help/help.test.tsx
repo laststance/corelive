@@ -965,7 +965,7 @@ test('both articles about agents name every state that Settings can show', async
       '“CoreLive cannot read”',
     ])
       expect(text).toContain(state)
-    expect(text).toContain('These pages are for CoreLive 0.35.0 and later.')
+    expect(text).toContain('These pages are for CoreLive 0.36.0 and later.')
     cleanup()
   }
 })

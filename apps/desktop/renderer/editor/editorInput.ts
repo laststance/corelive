@@ -150,13 +150,14 @@ export function useEditorInput(options: {
     text: string,
     event: InputEvent<HTMLTextAreaElement>,
   ): void => {
-    const stray = field.selectionStart + text.length
-    if (!leaveFinishedLine(field, text)) {
+    const { selectionStart: from } = field
+    const place = findNextLine(field)
+    if (place === null || !leaveFinishedLine(field, text)) {
       capture(event)
       return
     }
     event.preventDefault()
-    const missing = field.selectionStart - stray
+    const missing = place + 1 - from
     const settle = (): void => {
       if (settleCaret.current !== settle) return
       settleCaret.current = null
