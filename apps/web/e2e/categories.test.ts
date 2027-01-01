@@ -190,3 +190,39 @@ test('beside one category, a day opens with its lines, and one button shows the 
   await day.getByRole('heading', { name: '1 finished line in Home' }).waitFor()
   await expect.poll(async () => lines.innerText()).not.toContain('lease')
 })
+
+test('a category with a long name does not make the page wider than a phone', async ({
+  person,
+}) => {
+  // Arrange: two names of 30 characters, which stand beside each other in the list of the Journal
+  const planning = await person.api.category.create({
+    name: 'Quarterly planning and reviews',
+    color: 'violet',
+  })
+  const meeting = await person.api.category.create({
+    name: 'Wohnungsbaugenossenschaftstage',
+    color: 'rose',
+    parentId: planning.id,
+  })
+  await person.finish('Call the office', {
+    category: 'Wohnungsbaugenossenschaftstage',
+    daysAgo: 0,
+    time: '08:00',
+  })
+  const { page } = await person.open('/home')
+  await page.setViewportSize({ width: 320, height: 700 })
+
+  // Act
+  await page.goto(`/home?category=${meeting.id}`)
+  await page
+    .getByRole('combobox', { name: 'Filter finished lines by category' })
+    .filter({ hasText: 'Quarterly planning' })
+    .waitFor()
+
+  // Assert
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBe(0)
+})

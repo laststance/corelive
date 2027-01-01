@@ -146,7 +146,8 @@ export function CompletedTodosFilters({
   )
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    // A long name of a category is cut here, or it would make the page wider than a phone.
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       {/* Below a button in the middle of the page there is no room for a whole month. */}
       <Dialog
         open={isCustomPickerVisible}
@@ -276,7 +277,7 @@ export function CompletedTodosFilters({
             >
               <span
                 aria-hidden="true"
-                className={`size-2 rounded-full ${getColorDotClass(category.color)}`}
+                className={`size-2 shrink-0 rounded-full ${getColorDotClass(category.color)}`}
               />
               {hierarchy.paths.get(category.id) ?? category.name}
             </SelectItem>
