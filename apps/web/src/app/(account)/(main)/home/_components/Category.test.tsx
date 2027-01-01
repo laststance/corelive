@@ -209,6 +209,61 @@ test('the categories are folded on EXP+ until somebody opens them, and open on e
   ).not.toBeInTheDocument()
 })
 
+// Value: protects=a typed name; fails_when=a press beside the small form throws the name away, or Cancel leaves it there for the next time; no_claim=the saving.
+test('a press beside the form of a new category keeps the typed name, and Cancel throws it away', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+      <p>Beside it</p>
+    </SidebarProvider>,
+  )
+  await user.click(screen.getByRole('button', { name: 'Add category' }))
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Garden')
+
+  // Act
+  await user.click(screen.getByText('Beside it'))
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Garden')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  await user.click(screen.getByRole('button', { name: 'Add category' }))
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('')
+})
+
+test('the folded categories also open when the storage of the browser is full', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/exp')
+  const full = {
+    getItem: () => null,
+    removeItem: () => undefined,
+    setItem: (): void => {
+      throw new DOMException('full', 'QuotaExceededError')
+    },
+  }
+  const storage = vi
+    .spyOn(window, 'localStorage', 'get')
+    .mockReturnValue(full as unknown as Storage)
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+    </SidebarProvider>,
+  )
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Categories' }))
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'Work' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: /^Categories/ }))
+  storage.mockRestore()
+})
+
 test('the folded categories also open in a browser that keeps nothing', () => {
   // Arrange
   window.history.replaceState(null, '', '/exp')

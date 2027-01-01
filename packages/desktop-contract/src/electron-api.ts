@@ -9,6 +9,7 @@
  */
 
 import type { AppPlaceAPI } from './app-place'
+import type { AppUpdateAPI } from './app-update'
 import type { ConfigSection, UpdaterStatus, IPCResponse } from './ipc'
 import type { OfflineEditorAPI, SettingsWindowAPI } from './offline-editor-api'
 
@@ -118,6 +119,8 @@ export interface ElectronPanelsAPI {
 export interface ElectronUpdaterAPI {
   /** Check for updates */
   checkForUpdates: () => Promise<boolean>
+  /** Start the download of the version that the person saw */
+  download: (version: string) => Promise<boolean>
   /** Quit and install update */
   quitAndInstall: () => Promise<boolean>
   /** Get current update status */
@@ -278,12 +281,14 @@ export interface ElectronEnv {
  * Provides:
  * - `workspace.*` — the offline editor's durable workspace commands
  * - `place.*` — where the app runs, and the move to the Applications folder
+ * - `update.*` — a newer version, its download and the restart
  * - `window.*` — frameless panel controls (close/opacity/bounds)
  * - `spaces.*` — macOS Spaces tracking for the panel
  */
 export interface LiveEditorAPI {
   workspace?: OfflineEditorAPI
   place: AppPlaceAPI
+  update: AppUpdateAPI
   /** How the Mac writes hours: with AM and PM, or from 0 to 23. */
   hourCycle?: 'h12' | 'h23'
   window: {

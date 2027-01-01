@@ -26,6 +26,12 @@ export const isEditorBuilt = existsSync(
 )
 
 type Rows = OfflineWorkspaceView['draft']['rows']
+/** The stand-in of the updater, which `qa-offline-editor.ts` puts into the page. */
+interface UpdateFixture {
+  __offlineFixture: {
+    update: { send: (step: string | null) => void; calls: string[] }
+  }
+}
 
 /** The note of the built LiveEditor in a real Chromium, with what a test does there and looks at. */
 export interface NotePage {
@@ -60,6 +66,13 @@ export interface NotePage {
   ) => Promise<void>
   /** Changes the stand-in of the main process, for example how late it answers. */
   control: (input: Record<string, unknown>) => Promise<void>
+  /** Takes the next step of an update, as main does by itself. */
+  sendUpdate: (
+    step:
+      'available' | 'downloading' | 'ready' | 'restarting' | 'failed' | null,
+  ) => Promise<void>
+  /** What the line of the update asked main for, in order. */
+  updateCalls: () => Promise<string[]>
   close: () => Promise<void>
 }
 
@@ -238,6 +251,15 @@ export async function openNotePage(): Promise<NotePage> {
           body: JSON.stringify(body),
         })
       }, input),
+    sendUpdate: async (step): Promise<void> =>
+      page.evaluate((next) => {
+        ;(window as unknown as UpdateFixture).__offlineFixture.update.send(next)
+      }, step),
+    updateCalls: async (): Promise<string[]> =>
+      page.evaluate(
+        () =>
+          (window as unknown as UpdateFixture).__offlineFixture.update.calls,
+      ),
     close: async (): Promise<void> => {
       await browser.close()
       child.kill('SIGTERM')

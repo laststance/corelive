@@ -4,6 +4,7 @@
 // Report: .gstack/qa-reports/run-20261021T164545Z-offline-editor/scope.md
 import '@testing-library/jest-dom/vitest'
 import type { AppPlace } from '@corelive/desktop-contract/app-place'
+import type { AppUpdate } from '@corelive/desktop-contract/app-update'
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor-api'
 import type {
@@ -22,7 +23,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { DurableEditorStore } from './editor/DurableEditorStore'
 import { SharedEditorSurface } from './editor/SharedEditorSurface'
@@ -57,6 +58,7 @@ function mountEditor(
   placeholderName?: string,
   selectPlaceholder = false,
   place: AppPlace = { needsMove: false, isMoving: false, message: null },
+  update: AppUpdate | null = null,
 ) {
   const shown = new Set<Parameters<OfflineEditorAPI['onShown']>[0]>()
   const fileOpened = new Set<() => void>()
@@ -206,6 +208,13 @@ function mountEditor(
   }
   const api: LiveEditorAPI = {
     workspace: host,
+    update: {
+      read: async () => update,
+      download: async () => true,
+      restart: async () => true,
+      dismiss: async () => undefined,
+      onChanged: () => () => undefined,
+    },
     place: {
       read: async () => place,
       move: async () => undefined,
@@ -2022,6 +2031,101 @@ test('LiveEditor offers the move below the note when it runs outside Application
   ).toBeVisible()
   expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
 })
+
+// Value: protects=a click beside a result of Details; fails_when=the line of the update falls down to the place of the save line, so that Restart or × stands where somebody has just pressed; no_claim=the place on the screen, which the pictures show.
+test('the update makes room for a result of Details, and comes back with the save line', async () => {
+  // Arrange
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  onTestFinished((): void => {
+    vi.useRealTimers()
+  })
+  const { host } = mountEditor(
+    'ready',
+    false,
+    false,
+    true,
+    'light',
+    LOCAL_ONLY_SYNC,
+    undefined,
+    false,
+    undefined,
+    {
+      version: '0.38.0',
+      step: 'ready',
+      message: 'CoreLive 0.38.0 Alpha is ready',
+      installsAtQuit: true,
+    },
+  )
+  host.export = async () => false
+  await screen.findByRole('textbox', { name: 'Write one thing' })
+  await act(async () => undefined)
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }))
+  await act(async () => {
+    vi.advanceTimersByTime(5000)
+  })
+  expect(screen.getByRole('button', { name: 'Restart' })).toBeVisible()
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Export writing' }))
+  const result = await screen.findByRole('button', { name: 'Dismiss message' })
+
+  // Assert
+  expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull()
+
+  // Act
+  fireEvent.click(result)
+
+  // Assert
+  expect(screen.getByRole('button', { name: 'Restart' })).toBeVisible()
+})
+
+// Value: protects=an update that reaches everybody, and a Tab key that never leads from the note to a restart; fails_when=turning off "Show save and sync status" hides it, or its buttons come before "Finish the line"; no_claim=the rest of five seconds, see UpdateLine.test.tsx.
+test.each([true, false])(
+  'an update is offered around the note, with the save status shown: %s',
+  async (showStatus) => {
+    // Arrange
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished((): void => {
+      vi.useRealTimers()
+    })
+    mountEditor(
+      'ready',
+      false,
+      false,
+      showStatus,
+      'light',
+      LOCAL_ONLY_SYNC,
+      undefined,
+      false,
+      undefined,
+      {
+        version: '0.38.0',
+        step: 'ready',
+        message: 'CoreLive 0.38.0 Alpha is ready',
+        installsAtQuit: true,
+      },
+    )
+    await screen.findByRole('textbox', { name: 'Write one thing' })
+    // The answer of main arrives, and the rest begins.
+    await act(async () => undefined)
+
+    // Act
+    await act(async () => {
+      vi.advanceTimersByTime(5000)
+    })
+
+    // Assert
+    const restart = screen.getByRole('button', { name: 'Restart' })
+    expect(restart).toBeVisible()
+    const finish = screen.queryByRole('button', { name: /Finish the line/ })
+    expect(finish !== null).toBe(showStatus)
+    if (finish)
+      expect(
+        finish.compareDocumentPosition(restart) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+  },
+)
 
 // Value: protects=writing on where one stopped, for example after the move to Applications; fails_when=a restart puts the caret at an end of the note, or into a text that has changed since; no_claim=that the storage of the app lives over a restart, which was tried in the real app.
 test('after a restart the caret stands where it was, unless the text has changed', async () => {

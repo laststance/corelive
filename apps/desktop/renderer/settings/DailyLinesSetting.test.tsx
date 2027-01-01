@@ -9,10 +9,13 @@
 import '@testing-library/jest-dom/vitest'
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { DailyLinesSetting } from './DailyLinesSetting'
 import { GENERAL_CATEGORY, renderWithSettings } from './settingsTestkit'
+
+// A list that waits for Save outlives its window.
+afterEach(() => localStorage.clear())
 
 const WORK = {
   ...GENERAL_CATEGORY,
@@ -78,6 +81,63 @@ test('saved lines stay in the form when the window cannot read them back', async
 })
 
 // Value: protects=a daily line written with spaces before it; fails_when=the form cuts them before it saves; no_claim=what the note shows, which dailyLines covers.
+// Value: protects=lines that wait for Save while CoreLive restarts for an update, or quits; fails_when=the list only lives in the window; no_claim=the store on the disk, which the hidden app shows.
+test('lines that were not saved are still there after a restart, and go away with Save', async () => {
+  // Arrange
+  const first = await renderWithSettings(<DailyLinesSetting />)
+  const user = userEvent.setup()
+  await user.type(
+    screen.getByRole('textbox', { name: 'Daily lines' }),
+    'Take the vitamins',
+  )
+
+  // Act: CoreLive ends without a word to the window, and starts again.
+  first.unmount()
+  const onChanged = vi.fn()
+  const { fake, unmount } = await renderWithSettings(
+    <DailyLinesSetting onChanged={onChanged} />,
+  )
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Daily lines' })).toHaveValue(
+    'Take the vitamins',
+  )
+  expect(onChanged).toHaveBeenCalledWith(true)
+  expect(fake.api.categories.command).not.toHaveBeenCalled()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByText('Saved.')
+  unmount()
+  await renderWithSettings(<DailyLinesSetting />)
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Daily lines' })).toHaveValue('')
+})
+
+test('a category that was chosen but not saved leaves no mark after a restart', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const first = await renderWithSettings(<DailyLinesSetting />, {
+    categories: CATEGORIES,
+  })
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Add to' }),
+    'Work',
+  )
+
+  // Act
+  first.unmount()
+  const onChanged = vi.fn()
+  await renderWithSettings(<DailyLinesSetting onChanged={onChanged} />, {
+    categories: CATEGORIES,
+  })
+
+  // Assert
+  expect(onChanged).not.toHaveBeenCalledWith(true)
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+})
+
 test('the spaces before a line are saved with it', async () => {
   // Arrange
   const user = userEvent.setup()
