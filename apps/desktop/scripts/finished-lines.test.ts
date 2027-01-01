@@ -710,13 +710,15 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       // Act
       await act()
       await editor.page.waitForTimeout(900)
-      await editor.control({ delay: 0 })
 
-      // Assert
+      // Assert: two answers in a note of this length can take longer than that.
+      await expect
+        .poll(async () => (await editor.text()).slice(above.length), {
+          timeout: 10_000,
+        })
+        .toBe(`\n${result.replace('%', mine)}`)
+      await editor.control({ delay: 0 })
       await waitForSave()
-      expect((await editor.text()).slice(above.length)).toBe(
-        `\n${result.replace('%', mine)}`,
-      )
       await editor.write('')
     },
     30_000,
