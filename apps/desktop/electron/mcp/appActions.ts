@@ -153,25 +153,6 @@ export function createAppActions(options: ActionOptions) {
           ),
         )),
       }),
-      read_skill_tree: async () => ({
-        tree: await controller.withMcpAccount(async (client, signal) =>
-          client.skillTree.getMyTree(undefined, { signal }),
-        ),
-      }),
-      list_unassigned_skill_tasks: async (args) =>
-        controller.withMcpAccount(async (client, signal) =>
-          client.skillTree.getUnassignedPoolPage(args, { signal }),
-        ),
-      assign_task_to_skill: async (args) => ({
-        assignment: await controller.withMcpAccount(async (client, signal) =>
-          client.skillTree.assignTask(args, { signal }),
-        ),
-      }),
-      remove_skill_assignment: async (args) => ({
-        assignment: await controller.withMcpAccount(async (client, signal) =>
-          client.skillTree.unassignTask(args, { signal }),
-        ),
-      }),
       read_account_status: () => ({ ...ipc.accountStatus() }),
       open_sign_in: () => {
         const result = ipc.signIn.start()
@@ -310,14 +291,11 @@ function actionFailure(
 }
 
 /** Distinguishes a rejected account change from a dispatched write with an unknown outcome.
- * @example accountFailure('assign_task_to_skill', error)
+ * @example accountFailure('set_dashboard_appearance', error)
  */
 function accountFailure(name: string, error: McpAccountError) {
-  const mutation =
-    name === 'read_skill_tree' ||
-    name === 'assign_task_to_skill' ||
-    name === 'remove_skill_assignment' ||
-    name === 'set_dashboard_appearance'
+  // The only tool that an agent uses to change something in the account; the others read.
+  const mutation = name === 'set_dashboard_appearance'
   return mcpFailure(
     name,
     error.code,

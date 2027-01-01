@@ -163,7 +163,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   },
   {
     title: 'Your days and your year',
-    text: 'All of these except the last one need a Mac that is connected with an account.',
+    text: 'These need a Mac that is connected with an account. Only opening CoreLive Dashboard or EXP+ works without one.',
     tools: [
       {
         name: 'read_activity_day',
@@ -211,38 +211,10 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         text: 'Opens CoreLive Dashboard in your browser.',
         ask: 'Open my Dashboard.',
       },
-    ],
-  },
-  {
-    title: 'The former Skill Tree',
-    text: '[EXP+](/help/exp) has taken the place of Skill Tree, and no line has to be sorted there. CoreLive for Mac still has these five tools. Only the last one works, and a later version has none of them.',
-    isRare: true,
-    tools: [
       {
-        name: 'read_skill_tree',
-        title: 'Read the Skill Tree',
-        text: 'No longer works. The agent hears that nothing was done.',
-      },
-      {
-        name: 'list_unassigned_skill_tasks',
-        title: 'List old tasks without a skill',
-        text: 'No longer works, like the tool above.',
-        onlyReads: true,
-      },
-      {
-        name: 'assign_task_to_skill',
-        title: 'Give an old task a skill',
-        text: 'No longer works, like the tool above.',
-      },
-      {
-        name: 'remove_skill_assignment',
-        title: 'Take an old task out of a skill',
-        text: 'No longer works, like the tool above.',
-      },
-      {
-        name: 'open_skill_tree',
+        name: 'open_exp',
         title: 'Open EXP+',
-        text: 'Opens the page EXP+ in your browser.',
+        text: 'Opens [EXP+](/help/exp) in your browser, with your categories and what today added to them.',
         ask: 'Open EXP+.',
       },
     ],
