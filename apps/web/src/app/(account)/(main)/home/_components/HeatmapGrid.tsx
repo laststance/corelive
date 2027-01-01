@@ -162,7 +162,7 @@ export function HeatmapGrid({
       <svg
         width={width}
         height={height}
-        className="block select-none text-xs"
+        className="block text-xs select-none"
         onPointerLeave={() => setDescribedDay(null)}
         onBlur={() => setDescribedDay(null)}
       >

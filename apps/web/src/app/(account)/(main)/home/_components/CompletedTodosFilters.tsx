@@ -177,7 +177,7 @@ export function CompletedTodosFilters({
             type="button"
             variant="outline"
             // The same look as the choice of a category beside it.
-            className="border-control-border dark:border-control-border min-w-32 justify-between gap-2 bg-transparent font-normal"
+            className="min-w-32 justify-between gap-2 border-control-border bg-transparent font-normal dark:border-control-border"
             aria-label={`Filter finished lines by period: ${periodLabel}`}
           >
             <span className="tabular-nums">{periodLabel}</span>
@@ -247,7 +247,7 @@ export function CompletedTodosFilters({
         }}
       >
         <SelectTrigger
-          className="min-w-40 max-w-full"
+          className="max-w-full min-w-40"
           aria-label="Filter finished lines by category"
         >
           <SelectValue>
@@ -275,7 +275,7 @@ export function CompletedTodosFilters({
       </Select>
 
       {hasSelectedChildren ? (
-        <label className="pointer-coarse:min-h-11 flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+        <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
           <Checkbox
             checked={includeSubcategories}
             onCheckedChange={(checked) =>

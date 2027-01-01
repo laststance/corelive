@@ -264,7 +264,7 @@ export const YearInReviewModal = function YearInReviewModal({
                 return (
                   <li
                     key={month}
-                    className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1 text-xs tabular-nums text-muted-foreground"
+                    className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1 text-xs text-muted-foreground tabular-nums"
                   >
                     <span aria-hidden="true">{count > 0 ? count : ''}</span>
                     <span

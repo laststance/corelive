@@ -32,7 +32,7 @@ export function SiteHeader({ isSignedIn = false }: { isSignedIn?: boolean }) {
             alt=""
             width={28}
             height={28}
-            className="ring-foreground/10 rounded-[6px] ring-1"
+            className="rounded-[6px] ring-1 ring-foreground/10"
           />
           {/* The three links need the room on the narrowest phones. */}
           <span className="max-[359px]:sr-only">CoreLive</span>

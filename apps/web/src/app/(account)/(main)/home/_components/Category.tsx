@@ -144,7 +144,7 @@ function CategoryContent({
         <PopoverTrigger asChild>
           <SidebarGroupAction
             ref={addButtonRef}
-            className="text-sidebar-foreground/70 pointer-coarse:after:-inset-3 md:pointer-coarse:after:block hover:text-sidebar-foreground"
+            className="text-sidebar-foreground/70 hover:text-sidebar-foreground pointer-coarse:after:-inset-3 md:pointer-coarse:after:block"
             aria-label="Add category"
             title="Add category"
           >
@@ -259,7 +259,7 @@ function CategoryListStatus({
 }) {
   if (isPaused)
     return (
-      <p role="status" className="text-sidebar-foreground/70 px-2 py-1 text-sm">
+      <p role="status" className="px-2 py-1 text-sm text-sidebar-foreground/70">
         Categories show up when you are back online.
       </p>
     )

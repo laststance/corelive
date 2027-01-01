@@ -141,7 +141,7 @@ export function YearGrid({
             <span
               key={week}
               aria-hidden="true"
-              className="whitespace-nowrap leading-4"
+              className="leading-4 whitespace-nowrap"
               style={{ gridRow: 1, gridColumn: `${week + 2} / -1` }}
             >
               {name}
@@ -183,7 +183,7 @@ export function YearGrid({
                     level === 0 && 'border border-border',
                     // The keyboard is always on the open day, and the ring around the grid shows that it is there.
                     days !== null && day === openDay
-                      ? 'outline-solid outline-2 outline-foreground'
+                      ? 'outline-2 outline-foreground outline-solid'
                       : 'outline-none',
                   )}
                   style={{

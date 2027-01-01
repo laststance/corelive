@@ -138,7 +138,7 @@ function Line({
   return (
     <div
       className={cn(
-        'flex items-center gap-3 pl-6 pr-2 font-sans text-[13px] text-muted-foreground',
+        'flex items-center gap-3 pr-2 pl-6 font-sans text-[13px] text-muted-foreground',
         message && 'min-h-10 border-t border-border py-1',
       )}
     >

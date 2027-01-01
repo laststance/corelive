@@ -51,7 +51,7 @@ export function KeyboardSettings() {
           aria-describedby={hintId}
           checked={areSingleKeysOn}
           onCheckedChange={setSingleKeysOn}
-          className="relative after:absolute after:left-1/2 after:top-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2"
+          className="relative after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2"
         />
       </SettingsRow>
       <SettingsRow

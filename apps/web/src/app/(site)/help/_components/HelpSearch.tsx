@@ -270,7 +270,7 @@ export function HelpSearch({ className }: { className?: string }) {
         onPointerEnter={() => void load()}
         onFocus={() => void load()}
         className={cn(
-          'noscript:hidden h-10 w-full justify-start gap-2 px-3 font-normal text-muted-foreground',
+          'h-10 w-full justify-start gap-2 px-3 font-normal text-muted-foreground noscript:hidden',
           className,
         )}
       >
@@ -278,7 +278,7 @@ export function HelpSearch({ className }: { className?: string }) {
         Search the help
         <span
           aria-hidden="true"
-          className="pointer-coarse:hidden ml-auto max-sm:hidden"
+          className="ml-auto max-sm:hidden pointer-coarse:hidden"
         >
           ⌘K
         </span>
@@ -336,9 +336,9 @@ export function HelpSearch({ className }: { className?: string }) {
               )
                 event.stopPropagation()
             }}
-            className="**:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4 h-auto min-h-0 flex-1"
+            className="h-auto min-h-0 flex-1 **:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4"
           >
-            <div className="**:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:border-b-0 flex items-center border-b">
+            <div className="flex items-center border-b **:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:border-b-0">
               <CommandInput
                 value={query}
                 onValueChange={(next) => {
@@ -374,7 +374,7 @@ export function HelpSearch({ className }: { className?: string }) {
                 <CommandGroup
                   key={group}
                   heading={group}
-                  className="**:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-2 p-0 pb-2"
+                  className="p-0 pb-2 **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-2"
                 >
                   {entries.map((entry) => {
                     const target = addressFor(entry, words)
@@ -407,7 +407,7 @@ export function HelpSearch({ className }: { className?: string }) {
                               </span>
                             )}
                           </span>
-                          <span className="type-small line-clamp-2 text-muted-foreground group-data-[selected=true]/result:text-foreground">
+                          <span className="line-clamp-2 type-small text-muted-foreground group-data-[selected=true]/result:text-foreground">
                             <Marked
                               text={reasonFor(entry, words)}
                               words={words}
@@ -423,7 +423,7 @@ export function HelpSearch({ className }: { className?: string }) {
             {/* Links and buttons stand outside the list, which may only hold results. */}
             {/* Only a slow connection gets to see this. */}
             {index.state === 'loading' && (
-              <p className="fade-in animate-in fill-mode-both min-h-40 p-5 text-muted-foreground delay-500">
+              <p className="min-h-40 animate-in p-5 text-muted-foreground delay-500 fill-mode-both fade-in">
                 Loading the search…
               </p>
             )}
@@ -483,8 +483,8 @@ export function HelpSearch({ className }: { className?: string }) {
                 </p>
               </div>
             )}
-            <div className="type-small flex items-center gap-4 border-t px-4 py-3 text-muted-foreground">
-              <p className="pointer-coarse:hidden flex items-center gap-4">
+            <div className="flex items-center gap-4 border-t px-4 py-3 type-small text-muted-foreground">
+              <p className="flex items-center gap-4 pointer-coarse:hidden">
                 <span className={cn(count === 0 && 'hidden')}>
                   <Keys>↑</Keys> <Keys>↓</Keys> choose
                 </span>

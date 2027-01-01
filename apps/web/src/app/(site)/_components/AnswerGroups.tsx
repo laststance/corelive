@@ -66,7 +66,7 @@ export function AnswerGroups({
                 </Question>
                 <div
                   className={cn(
-                    'type-body mt-1.5 text-pretty leading-6',
+                    'mt-1.5 type-body leading-6 text-pretty',
                     !isWide && 'max-w-[56ch]',
                   )}
                 >

@@ -116,7 +116,7 @@ function JournalHeading({
       {total === undefined ? null : (
         <p
           aria-live="polite"
-          className="type-small tabular-nums text-muted-foreground"
+          className="type-small text-muted-foreground tabular-nums"
         >
           {`${describeDayCount(total)} ${isFiltered ? 'found' : 'in all'}`}
         </p>
@@ -124,7 +124,7 @@ function JournalHeading({
       {narrowedCategoryName ? (
         <button
           type="button"
-          className="type-small pointer-coarse:min-h-11 cursor-pointer rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="cursor-pointer rounded-sm type-small underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
           onClick={onShowWholeCategory}
         >
           Show all in {narrowedCategoryName}
@@ -179,7 +179,7 @@ function JournalSearch({
         ref={ref}
         id={JOURNAL_SEARCH_ELEMENT_ID}
         type="search"
-        className="pointer-coarse:pr-12 pr-10"
+        className="pr-10 pointer-coarse:pr-12"
         aria-label="Search finished lines"
         aria-invalid={isInvalid || undefined}
         aria-describedby={errorId}
@@ -214,7 +214,7 @@ function JournalSearch({
  * @example <JournalMessage role="status">This category is gone.</JournalMessage>
  */
 function JournalMessage(props: React.ComponentProps<'p'>) {
-  return <p {...props} className="type-body max-w-prose py-6" />
+  return <p {...props} className="max-w-prose py-6 type-body" />
 }
 
 /** No rows: either the filters hide them, or the account has none yet.
@@ -456,7 +456,7 @@ function JournalDay({
         <h3 className="min-w-0">
           <button
             type="button"
-            className="pointer-coarse:min-h-11 -mx-2 min-h-9 cursor-pointer scroll-mt-20 rounded-md px-2 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            className="-mx-2 min-h-9 cursor-pointer scroll-mt-20 rounded-md px-2 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
             title="Open this day"
             onClick={() => openDay(day)}
           >
@@ -469,7 +469,7 @@ function JournalDay({
         </h3>
         {/* The number can be a moment older than the rows; a smaller one would be wrong. */}
         {rest !== undefined && rest >= entries.length ? (
-          <p className="type-small shrink-0 tabular-nums text-muted-foreground">
+          <p className="shrink-0 type-small text-muted-foreground tabular-nums">
             {countAbove > 0
               ? `${rest} more finished ${rest === 1 ? 'line' : 'lines'}`
               : describeDayCount(rest)}
@@ -520,7 +520,7 @@ function JournalDays({
   return (
     <div className="space-y-6">
       {days.length === 0 && !pagination.query.hasNextPage ? (
-        <p className="type-body py-2 text-muted-foreground">
+        <p className="py-2 type-body text-muted-foreground">
           Every finished line so far stands in Today.
         </p>
       ) : null}

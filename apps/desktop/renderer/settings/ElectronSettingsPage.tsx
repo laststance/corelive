@@ -116,7 +116,7 @@ function ChromeSwitch({
 function Step({ number, children }: { number: number; children: ReactNode }) {
   return (
     <li className="flex items-baseline gap-2">
-      <span aria-hidden="true" className="tabular-nums text-muted-foreground">
+      <span aria-hidden="true" className="text-muted-foreground tabular-nums">
         {number}.
       </span>
       <div className="min-w-0 flex-1">{children}</div>
@@ -426,7 +426,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                       setAreStepsOpen(event.currentTarget.open)
                     }
                   >
-                    <summary className="type-small -mx-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded px-2 py-1 font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                    <summary className="-mx-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded px-2 py-1 type-small font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
                       How to add it to Chrome
                       <ChevronDown
                         aria-hidden="true"

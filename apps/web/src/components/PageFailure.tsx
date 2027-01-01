@@ -247,7 +247,7 @@ export function PageFailureActions({
       <p
         role="status"
         // On a phone the sentence needs two lines.
-        className="type-small mt-3 min-h-5 text-pretty text-muted-foreground max-sm:min-h-10"
+        className="mt-3 min-h-5 type-small text-pretty text-muted-foreground max-sm:min-h-10"
       >
         {describeLastTry(recovery, 'The other pages may still work.')}
       </p>
@@ -302,7 +302,7 @@ export function PageFailureNote({
             <>
               {' '}
               It has this code:{' '}
-              <code className="select-all font-mono">{digest}</code>
+              <code className="font-mono select-all">{digest}</code>
             </>
           ) : null}
         </p>

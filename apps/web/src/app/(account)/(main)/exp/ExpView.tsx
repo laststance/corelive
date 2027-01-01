@@ -166,7 +166,7 @@ export function ExpView() {
                 Nothing is finished yet. The{' '}
                 <Link
                   href="/home"
-                  className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
                 >
                   Dashboard
                 </Link>{' '}
@@ -186,7 +186,7 @@ export function ExpView() {
                 <button
                   type="button"
                   aria-haspopup="dialog"
-                  className="pointer-coarse:min-h-11 -mx-2 inline-flex min-h-9 cursor-pointer items-center rounded-md px-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                  className="-mx-2 inline-flex min-h-9 cursor-pointer items-center rounded-md px-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
                   onClick={() => setOpenDay(day)}
                 >
                   {describeDayCount(todayCount)} today

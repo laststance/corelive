@@ -166,7 +166,7 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
   if (stepName === 'waiting' || isOpeningAgain)
     return (
       <div className="space-y-3">
-        <p role="status" className="text-pretty text-sm">
+        <p role="status" className="text-sm text-pretty">
           {/* The title of the window says it too, but nobody reads that out. */}
           <span className="sr-only">Finish in your browser.</span> This window
           closes when you are signed in. The sign-in stays open for ten minutes.
@@ -207,7 +207,7 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
         <p
           role="alert"
           className={cn(
-            'mb-4 text-pretty text-sm',
+            'mb-4 text-sm text-pretty',
             // Waiting on is no mistake, and neither is a no.
             isStillOpen || isStopped
               ? 'text-muted-foreground'

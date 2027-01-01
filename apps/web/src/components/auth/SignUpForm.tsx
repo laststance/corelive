@@ -422,7 +422,7 @@ export function SignUpForm({
           <AuthMessage reason={reasonFor(null)} asks={asks} />
         </div>
       </form>
-      <div className="type-small pointer-coarse:space-y-0 mt-3 space-y-2 text-muted-foreground">
+      <div className="mt-3 space-y-2 type-small text-muted-foreground pointer-coarse:space-y-0">
         <p>
           Already have an account?{' '}
           <OtherForm href={signInHref} formRef={formRef}>

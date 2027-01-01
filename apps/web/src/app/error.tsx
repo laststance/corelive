@@ -59,7 +59,7 @@ const RouteError = function RouteError(props: PageFailureProps) {
         }
       >
         {/* Without a sidebar, nothing else says which page it was. */}
-        <p className="wrap-anywhere font-mono text-base text-foreground">
+        <p className="font-mono text-base wrap-anywhere text-foreground">
           {pathname}
         </p>
         <PageFailureText failure={failure} hasLines={isDashboard} />

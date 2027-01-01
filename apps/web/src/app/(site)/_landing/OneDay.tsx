@@ -36,10 +36,10 @@ function Moment({
 }) {
   return (
     <li className="grid gap-x-8 gap-y-6 border-t py-10 lg:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1.2fr)] lg:py-12">
-      <p className="type-data pt-1.5 text-muted-foreground">{time}</p>
+      <p className="pt-1.5 type-data text-muted-foreground">{time}</p>
       <div>
-        <h3 className="type-h2 text-balance leading-tight">{title}</h3>
-        <p className="type-body mt-3 max-w-[45ch] text-pretty leading-7 text-muted-foreground">
+        <h3 className="type-h2 leading-tight text-balance">{title}</h3>
+        <p className="mt-3 max-w-[45ch] type-body leading-7 text-pretty text-muted-foreground">
           {children}
         </p>
       </div>
@@ -52,7 +52,7 @@ function Moment({
 function AgentPicture() {
   return (
     <div className="flex w-full flex-col items-start gap-4 lg:w-[480px]">
-      <p className="type-body rounded-xl border px-4 py-3 leading-6">
+      <p className="rounded-xl border px-4 py-3 type-body leading-6">
         Repair the broken links on our website, and write it down in CoreLive
         when you are done.
       </p>
@@ -73,7 +73,7 @@ function FinishedRows({
       {lines.map((line) => (
         <li
           key={line.title}
-          className="type-body grid grid-cols-[5.5rem_1fr_auto] items-baseline gap-3 border-t py-3"
+          className="grid grid-cols-[5.5rem_1fr_auto] items-baseline gap-3 border-t py-3 type-body"
         >
           <span className="type-data text-muted-foreground">{line.time}</span>
           <span className="min-w-0">{line.title}</span>
@@ -93,7 +93,7 @@ export function OneDay() {
       <h2 id="one-day" className="type-h1 text-balance">
         One day with CoreLive
       </h2>
-      <p className="type-lead mt-3 max-w-[50ch] text-pretty text-muted-foreground">
+      <p className="mt-3 max-w-[50ch] type-lead text-pretty text-muted-foreground">
         The day is made up. The pictures of windows are the real app.
       </p>
       <ol className="mt-10 border-b">

@@ -50,7 +50,7 @@ export function CategoryTotals({
         <ul className="space-y-2">
           {(category.directCount ?? 0) > 0 ? (
             <li className="flex items-center justify-between gap-3">
-              <span className="wrap-anywhere min-w-0 text-muted-foreground">
+              <span className="min-w-0 wrap-anywhere text-muted-foreground">
                 Directly in {category.name}
               </span>
               <span className="font-mono tabular-nums">
@@ -134,12 +134,12 @@ function CategoryName({
 }) {
   // Lines without a category have no list of their own.
   if (!getHref || id === UNASSIGNED_CATEGORY_ID)
-    return <span className="wrap-anywhere min-w-0">{name}</span>
+    return <span className="min-w-0 wrap-anywhere">{name}</span>
   return (
     <Link
       href={getHref(id)}
       title="Show these lines in the Journal"
-      className="wrap-anywhere pointer-coarse:min-w-11 pointer-coarse:py-3 decoration-muted-foreground/40 min-w-0 flex-1 rounded-sm underline underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring"
+      className="min-w-0 flex-1 rounded-sm wrap-anywhere underline decoration-muted-foreground/40 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-w-11 pointer-coarse:py-3"
     >
       {name}
     </Link>

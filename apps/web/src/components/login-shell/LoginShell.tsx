@@ -148,7 +148,7 @@ export const LoginShell = function LoginShell() {
     const email = user?.emailAddresses[0]?.emailAddress
     return (
       <WindowFrame title="You are signed in" hasHelp={false}>
-        <div className="space-y-2 text-pretty text-sm text-muted-foreground">
+        <div className="space-y-2 text-sm text-pretty text-muted-foreground">
           {email ? (
             <p className="wrap-anywhere text-foreground">{email}</p>
           ) : null}
@@ -196,7 +196,7 @@ export const LoginShell = function LoginShell() {
     return (
       <WindowFrame title="Update CoreLive to sign in" hasHelp={false}>
         {/* The preload of an old installation has no way to open the browser. */}
-        <div role="alert" className="space-y-3 text-pretty text-sm">
+        <div role="alert" className="space-y-3 text-sm text-pretty">
           <p>
             This version of CoreLive is too old to sign in to CoreLive
             Dashboard.
@@ -217,7 +217,7 @@ export const LoginShell = function LoginShell() {
     <WindowFrame title={SIGN_IN_TITLES[step]} closesOnEscape={!isWaiting}>
       {/* Later the window says what happens, so nobody has to read past the beginning. */}
       {step === 'idle' || step === 'opening' ? (
-        <p className="mb-4 text-pretty text-sm text-muted-foreground">
+        <p className="mb-4 text-sm text-pretty text-muted-foreground">
           See your finished lines in the browser too. CoreLive works without an
           account.
         </p>
@@ -327,14 +327,14 @@ function WindowFrame({
       {/* Somebody who enlarges the text has to scroll. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
         <div hidden={isHelpOpen}>
-          <h1 className="type-h3 mb-2 text-balance leading-6">{title}</h1>
+          <h1 className="mb-2 type-h3 leading-6 text-balance">{title}</h1>
           {children}
           {hasHelp ? (
             <button
               ref={helpRef}
               type="button"
               onClick={() => setHasOpenedHelp(true)}
-              className="type-small pointer-coarse:min-h-11 mt-4 inline-flex items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="mt-4 inline-flex items-center rounded-sm type-small text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
             >
               {WINDOW_HELP_TITLE}
             </button>
@@ -356,7 +356,7 @@ function WindowFrame({
                 Back
               </Button>
             </div>
-            <h1 className="type-h3 mb-2 leading-6 text-foreground">
+            <h1 className="mb-2 type-h3 leading-6 text-foreground">
               {WINDOW_HELP_TITLE}
             </h1>
             <HelpAnswers topic="window" />
@@ -387,7 +387,7 @@ function LoadingWindow() {
     return (
       <WindowFrame title="Sign-in could not load">
         <div role="alert" className="space-y-4">
-          <p className="text-pretty text-sm text-muted-foreground">
+          <p className="text-sm text-pretty text-muted-foreground">
             Check your connection, then try again. You can keep writing in
             LiveEditor meanwhile.
           </p>
@@ -409,7 +409,7 @@ function LoadingWindow() {
         role="status"
         className={
           stage === 'slow'
-            ? 'mb-4 text-pretty text-sm text-muted-foreground'
+            ? 'mb-4 text-sm text-pretty text-muted-foreground'
             : 'sr-only'
         }
       >

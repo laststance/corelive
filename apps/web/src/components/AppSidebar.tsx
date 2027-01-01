@@ -207,7 +207,7 @@ export const AppSidebar = function AppSidebar() {
           <SidebarTrigger
             ref={triggerRef}
             title="Hide the sidebar (⌘B)"
-            className="pointer-coarse:size-11 text-sidebar-foreground/70 size-9 shrink-0 hover:bg-sidebar-accent"
+            className="size-9 shrink-0 text-sidebar-foreground/70 hover:bg-sidebar-accent pointer-coarse:size-11"
           />
         </SidebarHeader>
 

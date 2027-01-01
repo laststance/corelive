@@ -47,13 +47,13 @@ export function CategoryTotalChip({
         )}
       />
       {name ?? (
-        <span className="wrap-anywhere min-w-0 text-foreground">
+        <span className="min-w-0 wrap-anywhere text-foreground">
           {category.name}
         </span>
       )}
       <span
         className={cn(
-          'font-mono tabular-nums text-muted-foreground',
+          'font-mono text-muted-foreground tabular-nums',
           periodTotal && 'ml-auto',
         )}
       >
@@ -68,13 +68,13 @@ export function CategoryTotalChip({
       {!onToggle && hasArrowRoom ? (
         <span
           aria-hidden="true"
-          className="pointer-coarse:-mr-2 pointer-coarse:size-11 size-6 shrink-0"
+          className="size-6 shrink-0 pointer-coarse:-mr-2 pointer-coarse:size-11"
         />
       ) : null}
       {onToggle && name ? (
         <button
           {...toggleProps}
-          className="pointer-coarse:-mr-2 pointer-coarse:size-11 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-mr-2 pointer-coarse:size-11"
         >
           <ChevronDown
             aria-hidden
@@ -90,17 +90,17 @@ export function CategoryTotalChip({
         'inline-flex min-h-8 max-w-full items-center gap-1.5 text-xs',
         // Only what opens looks like a button.
         onToggle
-          ? 'pointer-coarse:min-h-11 rounded-full border px-3'
+          ? 'rounded-full border px-3 pointer-coarse:min-h-11'
           : 'px-1.5',
       )
   return (
-    <li className="min-w-0 max-w-full">
+    <li className="max-w-full min-w-0">
       {onToggle && !name ? (
         <button
           {...toggleProps}
           className={cn(
             chipClass,
-            'cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'cursor-pointer hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
           )}
         >
           {content}

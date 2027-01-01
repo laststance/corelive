@@ -73,13 +73,13 @@ export default function AgentToolsPage() {
                   </p>
                 ) : null}
                 {tool.onlyReads && (
-                  <p className="type-small flex items-center gap-1.5 text-muted-foreground group-target/row:text-foreground">
+                  <p className="flex items-center gap-1.5 type-small text-muted-foreground group-target/row:text-foreground">
                     <Eye aria-hidden="true" className="size-4" />
                     Only reads
                   </p>
                 )}
                 <RowNote term="The agent calls it">
-                  <code className="wrap-anywhere font-mono text-xs">
+                  <code className="font-mono text-xs wrap-anywhere">
                     {name}
                   </code>
                 </RowNote>

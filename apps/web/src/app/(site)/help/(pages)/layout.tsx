@@ -42,7 +42,7 @@ export default function HelpPagesLayout({ children }: { children: ReactNode }) {
       <div
         id={TEXT_ID}
         tabIndex={-1}
-        className="min-w-0 pb-16 pt-8 outline-none lg:py-12"
+        className="min-w-0 pt-8 pb-16 outline-none lg:py-12"
       >
         {children}
       </div>

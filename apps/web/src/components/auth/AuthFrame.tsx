@@ -27,7 +27,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
               alt=""
               width={28}
               height={28}
-              className="ring-foreground/10 rounded-[6px] ring-1"
+              className="rounded-[6px] ring-1 ring-foreground/10"
             />
             CoreLive
           </Link>
@@ -41,10 +41,10 @@ export function AuthFrame({ children }: { children: ReactNode }) {
             <span className="sr-only"> (opens in a new tab)</span>
           </Link>
         </header>
-        <main className="mx-auto w-full max-w-[400px] flex-1 pb-10 pt-[max(1rem,8svh)] max-sm:pt-6">
+        <main className="mx-auto w-full max-w-[400px] flex-1 pt-[max(1rem,8svh)] pb-10 max-sm:pt-6">
           {children}
           <noscript>
-            <p className="type-body mt-4">
+            <p className="mt-4 type-body">
               This form needs JavaScript. Allow it for this site, then reload
               the page.
             </p>
@@ -52,7 +52,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
         </main>
       </div>
       {/* A drawing beside the form. It stays in place while the form grows, and says nothing new. */}
-      <div aria-hidden="true" className="bg-muted/40 hidden border-l lg:block">
+      <div aria-hidden="true" className="hidden border-l bg-muted/40 lg:block">
         <div className="sticky top-0 flex h-svh items-center justify-center p-10">
           <AuthPreview />
         </div>

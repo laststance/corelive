@@ -276,7 +276,7 @@ function RecoveryPreview({
               <span className="wrap-anywhere">
                 {nameCategory(preview.workspace.categories, categoryId)}
               </span>
-              <span className="type-small shrink-0 text-muted-foreground">
+              <span className="shrink-0 type-small text-muted-foreground">
                 {lineCount === 0
                   ? 'Empty'
                   : `${lineCount} ${lineCount === 1 ? 'line' : 'lines'}`}
@@ -292,7 +292,7 @@ function RecoveryPreview({
         {preview.otherTextCount > 0 && (
           <li className="flex justify-between gap-3 py-3 font-medium">
             Other texts
-            <span className="type-small shrink-0 text-muted-foreground">
+            <span className="shrink-0 type-small text-muted-foreground">
               {preview.otherTextCount}
             </span>
           </li>
@@ -300,7 +300,7 @@ function RecoveryPreview({
         <li className="space-y-0.5 py-3">
           <p className="flex justify-between gap-3 font-medium">
             Finished lines
-            <span className="type-small shrink-0 text-muted-foreground">
+            <span className="shrink-0 type-small text-muted-foreground">
               {preview.finishedLines.count}
             </span>
           </p>
