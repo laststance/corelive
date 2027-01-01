@@ -44,7 +44,7 @@ const LOCAL_DB_GATE = fileURLToPath(
  * paths and parser-ambiguous URLs, and a second copy here would drift from it. This makes a direct
  * `tsx src/db/seed/seed.dev.ts` (which skips the npm-script gate) as safe as `pnpm seed:dev`.
  * Called once at the top of `seedDev`, before any delete.
- * @param connectionString - The raw `POSTGRES_PRISMA_URL` value.
+ * @param connectionString - The raw `DATABASE_URL` value.
  * @returns void — returns normally only when the gate exits 0; otherwise throws.
  * @throws when the URL is unset or the gate cannot prove it is local.
  * @example
@@ -54,15 +54,15 @@ const LOCAL_DB_GATE = fileURLToPath(
 function assertLocalDatabase(connectionString: string | undefined): void {
   if (!connectionString) {
     throw new Error(
-      '[seed:dev] POSTGRES_PRISMA_URL is not set — refusing to run a destructive seed.',
+      '[seed:dev] DATABASE_URL is not set — refusing to run a destructive seed.',
     )
   }
   try {
-    // The gate reads its target from POSTGRES_PRISMA_URL, so hand it the very string being asserted
+    // The gate reads its target from DATABASE_URL, so hand it the very string being asserted
     // rather than trusting that the environment still holds the same value.
     execFileSync(process.execPath, [LOCAL_DB_GATE], {
       stdio: 'pipe',
-      env: { ...process.env, POSTGRES_PRISMA_URL: connectionString },
+      env: { ...process.env, DATABASE_URL: connectionString },
     })
   } catch (error) {
     const gateReason =
@@ -71,7 +71,7 @@ function assertLocalDatabase(connectionString: string | undefined): void {
         : ''
     throw new Error(
       '[seed:dev] the local-DB gate (scripts/assert-local-db.cjs) could not prove ' +
-        `POSTGRES_PRISMA_URL is local — refusing destructive seed.\n${gateReason}`,
+        `DATABASE_URL is local — refusing destructive seed.\n${gateReason}`,
     )
   }
 }
@@ -406,7 +406,7 @@ function buildCompletionCalendar(target: number): Date[] {
 async function seedDev(): Promise<void> {
   // Defense-in-depth: refuse to run against a non-local DB even if the npm
   // guard was bypassed (e.g. a bare `tsx src/db/seed/seed.dev.ts`).
-  assertLocalDatabase(process.env.POSTGRES_PRISMA_URL)
+  assertLocalDatabase(process.env.DATABASE_URL)
 
   // ── 1–2. User + General (the SAME identity seed.ts targets — never a new scheme) ──
   // General stays the default; the other categories below give realistic life/work buckets.

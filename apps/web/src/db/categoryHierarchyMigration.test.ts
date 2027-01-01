@@ -122,7 +122,7 @@ describeIfDb(
           process.execPath,
           ['scripts/baseline-drizzle-migrations.mjs', '--expect-current'],
           {
-            env: { ...process.env, POSTGRES_PRISMA_URL: scratch.url },
+            env: { ...process.env, DATABASE_URL: scratch.url },
             encoding: 'utf8',
             timeout: 15_000,
           },

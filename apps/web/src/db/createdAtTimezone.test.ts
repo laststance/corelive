@@ -36,7 +36,7 @@ async function withSessionTimeZone<Result>(
   callback: (zoned: ReturnType<typeof drizzle>) => Promise<Result>,
 ): Promise<Result> {
   const pool = new Pool({
-    connectionString: process.env.POSTGRES_PRISMA_URL,
+    connectionString: process.env.DATABASE_URL,
     options: `-c TimeZone=${timeZone}`,
   })
   try {

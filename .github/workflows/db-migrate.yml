@@ -7,7 +7,7 @@
 #   2. Auto trigger: Push migration files to drizzle/ (or src/db/schema.ts) on main branch
 #
 # Required GitHub Secrets:
-#   - POSTGRES_PRISMA_URL: Production PostgreSQL connection string
+#   - DATABASE_URL: Production PostgreSQL connection string
 #
 # The one-time previous-ORM cutover is complete. Read-only ledger/schema checks
 # run before and after each migration; a missing or inconsistent ledger fails
@@ -95,7 +95,7 @@ jobs:
       # without applying anything.
       - name: Check baseline
         env:
-          POSTGRES_PRISMA_URL: ${{ secrets.POSTGRES_PRISMA_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: node apps/web/scripts/baseline-drizzle-migrations.mjs
 
       # The migrator applies every file newer than the newest row in
@@ -106,7 +106,7 @@ jobs:
       - name: Deploy migrations
         if: ${{ github.event.inputs.dry_run != 'true' }}
         env:
-          POSTGRES_PRISMA_URL: ${{ secrets.POSTGRES_PRISMA_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DRIZZLE_ALLOW_REMOTE: '1'
         run: |
           echo "🚀 Deploying migrations to production database..."
@@ -119,7 +119,7 @@ jobs:
       - name: Verify migrated state
         if: ${{ github.event.inputs.dry_run != 'true' }}
         env:
-          POSTGRES_PRISMA_URL: ${{ secrets.POSTGRES_PRISMA_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: node apps/web/scripts/baseline-drizzle-migrations.mjs --expect-current
 
       - name: Dry run notice

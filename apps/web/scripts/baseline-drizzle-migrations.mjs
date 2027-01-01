@@ -1,7 +1,7 @@
 // Read-only migration-ledger guard used before and after every production migration.
 // The one-time previous-ORM baseline write mode has been retired.
 //
-// Usage (POSTGRES_PRISMA_URL is never printed):
+// Usage (DATABASE_URL is never printed):
 //   node scripts/baseline-drizzle-migrations.mjs                  inspect recorded/pending migrations
 //   node scripts/baseline-drizzle-migrations.mjs --expect-current  require every current migration recorded
 //
@@ -45,8 +45,8 @@ if (process.argv.slice(2).some((argument) => argument !== '--expect-current')) {
 }
 const expectCurrent = process.argv.includes('--expect-current')
 
-const url = process.env.POSTGRES_PRISMA_URL
-if (!url) fail('POSTGRES_PRISMA_URL is required')
+const url = process.env.DATABASE_URL
+if (!url) fail('DATABASE_URL is required')
 
 const target = new URL(url)
 // The repository and its Actions logs are public. GitHub masks the secret as a whole, not the host inside it,
@@ -131,7 +131,7 @@ try {
 /**
  * Reads what the migrator and the guard need to know about the database, without writing.
  * @param connected - Connected pg client.
- * @returns Whether application tables exist (any table in `public` except the previous ORM's history table) and what the bookkeeping table holds.
+ * @returns Whether application tables exist (any table in `public`) and what the bookkeeping table holds.
  * @example
  * await readState(client) // => { applicationTables: true, bookkeepingRows: 0, rowsWithoutCreatedAt: 0, newestCreatedAt: null }
  */
@@ -143,7 +143,7 @@ async function readState(connected) {
   } = await connected.query(`
     SELECT EXISTS (
              SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-              WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> '_prisma_migrations'
+              WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
            ) AS application_tables,
            to_regclass('drizzle.__drizzle_migrations') IS NOT NULL AS bookkeeping
   `)
@@ -304,7 +304,7 @@ async function requireSchemaPresent(connected, newestCreatedAt) {
  * @param reason - Human-readable cause; never contains connection credentials.
  * @returns Never returns.
  * @example
- * fail('POSTGRES_PRISMA_URL is required')
+ * fail('DATABASE_URL is required')
  */
 function fail(reason) {
   console.error(`baseline: ${reason}`)

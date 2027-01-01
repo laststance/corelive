@@ -14,7 +14,7 @@ import { describe, expect, test } from 'vitest'
  */
 
 /**
- * Runs the gate with a crafted `POSTGRES_PRISMA_URL` and returns its exit code.
+ * Runs the gate with a crafted `DATABASE_URL` and returns its exit code.
  * @param databaseUrl - The connection string the gate should judge.
  * @returns 0 when the gate proves the URL local (allows the op), 1 when it aborts.
  * @example runGate('postgresql://postgres@localhost:5491/db') // => 0
@@ -22,10 +22,10 @@ import { describe, expect, test } from 'vitest'
 function runGate(databaseUrl: string): number {
   try {
     // Same node as the test runner; cwd = repo root, so the relative path
-    // resolves. Override only POSTGRES_PRISMA_URL so the verdict is deterministic
+    // resolves. Override only DATABASE_URL so the verdict is deterministic
     // (dotenv won't clobber an already-set var, and it takes precedence anyway).
     execFileSync(process.execPath, ['scripts/assert-local-db.cjs'], {
-      env: { ...process.env, POSTGRES_PRISMA_URL: databaseUrl },
+      env: { ...process.env, DATABASE_URL: databaseUrl },
       stdio: 'pipe',
     })
     return 0

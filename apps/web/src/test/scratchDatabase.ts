@@ -19,7 +19,7 @@ const MIGRATIONS_FOLDER = path.resolve(process.cwd(), 'drizzle')
  *
  * @param options.firstMigrationOnly - Run only the first migration file (`0000_init`) instead of all of them, for a test that pins that file's schema.
  * @returns `url` (same server and credentials as the shared database), a drizzle client over the scratch database, and `drop`, which closes the pool and removes the database even when a connection lingers.
- * @throws when `POSTGRES_PRISMA_URL` is unset, or when building the schema fails (the database is dropped first).
+ * @throws when `DATABASE_URL` is unset, or when building the schema fails (the database is dropped first).
  * @example
  * const scratch = await createScratchDatabase()
  * try {
@@ -31,11 +31,9 @@ const MIGRATIONS_FOLDER = path.resolve(process.cwd(), 'drizzle')
 export async function createScratchDatabase(
   options: { firstMigrationOnly?: boolean } = {},
 ): Promise<{ url: string; db: NodePgDatabase; drop: () => Promise<void> }> {
-  const sharedUrl = process.env.POSTGRES_PRISMA_URL
+  const sharedUrl = process.env.DATABASE_URL
   if (!sharedUrl) {
-    throw new Error(
-      'POSTGRES_PRISMA_URL is required to create a scratch database',
-    )
+    throw new Error('DATABASE_URL is required to create a scratch database')
   }
   // Only hex digits, digits and underscores: safe to splice into an identifier.
   const name = `corelive_scratch_${process.pid}_${randomUUID().slice(0, 8)}`

@@ -1,7 +1,7 @@
 /**
  * Blocks destructive database commands unless the connection is proven local; package database scripts invoke it before resets or migrations.
  *
- * Development may point POSTGRES_PRISMA_URL at production, so this file is the
+ * Development may point DATABASE_URL at production, so this file is the
  * fail-closed choke point for both automated and manually invoked DB commands.
  *
  * 方針は allowlist（fail closed）: 「本番っぽければ止める」ではなく「ローカルだと証明できた時だけ通す」。
@@ -33,10 +33,10 @@ const ALLOWED_HOSTS = new Set([
   'corelive-postgres', // コンテナ名
 ])
 
-// drizzle.config.ts の解決順を完全に再現（POSTGRES_PRISMA_URL → localhost フォールバック）。
+// drizzle.config.ts の解決順を完全に再現（DATABASE_URL → localhost フォールバック）。
 // env未設定時、drizzle.config.ts は同じ localhost DSN へ接続するため、ここでも同じ既定値に倒して挙動を一致させる
 // （未設定で abort すると、drizzle 側はローカルへ繋ぐのにゲートだけが止まる乖離が起きる）。
-const rawUrl = process.env.POSTGRES_PRISMA_URL || LOCAL_FALLBACK_DATABASE_URL
+const rawUrl = process.env.DATABASE_URL || LOCAL_FALLBACK_DATABASE_URL
 
 function abort(reason) {
   console.error('\n🛑 [assert-local-db] 破壊的DB操作を中止しました。')
@@ -45,7 +45,7 @@ function abort(reason) {
     `   db:reset / db:truncate / db:migrate / db:seed / db:studio / seed:dev はローカルDocker（localhost:${LOCAL_POSTGRES_HOST_PORT}）にのみ許可されています。`,
   )
   console.error(
-    '   接続先が本番(Neon等)に向いていないか POSTGRES_PRISMA_URL を確認してください。\n',
+    '   接続先が本番(Neon等)に向いていないか DATABASE_URL を確認してください。\n',
   )
   process.exit(1)
 }

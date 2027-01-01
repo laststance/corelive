@@ -155,7 +155,7 @@ describeIfDb('fetchCompletedEntries', () => {
   beforeAll(async () => {
     // This suite takes an exclusive table lock. Its writers and queries must all use its own database.
     scratch = await createScratchDatabase()
-    vi.stubEnv('POSTGRES_PRISMA_URL', scratch.url)
+    vi.stubEnv('DATABASE_URL', scratch.url)
     vi.resetModules()
     db = (await import('@/db')).db
     fetchCompletedEntries = (await import('./completedAggregation'))

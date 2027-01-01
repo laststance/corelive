@@ -35,7 +35,7 @@ const remoteAllowed =
  * Called once when drizzle-kit loads this file.
  *
  * @example
- * // POSTGRES_PRISMA_URL=postgresql://…@prod.example.com/db pnpm exec drizzle-kit push
+ * // DATABASE_URL=postgresql://…@prod.example.com/db pnpm exec drizzle-kit push
  * // => exits 1 with "[assert-local-db] …" before any connection is made
  */
 function assertLocalDatabaseForOnlineCommands(): void {
@@ -57,8 +57,7 @@ assertLocalDatabaseForOnlineCommands()
 /**
  * drizzle-kit configuration for `pnpm db:generate` / `db:migrate` / `db:studio`.
  *
- * The connection URL is `POSTGRES_PRISMA_URL`, a name kept from before the move to Drizzle because
- * Vercel and GitHub secrets use it. When it is unset (CI installs and type-checks without a
+ * The connection URL is `DATABASE_URL`. When it is unset (CI installs and type-checks without a
  * database; drizzle-kit only needs some URL to start) it falls back to the local Docker DSN. That is
  * the same fallback `scripts/assert-local-db.cjs` and `scripts/reset-local-db.cjs` use, so the gate
  * and the tool always judge and reach the same target. Keep the port in sync with
@@ -74,12 +73,7 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: './src/db/schema.ts',
   out: './drizzle',
-  // The previous ORM's history table exists only in databases it built; introspection must not see
-  // it, or a `push` would plan to drop it.
-  tablesFilter: ['!_prisma_migrations'],
   dbCredentials: {
-    url:
-      process.env.POSTGRES_PRISMA_URL ||
-      'postgresql://user:pass@localhost:5491/db',
+    url: process.env.DATABASE_URL || 'postgresql://user:pass@localhost:5491/db',
   },
 })

@@ -31,7 +31,7 @@ describe('reset-local-db schema wipe', () => {
 
     // Act
     const run = spawnSync(process.execPath, ['scripts/reset-local-db.cjs'], {
-      env: { ...process.env, POSTGRES_PRISMA_URL: remoteUrl },
+      env: { ...process.env, DATABASE_URL: remoteUrl },
       encoding: 'utf8',
     })
 
@@ -58,7 +58,7 @@ describeIfDb(
           process.execPath,
           ['scripts/reset-local-db.cjs'],
           {
-            env: { ...process.env, POSTGRES_PRISMA_URL: scratch.url },
+            env: { ...process.env, DATABASE_URL: scratch.url },
             encoding: 'utf8',
           },
         )
