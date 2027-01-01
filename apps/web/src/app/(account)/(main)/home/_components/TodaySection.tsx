@@ -366,6 +366,10 @@ function OpenDay({
   const last = lastDay
     ? `Your last finished line is from ${formatCalendarDay(lastDay, 'longWithWeekday')}.`
     : ''
+  const open = [
+    `The day is still open. ${last}`,
+    'Lines from your Mac show up here by themselves while CoreLive is connected.',
+  ]
   return (
     <>
       <p aria-live="polite" className="type-h2">
@@ -373,21 +377,20 @@ function OpenDay({
       </p>
       <div className="space-y-3 text-sm text-muted-foreground">
         {isOffline ? (
-          // As high as the text that stands here otherwise.
-          <p className="min-h-[4lh] max-w-prose">
-            <span role="status" className="block">
-              You are offline. Today shows up when you are back online.
+          <p
+            // Nobody sees or hears this copy. It lies below the text and gives it the height of the one that it replaces.
+            data-room={open.join('\n')}
+            className="grid max-w-prose *:[grid-area:1/1] before:invisible before:whitespace-pre-line before:content-[attr(data-room)] before:[grid-area:1/1]"
+          >
+            <span>
+              <span role="status" className="block">
+                You are offline. Today shows up when you are back online.
+              </span>
+              {last}
             </span>
-            {last}
           </p>
         ) : (
-          <p className="min-h-[4lh] max-w-prose">
-            The day is still open. {last}{' '}
-            <span className="block">
-              Lines from your Mac show up here by themselves while CoreLive is
-              connected.
-            </span>
-          </p>
+          <p className="max-w-prose whitespace-pre-line">{open.join('\n')}</p>
         )}
         {lastDay ? (
           <Button
