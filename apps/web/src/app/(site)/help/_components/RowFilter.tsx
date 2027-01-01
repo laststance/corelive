@@ -90,8 +90,8 @@ function wordInAddress(list: HTMLElement): string {
  * A field above the rows of a reference page that hides the ones without the typed words.
  *
  * The rows come from the server and are complete without this. The field only sets `hidden` on
- * them, so that a page with 102 rows does not have to be sent and drawn a second time.
- * @param label - What the field filters, for example `Filter 102 tools`.
+ * them, so that a page with 98 rows does not have to be sent and drawn a second time.
+ * @param label - What the field filters, for example `Filter 98 tools`.
  * It stays at the top while a person scrolls, with the list of parts beside it on a narrow screen.
  * The word is in the address too, so a reload or a link shows the same rows.
  * @param suggestions - Words that are worth filtering by, offered as buttons.

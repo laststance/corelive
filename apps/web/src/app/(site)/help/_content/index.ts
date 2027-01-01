@@ -78,7 +78,7 @@ interface ReferenceSummary {
   title: string
   /** What a link among questions says, where the title alone would be too short. */
   linkName: string
-  /** What is on the page and how much of it, for example `102 tools`. */
+  /** What is on the page and how much of it, for example `98 tools`. */
   count: string
 }
 

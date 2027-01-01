@@ -13,7 +13,7 @@ import { AGENT_TOOLS } from '../../../_content/reference/agentTools'
 
 export const metadata: Metadata = {
   title: 'Tools for AI agents',
-  description: `The ${AGENT_TOOL_LIST.length} tools that an AI agent on your Mac gets from CoreLive, with example requests.`,
+  description: `The ${AGENT_TOOL_LIST.length} things that an AI agent on your Mac can do in CoreLive, each with an example request.`,
   alternates: { canonical: '/help/reference/agent-tools' },
 }
 
@@ -67,11 +67,9 @@ export default function AgentToolsPage() {
                     </span>
                   </p>
                 )}
-                {ask ? (
-                  <p className="text-muted-foreground group-target/row:text-foreground">
-                    <span className="sr-only">Example: </span>“{ask}”
-                  </p>
-                ) : null}
+                <p className="text-muted-foreground group-target/row:text-foreground">
+                  <span className="sr-only">Example: </span>“{ask}”
+                </p>
                 {tool.onlyReads && (
                   <p className="flex items-center gap-1.5 type-small text-muted-foreground group-target/row:text-foreground">
                     <Eye aria-hidden="true" className="size-4" />
