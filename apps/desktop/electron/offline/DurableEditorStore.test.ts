@@ -1135,7 +1135,7 @@ async function readRecords(worker: WorkspaceWorkerClient) {
 }
 
 // Value: protects=the time of a finished line; fails_when=Shift+Command+Z comes before the answer to Command+Z and takes the next line with the same words; no_claim=how long an answer takes.
-test('Shift+Command+Z right after Command+Z finishes the same line again and not its twin', async () => {
+test('Shift+Command+Z before the answer to Command+Z finishes nothing, and the next press finishes the same line', async () => {
   // Arrange
   const fixture = await createFixture('Run\nRun')
   const { store, worker } = fixture
@@ -1146,20 +1146,121 @@ test('Shift+Command+Z right after Command+Z finishes the same line again and not
   await answer.ready()
 
   // Act
-  store.redoFinish()
+  const isTaken = store.redoFinish()
   answer.release()
   await undoing
+  await store.flush()
+
+  // Assert
+  expect(isTaken).toBe(true)
+  expect(store.getSnapshot().text).toBe('Run\nRun')
+  expect(await readRecords(worker)).toEqual([])
+
+  // Act
+  store.redoFinish()
+  await store.flush()
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('- [x] Run\nRun')
+  expect(await readRecords(worker)).toMatchObject([
+    { lineId: before!.lineId, completedAt: before!.completedAt },
+  ])
+})
+
+/** Finishes Tea and Run and takes both back, so that Shift+Command+Z finishes Tea first and then Run.
+ * @example const { fixture, times } = await undoTwoLines()
+ */
+async function undoTwoLines() {
+  const fixture = await createFixture('Tea\nRun')
+  const { store, worker } = fixture
+  await store.completeAt(0)
+  await store.completeAt(10)
+  const times = Object.fromEntries(
+    (await readRecords(worker)).map((line) => [line.title, line.completedAt]),
+  )
+  await store.undo(store.lastFinish()!.id)
+  await store.undo(store.lastFinish()!.id)
+  return { fixture, times }
+}
+
+// Value: protects=the time of a line that is finished again; fails_when=its row is free until the line before it is done, and Command+Enter takes it with the time of now; no_claim=none beyond protects.
+test('Command+Enter on a line that Shift+Command+Z finishes already changes nothing', async () => {
+  // Arrange
+  const { fixture, times } = await undoTwoLines()
+  const { store, worker } = fixture
+  const answer = fixture.hold('complete')
+  store.redoFinish()
+  await answer.ready()
+  store.redoFinish()
+
+  // Act
+  const finishing = store.completeAt(5)
+  answer.release()
+  await store.flush()
+
+  // Assert
+  await expect(finishing).resolves.toBe(false)
+  expect(store.getSnapshot().text).toBe('- [x] Tea\n- [x] Run')
+  const records = await readRecords(worker)
+  expect(
+    Object.fromEntries(records.map((line) => [line.title, line.completedAt])),
+  ).toEqual(times)
+})
+
+// Value: protects=a file that has what somebody did before Command+S; fails_when=the second of two lines is finished only after the file was written; no_claim=the file itself, see NoteFiles.test.ts.
+test('a file save has both lines that Shift+Command+Z finished before it', async () => {
+  // Arrange: main reads the note for the file as soon as the window answers.
+  const { fixture } = await undoTwoLines()
+  const { store, replyFlush } = fixture
+  const confirmed: string[] = []
+  replyFlush.mockImplementation(async () => {
+    confirmed.push(store.getSnapshot().text)
+    return true
+  })
+  const answer = fixture.hold('complete')
+  store.redoFinish()
+  await answer.ready()
+  store.redoFinish()
+
+  // Act
+  fixture.requestFileFlush()
+  answer.release()
+
+  // Assert
+  await vi.waitFor(() => expect(confirmed).toHaveLength(1))
+  expect(confirmed).toEqual(['- [x] Tea\n- [x] Run'])
+})
+
+// Value: protects=a line that somebody finishes again on the way to another category; fails_when=the other note is open before the line is looked for, and nothing can finish it any more; no_claim=none beyond protects.
+test('Shift+Command+Z just before another category opens finishes the line in its note', async () => {
+  // Arrange
+  const fixture = await createFixture('Tea')
+  const { store, worker } = fixture
+  await store.completeAt(0)
+  const [before] = await readRecords(worker)
+  await store.undo(store.lastFinish()!.id)
+  const answer = fixture.hold('select')
+  const selecting = store.command({
+    type: 'select',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_TWO,
+  })
+  await answer.ready()
+
+  // Act
+  store.redoFinish()
+  answer.release()
+  await selecting
+  await store.flush()
 
   // Assert
   await vi.waitFor(async () =>
-    expect(await readRecords(worker)).toHaveLength(1),
+    expect(await readRecords(worker)).toMatchObject([
+      { title: 'Tea', completedAt: before!.completedAt },
+    ]),
   )
-  const [after] = await readRecords(worker)
-  expect(store.getSnapshot().text).toBe('- [x] Run\nRun')
-  expect(after).toMatchObject({
-    lineId: before!.lineId,
-    completedAt: before!.completedAt,
-  })
+  const { draft } = await worker.call('draft', { categoryId: CATEGORY_ONE })
+  expect(draft.rows.map(({ text }) => text)).toEqual(['- [x] Tea'])
 })
 
 // Value: protects=words that an agent wrote; fails_when=they stand in the row of the undone line and get its time; no_claim=what the agent sees.

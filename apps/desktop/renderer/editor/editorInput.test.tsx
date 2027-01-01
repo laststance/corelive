@@ -303,20 +303,31 @@ test('a letter at the end of a finished line stays there after another change', 
   expect(insertText).not.toHaveBeenCalled()
 })
 
-// Value: protects=a letter typed into a nearly full note; fails_when=the line break takes the last place and the letter is gone; no_claim=more letters than the note has places for.
-test('a letter with one place left goes into the note and no line break takes its place', () => {
-  // Arrange
-  const { field } = openField(false, FINISHED)
-  field.maxLength = FINISHED.length + 1
-  field.setSelectionRange(FINISHED.length, FINISHED.length)
+// Value: protects=the finished line in a nearly full note, and its record; fails_when=the line break takes the last place without the letters, or they go into the line or are cut; no_claim=an open word of an input method, which the browser cuts in every full note.
+test.each([
+  ['a letter', 1, 'textInput', 'X'],
+  ['a dictated text', 4, 'textInput', 'Eggs'],
+  ['a pasted text', 4, 'paste', 'Eggs'],
+])(
+  '%s that does not fit with its line break leaves the note as it is',
+  (_what, room, type, data) => {
+    // Arrange
+    const { field } = openField(false, FINISHED)
+    field.maxLength = FINISHED.length + room
+    field.setSelectionRange(FINISHED.length, FINISHED.length)
+    const event = Object.assign(
+      new Event(type, { bubbles: true, cancelable: true }),
+      { data, clipboardData: { getData: () => data } },
+    )
 
-  // Act
-  const isLeftToBrowser = fireEvent(field, typed('X'))
+    // Act
+    const isLeftToBrowser = fireEvent(field, event)
 
-  // Assert
-  expect(insertText).not.toHaveBeenCalled()
-  expect(isLeftToBrowser).toBe(true)
-})
+    // Assert
+    expect(insertText).not.toHaveBeenCalled()
+    expect(isLeftToBrowser).toBe(false)
+  },
+)
 
 // Value: protects=the same with two places; fails_when=the last letter that fits is not given its new line; no_claim=none beyond protects.
 test('a letter with two places left still starts a new line', () => {

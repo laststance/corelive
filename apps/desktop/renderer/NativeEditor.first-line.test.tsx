@@ -1387,6 +1387,76 @@ test('words that follow Command+Enter stay on the next line when the finish is r
   expect((await host.undoHistory(0, 0, 20, '')).total).toBe(0)
 })
 
+/** Opens a note with one line, and lets the answer to Command+Enter take a moment.
+ * @example const { note, command } = await openWithLateFinish('Tea')
+ */
+async function openWithLateFinish(text: string) {
+  letAppInsert()
+  const editor = await openEditor({ notes: { 1: text } })
+  const answer = editor.command.getMockImplementation()!
+  editor.command.mockImplementation(async (generation, input) => {
+    const result = await answer(generation, input)
+    if (input.type === 'complete')
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    return result
+  })
+  return editor
+}
+
+// Value: protects=a space that somebody types; fails_when=it is taken for the new line although the finish can still be refused; no_claim=a space after the answer, where the new line stands for it.
+test('a space that follows Command+Enter at once stays, behind the new line', async () => {
+  // Arrange
+  const { user, note, command } = await openWithLateFinish('Tea')
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}')
+  typeAtOnce(note, ' X')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea\n X'))
+  await untilSaved(note, command)
+})
+
+// Value: protects=the rows that somebody pastes; fails_when=a text with a line break of its own gets another one before it; no_claim=a paste after the answer.
+test('a text that begins with a line break gets no second one when it follows Command+Enter at once', async () => {
+  // Arrange
+  const { user, note, command } = await openWithLateFinish('Tea')
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  act(() => {
+    fireEvent.paste(note, { clipboardData: { getData: () => '\nCoffee' } })
+    document.execCommand('insertText', false, '\nCoffee')
+  })
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea\nCoffee'))
+  await untilSaved(note, command)
+})
+
+// Value: protects=the line that was finished before; fails_when=Command+Z comes before the answer to Command+Enter and opens the line before it; no_claim=Edit ▸ Undo, which sends the same key, see MenuManager.undo.test.ts.
+test('Command+Z before the answer to Command+Enter opens no other line', async () => {
+  // Arrange
+  const { user, host, note } = await openWithLateFinish('Tea\nRun')
+  act(() => note.setSelectionRange(3, 3))
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea\nRun'))
+  act(() => note.setSelectionRange(13, 13))
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}z{/Meta}')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea\n- [x] Run'))
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(2)
+
+  // Act
+  await user.keyboard('{Meta>}z{/Meta}')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea\nRun'))
+})
+
 // Value: protects=the same words as before in every other place; fails_when=a letter in the middle of the line that is being finished starts a new line; no_claim=none beyond protects.
 test('a letter in the middle of the line that is being finished stays there', async () => {
   // Arrange

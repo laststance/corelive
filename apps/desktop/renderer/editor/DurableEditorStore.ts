@@ -66,8 +66,6 @@ export interface DurableEditorSnapshot {
   save: 'saved' | 'saving' | 'failed'
   error: string | null
   busy: boolean
-  /** Somebody writes on while a line is being finished. The mark of that line still needs its place in the note. */
-  isMarkDue: boolean
   exitPending: boolean
   unsavedCategoryCount: number
   selection: EditorSelection
@@ -149,7 +147,6 @@ export class DurableEditorStore {
     save: 'saved',
     error: null,
     busy: false,
-    isMarkDue: false,
     exitPending: false,
     unsavedCategoryCount: 0,
     selection: EMPTY_SELECTION,
@@ -168,8 +165,11 @@ export class DurableEditorStore {
   private deferred: Extract<OfflineEditorSnapshot, { phase: 'ready' }> | null =
     null
   private readonly uncertain = new Map<string, PendingCommand>()
-  /** The rows whose finish has no answer yet, each with the version of its note when it was asked for. */
-  private readonly completing = new Map<string, number>()
+  /** The rows whose finish has no answer yet, each with its note and the version of it when it was asked for. */
+  private readonly completing = new Map<
+    string,
+    { buffer: Buffer; version: number }
+  >()
   private tail: Promise<unknown> = Promise.resolve()
   private queued = 0
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -463,7 +463,7 @@ export class DurableEditorStore {
       completedAt: Date.now(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }
-    this.completing.set(row.id, version)
+    this.completing.set(row.id, { buffer, version })
     this.cancelAutosave()
     try {
       return await this.enqueue(async () => {
@@ -610,7 +610,16 @@ export class DurableEditorStore {
     return (
       row !== undefined &&
       row.text === above.at(-1) &&
-      this.completing.get(row.id) === version
+      this.completing.get(row.id)?.version === version
+    )
+  }
+
+  /** Whether a finish in the open note has no answer yet. Until then, Command+Z would take back the one before it.
+   * @example if (store.isFinishing()) event.preventDefault()
+   */
+  isFinishing(): boolean {
+    return [...this.completing.values()].some(
+      ({ buffer }) => buffer === this.current,
     )
   }
 
@@ -627,12 +636,14 @@ export class DurableEditorStore {
   }
 
   /** Finishes the line again that was just opened, with its old time; Shift+Command+Z asks for it.
+   * Before the answer to its Undo nobody knows its row, so the line waits for the next press.
    * @returns Whether there was such a line, so that the browser does not redo typing as well.
    * @example if (store.redoFinish()) event.preventDefault()
    */
   redoFinish(): boolean {
     const last = this.reopened.at(-1)
     if (!last || last.noteId !== this.current?.categoryId) return false
+    if (!this.undone.has(last.id)) return true
     this.reopened.pop()
     void this.finishAgain(last, last.noteId)
     return true
@@ -655,8 +666,6 @@ export class DurableEditorStore {
     { id }: Pick<UndoneLine, 'id'>,
     noteId: string,
   ): Promise<'finished' | 'in-note' | 'refused'> {
-    // Undo can still be on its way, and only its answer names the row.
-    await this.tail
     const undone = this.undone.get(id)
     if (!undone) return 'refused'
     const time = {
@@ -1500,11 +1509,6 @@ export class DurableEditorStore {
           : 'saved',
       error: buffer?.error ?? null,
       busy: this.queued > 0,
-      isMarkDue:
-        buffer?.rows.some(({ id }) => {
-          const version = this.completing.get(id)
-          return version !== undefined && version !== buffer.version
-        }) ?? false,
       exitPending: this.exitRequestId !== null,
       unsavedCategoryCount: owned.filter(
         (item) => item.edits.length > 0 || item.saveFailed,

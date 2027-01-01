@@ -1,7 +1,7 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
-import { FINISH_MARK_LENGTH, rowAt } from '@corelive/live-editor/checkbox-lines'
+import { rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
 import { Button } from '@corelive/live-editor/ui/button'
@@ -409,6 +409,7 @@ function PreparedEditor({
       void store.completeAt(caret)
     },
     onUndoFinish: () => {
+      if (store.isFinishing()) return true
       const line = store.lastFinish()
       if (!line) return false
       void undo(line)
@@ -627,10 +628,7 @@ function PreparedEditor({
 
   return (
     <SharedEditorSurface
-      noteMaxLength={
-        getDraftInputLimit(workspace.draft) -
-        (state.isMarkDue ? FINISH_MARK_LENGTH : 0)
-      }
+      noteMaxLength={getDraftInputLimit(workspace.draft)}
       windowOptions={
         <WindowOptions
           windowSettings={windowSettings}

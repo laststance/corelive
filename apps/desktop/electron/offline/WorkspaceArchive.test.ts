@@ -2523,3 +2523,25 @@ test.each(['in the archive', 'confirmed by the dashboard'] as const)(
     expect((await service.undoable({ offset: 0, limit: 10 })).total).toBe(1)
   },
 )
+
+// Value: protects=a line that an agent cleared away; fails_when=the same words in another note, such as a list from a file, count as its line, and Undo refuses; no_claim=a line that somebody cut out.
+test('Undo writes a cleared line back although another note has a finished row with the same words', async () => {
+  // Arrange
+  const cleared = completion({ title: 'Tea', rawText: 'Tea', cleared: true })
+  const { file, service } = await createFixture((workspace) => {
+    workspace.completions[cleared.id] = cleared
+    workspace.drafts[categoryUuid(2)]!.rows = [
+      { id: randomUUID(), text: '- [x] Tea' },
+    ]
+  })
+
+  // Act
+  await service.execute({
+    type: 'undo',
+    commandId: randomUUID(),
+    completionId: cleared.id,
+  })
+
+  // Assert
+  expect(noteText(await file.read())).toEqual(['Tea'])
+})

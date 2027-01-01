@@ -33,9 +33,6 @@ const CHECKBOX_LINE_REGEX = /^([ \t]*)- \[([ x])\] (.+)$/s
 /** Maximum allowed Completed.title length, mirroring the `varchar(255)` title column in `apps/web/src/db/schema.ts`. */
 export const COMPLETED_TITLE_MAX_LENGTH = 255
 
-/** How many letters a note gets at most when one of its lines is finished: `- [x] `. */
-export const FINISH_MARK_LENGTH = 6
-
 /**
  * Zero-based line index inside the LiveEditor textarea. Reused as the key for
  * `checkedRowsRef` so a line and its persisted Completed row stay associated.
