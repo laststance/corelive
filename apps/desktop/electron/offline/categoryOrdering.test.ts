@@ -217,6 +217,15 @@ test.for<[string, CategoryLists, string[]]>([
     ],
   ],
   [
+    'two new ones get the names of a deleted one and of one that moves into the first',
+    {
+      website: list({ 2: ['A'], 3: ['B'] }),
+      wanted: list({ 3: ['B', 5], 4: ['B'], 5: ['A'] }),
+      deletedInto: new Map([[2, 4]]),
+    },
+    ['A (blue)', 'A / B (blue)', 'B (blue)', 'General (blue)'],
+  ],
+  [
     'a deletion waits while it would take the name of a new category that goes with the next sync',
     {
       website: list({ 2: ['Work'], 3: ['Home'], 4: ['Work', 3] }),

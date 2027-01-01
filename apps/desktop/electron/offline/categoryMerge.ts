@@ -122,7 +122,7 @@ export function mergeCategories(
     serverById.has(binding.serverCategoryIds[localId] ?? -1)
   replaceQueuedOperations(
     state,
-    deriveChanges(state, binding, isListed, context.nextId),
+    deriveChanges(state, binding, isListed),
     context.nextId,
   )
   return true

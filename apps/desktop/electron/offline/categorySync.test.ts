@@ -2528,4 +2528,122 @@ describe('a category that is made again with the name of an old one (#370)', () 
       { type: 'conflict', field: 'parentLocalId' },
     ])
   })
+
+  test('while the Mac asks for another name, it also tells about a deletion that cannot go', async () => {
+    // Arrange: the old Home goes into the new Home. Work is deleted, and the website makes a Books of its own.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Books', { parentId: 2 }),
+      remoteCategory(4, 'Home'),
+    ])
+    const oldHome = (await fx.file.read()).categories.find(
+      ({ name }) => name === 'Home',
+    )!.id
+    await write(fx, { id: home, name: 'Plans', text: 'Water the plants' })
+    await fx.command({
+      type: 'categoryReparent',
+      categoryId: oldHome,
+      parentId: home,
+    })
+    await fx.command({ type: 'categoryRename', categoryId: home, name: 'Home' })
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: general,
+    })
+    fx.dashboard.webCreate('Books')
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const { rows } = await fx.service.syncDetails()
+    expect(rows.map(({ type }) => type).sort()).toEqual([
+      'delete-blocked',
+      'name-taken',
+    ])
+  })
+
+  test('an old category that cannot move because of a new subcategory there stays in the list, and the new one asks', async () => {
+    // Arrange: Work goes into Home, and there is a new Work. The website makes Sub in the old Work meanwhile.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Home'),
+    ])
+    const oldHome = (await fx.file.read()).categories.find(
+      ({ name }) => name === 'Home',
+    )!.id
+    await fx.command({
+      type: 'categoryReparent',
+      categoryId: work,
+      parentId: oldHome,
+    })
+    await write(fx, { id: again, name: 'Work', text: 'Call Ada' })
+    fx.dashboard.webCreate('Sub', 2)
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(state.categories.find(({ id }) => id === work)?.parentId).toBeNull()
+    expect(noteOf(state, again)).toBe('Call Ada')
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { type: 'name-taken', categoryPath: 'Work', field: 'name' },
+    ])
+  })
+
+  test('the deletion that a move waits for goes before one that would take the category along', async () => {
+    // Arrange: Sub leaves the deleted Work for Projects, where the old Sub is deleted. The website refuses to delete Work.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Sub', { parentId: 2 }),
+      remoteCategory(4, 'Other', { parentId: 2 }),
+      remoteCategory(5, 'Projects'),
+      remoteCategory(6, 'Sub', { parentId: 5 }),
+      remoteCategory(7, 'Temp'),
+    ])
+    const ids = (await fx.file.read()).binding!.serverCategoryIds
+    const localOf = (serverId: number): string =>
+      Object.keys(ids).find((id) => ids[id] === serverId)!
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: general,
+    })
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: localOf(6),
+      destinationId: general,
+    })
+    await fx.command({
+      type: 'categoryReparent',
+      categoryId: localOf(3),
+      parentId: localOf(5),
+    })
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.webRename(7, 'Other')
+
+    // Act
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(state.categories.find(({ id }) => id === localOf(3))?.parentId).toBe(
+      localOf(5),
+    )
+    expect(fx.dashboard.categories()).toContainEqual(
+      expect.objectContaining({ id: 3, name: 'Sub', parentId: 5 }),
+    )
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { type: 'delete-blocked', childName: 'Other' },
+    ])
+  })
 })
