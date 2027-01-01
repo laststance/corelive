@@ -5,7 +5,7 @@ import { checkSignUpField } from './checkSignUpField'
 // Value: protects=a mistake is named before anything is sent, and a good answer never; fails_when=a name that the server takes is refused here, or a short one passes; no_claim=names that somebody else has.
 test.each([
   ['username', 'hana_k', null],
-  ['username', 'ab', 'Use 4 or more letters or digits.'],
+  ['username', 'ab', 'Use 4 or more letters, digits, - or _.'],
   [
     'identifier',
     'hana@',

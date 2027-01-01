@@ -3,9 +3,11 @@ import { expect, test, vi } from 'vitest'
 
 import SSOCallbackPage from './page'
 
-const clerk = vi.hoisted(() => ({ callback: vi.fn(() => null) }))
+const clerk = vi.hoisted(() => ({
+  callback: vi.fn(async () => Promise.resolve()),
+}))
 vi.mock('@clerk/nextjs', () => ({
-  AuthenticateWithRedirectCallback: clerk.callback,
+  useClerk: () => ({ handleRedirectCallback: clerk.callback }),
 }))
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('state=a1'),

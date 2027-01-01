@@ -58,7 +58,25 @@ vi.mock('@/components/auth/ElectronOAuthButtons', async (importOriginal) => {
   const actual = await importOriginal<{ useShowElectronOAuth: () => boolean }>()
   return {
     ...actual,
-    ElectronOAuthButtons: () => <div data-testid="oauth-buttons" />,
+    // A press plays the moment in which the browser has the sign-in.
+    ElectronOAuthButtons: ({
+      onStepChange,
+    }: {
+      onStepChange: (step: string) => void
+    }) => (
+      <button
+        type="button"
+        data-testid="oauth-buttons"
+        // Two letters play the other steps.
+        onClick={() => onStepChange('waiting')}
+        onKeyDown={({ key }) => {
+          if (key === 'o') onStepChange('opening')
+          if (key === 's') onStepChange('still-open')
+        }}
+      >
+        Continue in your browser
+      </button>
+    ),
   }
 })
 
@@ -220,27 +238,138 @@ describe('LoginShell', () => {
     )
   })
 
-  test('greets the signed-out user with the north-star invitation, not a sign-in demand', () => {
+  test('tells the signed-out user what the window is for and that it is a choice, not a sign-in demand', () => {
     // Arrange: the signed-out front door with the oauth bridge present.
     exposeElectronAPI({ oauth: {} })
 
     // Act
     render(<LoginShell />)
 
-    // Assert: the warm editorial headline is the window's voice — an invitation
-    // ("your year is waiting"), rendered as a real heading for a11y, never a
-    // KPI/streak gate. This is the north-star contract for the front door.
+    // Assert: a real heading for a11y that names the account, the sentence that
+    // nobody needs one, and a way out — never a KPI/streak gate. The year itself
+    // is in LiveEditor without an account, so the heading does not promise it.
     expect(
-      screen.getByRole('heading', { name: /your year is waiting/i }),
-    ).toBeInTheDocument()
+      screen.getByRole('heading', { name: 'Sign in to CoreLive Dashboard' }),
+    ).toBeVisible()
+    expect(
+      screen.getByText(/CoreLive works without an account\./),
+    ).toBeVisible()
+    expect(screen.queryByText(/your year/i)).toBeNull()
   })
 
-  test('paints each decorative ribbon cell with the fill for its level', () => {
-    // Arrange: signed-out front door with the oauth bridge present.
+  // Value: protects=the way out of a choice; fails_when=the window can only be closed with the red button; no_claim=that macOS closes it, which a hidden window of Electron showed in QA.
+  test.each([
+    [
+      'a press on "Not now"',
+      async (): Promise<void> =>
+        userEvent.click(screen.getByRole('button', { name: 'Not now' })),
+    ],
+    ['Escape', async () => userEvent.keyboard('{Escape}')],
+  ])('closes the window with %s', async (_, leave) => {
+    // Arrange
     exposeElectronAPI({ oauth: {} })
+    const close = vi.spyOn(window, 'close').mockImplementation(() => undefined)
+    render(<LoginShell />)
 
     // Act
+    await leave()
+
+    // Assert
+    expect(close).toHaveBeenCalledTimes(1)
+    close.mockRestore()
+  })
+
+  // Value: protects=somebody who chose the wrong Google account finds help where it happens; fails_when=a step of the window has no help; no_claim=that the help fits into the window.
+  test('has help before, and while the browser has the sign-in', async () => {
+    // Arrange
+    exposeElectronAPI({ oauth: {} })
+    render(<LoginShell />)
+    expect(screen.getByText('Trouble signing in?')).toBeVisible()
+
+    // Act
+    await userEvent.click(screen.getByTestId('oauth-buttons'))
+    await userEvent.click(screen.getByText('Trouble signing in?'))
+
+    // Assert: the help has the whole window.
+    expect(
+      screen.getByText('The browser took the wrong account.'),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus()
+
+    // Act: Escape only closes the help, and the sign-in goes on behind it.
+    const close = vi.spyOn(window, 'close').mockImplementation(() => undefined)
+    await userEvent.keyboard('{Escape}')
+
+    // Assert
+    expect(
+      screen.getByRole('heading', { name: 'Finish in your browser' }),
+    ).toBeVisible()
+    expect(screen.queryByText('The browser took the wrong account.')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Trouble signing in?' }),
+    ).toHaveFocus()
+    expect(close).not.toHaveBeenCalled()
+    close.mockRestore()
+  })
+
+  // Value: protects=a browser that opens late signs nobody in; fails_when=the window closes and the Mac app still waits; no_claim=what the app does then.
+  test('leaving the window ends a sign-in that has just begun', async () => {
+    // Arrange
+    const cancel = vi.fn(async () => Promise.resolve(true))
+    exposeElectronAPI({ oauth: { cancel } })
+    const close = vi.spyOn(window, 'close').mockImplementation(() => undefined)
+    render(<LoginShell />)
+    act(() => screen.getByTestId('oauth-buttons').focus())
+    await userEvent.keyboard('o')
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Not now' }))
+
+    // Assert
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(close).toHaveBeenCalledTimes(1)
+    close.mockRestore()
+  })
+
+  test('the window can be left when the Mac app could not stop the sign-in', async () => {
+    // Arrange
+    exposeElectronAPI({ oauth: {} })
+    const close = vi.spyOn(window, 'close').mockImplementation(() => undefined)
+    render(<LoginShell />)
+    act(() => screen.getByTestId('oauth-buttons').focus())
+
+    // Act
+    await userEvent.keyboard('s')
+    await userEvent.click(screen.getByRole('button', { name: 'Not now' }))
+
+    // Assert
+    expect(close).toHaveBeenCalledTimes(1)
+    close.mockRestore()
+  })
+
+  test('the news that somebody is signed in comes before the help', async () => {
+    // Arrange
+    exposeElectronAPI({ oauth: {} })
+    const page = render(<LoginShell />)
+    await userEvent.click(screen.getByText('Trouble signing in?'))
+
+    // Act
+    clerkUserRef.current = { isLoaded: true, isSignedIn: true }
+    page.rerender(<LoginShell />)
+
+    // Assert
+    expect(
+      screen.getByRole('heading', { name: 'You are signed in' }),
+    ).toBeVisible()
+  })
+
+  test('paints each cell of the ribbon with the fill for its level while the window waits', async () => {
+    // Arrange: signed-out front door with the oauth bridge present.
+    exposeElectronAPI({ oauth: {} })
     const { container } = render(<LoginShell />)
+
+    // Act
+    await userEvent.click(screen.getByTestId('oauth-buttons'))
 
     // Assert: levels 0,1,1,2,2,3,3,4,4,3 map to the mocked per-level colors.
     const cells = Array.from(

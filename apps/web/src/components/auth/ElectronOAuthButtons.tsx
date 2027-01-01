@@ -13,9 +13,9 @@ import { cn } from '@/lib/utils'
 import {
   BROWSER_DID_NOT_OPEN,
   describeSignInError,
+  isStoppedByChoice,
   NOT_CANCELLED,
 } from './describeSignInError'
-import { SignInHelp } from './SignInHelp'
 
 /** By then the browser is in front, and the window says what to do there. */
 const BROWSER_OPENS_WITHIN_MS = 2_000
@@ -23,15 +23,15 @@ const BROWSER_OPENS_WITHIN_MS = 2_000
 /** The Mac app forgets a started sign-in after this time, so a later answer cannot count. */
 const SIGN_IN_ENDS_AFTER_MS = 10 * 60_000
 
-/** Where the sign-in is, as far as this window can know. */
 /** The name of each step, for the title around the buttons. */
-export type SignInStep = SignInState['name']
+export type SignInStep = SignInState['name'] | 'stopped' | 'still-open'
 
+/** Where the sign-in is, as far as this window can know. */
 type SignInState =
   | { name: 'idle' }
   /** `isAgain` while the sign-in waits already, so that the window keeps its words and the focus. */
   | { name: 'opening'; isAgain: boolean }
-  | { name: 'waiting' }
+  | { name: 'waiting'; endsAt: number }
   | { name: 'failed'; reason: string }
 
 /**
@@ -51,16 +51,21 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
 }) {
   const [step, setStep] = useState<SignInState>({ name: 'idle' })
   const retryRef = useRef<HTMLButtonElement>(null)
+  const startRef = useRef<HTMLButtonElement>(null)
   const attemptRef = useRef(0)
   const { user } = useUser()
   const stepName = user ? 'idle' : step.name
   const isStillOpen = step.name === 'failed' && step.reason === NOT_CANCELLED
+  /** Somebody said no in the browser, which is no failure. */
+  const isStopped = step.name === 'failed' && isStoppedByChoice(step.reason)
   /** The browser opens once more. The window goes on waiting, so its words and the focus stay. */
   const isOpeningAgain = !user && step.name === 'opening' && step.isAgain
   useCycleEffect(() => {
-    // A sign-in that is still open has not failed.
-    onStepChange?.(isStillOpen || isOpeningAgain ? 'waiting' : stepName)
-  }, [stepName, isStillOpen, isOpeningAgain])
+    if (isOpeningAgain) onStepChange?.('waiting')
+    // A sign-in that is still open has not failed, and nothing in the window waits for it any more.
+    else if (isStillOpen) onStepChange?.('still-open')
+    else onStepChange?.(isStopped ? 'stopped' : stepName)
+  }, [stepName, isStillOpen, isStopped, isOpeningAgain])
 
   useCycleEffect(() => {
     if (!isElectronEnvironment()) return
@@ -70,9 +75,13 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
         name: 'failed',
         reason: typeof reason === 'string' ? reason : 'Unknown',
       })
-    const unsubscribeError = window.electronAPI?.oauth?.onError?.((data) =>
-      fail(data.error),
-    )
+    const unsubscribeError = window.electronAPI?.oauth?.onError?.((data) => {
+      fail(data.error)
+      // "Open browser again" leaves an older tab behind, and each tab has a sign-in of its own. A no in one of them
+      // ends all, because the window says that the sign-in is stopped.
+      if (typeof data.error === 'string' && isStoppedByChoice(data.error))
+        void window.electronAPI?.oauth?.cancel?.()
+    })
     // The provider of the session reports a refused ticket with this event.
     const handleSessionError = (event: Event): void =>
       fail(event instanceof CustomEvent ? event.detail : undefined)
@@ -89,7 +98,11 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
     const timer =
       stepName === 'opening'
         ? setTimeout(
-            () => setStep({ name: 'waiting' }),
+            () =>
+              setStep({
+                name: 'waiting',
+                endsAt: Date.now() + SIGN_IN_ENDS_AFTER_MS,
+              }),
             BROWSER_OPENS_WITHIN_MS,
           )
         : setTimeout(
@@ -101,8 +114,9 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
 
   // The pressed button is gone or disabled, so its successor takes the focus.
   useCycleEffect(() => {
-    if (stepName === 'waiting' && document.activeElement === document.body)
-      retryRef.current?.focus()
+    if (document.activeElement !== document.body) return
+    if (stepName === 'waiting') retryRef.current?.focus()
+    if (stepName === 'failed') startRef.current?.focus()
   }, [stepName])
 
   const openBrowser = async (): Promise<void> => {
@@ -156,6 +170,9 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
           {/* The title of the window says it too, but nobody reads that out. */}
           <span className="sr-only">Finish in your browser.</span> This window
           closes when you are signed in. The sign-in stays open for ten minutes.
+          {step.name === 'waiting'
+            ? ` That is until ${new Date(step.endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
+            : null}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -179,9 +196,6 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
             Cancel
           </Button>
         </div>
-        <div className="type-small pt-2 text-muted-foreground">
-          <SignInHelp topic="window" />
-        </div>
       </div>
     )
 
@@ -193,9 +207,9 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
         <p
           role="alert"
           className={cn(
-            'mb-6 text-pretty text-sm',
-            // Waiting on is no mistake.
-            step.reason === NOT_CANCELLED
+            'mb-4 text-pretty text-sm',
+            // Waiting on is no mistake, and neither is a no.
+            isStillOpen || isStopped
               ? 'text-muted-foreground'
               : 'text-destructive',
           )}
@@ -204,6 +218,7 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
         </p>
       ) : null}
       <Button
+        ref={startRef}
         type="button"
         autoFocus
         className="w-full"
@@ -221,16 +236,6 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
       <p role="status" className="sr-only">
         {isOpening ? 'Your browser opens.' : null}
       </p>
-      {hasFailed ? (
-        <div className="type-small pt-2 text-muted-foreground">
-          <SignInHelp topic="window" />
-        </div>
-      ) : (
-        <p className="type-small text-pretty text-muted-foreground">
-          It opens Google. You can make a new account there too. To use a
-          password, sign in at corelive.app in your browser first.
-        </p>
-      )}
     </div>
   )
 }

@@ -1,0 +1,278 @@
+'use client'
+
+import { useRef, useState, type FormEvent } from 'react'
+
+import { useCycleEffect } from '@/hooks/use-cycle-effect'
+
+import { AuthField } from './AuthField'
+import { AUTH_LINK_CLASS, AuthButton, AuthMessage, AuthStep } from './AuthParts'
+import { NO_ANSWER, type AuthReason } from './authReasons'
+import type { HelpTopicName } from './SignInHelp'
+import type { useAsk } from './useAsk'
+import { useReasons } from './useReasons'
+
+/** An email needs some time. Whoever asks again at once gets two codes, and only the second one works. */
+const NEXT_CODE_AFTER_S = 30
+const DIGITS = 6
+
+/** Takes the digits out of what somebody typed or pasted, such as "Your code: 424 242".
+ * @example readDigits('Your code: 424 242') // => '424242'
+ */
+const readDigits = (text: string): string =>
+  text.replace(/\D/g, '').slice(0, DIGITS)
+
+/**
+ * The step where somebody types the code from an email. Every code of the sign-in and the sign-up has it, so the
+ * words, the keys and the way to a new code are the same each time.
+ * @param address - Where the code went, as far as the person may see it.
+ * @param purpose - Why there is a code, and what comes after it.
+ * @param count - How far somebody is, such as "Step 2 of 2".
+ * @param action - What the right code does, as the word on the button.
+ * @param help - The questions about this code.
+ * @param asks - The one way to ask Clerk, shared with the form around it.
+ * @param unsent - Why the first code did not leave. Then the step first offers to send one.
+ * @param onVerify - Checks the code. It goes on by itself when the code is right.
+ * @param onSend - Sends a new code.
+ * @param backLabel - Where the way back leads.
+ * @example
+ * <CodeStep address="hana@example.com" purpose="It proves that this address is yours." action="Create account"
+ *   help="code-sign-up" asks={asks} onVerify={verify} onSend={send} backLabel="Change the address" onBack={goBack} />
+ */
+export function CodeStep({
+  address,
+  purpose,
+  count,
+  action,
+  help,
+  asks,
+  unsent,
+  onVerify,
+  onSend,
+  backLabel,
+  onBack,
+}: {
+  address: string
+  purpose: string
+  count?: string
+  action: string
+  help: HelpTopicName
+  asks: ReturnType<typeof useAsk>
+  unsent?: AuthReason
+  onVerify: (code: string) => Promise<AuthReason[] | null>
+  onSend: () => Promise<AuthReason[] | null>
+  backLabel: string
+  onBack: () => void
+}) {
+  const formRef = useRef<HTMLFormElement>(null)
+  const { asking } = asks
+  const { reasonFor, show, correct } = useReasons()
+  const [sentAt, setSentAt] = useState(() => (unsent ? null : Date.now()))
+  const [isNew, setIsNew] = useState(false)
+  const secondsLeft = useSecondsLeft(sentAt)
+
+  const verify = async (): Promise<void> => {
+    if (asking !== null) return
+    const field = formRef.current?.querySelector('input')
+    let code = readDigits(field?.value ?? '')
+    if (code.length !== DIGITS) {
+      show(
+        [
+          {
+            field: 'code',
+            code: 'incomplete',
+            text: 'Type all 6 digits of the code.',
+          },
+        ],
+        formRef.current,
+      )
+      return
+    }
+    show([], null)
+    let reasons = await onVerify(code)
+    // Somebody can correct the code while it is checked. Then the reason is about a code that is gone. Without any
+    // reason they have stopped or gone back, and nothing more is sent.
+    for (
+      let typed = readDigits(field?.value ?? '');
+      reasons?.length && typed !== code;
+      typed = readDigits(field?.value ?? '')
+    ) {
+      if (typed.length !== DIGITS) return
+      code = typed
+      reasons = await onVerify(code)
+    }
+    if (!reasons?.length) return
+    show(reasons, formRef.current)
+    // A wrong code is of no use any more, so typing replaces it, and a new one can come at once.
+    field?.select()
+    if (
+      reasons.some(
+        ({ field: name, code: reason }) =>
+          name === 'code' || reason.startsWith('verification_'),
+      )
+    )
+      setSentAt(0)
+  }
+  const send = async (): Promise<void> => {
+    if (asking !== null || secondsLeft > 0) return
+    show([], null)
+    const reasons = await onSend()
+    if (reasons) {
+      show(
+        reasons.map((reason) => ({ ...reason, field: null })),
+        null,
+      )
+      return
+    }
+    setIsNew(sentAt !== null)
+    setSentAt(Date.now())
+    const field = formRef.current?.querySelector('input')
+    if (!field) return
+    // The code before is of no use any more.
+    field.value = ''
+    field.focus()
+  }
+
+  const back = (
+    <p>
+      <button type="button" className={AUTH_LINK_CLASS} onClick={onBack}>
+        {backLabel}
+      </button>
+    </p>
+  )
+  const to = <span className="font-medium text-foreground">{address}</span>
+
+  if (sentAt === null)
+    return (
+      <AuthStep
+        key="unsent"
+        // A lost answer says nothing about the email itself.
+        title={
+          unsent?.code === NO_ANSWER
+            ? 'We cannot tell whether a code was sent'
+            : 'No code was sent yet'
+        }
+        count={count}
+        help={help}
+        sentence={
+          <p className="wrap-anywhere">
+            {unsent?.code === NO_ANSWER
+              ? 'Send a new one to '
+              : 'You need a code from an email to '}
+            {to}. {purpose}
+          </p>
+        }
+      >
+        <AuthButton
+          type="button"
+          isWaiting={asking === 'send'}
+          onClick={() => void send()}
+        >
+          Send a code
+        </AuthButton>
+        <AuthMessage reason={reasonFor(null) ?? unsent} asks={asks} />
+        <div className="mt-4">{back}</div>
+      </AuthStep>
+    )
+
+  return (
+    <AuthStep
+      key="sent"
+      title="Check your email"
+      count={count}
+      help={help}
+      sentence={
+        <p className="wrap-anywhere">
+          We sent a code to {to}. {purpose}
+        </p>
+      }
+    >
+      <form
+        ref={formRef}
+        noValidate
+        // Nothing that somebody types may ever stand in the address, whoever sends the form.
+        method="post"
+        onInput={(event) => {
+          correct(event)
+          const { target } = event
+          if (!(target instanceof HTMLInputElement)) return
+          const digits = readDigits(target.value)
+          if (digits.length < DIGITS) return
+          // The last digit is the press on the button, and a pasted sentence becomes its code.
+          target.value = digits
+          void verify()
+        }}
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault()
+          void verify()
+        }}
+      >
+        <AuthField
+          name="code"
+          label="Code with 6 digits"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          reason={reasonFor('code')?.text}
+          className="h-11 font-mono text-lg tracking-[0.3em] md:text-lg"
+        />
+        <div className="mt-3">
+          <AuthButton
+            isWaiting={asking === 'code' || asking === 'finish'}
+            isBlocked={asking === 'send'}
+          >
+            {action}
+          </AuthButton>
+          <AuthMessage reason={reasonFor(null)} asks={asks} />
+        </div>
+      </form>
+      <div className="type-small mt-4 space-y-2 text-muted-foreground">
+        <p role="status">
+          {isNew
+            ? 'We sent a new code. Only the newest one works.'
+            : 'The code works for ten minutes. No email? Look into the spam folder too.'}
+        </p>
+        <p>
+          <button
+            type="button"
+            className={AUTH_LINK_CLASS}
+            aria-disabled={asking !== null || secondsLeft > 0}
+            onClick={() => void send()}
+          >
+            {asking === 'send' ? 'Sending a new code…' : 'Send a new code'}
+          </button>
+          {secondsLeft > 0 ? (
+            <>
+              {' '}
+              {/* Read out, every second would interrupt. */}
+              <span aria-hidden="true">in {secondsLeft} s</span>
+              <span className="sr-only">
+                is possible half a minute after the last one
+              </span>
+            </>
+          ) : null}
+        </p>
+        {back}
+      </div>
+    </AuthStep>
+  )
+}
+
+/** Counts down until the next code can be sent.
+ * @param sentAt - When the last code left, or null when none did. 0 stands for a code that is of no use any more.
+ * @example useSecondsLeft(Date.now()) // => 30, then 29, …
+ */
+function useSecondsLeft(sentAt: number | null): number {
+  const [now, setNow] = useState(() => Date.now())
+  const left =
+    sentAt === null
+      ? 0
+      : Math.max(
+          0,
+          Math.ceil(NEXT_CODE_AFTER_S - Math.max(0, now - sentAt) / 1_000),
+        )
+  useCycleEffect(() => {
+    if (left === 0) return
+    const timer = setTimeout(() => setNow(Date.now()), 1_000)
+    return (): void => clearTimeout(timer)
+  }, [left, now])
+  return left
+}
