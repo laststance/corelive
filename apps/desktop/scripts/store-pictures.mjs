@@ -12,6 +12,8 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
+import { RELEASE_STAGE } from '@corelive/desktop-contract/release-stage'
+
 import { installChromeStandIn } from './chromeStandIn.mjs'
 import {
   afternoon,
@@ -203,7 +205,7 @@ async function drawPromo(name, { width, height, cell, text }) {
       }
       i { height: ${cell}px; border-radius: ${cell / 5}px; }
     </style>
-    <header><img src="data:image/png;base64,${icon}" width="${(text * 4) / 3}" alt="">CoreLive <small>Alpha</small></header>
+    <header><img src="data:image/png;base64,${icon}" width="${(text * 4) / 3}" alt="">CoreLive <small>${RELEASE_STAGE}</small></header>
     <p><svg viewBox="0 0 16 16" width="${text}" fill="none" stroke="oklch(0.708 0 0)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg><s>${READ_PAGE.title}</s></p>
     <div>${days}</div>`,
   )
