@@ -177,6 +177,11 @@ export const DASHBOARD: ReferencePage = {
           starts: 'Year',
         },
         {
+          name: 'All categories beside Activity',
+          covers: ['All categories'],
+          text: 'Goes back from one category to all of them. It is there while the page shows one category.',
+        },
+        {
           name: 'A bar of the chart',
           covers: [],
           text: 'Opens that day.',
@@ -281,7 +286,7 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'All categories',
           covers: ['Filter finished lines by category'],
-          text: 'Shows only the finished lines of a category. While it does, “All categories” beside “Activity” shows all of them again.',
+          text: 'Shows only the finished lines of a category.',
           choices: ['All categories'],
           starts: 'All categories',
           isOnlyPrompt: true,
