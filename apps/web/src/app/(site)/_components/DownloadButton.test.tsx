@@ -47,7 +47,7 @@ test.each([
   [
     'Chrome',
     CHROME,
-    'Version 0.33.0, 128 MB',
+    'Version 0.33.0 Alpha, 128 MB',
     '/download/mac?file=dmg',
     /The download starts now\. Open the file when it is there, and then CoreLive in its window/,
     'Get the file from GitHub',
@@ -56,7 +56,7 @@ test.each([
   [
     'Safari',
     MAC,
-    'Version 0.33.0, 123 MB',
+    'Version 0.33.0 Alpha, 123 MB',
     '/download/mac',
     /Press Allow\. Then click Downloads in the Dock, and CoreLive in it/,
     'Get the file from GitHub',

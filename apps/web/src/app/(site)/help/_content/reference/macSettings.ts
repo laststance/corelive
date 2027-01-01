@@ -124,7 +124,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Show save and sync status',
-          text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says when finished lines wait to be sent, and when you have to sign in again. If it is off, the line below the note is gone with its buttons, and **Undo** is a small arrow at the top. CoreLive still saves, and still tells you about a problem.',
+          text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says when finished lines wait to be sent, and when you have to sign in again. If it is off, the line below the note is gone with its buttons, and **Undo** is a small arrow at the top. CoreLive still saves, and still tells you about a problem and about a new version.',
           starts: 'On',
         },
         {
@@ -325,8 +325,12 @@ export const MAC_SETTINGS: ReferencePage = {
           text: 'Looks for a new version now. CoreLive also looks by itself, a few seconds after it opens and then every 4 hours.',
         },
         {
-          name: 'Restart to update',
-          text: 'Appears when a new version is downloaded. It restarts CoreLive with that version.',
+          name: 'Download',
+          text: 'Appears when there is a new version. Nothing is downloaded before you click it.',
+        },
+        {
+          name: 'Restart',
+          text: 'Appears when the new version is ready. It saves your writing, and opens CoreLive again with that version. CoreLive also installs it when you quit.',
         },
       ],
     },

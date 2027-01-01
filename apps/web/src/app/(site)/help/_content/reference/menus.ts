@@ -18,7 +18,7 @@ export const MENUS: ReferencePage = {
         { name: 'Settings...', keys: '⌘,', text: 'Opens Settings.' },
         {
           name: 'Check for Updates...',
-          text: 'Looks for a new version now.',
+          text: 'Looks for a new version now, and shows the answer in **Settings ▸ Updates**. When a new version is there, the item names it, and leads to its buttons.',
         },
         {
           name: 'Services',

@@ -4,6 +4,7 @@
  * public API.
  */
 import type { ActivityCardInput } from '@corelive/desktop-contract/ipc'
+import { withStage } from '@corelive/desktop-contract/release-stage'
 import type * as HtmlToImage from 'html-to-image'
 
 export {
@@ -169,7 +170,7 @@ async function captureCard({
 const CARD_FOOTER = `
     <div style="border-top: 1px solid ${SHARE_COLORS.border}; padding-top: 16px;">
       <p style="font-size: 13px; margin: 0; color: ${SHARE_COLORS.mutedForeground};">
-        CoreLive. The finished line stays.
+        ${withStage('CoreLive')}. The finished line stays.
       </p>
     </div>
   `

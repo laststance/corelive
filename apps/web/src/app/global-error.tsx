@@ -21,6 +21,7 @@
  * @module app/global-error
  */
 
+import { RELEASE_STAGE } from '@corelive/desktop-contract/release-stage'
 import {
   type ReactElement,
   useEffect,
@@ -124,6 +125,9 @@ const nameStyle = {
   fontWeight: 600,
   color: 'inherit',
 }
+
+/** The same as `StageLabel`, which needs the stylesheet. */
+const stageStyle = { fontSize: '0.8125rem', fontWeight: 400, color: '#737373' }
 
 const iconStyle = {
   borderRadius: '6px',
@@ -324,7 +328,14 @@ const GlobalError = function GlobalError({
     <>
       {/* When the picture is missing too, the name is enough. */}
       <img src={appIcon.src} alt="" width={28} height={28} style={iconStyle} />
-      CoreLive
+      <span>
+        CoreLive{' '}
+        {RELEASE_STAGE ? (
+          <span style={stageStyle} className="ge-text">
+            {RELEASE_STAGE}
+          </span>
+        ) : null}
+      </span>
     </>
   )
   return (

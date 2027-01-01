@@ -1,3 +1,5 @@
+import { withStage } from '@corelive/desktop-contract/release-stage'
+
 import type { MacRelease } from './latestMacRelease'
 
 const RELEASE_DAY = new Intl.DateTimeFormat('en-US', {
@@ -10,14 +12,14 @@ const RELEASE_DAY = new Intl.DateTimeFormat('en-US', {
  * @param release - The newest release, or null when it is unknown.
  * @param file - The file that this browser gets.
  * @returns Version and size, or null when there is nothing true to say.
- * @example describeDownload(release, 'dmg') // => 'Version 0.33.0, 128 MB'
+ * @example describeDownload(release, 'dmg') // => 'Version 0.33.0 Alpha, 128 MB'
  */
 export function describeDownload(
   release: MacRelease | null,
   file: 'dmg' | 'zip',
 ): string | null {
   return release
-    ? `Version ${release.version}, ${formatFileSize(release[file].size)}`
+    ? `Version ${withStage(release.version)}, ${formatFileSize(release[file].size)}`
     : null
 }
 
