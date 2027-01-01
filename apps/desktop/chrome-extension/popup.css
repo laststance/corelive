@@ -85,6 +85,13 @@ button:disabled {
   outline-offset: 2px;
 }
 
+#note {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  text-wrap: pretty;
+}
+
 #limit {
   color: var(--muted);
   font-size: 12px;

@@ -5,7 +5,7 @@ import { MAX_ERROR_CAUSE_DEPTH } from './constants'
  *
  * drizzle-orm wraps every failed query in `DrizzleQueryError` and keeps the
  * driver's error in `.cause`, so a bare `error.code === '23505'` never matches.
- * Every catch site that used to test an ORM-specific `P2002` / `P2003` code calls this instead.
+ * Every catch site that looks for a SQLSTATE calls this.
  * Never surface `error.message` to clients: the wrapper embeds the SQL and the bound params.
  *
  * @param error - Anything a `catch` clause received.

@@ -104,7 +104,7 @@ export interface Control {
   kind: Exclude<Kind, 'passive'>
   /** Every name it can show; empty when none could be read. */
   names: string[]
-  /** `File.tsx: expression` of a name that is only known while the app runs, such as a category. */
+  /** `<file>: <expression>` of a name that is only known while the app runs, such as a category. */
   unread: string | null
   /** `file:line`, relative to the repository. */
   at: string

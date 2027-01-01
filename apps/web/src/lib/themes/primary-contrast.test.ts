@@ -1,5 +1,5 @@
 /**
- * @fileoverview `--primary` readability (#213, CEO-13 / DES-6; #264).
+ * @fileoverview `--primary` readability (#213, #264).
  *
  * The LiveEditor "Accent" text preset and the headings in notes paint text with
  * `var(--primary)`, so `--primary` must stay AA (4.5:1) on `--background` and

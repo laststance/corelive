@@ -47,8 +47,8 @@ interface DayDetailDialogProps {
    * Optional day navigation callback. When provided, `< >` icon buttons are
    * rendered inside DialogHeader. The handler receives a signed day offset
    * (`-1` for previous, `1` for next) and is expected to swap `date` for the
-   * shifted YYYY-MM-DD on the parent. Co-designed with PR2's keyboard nav so
-   * the same handler can be reused by `useKeyboardNav` without API churn.
+   * shifted YYYY-MM-DD on the parent. The buttons and the
+   * keys of {@link useKeyboardNav} both call it.
    */
   onNavigate?: (dayOffset: -1 | 1) => void
 }
@@ -91,7 +91,7 @@ export const DayDetailDialog = function DayDetailDialog({
     ...orpc.completed.dayDetail.queryOptions({
       input: {
         date: date ?? '1970-01-01',
-        // Bucket the cell's day by the browser's local zone (L3) so the
+        // Bucket the cell's day by the browser's local zone so the
         // dialog's entries match the locally-rendered heatmap cell exactly.
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       },

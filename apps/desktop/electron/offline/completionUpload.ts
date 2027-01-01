@@ -1,11 +1,11 @@
 /**
- * Completion upload work derived from completion state (#216 C19 mirrored for completions).
+ * Completion upload work derived from completion state (#216), as the category merge derives the category operations.
  *
  * A keep, edit or Undo changes only the completion. Whether it still has to reach the dashboard
  * is a pure function of the completion and the few outbox entries that are in flight, so a Mac
- * that was never attached holds no outbox at all and its keep-path snapshot stays flat (D1).
- * The wire payload is frozen into the outbox only when an operation is first marked in flight
- * (EA3); from then on its bytes never change.
+ * that was never attached holds no outbox at all and its keep-path snapshot stays flat.
+ * The wire payload is frozen into the outbox only when an operation is first marked in flight;
+ * from then on its bytes never change.
  *
  * @module completionUpload
  */
@@ -123,7 +123,7 @@ interface UploadCandidate {
  * Lists up to `limit` completions that can be sent now, cancellations first.
  *
  * Hot completions come before archived ones. A completion whose category has no dashboard id yet
- * stays out (D4 last bullet). An archived record resolves its category through `categoryMoves`
+ * stays out. An archived record resolves its category through `categoryMoves`
  * because category deletions only rewrite hot records.
  *
  * @param state - The committed workspace.

@@ -10,7 +10,7 @@ import {
 
 const CATEGORY_COUNT = 20
 const DRAFT_ROWS = 100
-/** D1: 20 completions a day, so 36,500 is five years. */
+/** 20 completions a day, so 36,500 is five years. */
 const COMPLETIONS_PER_DAY = 20
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -25,7 +25,7 @@ export const BENCHMARK_ACCOUNT_ID = 'synthetic-benchmark'
  * a 100-line draft whose every tenth line is at the title length limit.
  *
  * The `attached` profile is a signed-in Mac: older history was sent (retired records) and a
- * tenth is still in flight. The `local-only` profile is the D1 gate: a Mac that was never
+ * tenth is still in flight. The `local-only` profile is a Mac that was never
  * attached, so every completion is unsent, there is no binding, no retired record and no
  * outbox entry (uploads are derived at attach, #216).
  *
@@ -69,7 +69,7 @@ export function buildBenchmarkWorkspace(
       index % 10 === 9
         ? 'y'.repeat(COMPLETED_TITLE_MAX_LENGTH)
         : `Recorded synthetic work ${index}`
-    // 20 per day (D1), newest first, so the fixture spans the real number of days.
+    // 20 per day, newest first, so the fixture spans the real number of days.
     const completedAt =
       now -
       Math.floor(index / COMPLETIONS_PER_DAY) * DAY_MS -

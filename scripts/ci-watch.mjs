@@ -64,7 +64,8 @@ function findPullProblems(pull, required, now) {
       id: `#${pull.number} ${kind} ${pull.head}`,
       text: `#${pull.number} (${pull.branch}) ${text}`,
     })
-  const checks = newest(pull.checks)
+  // Vercel builds only main. What it says about another branch is no gate.
+  const checks = newest(pull.checks).filter(({ name }) => name !== 'Vercel')
   const age = (now - Date.parse(pull.committedAt)) / MINUTE
   const needed = required.map(
     (name) => checks.find((check) => check.name === name) ?? { name },
@@ -148,7 +149,7 @@ export function findProblems(state, now) {
   for (const pull of state.pulls)
     problems.push(...findPullProblems(pull, state.required, now))
   const waiting = state.runs
-    .filter(({ status }) => status === 'queued')
+    .filter(({ status, hasStarted }) => status === 'queued' && !hasStarted)
     .map((run) => ({
       ...run,
       minutes: Math.floor((now - Date.parse(run.updatedAt)) / MINUTE),
@@ -244,6 +245,12 @@ function readState() {
       status: run.status,
       conclusion: run.conclusion,
       updatedAt: run.updated_at,
+      // GitHub calls a run queued as long as one of its jobs waits.
+      hasStarted:
+        run.status === 'queued' &&
+        askGitHub(
+          `repos/${OWNER}/${NAME}/actions/runs/${run.id}/jobs?per_page=100`,
+        ).jobs.some(({ status }) => status !== 'queued'),
     })),
   }
 }

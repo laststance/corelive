@@ -85,7 +85,7 @@ describe('ConfigManager appearance config', () => {
   })
 
   test('strips legacy theme/accentColor from an existing config.json on load', () => {
-    // Arrange: a pre-T9 config.json that still carries the removed native theme
+    // Arrange: a config.json of an older version, with the removed native theme
     // fields alongside a NON-default fontSize (the load-actually-happened proof).
     fs.writeFileSync(
       path.join(userDataDir.current, 'config.json'),

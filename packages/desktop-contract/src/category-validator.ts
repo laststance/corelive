@@ -1,9 +1,9 @@
 /**
- * The ONE shared category validator (#216 C33).
+ * The ONE shared category validator (#216).
  *
- * C16 (default category invariants), C17 (name-path uniqueness and the two-level
- * hierarchy), EA8 (a delete may not promote a child onto an existing root name) and
- * EA11a (NFC normalization before trim and compare) live here as pure functions so
+ * The rules of the default category, one name only once under the same parent, the two-level
+ * hierarchy, the delete that may not promote a child onto an existing root name, and
+ * the NFC normalization before trim and compare live here as pure functions so
  * the desktop main process and the server `category.ts` paths cannot drift apart.
  * Ids are generic: the desktop validates local UUIDs, the server validates numbers.
  *
@@ -13,7 +13,7 @@
 /** Longest category name the server accepts (`CategorySchema.name`). */
 export const CATEGORY_NAME_MAX_LENGTH = 30
 
-/** Stable refusal reasons; the desktop shows DA8 copy for them and queues nothing. */
+/** Stable refusal reasons; the desktop shows a sentence for each and queues nothing. */
 export type CategoryRefusal =
   | 'default-locked'
   | 'name-taken-local'
@@ -66,7 +66,7 @@ export function reparentRefusalResult(
 
 /**
  * Maps a refused `delete` verdict to the sync receipt body both the dashboard procedure and the
- * desktop fake report (EA8).
+ * desktop fake report.
  *
  * @param verdict - A refusal from {@link validateCategoryAction}.
  * @returns `delete-blocked` when rescuing would collide with a child's name, else `invalid-parent`.
@@ -94,7 +94,7 @@ export function deleteRefusalBody(
 }
 
 /**
- * Normalizes a category name the way both sides compare it: NFC first, then trim (EA11a).
+ * Normalizes a category name the way both sides compare it: NFC first, then trim.
  *
  * @param name - Raw user input.
  * @returns The NFC-normalized, trimmed name.
@@ -110,8 +110,8 @@ export function normalizeCategoryName(name: string): string {
 /**
  * Judges one local category edit against the whole current set.
  *
- * Called by the desktop category commands before queueing (step 3/4) and by the
- * server create/update/delete paths (step 4). Matching is exact and case-sensitive,
+ * Called by the desktop category commands before queueing, and by the server procedures of
+ * categories and of their sync. Matching is exact and case-sensitive,
  * like the server's unique indexes.
  *
  * @param categories - Every category currently known to the caller.
@@ -151,7 +151,7 @@ export function validateCategoryAction<Id extends string | number>(
 }
 
 /**
- * Finds every violation in a complete category set (EA5 whole-set validity).
+ * Finds every taken name, wrong parent and misplaced default in a complete category set.
  *
  * Runs after each merge so a desired local value that would collide with an applied
  * server value is caught even though each single edit looked valid.
@@ -217,7 +217,7 @@ function judgeNewPlacement<Id extends string | number>(
   return { ok: true, name }
 }
 
-/** Judges a delete: default lock, destination, and the EA8 child-promotion collision. */
+/** Judges a delete: default lock, destination, and a child whose name already exists at the top level. */
 function judgeDelete<Id extends string | number>(
   live: readonly ValidatedCategory<Id>[],
   byId: Map<Id, ValidatedCategory<Id>>,

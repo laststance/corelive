@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server'
 const isProtectedRoute = createRouteMatcher([
   '/home(.*)',
   '/exp(.*)',
-  // /settings is web-reachable (D15) but still requires auth like the rest of
+  // /settings is web-reachable but still requires auth like the rest of
   // the app — the settings it edits belong to a signed-in user's experience.
   '/settings(.*)',
   // NOTE: /login-shell is intentionally NOT protected: the Electron login

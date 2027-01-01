@@ -105,7 +105,7 @@ export class TokenBroker {
   }
 
   /**
-   * Asks the hidden document to sign out of Clerk (D3 step 3, best effort). It returns
+   * Asks the hidden document to sign out of Clerk (best effort). It returns
    * `skipped` on timeout, offline state or any failure and never throws, so a failed revoke
    * can never block the local sign-out that follows.
    * @param generation - The editor generation, only to correlate the reply.

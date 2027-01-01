@@ -19,7 +19,7 @@ import { getDayDetail, getHeatmap } from './completed'
 import { describeIfDb } from './describeIfDb'
 
 /**
- * Real-DB harness for the L3 local-day bucketing of `getDayDetail`. Each test
+ * Real-DB harness for the local-day bucketing of `getDayDetail`. Each test
  * seeds completions at a precise UTC instant (lazily upserting the user via the
  * REAL `authMiddleware` and get-or-creating the default category), then asserts which LOCAL calendar day they surface on
  * under different IANA zones. Several sequential round-trips per case, so the
@@ -146,14 +146,14 @@ describeIfDb('completed.getDayDetail local-day bucketing (L3)', () => {
       new Date('2026-05-12T15:30:00.000Z'),
     )
 
-    // Act — query the calendar day with NO timezone (the pre-L3 behavior).
+    // Act — query the calendar day with NO timezone, as a client that does not report one.
     const detail = await call(
       getDayDetail,
       { date: '2026-05-12' },
       authContext(clerkId),
     )
 
-    // Assert — it lands on 2026-05-12 (the UTC day), exactly as before L3.
+    // Assert — it lands on 2026-05-12 (the UTC day).
     expect(detail.count).toBe(1)
     expect(detail.tasks.map((task) => task.title)).toEqual(['evening reading'])
   })

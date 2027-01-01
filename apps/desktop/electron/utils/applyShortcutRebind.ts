@@ -1,6 +1,6 @@
 /**
  * @fileoverview Re-register one global toggle accelerator, rejecting a silently
- * substituted fallback as a conflict (§6e Design B). Used by the LiveEditor
+ * substituted fallback as a conflict. Used by the LiveEditor
  * set-shortcut IPC handlers in `main.ts`.
  *
  * @module electron/utils/applyShortcutRebind

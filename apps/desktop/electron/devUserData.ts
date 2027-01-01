@@ -2,12 +2,12 @@ import { join } from 'node:path'
 
 import type { App } from 'electron'
 
-/** Folder name under Application Support used by every non-packaged run (EA10). */
+/** Folder name under Application Support for a non-packaged run that was started without --user-data-dir. */
 const DEV_USER_DATA_FOLDER = 'CoreLive Dev'
 
 /**
  * Points an unpackaged (dev or QA) run at its own `userData` so it never migrates or writes the
- * owner's installed workspace (EA10). Must run before `app.whenReady()` resolves, because the
+ * owner's installed workspace. Must run before `app.whenReady()` resolves, because the
  * offline directory, config and window state are all derived from `userData`.
  *
  * An explicit `--user-data-dir` (an isolated QA instance) is already separate from the owner's

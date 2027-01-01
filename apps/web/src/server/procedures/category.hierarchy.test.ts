@@ -195,7 +195,7 @@ describeIfDb(
       ).toMatchObject({ name: 'Design', parentId: work.id })
     })
 
-    // Regression: /ship Step 11 (Codex structured review) 2026-11-03 — a combined rename + move was
+    // Regression: a combined rename + move was
     // judged field by field against the old state, refusing valid edits from the dashboard editor.
     test('a rename plus move is judged by its final name and parent, so a name taken only at the old parent is allowed', async () => {
       // Arrange

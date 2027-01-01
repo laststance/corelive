@@ -34,7 +34,7 @@ import {
  * write directly to the `Completed` table) appear on the heatmap alongside
  * the legacy `Todo` rows completed before the Todo UI was retired.
  *
- * Local-day bucketing (L3): the client reports its IANA `timezone`; each
+ * Local-day bucketing: the client reports its IANA `timezone`; each
  * completion is keyed by {@link toLocalDayKey} so a late-night completion
  * lands on the cell the user sees, not the next UTC day. Absent/garbage zone
  * → UTC (the legacy behavior). Not persisted — passed per request because no
@@ -63,10 +63,10 @@ export const getHeatmap = authMiddleware
       const { days, timezone, through } = input
       const { user } = context
       // `timezone` is optional on the schema; `toLocalDayKey(_, null)` is the
-      // UTC fallback that reproduces the pre-L3 bucketing exactly.
+      // UTC fallback for a client that reports no zone.
       const zone = timezone ?? null
 
-      // Bucket completions by the user's LOCAL calendar day (L3). The window
+      // Bucket completions by the user's LOCAL calendar day. The window
       // edges and "today" are local-day keys; `shiftIsoDate` is tz-neutral
       // calendar-string math, so it stays correct on local keys.
       const now = new Date()
@@ -176,7 +176,7 @@ export const getHeatmap = authMiddleware
 
 /**
  * Fetches a single day's completed tasks for the DayDetailDialog opened from
- * a heatmap cell click. The cell is a *local* calendar day (L3), so this
+ * a heatmap cell click. The cell is a *local* calendar day, so this
  * over-fetches a ±1 UTC-day window and filters entries by
  * {@link toLocalDayKey} === `date` — matching the heatmap's local bucketing
  * exactly, so cell counts and dialog counts stay in lockstep.
