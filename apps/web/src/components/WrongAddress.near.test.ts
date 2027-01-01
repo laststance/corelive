@@ -8,6 +8,9 @@ test.each([
   ['/skills', '/exp'],
   ['/exp+', '/exp'],
   ['/Settings/', '/settings'],
+  // A space comes along with a copied address.
+  ['/settings%20', '/settings'],
+  ['/home%C2%A0', '/home'],
   ['/hom', '/home'],
   ['/downlaod', '/download'],
   ['/blog', undefined],
