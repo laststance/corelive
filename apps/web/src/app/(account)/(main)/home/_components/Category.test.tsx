@@ -235,8 +235,9 @@ test('categories that could not load say so and can be asked for again', async (
   )
 
   // Assert
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'Categories could not load.',
+  expect(screen.getByText('Categories could not load.')).toHaveAttribute(
+    'role',
+    'status',
   )
   expect(refetch).toHaveBeenCalledTimes(1)
   failure.current = null

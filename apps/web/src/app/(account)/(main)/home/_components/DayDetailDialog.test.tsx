@@ -482,7 +482,9 @@ test('the image of a day has the lines only after the person asks for them', asy
 
   // Act
   await user.click(
-    screen.getByRole('checkbox', { name: 'Show the lines in the image' }),
+    screen.getByRole('checkbox', {
+      name: 'Show the first 6 lines in the image',
+    }),
   )
   await user.click(save)
 
@@ -518,7 +520,7 @@ test('the choice of what the image shows waits until the image is made', async (
 
   // Assert
   const choice = screen.getByRole('checkbox', {
-    name: 'Show the lines in the image',
+    name: 'Show the first 6 lines in the image',
   })
   expect(choice).toBeDisabled()
   await act(async () => picture.resolve('data:image/png;base64,abc='))

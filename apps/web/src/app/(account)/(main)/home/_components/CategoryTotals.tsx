@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { useId, useState } from 'react'
 
 import { getColorDotClass } from '@/lib/category-colors'
@@ -5,6 +6,7 @@ import type { RootCategoryTotal } from '@/lib/rollupCategoryTotals'
 import { cn } from '@/lib/utils'
 
 import { CategoryTotalChip } from './CategoryTotalChip'
+import { UNASSIGNED_CATEGORY_ID } from './recentActivity'
 
 /**
  * Presents root totals with one collapsed child breakdown per retrospective region.
@@ -12,6 +14,7 @@ import { CategoryTotalChip } from './CategoryTotalChip'
  * Called by weekly, Sunday, annual and day summaries after period aggregation.
  * @param categories - Root totals with matching-period direct and child counts.
  * @param label - Accessible description of the summary's period.
+ * @param getHref - Where the lines of a category are; without it the names are no links.
  * @example
  * <CategoryTotals categories={stats.topCategories} label="Top categories this week" />
  */
@@ -19,10 +22,12 @@ export function CategoryTotals({
   categories,
   label,
   periodTotal,
+  getHref,
 }: {
   categories: readonly RootCategoryTotal[]
   label: string
   periodTotal?: number
+  getHref?: (categoryId: number) => string
 }) {
   const [openCategoryId, setOpenCategoryId] = useState<number | null>(null)
   const regionId = useId()
@@ -66,7 +71,7 @@ export function CategoryTotals({
                     getColorDotClass(child.color),
                   )}
                 />
-                <span className="wrap-anywhere min-w-0">{child.name}</span>
+                <CategoryName category={child} getHref={getHref} />
               </span>
               <span className="font-mono tabular-nums">{child.count}</span>
             </li>
@@ -89,6 +94,11 @@ export function CategoryTotals({
             key={category.id}
             category={category}
             periodTotal={periodTotal}
+            name={
+              getHref ? (
+                <CategoryName category={category} getHref={getHref} />
+              ) : undefined
+            }
             expanded={opened?.id === category.id}
             controls={`${regionId}-${category.id}`}
             onToggle={
@@ -106,5 +116,29 @@ export function CategoryTotals({
       </ul>
       {!periodTotal && categories.map(renderBreakdown)}
     </div>
+  )
+}
+
+/** The name of a category, as a link to its lines where there are some to show.
+ * @example <CategoryName category={work} getHref={getHref} />
+ */
+function CategoryName({
+  category: { id, name },
+  getHref,
+}: {
+  category: { id: number; name: string }
+  getHref?: (categoryId: number) => string
+}) {
+  // Lines without a category have no list of their own.
+  if (!getHref || id === UNASSIGNED_CATEGORY_ID)
+    return <span className="wrap-anywhere min-w-0">{name}</span>
+  return (
+    <Link
+      href={getHref(id)}
+      title={`Show these lines in the Journal`}
+      className="wrap-anywhere pointer-coarse:py-2.5 min-w-0 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {name}
+    </Link>
   )
 }

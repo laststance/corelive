@@ -111,7 +111,7 @@ test('sidebar creation offers only confirmed main categories as parents', async 
   )
   await user.click(screen.getByRole('button', { name: 'Add category' }))
   // Act
-  await user.click(screen.getByRole('combobox', { name: 'Parent category' }))
+  await user.click(screen.getByRole('combobox', { name: 'Inside' }))
   // Assert
   expect(screen.getByRole('option', { name: 'Work' })).toBeVisible()
   expect(screen.getByRole('option', { name: 'Learning' })).toBeVisible()
@@ -130,7 +130,7 @@ test('a parent removed during creation cannot be submitted by button or Enter', 
   await user.click(screen.getByRole('button', { name: 'Add category' }))
   const name = screen.getByRole('textbox', { name: 'Category name' })
   await user.type(name, 'Design')
-  await user.click(screen.getByRole('combobox', { name: 'Parent category' }))
+  await user.click(screen.getByRole('combobox', { name: 'Inside' }))
   await user.click(screen.getByRole('option', { name: 'Work' }))
   // Act
   currentCategories.rows = CATEGORIES.filter((category) => category.id !== 1)
@@ -160,7 +160,7 @@ test('a parent moved underneath another category cannot receive a third-level ch
   await user.click(screen.getByRole('button', { name: 'Add category' }))
   const name = screen.getByRole('textbox', { name: 'Category name' })
   await user.type(name, 'Design')
-  await user.click(screen.getByRole('combobox', { name: 'Parent category' }))
+  await user.click(screen.getByRole('combobox', { name: 'Inside' }))
   await user.click(screen.getByRole('option', { name: 'Learning' }))
   // Act
   currentCategories.rows = CATEGORIES.map((category) =>
@@ -257,7 +257,7 @@ test('a name that could not be saved is not marked as wrong', async () => {
   // Assert
   expect(
     await screen.findByText(
-      'Could not confirm the change. Check the refreshed list and retry.',
+      'Could not confirm the change. Look at the list, then try again.',
     ),
   ).toBeVisible()
   expect(screen.getByRole('textbox', { name: 'Category name' })).toBeValid()

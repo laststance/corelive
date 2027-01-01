@@ -32,6 +32,9 @@ import {
   type CategoryWithCount,
 } from '@/server/schemas/category'
 
+import { categoryFormError } from './categoryFormError'
+import { setCategoryNotice } from './categoryNotice'
+
 /**
  * Blocks composition control keys before forms or cmdk treat them as commands.
  * @returns Whether the browser is composing, including Safari's 229 fallback.
@@ -71,13 +74,13 @@ export function CategoryParentSelect({
     >
       <SelectTrigger
         id={id}
-        aria-label={id ? undefined : 'Parent category'}
+        aria-label={id ? undefined : 'Inside'}
         className="w-full"
       >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="root">None — main category</SelectItem>
+        <SelectItem value="root">Top level</SelectItem>
         {categories
           .filter((category) => category.id > 0 && category.parentId === null)
           .map((category) => (
@@ -212,22 +215,23 @@ export function categoryNameError(
 }
 
 /**
- * Displays server conflict messages while keeping transport errors actionable.
- * @returns User-facing explanation without implying an uncertain write rolled back.
- * @example
- * categoryFormError(new Error('fetch')) // 'Could not confirm the change. Check the refreshed list and retry.'
+ * Whether the server refused the name itself, so that the field turns red. A good name that could not be
+ * saved stays as it is. Creating and editing a category ask it.
+ * @example isNameRefusal(new ORPCError('CONFLICT')) // => true
  */
-export function categoryFormError(error: unknown): string {
-  return error instanceof ORPCError
-    ? error.message
-    : 'Could not confirm the change. Check the refreshed list and retry.'
+export function isNameRefusal(error: unknown): boolean {
+  return (
+    error instanceof ORPCError &&
+    (error.code === 'CONFLICT' || error.code === 'BAD_REQUEST')
+  )
 }
 
 /**
  * Shared create form preserves input on failure and only reports a confirmed server category.
  * The "+" in the sidebar and "Manage categories" show the same form.
  * @param draftRef - Keeps a typed name while the form is closed, for a form that goes away with its popover.
- * @param onCreated - The sidebar closes its popover; management opens a fresh form.
+ * @param onCreated - The sidebar closes its popover; management goes back to its button.
+ * @param onCancel - Shows a Cancel button. The popover of the sidebar has none: a press beside it closes it.
  * @example
  * <CategoryCreationForm categories={categories} onCreated={closePopover} />
  */
@@ -237,16 +241,22 @@ export function CategoryCreationForm({
   autoFocus = initialParentId !== null,
   draftRef,
   onCreated,
+  onCancel,
 }: {
   categories: CategoryWithCount[]
   initialParentId?: number | null
   autoFocus?: boolean
   draftRef?: RefObject<string | null>
   onCreated: (category: CategoryWithCount) => void
+  onCancel?: () => void
 }) {
   const formId = useId()
-  const { createMutation } = useCategoryMutations()
   const isOpenRef = useRef(true)
+  const { createMutation } = useCategoryMutations({
+    // A form that was closed meanwhile cannot say it.
+    isExplaining: () => isOpenRef.current,
+  })
+  const formRef = useRef<HTMLFormElement>(null)
   useInitialEffect(() => {
     isOpenRef.current = true
     return (): void => {
@@ -293,6 +303,10 @@ export function CategoryCreationForm({
       })
       // Server IDs alone can be used as writing destinations. A form that was closed meanwhile has no
       // say any more: a new one may be open in its place.
+      setCategoryNotice({
+        text: `${category.name} is added.`,
+        undo: { kind: 'create', id: category.id, name: category.name },
+      })
       if (category.id > 0 && isOpenRef.current) {
         onCreated({
           ...category,
@@ -313,16 +327,21 @@ export function CategoryCreationForm({
       setForm((current) => ({
         ...current,
         error: categoryFormError(failure),
-        isNameFine: !(
-          failure instanceof ORPCError &&
-          (failure.code === 'CONFLICT' || failure.code === 'BAD_REQUEST')
-        ),
+        isNameFine: !isNameRefusal(failure),
       }))
+      // The fields were off while it was sent, so the focus has no place. The name can be typed on.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body)
+          formRef.current
+            ?.querySelector<HTMLElement>('[data-new-category-name]')
+            ?.focus()
+      })
     }
   }
 
   return (
     <form
+      ref={formRef}
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault()
@@ -359,7 +378,7 @@ export function CategoryCreationForm({
         }}
       />
       <div className="space-y-1.5">
-        <Label htmlFor={`${formId}-parent`}>Parent category</Label>
+        <Label htmlFor={`${formId}-parent`}>Inside</Label>
         <CategoryParentSelect
           id={`${formId}-parent`}
           categories={categories}
@@ -385,18 +404,30 @@ export function CategoryCreationForm({
           }
         />
       </div>
-      <Button
-        type="submit"
-        className="w-full"
-        disabled={
-          !form.name.trim() ||
-          !isParentAvailable ||
-          Boolean(categoryNameError(form.name, form.parentId, categories)) ||
-          createMutation.isPending
-        }
-      >
-        {createMutation.isPending ? 'Creating…' : 'Create'}
-      </Button>
+      <div className="flex gap-2">
+        {onCancel ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1"
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>
+        ) : null}
+        <Button
+          type="submit"
+          className="flex-1"
+          disabled={
+            !form.name.trim() ||
+            !isParentAvailable ||
+            Boolean(categoryNameError(form.name, form.parentId, categories)) ||
+            createMutation.isPending
+          }
+        >
+          {createMutation.isPending ? 'Creating…' : 'Create'}
+        </Button>
+      </div>
     </form>
   )
 }

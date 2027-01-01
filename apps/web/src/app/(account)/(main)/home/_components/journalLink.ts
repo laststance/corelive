@@ -11,7 +11,10 @@ import type { CompletedFilterCategory } from './CompletedTodosFilters'
 
 /** Changes to the journal's part of the address; an empty value removes its name. */
 type JournalLinkChanges = Partial<
-  Record<'search' | 'category' | 'filter' | 'period' | 'from' | 'to', string>
+  Record<
+    'search' | 'category' | 'direct' | 'filter' | 'period' | 'from' | 'to',
+    string
+  >
 >
 
 // Category IDs are PostgreSQL serial values.
@@ -90,9 +93,13 @@ export function readJournalLink(
  * Writes the journal's filters into the address, as a new step for Back.
  * The names of other parts of the Dashboard, such as an open day, stay.
  * @param changes - Only the filters to change.
+ * @param step - `replaceState` leaves no step behind, for an address that nobody should come back to.
  * @example updateJournalUrl({ search: 'milk' }) // => '/home?search=milk'
  */
-export function updateJournalUrl(changes: JournalLinkChanges): void {
+export function updateJournalUrl(
+  changes: JournalLinkChanges,
+  step: 'pushState' | 'replaceState' = 'pushState',
+): void {
   const url = new URL(window.location.href)
   // Apply only the given filters so other Dashboard state stays in the URL.
   for (const [filter, value] of Object.entries(changes)) {
@@ -103,6 +110,21 @@ export function updateJournalUrl(changes: JournalLinkChanges): void {
     }
   }
   if (url.href !== window.location.href) {
-    window.history.pushState(null, '', url)
+    window.history[step](null, '', url)
   }
+}
+
+/**
+ * Goes from one category to another one in the journal, when it shows the first.
+ *
+ * {@link CategoryDeletion} calls it after a deletion, because the address would go on asking for a category that
+ * is gone, and {@link CategoryNoticeLine} goes back after Undo.
+ * @returns Whether the journal showed the first one.
+ * @example followCategory(7, 1) // => true, and the journal shows category 1
+ */
+export function followCategory(fromId: number, toId: number): boolean {
+  const shownId = new URLSearchParams(window.location.search).get('category')
+  if (shownId !== String(fromId)) return false
+  updateJournalUrl({ category: String(toId) }, 'replaceState')
+  return true
 }

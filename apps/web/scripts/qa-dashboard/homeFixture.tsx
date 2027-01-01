@@ -1,3 +1,4 @@
+import { CategoryColorSchema } from '@corelive/desktop-contract/category'
 import { ORPCError, os } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { z } from 'zod'
@@ -8,6 +9,10 @@ import SettingsPage from '@/app/(account)/(main)/settings/page'
 import { SkillTreeView } from '@/app/(account)/(main)/skill-tree/SkillTreeView'
 import {
   CATEGORY_DELETE_NOT_FOUND_REASON,
+  CreateCategorySchema,
+  type DeletedCategory,
+  DeletedCategorySchema,
+  UpdateCategorySchema,
   type CategoryWithCount,
 } from '@/server/schemas/category'
 
@@ -131,6 +136,22 @@ export function installHomeFixture(parameters: URLSearchParams): {
     for (const resume of pendingDeletes) resume()
     pendingDeletes.clear()
   }
+  /** Refuses a name that stands at the same place already, like the server. */
+  const refuseTakenName = (
+    name: string,
+    parentId: number | null,
+    ownId?: number,
+  ): void => {
+    for (const category of categories.values())
+      if (
+        category.id !== ownId &&
+        category.name === name &&
+        category.parentId === parentId
+      )
+        throw new ORPCError('CONFLICT', {
+          message: `Category "${name}" already exists`,
+        })
+  }
   const router = {
     category: {
       list: os.handler(() => ({
@@ -141,16 +162,36 @@ export function installHomeFixture(parameters: URLSearchParams): {
           completionCount: activity.countCategoryRecords(category.id),
         })),
       })),
-      create: os.handler(() => {
-        throw new ORPCError('FORBIDDEN', {
-          message: 'The QA fixture does not create categories',
+      create: os.input(CreateCategorySchema).handler(({ input }) => {
+        refuseTakenName(input.name, input.parentId ?? null)
+        const created = seedCategory({
+          id: Math.max(...categories.keys()) + 1,
+          name: input.name,
+          color:
+            input.color ??
+            categories.get(input.parentId ?? -1)?.color ??
+            'blue',
+          parentId: input.parentId ?? undefined,
         })
+        categories.set(created.id, { ...created, createdAt: new Date() })
+        return created
       }),
-      update: os.handler(() => {
-        throw new ORPCError('FORBIDDEN', {
-          message: 'The QA fixture does not edit categories',
-        })
-      }),
+      update: os
+        .input(
+          z.object({
+            id: z.number().int().positive(),
+            data: UpdateCategorySchema,
+          }),
+        )
+        .handler(({ input }) => {
+          const existing = categories.get(input.id)
+          if (!existing)
+            throw new ORPCError('NOT_FOUND', { message: 'Category not found' })
+          const updated = { ...existing, ...input.data }
+          refuseTakenName(updated.name, updated.parentId, input.id)
+          categories.set(input.id, updated)
+          return updated
+        }),
       delete: os
         .input(
           z.object({
@@ -192,14 +233,58 @@ export function installHomeFixture(parameters: URLSearchParams): {
               message: 'Destination category not found',
               data: { reason: CATEGORY_DELETE_NOT_FOUND_REASON.destination },
             })
-          activity.moveCategoryRecords(source.id, destinationId)
+          const childIds = [...categories.values()]
+            .filter((category) => category.parentId === source.id)
+            .map((category) => category.id)
+          for (const childId of childIds)
+            categories.set(childId, {
+              ...categories.get(childId)!,
+              parentId: null,
+            })
+          const lineIds = activity.moveCategoryRecords(source.id, destinationId)
           categories.delete(source.id)
           return {
             success: true as const,
             movedToCategoryId: destinationId,
-            promotedCategoryIds: [],
+            promotedCategoryIds: childIds,
+            deleted: {
+              id: source.id,
+              name: source.name,
+              color: source.color,
+              parentId: source.parentId,
+              createdAt: source.createdAt,
+              destinationId,
+              childIds,
+              skillIds: [],
+              todoIds: [],
+              lines: lineIds.map((id): [number, null] => [id, null]),
+            } satisfies DeletedCategory,
           }
         }),
+      restore: os.input(DeletedCategorySchema).handler(({ input }) => {
+        refuseTakenName(input.name, input.parentId)
+        const later = [...categories].filter(([id]) => id > input.id)
+        for (const [id] of later) categories.delete(id)
+        categories.set(
+          input.id,
+          seedCategory({
+            id: input.id,
+            name: input.name,
+            color: CategoryColorSchema.parse(input.color),
+            parentId: input.parentId ?? undefined,
+          }),
+        )
+        // The list shows them in the order of the map.
+        for (const [id, category] of later)
+          categories.set(id, {
+            ...category,
+            parentId: input.childIds.includes(id)
+              ? input.id
+              : category.parentId,
+          })
+        const lineIds = new Set(input.lines.map(([id]) => id))
+        return { lineCount: activity.putLinesInto(input.id, lineIds) }
+      }),
     },
     completed: activity.completed,
     dashboardAppearance: createAppearanceFixture(),

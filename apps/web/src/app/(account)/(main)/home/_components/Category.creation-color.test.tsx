@@ -116,9 +116,9 @@ test('an explicit category color survives choosing and changing its parent', asy
   )
   await user.click(screen.getByRole('button', { name: 'Select green color' }))
   // Act
-  await user.click(screen.getByRole('combobox', { name: 'Parent category' }))
+  await user.click(screen.getByRole('combobox', { name: 'Inside' }))
   await user.click(screen.getByRole('option', { name: 'Work' }))
-  await user.click(screen.getByRole('combobox', { name: 'Parent category' }))
+  await user.click(screen.getByRole('combobox', { name: 'Inside' }))
   await user.click(screen.getByRole('option', { name: 'Learning' }))
   await user.click(screen.getByRole('button', { name: 'Create' }))
   // Assert
@@ -146,14 +146,14 @@ test('an untouched color follows the selected parent and suggests an unused one 
     'Design',
   )
   // Act
-  await user.click(screen.getByRole('combobox', { name: 'Parent category' }))
+  await user.click(screen.getByRole('combobox', { name: 'Inside' }))
   await user.click(screen.getByRole('option', { name: 'Work' }))
   expect(
     screen.getByRole('button', { name: 'Select rose color' }),
   ).toHaveAttribute('aria-pressed', 'true')
   await user.click(screen.getByRole('button', { name: 'Create' }))
-  await user.click(screen.getByRole('combobox', { name: 'Parent category' }))
-  await user.click(screen.getByRole('option', { name: 'None — main category' }))
+  await user.click(screen.getByRole('combobox', { name: 'Inside' }))
+  await user.click(screen.getByRole('option', { name: 'Top level' }))
   await user.click(screen.getByRole('button', { name: 'Create' }))
   // Assert
   expect(create).toHaveBeenNthCalledWith(1, {
@@ -190,7 +190,7 @@ test('successful creation resets the explicit color so the next child inherits i
     screen.getByRole('textbox', { name: 'Category name' }),
     'Second',
   )
-  await user.click(screen.getByRole('combobox', { name: 'Parent category' }))
+  await user.click(screen.getByRole('combobox', { name: 'Inside' }))
   await user.click(screen.getByRole('option', { name: 'Work' }))
   await user.click(screen.getByRole('button', { name: 'Create' }))
   // Assert

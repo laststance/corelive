@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  CARD_LINES,
   exportDayAsImage,
   getActivityCardInput,
   getDayCategoryTotals,
@@ -26,7 +27,7 @@ import { orpc } from '@/lib/orpc/client-query'
 import { useSingleKeysOn } from '@/lib/singleKeys'
 
 import { CategoryTotals } from './CategoryTotals'
-import { CopyDayButton } from './CopyDayButton'
+import { CopyLinesButton } from './CopyLinesButton'
 import { describeDayCount } from './describeDayCount'
 import { FinishedLineRow } from './FinishedLineRow'
 import { getDayState } from './getDayState'
@@ -254,13 +255,12 @@ export const DayDetailDialog = function DayDetailDialog({
                 {isFetching ? 'Retrying…' : 'Retry day details'}
               </Button>
             )}
-            {data?.count === 0 && (
+            {/* A rest day has said everything above. */}
+            {data?.count === 0 && isToday ? (
               <p className="text-sm text-muted-foreground">
-                {isToday
-                  ? 'Lines from your Mac show up here by themselves.'
-                  : 'Nothing finished on this day.'}
+                Lines from your Mac show up here by themselves.
               </p>
-            )}
+            ) : null}
             {data && data.count > 0 && (
               <div className="space-y-3">
                 {/* With one line each, the rows below say the same. */}
@@ -281,19 +281,17 @@ export const DayDetailDialog = function DayDetailDialog({
                     </li>
                   ))}
                 </ul>
+                <CopyLinesButton
+                  // "Copied." belongs to these lines; a new one can arrive meanwhile.
+                  key={[date, data.count].join()}
+                  tasks={data.tasks}
+                />
               </div>
             )}
-            {data && data.count > 0 ? (
-              <CopyDayButton
-                // "Copied." belongs to these lines; a new one can arrive meanwhile.
-                key={[date, data.count].join()}
-                tasks={data.tasks}
-              />
-            ) : null}
             {data?.count === 0 ? null : (
               <SaveImageButton
                 key={date}
-                detailLabel="Show the lines in the image"
+                detailLabel={nameImageLines(data?.count ?? 0)}
                 filename={`corelive-${date}.png`}
                 createImage={
                   shareCard &&
@@ -314,4 +312,13 @@ export const DayDetailDialog = function DayDetailDialog({
       </DialogContent>
     </Dialog>
   )
+}
+
+/** Names the choice that puts the lines on the picture; it has room for the first ones only.
+ * @example nameImageLines(9) // => 'Show the first 6 lines in the image'
+ */
+function nameImageLines(count: number): string {
+  return count > CARD_LINES
+    ? `Show the first ${CARD_LINES} lines in the image`
+    : 'Show the lines in the image'
 }

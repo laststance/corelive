@@ -6,7 +6,7 @@ import type { CompletedPeriod } from '@/lib/utils/resolveCompletedJournalDateRan
 
 /** Names of the periods, as the filters show them. */
 export const PERIOD_LABELS: Record<CompletedPeriod, string> = {
-  all: 'All',
+  all: 'All time',
   week: 'This week',
   month: 'This month',
   year: 'This year',
@@ -16,7 +16,7 @@ export const PERIOD_LABELS: Record<CompletedPeriod, string> = {
 
 /**
  * Names a period of the journal; a custom one by its two days and their year.
- * The button of the other periods and the sentence about an empty result use it.
+ * The button of the periods and the sentence about an empty result use it.
  * @param period - The chosen period.
  * @param range - Its days, when it is a custom one.
  * @example describePeriod('custom', { from: sep1, to: sep9 }) // => 'Sep 1 – Sep 9, 2026'

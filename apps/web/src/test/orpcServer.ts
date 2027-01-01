@@ -1,3 +1,4 @@
+import { CategoryColorSchema } from '@corelive/desktop-contract/category'
 import { ORPCError, os } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { http, HttpResponse } from 'msw'
@@ -8,6 +9,7 @@ import {
   CategoryListResponseSchema,
   CategorySchema,
   CreateCategorySchema,
+  DeletedCategorySchema,
   UpdateCategorySchema,
   type CategoryWithCount,
 } from '@/server/schemas/category'
@@ -208,6 +210,7 @@ const remove = os
       success: z.boolean(),
       movedToCategoryId: z.number(),
       promotedCategoryIds: z.array(z.number()),
+      deleted: DeletedCategorySchema,
     }),
   )
   .handler(({ input }) => {
@@ -235,12 +238,62 @@ const remove = os
           ? { ...category, parentId: null }
           : category,
       )
-    return { success: true, movedToCategoryId, promotedCategoryIds }
+    return {
+      success: true,
+      movedToCategoryId,
+      promotedCategoryIds,
+      deleted: {
+        id: existing.id,
+        name: existing.name,
+        color: existing.color,
+        parentId: existing.parentId,
+        createdAt: existing.createdAt,
+        destinationId: movedToCategoryId,
+        childIds: promotedCategoryIds,
+        skillIds: [],
+        todoIds: [],
+        lines: Array.from(
+          { length: existing.completionCount },
+          (_, index): [number, null] => [existing.id * 1000 + index, null],
+        ),
+      },
+    }
+  })
+
+const restore = os
+  .input(DeletedCategorySchema)
+  .output(z.object({ lineCount: z.number() }))
+  .handler(({ input }) => {
+    if (categories.some((category) => category.id === input.id))
+      throw new ORPCError('CONFLICT', {
+        message: `${input.name} is not deleted any more.`,
+      })
+    const restored: CategoryWithCount = {
+      id: input.id,
+      name: input.name,
+      color: CategoryColorSchema.parse(input.color),
+      parentId: input.parentId,
+      recordCount: input.lines.length,
+      completionCount: input.lines.length,
+      isDefault: false,
+      userId: 1,
+      _count: { todos: 0 },
+      createdAt: input.createdAt,
+      updatedAt: input.createdAt,
+    }
+    categories = [...categories, restored]
+      .map((category) =>
+        input.childIds.includes(category.id)
+          ? { ...category, parentId: input.id }
+          : category,
+      )
+      .sort((left, right) => left.id - right.id)
+    return { lineCount: input.lines.length }
   })
 
 /** Same keys as `src/server/router.ts`, minus the database-backed and Clerk halves. */
 const testRouter = {
-  category: { list, create, update, delete: remove },
+  category: { list, create, update, delete: remove, restore },
 }
 
 const handler = new RPCHandler(testRouter)

@@ -63,7 +63,9 @@ test('one Tab stop reaches the newest day and arrow keys walk back a week', asyn
   )
   expect(grid.querySelectorAll('[tabindex="0"]')).toHaveLength(1)
 
-  // Act
+  // Act: the switch between the year and the last days comes first.
+  await userEvent.tab()
+  expect(screen.getByRole('radio', { name: 'Year' })).toHaveFocus()
   await userEvent.tab()
   expect(newestDay).toHaveFocus()
   fireEvent.keyDown(newestDay, { key: 'ArrowLeft' })

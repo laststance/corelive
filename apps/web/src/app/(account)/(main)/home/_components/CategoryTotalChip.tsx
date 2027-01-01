@@ -12,18 +12,28 @@ import { cn } from '@/lib/utils'
 export function CategoryTotalChip({
   category,
   children,
+  name,
   periodTotal,
   expanded = false,
   controls,
   onToggle,
 }: {
   children?: ReactNode
+  /** The name as a link. Then only the arrow unfolds the subcategories. */
+  name?: ReactNode
   category: { name: string; color: string; count: number }
   periodTotal?: number
   expanded?: boolean
   controls?: string
   onToggle?: () => void
 }) {
+  const toggleProps = {
+    type: 'button',
+    'aria-expanded': expanded,
+    'aria-controls': controls,
+    'aria-label': `${category.name}: ${category.count} finished line${category.count === 1 ? '' : 's'}, ${expanded ? 'hide' : 'show'} breakdown`,
+    onClick: onToggle,
+  } as const
   const content = (
     <>
       <span
@@ -33,9 +43,11 @@ export function CategoryTotalChip({
           getColorDotClass(category.color),
         )}
       />
-      <span className="wrap-anywhere min-w-0 text-foreground">
-        {category.name}
-      </span>
+      {name ?? (
+        <span className="wrap-anywhere min-w-0 text-foreground">
+          {category.name}
+        </span>
+      )}
       <span
         className={cn(
           'font-mono tabular-nums text-muted-foreground',
@@ -44,11 +56,22 @@ export function CategoryTotalChip({
       >
         {category.count}
       </span>
-      {onToggle ? (
+      {onToggle && !name ? (
         <ChevronDown
           aria-hidden
           className={cn('size-3.5 shrink-0', expanded && 'rotate-180')}
         />
+      ) : null}
+      {onToggle && name ? (
+        <button
+          {...toggleProps}
+          className="pointer-coarse:-mr-2 pointer-coarse:size-11 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ChevronDown
+            aria-hidden
+            className={cn('size-3.5', expanded && 'rotate-180')}
+          />
+        </button>
       ) : null}
     </>
   )
@@ -57,17 +80,13 @@ export function CategoryTotalChip({
     : 'pointer-coarse:min-h-11 inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 text-xs'
   return (
     <li className="min-w-0 max-w-full">
-      {onToggle ? (
+      {onToggle && !name ? (
         <button
-          type="button"
+          {...toggleProps}
           className={cn(
             chipClass,
             'cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
-          aria-expanded={expanded}
-          aria-controls={controls}
-          aria-label={`${category.name}: ${category.count} finished line${category.count === 1 ? '' : 's'}, ${expanded ? 'hide' : 'show'} breakdown`}
-          onClick={onToggle}
         >
           {content}
         </button>

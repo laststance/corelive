@@ -9,12 +9,14 @@ import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 
 import type { HeatmapDay } from '@/hooks/useHeatmapData'
 
+import { setActivityRange } from './activityRange'
 import { RecentActivityCard } from './RecentActivityCard'
 
 // The card loads its chart on demand. Loaded once here, a slow machine cannot use up a test's waiting time.
 beforeAll(async () => import('./DailyCompletionsChart'))
 
 afterEach(() => {
+  setActivityRange('year')
   cleanup()
   window.history.replaceState(null, '', '/')
   vi.restoreAllMocks()

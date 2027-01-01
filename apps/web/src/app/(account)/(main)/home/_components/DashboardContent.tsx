@@ -4,6 +4,7 @@ import { PageHeader } from '@/app/(account)/(main)/_components/PageHeader'
 import { HelpTopic } from '@/app/(account)/(main)/_components/PageHelp'
 import { PAGE_WIDTH_CLASS } from '@/app/(account)/(main)/_components/pageWidth'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
+import { useHasNoLines } from '@/hooks/useHasNoLines'
 import {
   HOME_SSR_HINT_COOKIE_MAX_AGE_SECONDS,
   HOME_TIMEZONE_COOKIE_NAME,
@@ -28,12 +29,14 @@ export const DashboardContent = function DashboardContent() {
   // Persist the viewer's zone so the next server prefetch hydrates the exact
   // heatmap key this browser reads.
   useInitialEffect(persistViewerTimeZoneCookie)
+  const hasNoLines = useHasNoLines()
 
   return (
     <>
       <PageHeader
         title="Dashboard"
-        actions={<JournalSearchButton />}
+        // A new account has nothing to search yet.
+        actions={hasNoLines ? null : <JournalSearchButton />}
         mainAction={<WriteLineButton />}
         help={
           <>
@@ -41,17 +44,27 @@ export const DashboardContent = function DashboardContent() {
               All finished lines of a category, from all years. Press one to see
               its lines in the Journal.
             </HelpTopic>
+            <HelpTopic question="How do I rename, move or delete a category?">
+              Press Manage categories, then the category. Everything about it is
+              there, and Save keeps it.
+            </HelpTopic>
+            <HelpTopic question="What happens to the lines of a deleted category?">
+              They go to another category that you choose. Nothing is deleted
+              with it, and Undo brings the category back with its lines.
+            </HelpTopic>
             <HelpTopic question="What does the ring in some days mean?">
               It marks the fullest day of its month. Press a day to see what you
               finished on it.
             </HelpTopic>
-            <HelpTopic question="Where are earlier years?">
-              Press the arrow left beside Activity. It is there as soon as you
-              have lines that are older than a year.
+            <HelpTopic question="Where are earlier years, and the last days?">
+              Beside Activity: the arrow left goes a year back as soon as you
+              have lines that old. 30 days and 7 days show the last days as
+              bars, with their categories.
             </HelpTopic>
             <HelpTopic question="What does Search look at?">
               The words of your finished lines. To see one category or some
-              weeks, use the lists beside the search field.
+              weeks, use the lists beside the search field. Copy as text takes
+              all lines of the view along.
             </HelpTopic>
             <HelpTopic question="What is Skill Tree?">
               A page for the same finished lines, in groups that you name

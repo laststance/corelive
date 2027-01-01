@@ -1,3 +1,4 @@
+import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { ChevronRight } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
@@ -7,6 +8,7 @@ import type { DateRange } from 'react-day-picker'
 import { match } from 'ts-pattern'
 
 import { MacDownloadLink } from '@/components/MacDownloadLink'
+import { collectLines } from '@/components/settings/collectLines'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -20,6 +22,7 @@ import {
 import { LOCAL_DAY_QUERY_ANCHOR_TIME } from '@/lib/constants/date'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { isFocusFree } from '@/lib/isFocusFree'
+import { orpc } from '@/lib/orpc/client-query'
 import {
   JOURNAL_ELEMENT_ID,
   JOURNAL_SEARCH_ELEMENT_ID,
@@ -39,6 +42,7 @@ import {
   CompletedTodosFilters,
   type CompletedFilterCategory,
 } from './CompletedTodosFilters'
+import { CopyLinesButton } from './CopyLinesButton'
 import { describeDayCount } from './describeDayCount'
 import { describePeriod } from './describePeriod'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
@@ -47,6 +51,7 @@ import {
   readJournalPeriod,
   updateJournalUrl,
 } from './journalLink'
+import { OpenCoreLive } from './OpenCoreLive'
 import { openDay } from './openDay'
 import { useJournalLinkFocus } from './useJournalLinkFocus'
 import { useJournalPagination } from './useJournalPagination'
@@ -63,6 +68,8 @@ interface CompletedTodosProps {
   isRetriedAbove?: boolean
   /** Day of the oldest finished line, or null while it is not known. */
   firstDay?: string | null
+  /** A day whose lines stand right above the journal already; without a filter they are not repeated. */
+  dayAbove?: string | null
 }
 
 /** A field that stays empty this long is a wish to see everything again. */
@@ -78,6 +85,7 @@ const SEARCH_ERROR_ID = 'journal-search-error'
  * @param isFiltered - Whether a period, category or search narrows the journal.
  * @param narrowedCategoryName - A category that a period or a search narrows further.
  * @param onShowWholeCategory - Drops the period and the search.
+ * @param children - What can be done with these lines.
  * @example <JournalHeading data={data} isFiltered={false} onShowWholeCategory={showAll} />
  */
 function JournalHeading({
@@ -85,11 +93,13 @@ function JournalHeading({
   isFiltered,
   narrowedCategoryName,
   onShowWholeCategory,
+  children,
 }: {
   data: ReturnType<typeof useJournalPagination>['query']['data']
   isFiltered: boolean
   narrowedCategoryName?: string
   onShowWholeCategory: () => void
+  children?: React.ReactNode
 }) {
   const total = data?.pages[0]?.total
   return (
@@ -114,6 +124,7 @@ function JournalHeading({
           Show all in {narrowedCategoryName}
         </button>
       ) : null}
+      {children}
     </div>
   )
 }
@@ -152,7 +163,7 @@ function JournalSearch({
     <form
       role="search"
       aria-label="Finished lines"
-      className="flex w-full items-center gap-2 lg:w-80"
+      className="flex min-w-0 flex-1 basis-64 items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit(value)
@@ -165,7 +176,7 @@ function JournalSearch({
         aria-label="Search finished lines"
         aria-invalid={isInvalid || undefined}
         aria-describedby={errorId}
-        placeholder="Search"
+        placeholder="Words in your lines"
         autoComplete="off"
         maxLength={COMPLETED_JOURNAL_SEARCH_MAX_LENGTH}
         value={value}
@@ -212,21 +223,19 @@ function describeScope(
 /** No rows: either the filters hide them, or the account has none yet.
  * {@link CompletedTodosContent} shows it below the filters.
  * @param scope - The category and the period that the search looked in, or nothing.
- * @param onSearchEverywhere - Keeps the search and drops the category and the period.
- * @example <JournalEmpty isFiltered search="milk" scope="Work" onSearchEverywhere={widen} onClear={clearFilters} />
+ * @param onSearchEverywhere - Keeps the search and drops the category and the period. "Clear filters" stands above already.
+ * @example <JournalEmpty isFiltered search="milk" scope="Work" onSearchEverywhere={widen} />
  */
 function JournalEmpty({
   isFiltered,
   search,
   scope,
   onSearchEverywhere,
-  onClear,
 }: {
   isFiltered: boolean
   search: string
   scope: string
   onSearchEverywhere: () => void
-  onClear: () => void
 }) {
   if (!isFiltered)
     return (
@@ -260,16 +269,11 @@ function JournalEmpty({
             .otherwise(() => 'Your full history is still here.')}
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {search && scope ? (
-          <Button type="button" variant="outline" onClick={onSearchEverywhere}>
-            Search everywhere
-          </Button>
-        ) : null}
-        <Button type="button" variant="outline" onClick={onClear}>
-          Clear filters
+      {search && scope ? (
+        <Button type="button" variant="outline" onClick={onSearchEverywhere}>
+          Search everywhere
         </Button>
-      </div>
+      ) : null}
     </div>
   )
 }
@@ -446,6 +450,78 @@ function groupEntriesByDay(
 }
 
 /**
+ * The days of the journal, newest first, and what stands below the last one.
+ * {@link CompletedTodosContent} shows it when there are lines.
+ * @param dayAbove - The day that stands right above the journal. Without a filter it is not repeated; with one
+ *   the journal is an answer of its own, so it has every line.
+ * @param countByDay - Lines of a whole day. With a filter, that number would not fit the rows.
+ * @example <JournalDays entries={entries} isFiltered={false} dayAbove="2026-12-31" pagination={pagination} />
+ */
+function JournalDays({
+  entries,
+  isFiltered,
+  dayAbove,
+  countByDay,
+  pagination,
+}: {
+  entries: DayDetailTask[]
+  isFiltered: boolean
+  dayAbove: string | null
+  countByDay: CompletedTodosProps['countByDay']
+  pagination: ReturnType<typeof useJournalPagination>
+}) {
+  const days = groupEntriesByDay(entries).filter(
+    ([day]) => isFiltered || day !== dayAbove,
+  )
+  return (
+    <div className="space-y-6">
+      {days.length === 0 && !pagination.query.hasNextPage ? (
+        <p className="type-body py-2 text-muted-foreground">
+          Every finished line so far is from today.
+        </p>
+      ) : null}
+      {days.map(([day, dayEntries]) => (
+        <JournalDay
+          key={day}
+          day={day}
+          entries={dayEntries}
+          count={isFiltered ? undefined : countByDay?.(day)}
+        />
+      ))}
+      <JournalEnd
+        pagination={pagination}
+        isLong={entries.length > COMPLETED_JOURNAL_PAGE_SIZE}
+        isFiltered={isFiltered}
+      />
+    </div>
+  )
+}
+
+/** Reads every line of a view for {@link CopyLinesButton}, also the ones that are not loaded yet.
+ * @example await readWholeView(queryClient, { search: 'milk' })
+ */
+async function readWholeView(
+  queryClient: QueryClient,
+  scope: ReturnType<typeof getJournalScope>,
+): Promise<DayDetailTask[]> {
+  return collectLines(
+    async (page) =>
+      queryClient.fetchQuery({
+        ...orpc.completed.journal.queryOptions({
+          input: { ...scope, ...page },
+        }),
+        staleTime: 0,
+        // Without a connection it would wait for one, and say nothing.
+        networkMode: 'always',
+        retry: false,
+        // The whole history does not belong into the saved cache of the browser.
+        gcTime: 0,
+      }),
+    () => undefined,
+  )
+}
+
+/**
  * Renders the searchable completion journal on Home and bounds its URL-dependent content.
  * @param props - Loaded categories for the filter bar.
  * @returns The stable Completed Tasks card across loading, error, empty, filtered-empty, and populated states.
@@ -536,6 +612,15 @@ function useInitialRetry(
   return { isRetrying: retryingView === viewKey, retryInitialPage }
 }
 
+/** Says what the journal begins with.
+ * @example describeOrder(false, '2026-12-31') // => 'The days before today, newest first.'
+ */
+function describeOrder(isFiltered: boolean, dayAbove: string | null): string {
+  return isFiltered || dayAbove === null
+    ? 'Newest first.'
+    : 'The days before today, newest first.'
+}
+
 /** Names only the filters that are set, because every other shape would be another query key.
  * @example getJournalScope(null, true, 'milk', {}) // => { search: 'milk' }
  */
@@ -570,6 +655,7 @@ function CompletedTodosContent({
   hasActivityData = true,
   countByDay,
   firstDay = null,
+  dayAbove = null,
   isRetriedAbove = false,
 }: CompletedTodosProps) {
   const journalRef = useRef<HTMLDivElement>(null)
@@ -592,14 +678,7 @@ function CompletedTodosContent({
     setDraft({ search, value: search })
   }
   const { period, customDateRange, dateRange } = useJournalPeriod(searchParams)
-  const [directOnlyCategoryId, setDirectOnlyCategoryId] = useState<
-    number | null
-  >(null)
-  // Moving to a different category restores the default scope, including via Back/Forward.
-  if (directOnlyCategoryId !== null && directOnlyCategoryId !== categoryId) {
-    setDirectOnlyCategoryId(null)
-  }
-  const includeSubcategories = directOnlyCategoryId === null
+  const includeSubcategories = searchParams.get('direct') === null
 
   useJournalLinkFocus(
     journalRef,
@@ -610,8 +689,15 @@ function CompletedTodosContent({
   useMarkedSearch(journalRef, canLoadJournal ? search : '')
   const isFiltered = period !== 'all' || categoryId !== null || search !== ''
 
+  const scope = getJournalScope(
+    categoryId,
+    includeSubcategories,
+    search,
+    dateRange,
+  )
+  const queryClient = useQueryClient()
   const pagination = useJournalPagination(
-    getJournalScope(categoryId, includeSubcategories, search, dateRange),
+    scope,
     isClerkQueryReady && canLoadJournal,
     journalRef,
   )
@@ -626,7 +712,6 @@ function CompletedTodosContent({
   )
 
   const allEntries = getLoadedEntries(data)
-  const entriesByDay = groupEntriesByDay(allEntries)
 
   const applySearch = (value: string): void => {
     const parsed = CompletedJournalSearchSchema.safeParse(value)
@@ -636,11 +721,20 @@ function CompletedTodosContent({
     setDraft({ search, value: parsed.data })
   }
 
+  /** Changes a filter, and takes a word along that was typed and not sent. Else the field would show what the list does not do. */
+  const narrow = (changes: Parameters<typeof updateJournalUrl>[0]): void => {
+    const typed = CompletedJournalSearchSchema.safeParse(draft.value)
+    updateJournalUrl({
+      ...(typed.success && !invalidSearch ? { search: typed.data } : {}),
+      ...changes,
+    })
+  }
+
   const clearFilters = (): void => {
-    setDirectOnlyCategoryId(null)
     updateJournalUrl({
       search: '',
       category: '',
+      direct: '',
       filter: '',
       period: '',
       from: '',
@@ -652,15 +746,27 @@ function CompletedTodosContent({
 
   /** Keeps the category and drops what narrows it, so the number in the sidebar comes true. */
   const showWholeCategory = (): void => {
-    setDirectOnlyCategoryId(null)
-    updateJournalUrl({ search: '', filter: '', period: '', from: '', to: '' })
+    updateJournalUrl({
+      search: '',
+      direct: '',
+      filter: '',
+      period: '',
+      from: '',
+      to: '',
+    })
     setDraft({ search, value: '' })
     journalRef.current?.focus({ preventScroll: true })
   }
 
   /** Looks for the same words without the category and the period. */
   const searchEverywhere = (): void => {
-    updateJournalUrl({ category: '', period: '', from: '', to: '' })
+    updateJournalUrl({
+      category: '',
+      direct: '',
+      period: '',
+      from: '',
+      to: '',
+    })
     searchInputRef.current?.focus()
   }
 
@@ -731,27 +837,17 @@ function CompletedTodosContent({
         search={search}
         scope={describeScope(selectedCategory?.name, period, customDateRange)}
         onSearchEverywhere={searchEverywhere}
-        onClear={clearFilters}
       />
     ))
     .otherwise(() => (
-      <div key={viewKey} className="space-y-6">
-        {entriesByDay.map(([day, entries]) => (
-          <JournalDay
-            key={day}
-            day={day}
-            entries={entries}
-            // With a filter, the number of the whole day would not fit the rows.
-            count={isFiltered ? undefined : countByDay?.(day)}
-          />
-        ))}
-
-        <JournalEnd
-          pagination={pagination}
-          isLong={allEntries.length > COMPLETED_JOURNAL_PAGE_SIZE}
-          isFiltered={isFiltered}
-        />
-      </div>
+      <JournalDays
+        key={viewKey}
+        entries={allEntries}
+        isFiltered={isFiltered}
+        dayAbove={dayAbove}
+        countByDay={countByDay}
+        pagination={pagination}
+      />
     ))
 
   return (
@@ -775,9 +871,23 @@ function CompletedTodosContent({
                 : undefined
             }
             onShowWholeCategory={showWholeCategory}
-          />
+          >
+            {allEntries.length > 0 && canLoadJournal ? (
+              <CopyLinesButton
+                // "Copied." belongs to this view.
+                key={viewKey}
+                isInline
+                tasks={async () => readWholeView(queryClient, scope)}
+              />
+            ) : null}
+          </JournalHeading>
         }
-        description="Every finished line, newest first. To change or undo one, open Details in CoreLive for Mac."
+        description={
+          <>
+            {describeOrder(isFiltered, dayAbove)} To change or undo a line, open
+            Details in <OpenCoreLive />.
+          </>
+        }
       />
       <div className="flex flex-wrap items-center gap-2">
         <JournalSearch
@@ -799,23 +909,24 @@ function CompletedTodosContent({
           includeSubcategories={includeSubcategories}
           hasSearch={search !== '' || unsupportedFilter || unavailableCategory}
           onIncludeSubcategoriesChange={(include) =>
-            setDirectOnlyCategoryId(include ? null : categoryId)
+            narrow({ direct: include ? '' : '1' })
           }
           customDateRange={customDateRange}
           firstDay={firstDay}
           onPeriodChange={(nextPeriod) =>
-            updateJournalUrl({
+            narrow({
               period: nextPeriod === 'all' ? '' : nextPeriod,
               from: '',
               to: '',
             })
           }
           onCategoryChange={(nextCategoryId) =>
-            updateJournalUrl({ category: nextCategoryId?.toString() ?? '' })
+            // Another category starts with everything in it.
+            narrow({ category: nextCategoryId?.toString() ?? '', direct: '' })
           }
           onCustomDateRangeChange={(range) => {
             if (!range.from || !range.to) return
-            updateJournalUrl({
+            narrow({
               period: 'custom',
               from: format(range.from, 'yyyy-MM-dd'),
               to: format(range.to, 'yyyy-MM-dd'),

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 
-import { CopyDayButton } from './CopyDayButton'
+import { CopyLinesButton } from './CopyLinesButton'
 
 const LINE = {
   id: 1,
@@ -15,7 +15,7 @@ const LINE = {
 test('a day can be pasted as text, with times and categories', async () => {
   // Arrange
   const user = userEvent.setup()
-  render(<CopyDayButton tasks={[LINE]} />)
+  render(<CopyLinesButton tasks={[LINE]} />)
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Copy as text' }))
@@ -33,7 +33,7 @@ test('a browser that refuses the clipboard is no silent button', async () => {
   vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
     new Error('NotAllowedError'),
   )
-  render(<CopyDayButton tasks={[LINE]} />)
+  render(<CopyLinesButton tasks={[LINE]} />)
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Copy as text' }))

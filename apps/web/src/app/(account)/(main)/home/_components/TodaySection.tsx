@@ -120,11 +120,13 @@ export function TodaySection({
         }
         description={
           <>
-            {/* Read once by a new person, and passed over by everybody else. */}
-            <span className="block text-pretty">
-              You write lines in CoreLive on your Mac. Each one that you finish
-              shows up here.
-            </span>
+            {/* Everybody else knows it. */}
+            {today.isNewAccount ? (
+              <span className="block text-pretty">
+                You write lines in CoreLive on your Mac. Each one that you
+                finish shows up here.
+              </span>
+            ) : null}
             <time dateTime={day}>
               {formatCalendarDay(day, 'longWithWeekday')}
             </time>

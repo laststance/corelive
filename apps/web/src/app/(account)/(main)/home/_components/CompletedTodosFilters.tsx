@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
 import { useLocalDayKey } from '@/hooks/useLocalDayKey'
@@ -61,13 +60,20 @@ const ALL_CATEGORIES_VALUE = 'all'
 /** How far back the calendar goes while the day of the oldest line is not known. */
 const YEARS_TO_CHOOSE = 20
 const POPOVER_COLLISION_PADDING_PX = 8
-const MORE_PERIOD_OPTIONS = ['year', 'last-30-days', 'custom'] as const
+const PERIOD_OPTIONS = [
+  'all',
+  'week',
+  'month',
+  'last-30-days',
+  'year',
+  'custom',
+] as const satisfies readonly CompletedPeriod[]
 const EMPTY_CUSTOM_DATE_RANGE = { from: undefined } satisfies DateRange
 
 /**
- * Renders Pattern 1's visible period presets, secondary periods, independent category select, and contextual Clear action.
+ * The two choices that narrow the journal, a period and a category, and the way back to everything.
+ * {@link CompletedTodos} puts them beside the search.
  * @param props - Controlled filter values, available categories, and change callbacks owned by CompletedTodos.
- * @returns The responsive Warm Preset Bar used above the permanent win journal.
  * @example
  * <CompletedTodosFilters categories={categories} period="all" categoryId={null} onPeriodChange={setPeriod} onCategoryChange={setCategoryId} onCustomDateRangeChange={setRange} onClear={clearFilters} />
  */
@@ -101,9 +107,6 @@ export function CompletedTodosFilters({
     (selectedCategory.parentId ?? null) === null &&
     categories.some((category) => category.parentId === categoryId)
   const isFiltered = period !== 'all' || categoryId !== null || hasSearch
-  const isMorePeriodSelected = MORE_PERIOD_OPTIONS.some(
-    (periodOption) => periodOption === period,
-  )
   const isCustomPickerVisible = draftCustomDateRange !== null
   const popoverRef = useRef<HTMLDivElement>(null)
   const moreButtonRef = useRef<HTMLButtonElement>(null)
@@ -117,9 +120,7 @@ export function CompletedTodosFilters({
       )
       ?.focus()
   }, [isCustomPickerVisible])
-  const morePeriodLabel = isMorePeriodSelected
-    ? describePeriod(period, customDateRange)
-    : 'Other period'
+  const periodLabel = describePeriod(period, customDateRange)
   const isMobile = useIsMobile()
 
   const closeRange = (): void => {
@@ -148,39 +149,6 @@ export function CompletedTodosFilters({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <ToggleGroup
-        type="single"
-        value={period}
-        orientation="horizontal"
-        aria-label="Filter finished lines by period"
-        className="max-w-full"
-        onValueChange={(nextPeriod) => {
-          // Radix emits an empty value when the active item is pressed; keep one preset selected.
-          switch (nextPeriod) {
-            case 'all':
-            case 'week':
-            case 'month':
-              onPeriodChange(nextPeriod)
-          }
-        }}
-      >
-        <ToggleGroupItem value="all" aria-label="Show all finished lines">
-          All
-        </ToggleGroupItem>
-        <ToggleGroupItem
-          value="week"
-          aria-label="Show finished lines from this week"
-        >
-          This week
-        </ToggleGroupItem>
-        <ToggleGroupItem
-          value="month"
-          aria-label="Show finished lines from this month"
-        >
-          This month
-        </ToggleGroupItem>
-      </ToggleGroup>
-
       {/* Below a button in the middle of a phone there is no room for a whole month. */}
       <Dialog
         open={isMobile && isCustomPickerVisible}
@@ -212,12 +180,13 @@ export function CompletedTodosFilters({
           <Button
             ref={moreButtonRef}
             type="button"
-            variant={isMorePeriodSelected ? 'secondary' : 'outline'}
-            className="gap-1.5"
-            aria-label={`Choose another period, current: ${morePeriodLabel}`}
+            variant="outline"
+            // The same look as the choice of a category beside it.
+            className="min-w-32 justify-between gap-2 border-input font-normal"
+            aria-label={`Filter finished lines by period: ${periodLabel}`}
           >
-            <span className="tabular-nums">{morePeriodLabel}</span>
-            <ChevronDown className="size-3.5" aria-hidden="true" />
+            <span className="tabular-nums">{periodLabel}</span>
+            <ChevronDown className="size-4 opacity-50" aria-hidden="true" />
           </Button>
         </PopoverTrigger>
         {/* Clamp to Radix's collision-aware space so the calendar scrolls instead of clipping. */}
@@ -231,10 +200,7 @@ export function CompletedTodosFilters({
           )}
         >
           <div className={cn(isCustomPickerVisible && 'hidden')}>
-            <p className="px-2 py-1 text-xs font-medium text-muted-foreground">
-              Other periods
-            </p>
-            {MORE_PERIOD_OPTIONS.map((periodOption) => (
+            {PERIOD_OPTIONS.map((periodOption) => (
               <Button
                 key={periodOption}
                 type="button"
@@ -312,7 +278,7 @@ export function CompletedTodosFilters({
       </Select>
 
       {hasSelectedChildren ? (
-        <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+        <label className="pointer-coarse:min-h-11 flex min-h-9 cursor-pointer items-center gap-2 text-sm">
           <Checkbox
             checked={includeSubcategories}
             onCheckedChange={(checked) =>
@@ -332,7 +298,7 @@ export function CompletedTodosFilters({
           onClick={onClear}
         >
           <RotateCcw className="size-3.5" aria-hidden="true" />
-          Clear
+          Clear filters
         </Button>
       ) : null}
     </div>

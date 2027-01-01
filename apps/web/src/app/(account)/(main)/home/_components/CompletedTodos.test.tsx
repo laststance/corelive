@@ -132,8 +132,11 @@ test('reopens a journal search from its URL and Clear resets search, category, a
 
   // Act
   await user.click(
-    screen.getByRole('radio', { name: 'Show finished lines from this month' }),
+    screen.getByRole('button', {
+      name: 'Filter finished lines by period: All time',
+    }),
   )
+  await user.click(screen.getByRole('button', { name: 'This month' }))
   await user.click(
     screen.getByRole('combobox', { name: 'Filter finished lines by category' }),
   )
@@ -329,7 +332,7 @@ test.each([
     expect(journal).not.toHaveBeenCalled()
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
 
     // Assert
     expect(await screen.findByText('Your year starts here')).toBeVisible()
@@ -513,7 +516,7 @@ test('a category link filters the first journal page before the category list is
     expect.anything(),
   )
 
-  await user.click(screen.getByRole('button', { name: 'Clear' }))
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }))
   expect(await screen.findByText('Your year starts here')).toBeVisible()
   expect(
     window.location.pathname + window.location.search + window.location.hash,
@@ -560,7 +563,9 @@ test('a removed category keeps other categories out of the journal until the use
   expect(journal).toHaveBeenCalledTimes(1)
 
   // Act
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Clear' }))
+  await userEvent
+    .setup()
+    .click(screen.getByRole('button', { name: 'Clear filters' }))
 
   // Assert
   expect(await screen.findByText('Your year starts here')).toBeVisible()
@@ -628,7 +633,7 @@ test('clearing a legacy filter lets the visitor scroll past the cached first jou
   expect(observe).not.toHaveBeenCalled()
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Clear' }))
+  await user.click(screen.getByRole('button', { name: 'Clear filters' }))
   expect(await screen.findByText('Cached journal entry 1')).toBeVisible()
   const notifyVisibility = observe.mock.lastCall![0]
   await act(async () => notifyVisibility(true, false))
@@ -1183,4 +1188,80 @@ test('a search field that stays empty shows every line again', async () => {
   })
   expect(field).toHaveFocus()
   client.clear()
+})
+
+// Value: protects=the field never shows a word that the list ignores; fails_when=another filter is pressed and the typed word only looks applied; no_claim=a word that is typed and then left alone.
+test('a typed word counts as soon as another filter is pressed', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home')
+  journal.mockResolvedValue({ entries: [], total: 0 })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+  await user.type(
+    screen.getByRole('searchbox', { name: 'Search finished lines' }),
+    'milk',
+  )
+
+  // Act
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Filter finished lines by period: All time',
+    }),
+  )
+  await user.click(screen.getByRole('button', { name: 'This week' }))
+
+  // Assert
+  expect(window.location.search).toBe('?search=milk&period=week')
+})
+
+// Value: protects=a report has all lines of the view; fails_when=only the loaded rows are copied, or lines that the filter hides; no_claim=what Safari allows, which the check in WebKit covers.
+test('the lines of a view are copied as text, also the ones that are not loaded', async () => {
+  // Arrange: the list shows one line, and the server has two for this search.
+  window.history.replaceState(null, '', '/home?search=plants')
+  const line = (id: number, title: string, hour: number): DayDetailTask => ({
+    id,
+    source: 'completed',
+    title,
+    completedAt: new Date(2026, 8, 30, hour, 15),
+    category: null,
+  })
+  const [newer, older] = [
+    line(1, 'Water the plants', 15),
+    line(2, 'Buy new plants', 9),
+  ]
+  journal.mockImplementation(async ({ limit }: { limit: number }) =>
+    limit === 100
+      ? { entries: [newer, older], total: 2, hasMore: false }
+      : { entries: [newer], total: 2, hasMore: true, nextOffset: null },
+  )
+  const copied: ClipboardItem[] = []
+  const user = userEvent.setup()
+  vi.spyOn(navigator.clipboard, 'write').mockImplementation(async (items) => {
+    copied.push(...items)
+    await items[0]?.getType('text/plain')
+  })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+  await screen.findByText('Water the plants')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Copy as text' }))
+
+  // Assert
+  expect(await screen.findByText('Copied.')).toBeVisible()
+  const text = await (await copied[0]!.getType('text/plain')).text()
+  expect(text).toMatch(
+    /^Wednesday, September 30, 2026\n.*Water the plants\n.*Buy new plants\n$/,
+  )
+  expect(journal).toHaveBeenLastCalledWith(
+    { search: 'plants', limit: 100, offset: 0 },
+    expect.anything(),
+  )
 })

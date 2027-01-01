@@ -55,15 +55,7 @@ export function SaveImageButton({
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => void save()}
-        disabled={step === 'saving' || !createImage}
-      >
-        <ImageDown aria-hidden="true" />
-        Save as image
-      </Button>
+      {/* The choice comes first, because the press already makes the picture. */}
       {detailLabel ? (
         <div className="pointer-coarse:min-h-11 flex items-center gap-2">
           <Checkbox
@@ -82,6 +74,15 @@ export function SaveImageButton({
           </Label>
         </div>
       ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => void save()}
+        disabled={step === 'saving' || !createImage}
+      >
+        <ImageDown aria-hidden="true" />
+        Save as image
+      </Button>
       {/* Always present, so a screen reader hears the text when it arrives. */}
       <p
         ref={newsRef}

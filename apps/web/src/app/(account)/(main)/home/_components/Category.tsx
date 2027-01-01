@@ -4,7 +4,13 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { Plus, Tags } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Suspense, useRef, useState, type MouseEvent } from 'react'
+import {
+  Suspense,
+  useRef,
+  useState,
+  type MouseEvent,
+  type RefObject,
+} from 'react'
 import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
@@ -41,10 +47,13 @@ import { showJournal } from '@/lib/showJournal'
 import type { CategoryWithCount } from '@/server/schemas/category'
 
 import { CategoryCreationForm } from './CategoryCreationForm'
+import { CategoryNoticeLine } from './CategoryNoticeLine'
 import { describeDayCount } from './describeDayCount'
 
 interface CategoryProps {
   onOpenManageAction: () => void
+  /** Receives the button "Manage categories", which takes the focus back from the dialog. */
+  manageButtonRef?: RefObject<HTMLButtonElement | null>
 }
 
 /**
@@ -64,7 +73,10 @@ export function Category(props: CategoryProps) {
   )
 }
 
-function CategoryContent({ onOpenManageAction }: CategoryProps) {
+function CategoryContent({
+  onOpenManageAction,
+  manageButtonRef,
+}: CategoryProps) {
   const { setOpenMobile, isMobile } = useSidebar()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -214,6 +226,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
           {categories.length > 0 && (
             <SidebarMenuItem>
               <SidebarMenuButton
+                ref={manageButtonRef}
                 className="text-sidebar-foreground/70"
                 onClick={onOpenManageAction}
               >
@@ -223,6 +236,8 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
             </SidebarMenuItem>
           )}
         </SidebarMenu>
+        {/* The way back is still here after "Manage categories" is closed. */}
+        <CategoryNoticeLine className="px-2 pt-2" />
       </SidebarGroupContent>
     </SidebarGroup>
   )
@@ -308,8 +323,8 @@ function CategorySidebarRow({
   const params = new URLSearchParams(searchParams)
   params.delete('date')
   params.delete('filter')
-  // The number counts all time, so an old period must not cut the list.
-  for (const name of ['period', 'from', 'to']) params.delete(name)
+  // The number counts all time and all subcategories, so an old choice must not cut the list.
+  for (const name of ['period', 'from', 'to', 'direct']) params.delete(name)
   params.set('category', String(category.id))
   const content = (
     <>

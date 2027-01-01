@@ -3,7 +3,7 @@
 import { useUser } from '@clerk/nextjs'
 import { exportYearAsImage } from '@corelive/live-editor/activity-card'
 import { useSearchParams } from 'next/navigation'
-import { useEffectEvent, useRef, useState, type RefObject } from 'react'
+import { useEffectEvent, useRef, type RefObject } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -19,7 +19,7 @@ import {
   aggregateYearInReview,
   getReviewDay,
   parseForceDate,
-  shouldAutoOpenYir,
+  isYearReadyForReview,
   type YearInReview,
 } from '@/lib/aggregate-year-in-review'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
@@ -34,18 +34,9 @@ import { SaveImageButton } from './SaveImageButton'
 import { useReturnFocus } from './useReturnFocus'
 
 /**
- * localStorage key *prefix* recording the year for which we have already
- * auto-opened the Year-in-Review modal. The full key is
- * `${STORAGE_KEY_PREFIX}${clerkUserId}`. Once a user dismisses the modal
- * in any given year, the auto-open trigger stays suppressed until next
- * year. The "Year in review" button in the Activity card reopens it.
- *
- * Per-user namespacing mirrors the streak-notification key so two
- * accounts sharing one browser do not suppress each other's modal.
+ * Keeps the year whose review a person has read, one entry for each account of this browser:
+ * `${STORAGE_KEY_PREFIX}${clerkUserId}`. Until then, December says that the year is ready.
  */
-/** Every dialog and sheet of the page. */
-const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"]'
-
 const STORAGE_KEY_PREFIX = 'corelive.yir-shown-year.'
 
 const MONTH_NAMES = Array.from({ length: 12 }, (_, month) =>
@@ -55,8 +46,9 @@ const MONTH_NAMES = Array.from({ length: 12 }, (_, month) =>
 interface YearInReviewModalProps {
   /** Whether the dialog is showing; {@link Dashboard} owns it so its button can reopen the review. */
   open: boolean
-  /** Reports the yearly automatic opening and every close. */
   onOpenChange: (open: boolean) => void
+  /** Told in December, once there is a year to read that this person has not opened yet. */
+  onReady?: () => void
   /** Heatmap data from `useHeatmapData()`. */
   dataByDate: Map<string, HeatmapDay>
   /** Loading sentinel; the modal stays closed while data is hydrating. */
@@ -70,7 +62,7 @@ interface YearInReviewModalProps {
 }
 
 /**
- * Reads the auto-open dedupe value from localStorage. Returns `0` when
+ * Reads the year that was read last from localStorage. Returns `0` when
  * the key is missing, malformed, or fails the integer check — failing
  * open is preferable to silently suppressing a real milestone.
  *
@@ -97,11 +89,11 @@ function readStoredYear(storageKey: string): number {
 }
 
 /**
- * Persists the auto-open dedupe value. Swallows storage errors so the
+ * Keeps the year that was read. Swallows storage errors so the
  * modal render path keeps working in restricted-storage environments.
  *
  * @param storageKey - Fully namespaced localStorage key
- * @param year - 4-digit calendar year just shown
+ * @param year - 4-digit calendar year that was opened
  * @example
  * writeStoredYear('corelive.yir-shown-year.user_xyz', 2026)
  */
@@ -115,8 +107,9 @@ function writeStoredYear(storageKey: string, year: number): void {
 }
 
 /**
- * Year-in-Review modal mounted on the home route. Auto-opens once per
- * calendar year for eligible users when "today" is in December.
+ * Year-in-Review modal mounted on the home route. It never opens by itself, because nothing may cover the
+ * lines of today. In December it says through `onReady` that there is a year to read, and {@link Dashboard}
+ * puts a sentence beside the button.
  *
  * The `?force=YYYY-MM-DD` URL flag bypasses the December check so QA can
  * snapshot the modal mid-May — see {@link parseForceDate}. The flag is
@@ -133,6 +126,7 @@ function writeStoredYear(storageKey: string, year: number): void {
 export const YearInReviewModal = function YearInReviewModal({
   open,
   onOpenChange,
+  onReady,
   dataByDate,
   isLoading,
   onRetry,
@@ -161,37 +155,22 @@ export const YearInReviewModal = function YearInReviewModal({
   const lastShownForceParam = useRef<string | null>(null)
 
   const returnFocus = useReturnFocus(fallbackFocusRef)
-  // A link to the journal or to one day has asked for something else; the review waits for the next visit.
-  const [waitsForNextVisit] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      (window.location.hash === '#journal' ||
-        ['date', 'search', 'category', 'filter'].some((name) =>
-          new URLSearchParams(window.location.search).has(name),
-        )),
-  )
   const titleRef = useRef<HTMLHeadingElement>(null)
 
-  // Read the latest callback without letting its identity re-run the auto-open effect.
+  // Read the latest callbacks without letting their identity re-run the effect below.
   const openReview = useEffectEvent(() => onOpenChange(true))
-  const isReviewOpen = useEffectEvent(() => open)
+  const reportReady = useEffectEvent(() => onReady?.())
+  useCycleEffect(() => {
+    // A review that was opened is read; the sentence about it does not come back.
+    if (open && userId && !forcedToday)
+      writeStoredYear(
+        `${STORAGE_KEY_PREFIX}${userId}`,
+        Number(getReviewDay(getLocalTodayIsoDate()).slice(0, 4)),
+      )
+  }, [open, userId, forcedToday])
 
-  // Auto-open evaluation:
-  // 1. Wait for the heatmap data + persister rehydration before reading.
-  //    A stale persisted snapshot must not auto-fire a modal for a year
-  //    the user has actually already dismissed.
-  // 2. Require a Clerk userId for per-account dedupe. When signed out,
-  //    skip silently — the home route only renders for signed-in users
-  //    so this is a defensive guard, not a happy path.
-  // 3. `?force=YYYY-MM-DD` flag bypasses the December calendar gate.
-  //    The dedupe key is also bypassed so QA can re-open repeatedly.
-  // 4. Otherwise apply the real-clock + activity-days check.
-  //
-  // The eslint-disable below is intentional: the effect's job is to read
-  // and write the localStorage dedupe key — that's an external store
-  // side effect, not "adjusting state from a prop change". The lint
-  // heuristic mis-fires here.
-
+  // A saved copy of the year can be older than what this account has read, so it waits for the real one.
+  // `?force=YYYY-MM-DD` opens the review for QA in any month, once for each value.
   useCycleEffect(() => {
     if (isLoading) return
     if (isRestoring) return
@@ -202,34 +181,16 @@ export const YearInReviewModal = function YearInReviewModal({
     const summary = aggregateYearInReview(dataByDate, todayIso)
 
     if (forcedToday) {
-      // QA override: open unconditionally; do NOT write the dedupe key
-      // so the next normal December auto-open still happens. The ref
-      // gates the open so a `dataByDate` refetch / persister rehydrate
-      // doesn't re-fire `setOpen(true)` after the user closed it.
+      // A later answer of the server must not open it again after it was closed.
       if (lastShownForceParam.current === forceParam) return
       lastShownForceParam.current = forceParam
       openReview()
       return
     }
 
-    const storageKey = `${STORAGE_KEY_PREFIX}${userId}`
-    if (waitsForNextVisit) return
-    if (!canShowAutomaticReview(todayIso, summary, storageKey)) return
-    // Something else is open right now, such as a day; it must not disappear below the review. A review
-    // that the person opened counts as the one of this year.
-    if (!isReviewOpen() && document.querySelector(OPEN_DIALOG)) return
-
-    openReview()
-    writeStoredYear(storageKey, summary.year)
-  }, [
-    dataByDate,
-    isLoading,
-    isRestoring,
-    userId,
-    forcedToday,
-    forceParam,
-    waitsForNextVisit,
-  ])
+    if (isReviewUnread(todayIso, summary, `${STORAGE_KEY_PREFIX}${userId}`))
+      reportReady()
+  }, [dataByDate, isLoading, isRestoring, userId, forcedToday, forceParam])
 
   if (!open) return null
 
@@ -409,20 +370,19 @@ const Stat = function Stat({
   )
 }
 
-/** Applies the calendar/activity and per-account dismissal gates for {@link YearInReviewModal}.
+/** Whether December has a year to offer that this account has not opened yet.
  * @param todayIso - Today's local date.
  * @param summary - Current year totals.
  * @param storageKey - Account-specific previously shown year key.
- * @returns Whether a normal automatic opening is still due.
- * @example canShowAutomaticReview('2026-12-15', summary, storageKey)
+ * @example isReviewUnread('2026-12-15', summary, storageKey) // => true
  */
-function canShowAutomaticReview(
+function isReviewUnread(
   todayIso: string,
   summary: YearInReview,
   storageKey: string,
 ): boolean {
   return (
-    shouldAutoOpenYir(todayIso, summary) &&
+    isYearReadyForReview(todayIso, summary) &&
     readStoredYear(storageKey) < summary.year
   )
 }

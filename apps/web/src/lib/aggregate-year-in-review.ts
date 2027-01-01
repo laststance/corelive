@@ -126,8 +126,8 @@ export function aggregateYearInReview(
 }
 
 /**
- * Decides whether the Year-in-Review modal should auto-open for the
- * supplied date + summary. The modal opens when:
+ * Decides whether the Dashboard says that there is a year to read, for the
+ * supplied date + summary. It does when:
  *
  * 1. The anchor date is in December (local month 12), AND
  * 2. The user has crossed {@link YIR_MIN_ACTIVE_DAYS} active days for
@@ -144,13 +144,13 @@ export function aggregateYearInReview(
  * @param todayIso - Anchor day as a YYYY-MM-DD local-day key
  * @param summary - Aggregated review for that date's year
  * @returns
- * - `true` when the modal should auto-open, `false` otherwise
+ * - `true` when the year is ready, `false` otherwise
  * @example
- * shouldAutoOpenYir('2026-12-15', eligibleSummary) // => true
- * shouldAutoOpenYir('2026-05-12', eligibleSummary) // => false
- * shouldAutoOpenYir('2026-12-15', notEligibleSummary) // => false
+ * isYearReadyForReview('2026-12-15', eligibleSummary) // => true
+ * isYearReadyForReview('2026-05-12', eligibleSummary) // => false
+ * isYearReadyForReview('2026-12-15', notEligibleSummary) // => false
  */
-export function shouldAutoOpenYir(
+export function isYearReadyForReview(
   todayIso: string,
   summary: Pick<YearInReview, 'eligible'>,
 ): boolean {

@@ -1,0 +1,272 @@
+import { useId, useRef, useState } from 'react'
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { buttonVariants } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { useInitialEffect } from '@/hooks/use-initial-effect'
+import { useUpdateEffect } from '@/hooks/use-update-effect'
+import {
+  getCategoryDeleteNotFoundReason,
+  useCategoryMutations,
+} from '@/hooks/useCategoryMutations'
+import {
+  createCategoryHierarchy,
+  getCategoryPath,
+} from '@/lib/categoryHierarchy'
+import {
+  CATEGORY_DELETE_NOT_FOUND_REASON,
+  type CategoryWithCount,
+} from '@/server/schemas/category'
+
+import { categoryFormError } from './categoryFormError'
+import { setCategoryNotice } from './categoryNotice'
+import { describeDayCount } from './describeDayCount'
+import { followCategory } from './journalLink'
+
+/**
+ * Asks before a category is deleted, and says where its lines go.
+ *
+ * {@link CategoryManageDialog} opens it. The news after it have an Undo, see {@link CategoryNoticeLine}. It can
+ * be closed while the server works; the news come all the same. Writing in the Mac app is not touched: each
+ * Mac keeps its own note and asks where to keep it.
+ * @param onClose - The question goes away, and whether the category does too.
+ * @example
+ * <CategoryDeletion category={work} categories={categories} onClose={closeQuestion} />
+ */
+export function CategoryDeletion({
+  category,
+  categories,
+  onClose,
+}: {
+  category: CategoryWithCount
+  categories: CategoryWithCount[]
+  onClose: (isDeleted: boolean) => void
+}) {
+  const destinationSelectId = useId()
+  const isOpenRef = useRef(true)
+  useInitialEffect(() => {
+    isOpenRef.current = true
+    return (): void => {
+      isOpenRef.current = false
+    }
+  })
+  const { deleteMutation } = useCategoryMutations({
+    isExplaining: () => isOpenRef.current,
+  })
+  const defaultId =
+    category.parentId ??
+    categories.find((candidate) => candidate.isDefault)?.id ??
+    null
+  const [state, setState] = useState<{
+    destinationId: number | null
+    error: string
+  }>({ destinationId: defaultId, error: '' })
+  const isSubmitting = useRef(false)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const children = categories.filter(
+    (candidate) => candidate.parentId === category.id,
+  )
+  const childNames = new Intl.ListFormat('en').format(
+    children.map((child) => child.name),
+  )
+  const conflicts = children.filter((child) =>
+    categories.some(
+      (candidate) =>
+        candidate.id !== category.id &&
+        candidate.id !== child.id &&
+        candidate.parentId === null &&
+        candidate.name === child.name,
+    ),
+  )
+  const busy = deleteMutation.isPending
+  const destination = categories.find(
+    (candidate) =>
+      candidate.id === state.destinationId &&
+      candidate.id !== category.id &&
+      candidate.id > 0,
+  )
+  // The pressed button was off while the server worked, so after a failure the focus has no place.
+  useUpdateEffect(() => {
+    if (busy || !state.error) return
+    contentRef.current
+      ?.querySelector<HTMLElement>(
+        destination ? '[data-confirm-delete]' : '[role="combobox"]',
+      )
+      ?.focus()
+  }, [busy, state.error])
+  const lineCount = category.completionCount
+  const confirm = async (): Promise<void> => {
+    if (isSubmitting.current || !destination || conflicts.length) return
+    isSubmitting.current = true
+    setState((current) => ({ ...current, error: '' }))
+    try {
+      const { deleted } = await deleteMutation.mutateAsync({
+        id: category.id,
+        targetCategoryId: destination.id,
+      })
+      const wasShown = followCategory(category.id, destination.id)
+      setCategoryNotice({
+        // Records that no journal shows, such as an open task of an old app, move without a word.
+        text:
+          lineCount > 0
+            ? `${category.name} is deleted. Its ${describeDayCount(lineCount)} ${lineCount === 1 ? 'is' : 'are'} in ${getCategoryPath(destination, categories)} now.`
+            : `${category.name} is deleted.`,
+        undo: { kind: 'delete', deleted, wasShown },
+      })
+      onClose(true)
+    } catch (failure) {
+      const reason = getCategoryDeleteNotFoundReason(failure)
+      // Another tab was faster, or the answer to the first try was lost.
+      if (reason === CATEGORY_DELETE_NOT_FOUND_REASON.source) {
+        setCategoryNotice({ text: `${category.name} was deleted already.` })
+        onClose(true)
+        return
+      }
+      const isDestinationGone =
+        reason === CATEGORY_DELETE_NOT_FOUND_REASON.destination
+      setState({
+        error: isDestinationGone
+          ? `${destination.name} is gone by now. Choose another category for the lines. Nothing was deleted.`
+          : categoryFormError(failure),
+        // Nobody has chosen another place yet, so none is filled in.
+        destinationId: isDestinationGone ? null : destination.id,
+      })
+    } finally {
+      isSubmitting.current = false
+    }
+  }
+
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose(false)
+      }}
+    >
+      <AlertDialogContent
+        ref={contentRef}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          // After Cancel; when the category is gone, the news take the place of its row.
+          const next =
+            document.querySelector<HTMLElement>(
+              `[data-delete-category="${category.id}"]`,
+            ) ??
+            document.querySelector<HTMLElement>(
+              '[role="dialog"] [data-category-notice]',
+            )
+          if (!next) return
+          event.preventDefault()
+          next.focus()
+        }}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            Delete “{getCategoryPath(category, categories)}”?
+          </AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="space-y-2">
+              <p>
+                {lineCount > 0
+                  ? `No line is deleted. The ${describeDayCount(lineCount)} in it ${
+                      destination
+                        ? `${lineCount === 1 ? 'goes' : 'go'} to ${getCategoryPath(destination, categories)}`
+                        : 'need another category'
+                    }.`
+                  : 'It has no finished lines.'}
+              </p>
+              {children.length > 0 ? (
+                <p>
+                  {childNames}{' '}
+                  {children.length === 1
+                    ? 'moves to the top level and keeps its lines.'
+                    : 'move to the top level and keep their lines.'}
+                </p>
+              ) : null}
+              <p>
+                A note in this category stays on your Mac, and CoreLive asks you
+                there where to keep it.
+              </p>
+            </div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {conflicts.length > 0 && (
+          <p role="alert" className="text-sm text-destructive">
+            Rename these subcategories before deleting:{' '}
+            {conflicts.map((child) => child.name).join(', ')}. The top level has
+            these names already.
+          </p>
+        )}
+        {lineCount > 0 ? (
+          <div className="space-y-1.5">
+            <Label htmlFor={destinationSelectId}>Move finished lines to</Label>
+            <Select
+              value={
+                state.destinationId === null ? '' : String(state.destinationId)
+              }
+              onValueChange={(value) =>
+                setState({ destinationId: Number(value), error: '' })
+              }
+              disabled={busy}
+            >
+              <SelectTrigger
+                id={destinationSelectId}
+                aria-label="Move finished lines to"
+                className="w-full"
+              >
+                <SelectValue placeholder="Choose a category…" />
+              </SelectTrigger>
+              <SelectContent>
+                {createCategoryHierarchy(categories)
+                  .ordered.filter(
+                    (candidate) =>
+                      candidate.id > 0 && candidate.id !== category.id,
+                  )
+                  .map((candidate) => (
+                    <SelectItem key={candidate.id} value={String(candidate.id)}>
+                      {getCategoryPath(candidate, categories)}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
+        {state.error && (
+          <p role="alert" className="text-sm text-destructive">
+            {state.error}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel>{busy ? 'Close' : 'Cancel'}</AlertDialogCancel>
+          <AlertDialogAction
+            data-confirm-delete
+            onClick={(event) => {
+              event.preventDefault()
+              void confirm()
+            }}
+            disabled={busy || !destination || conflicts.length > 0}
+            className={buttonVariants({ variant: 'destructive' })}
+          >
+            {busy ? 'Deleting…' : 'Delete'}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

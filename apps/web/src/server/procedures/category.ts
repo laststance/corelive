@@ -21,6 +21,7 @@ import {
   categoryDeletionTable,
   completedTable,
   completionSyncStateTable,
+  skillNodeTable,
   todoTable,
   type User,
 } from '@/db/schema'
@@ -36,6 +37,8 @@ import {
   CategoryListResponseSchema,
   CreateCategorySchema,
   DEFAULT_CATEGORY_SEED,
+  type DeletedCategory,
+  DeletedCategorySchema,
   UpdateCategorySchema,
 } from '../schemas/category'
 
@@ -450,7 +453,7 @@ export const updateCategory = authMiddleware
  * @param userId - Owner of the category.
  * @param id - Category to remove.
  * @param targetCategoryId - Destination; defaults to the parent, then the root default.
- * @returns The destination and the promoted child ids.
+ * @returns The destination, the promoted child ids, and what `category.restore` needs for the way back.
  * @throws ORPCError NOT_FOUND/FORBIDDEN/BAD_REQUEST/CONFLICT for the web error contract.
  * @example await removeCategoryInTransaction(tx, user.id, 3, 1)
  */
@@ -535,11 +538,12 @@ export async function removeCategoryInTransaction(
       .where(
         and(eq(categoryTable.userId, userId), eq(categoryTable.parentId, id)),
       )
-  await tx
+  const movedTodos = await tx
     .update(todoTable)
     .set({ categoryId: targetId, updatedAt: sql`${todoTable.updatedAt}` })
     .where(and(eq(todoTable.userId, userId), eq(todoTable.categoryId, id)))
-  await tx
+    .returning({ id: todoTable.id })
+  const movedLines = await tx
     .update(completedTable)
     .set({
       categoryId: targetId,
@@ -548,8 +552,9 @@ export async function removeCategoryInTransaction(
     .where(
       and(eq(completedTable.userId, userId), eq(completedTable.categoryId, id)),
     )
+    .returning({ id: completedTable.id })
   // Changing a sync-owned projection invalidates offline expected revisions atomically.
-  await tx
+  const movedStates = await tx
     .update(completionSyncStateTable)
     .set({
       categoryId: targetId,
@@ -562,6 +567,18 @@ export async function removeCategoryInTransaction(
         eq(completionSyncStateTable.cancelled, false),
       ),
     )
+    .returning({
+      lineId: completionSyncStateTable.completedId,
+      revision: completionSyncStateTable.revision,
+    })
+  const revisionByLine = new Map(
+    movedStates.map(({ lineId, revision }) => [lineId, revision]),
+  )
+  // The foreign key empties their link to the category in a moment.
+  const startedSkills = await tx
+    .select({ id: skillNodeTable.id })
+    .from(skillNodeTable)
+    .where(eq(skillNodeTable.categoryId, id))
   // The receipt commits with deletion, preserving the chosen destination for other hosts.
   await tx
     .insert(categoryDeletionTable)
@@ -577,6 +594,21 @@ export async function removeCategoryInTransaction(
     success: true as const,
     movedToCategoryId: targetId,
     promotedCategoryIds: children.map((child) => child.id),
+    deleted: {
+      id,
+      name: existing.name,
+      color: existing.color,
+      parentId: existing.parentId,
+      createdAt: existing.createdAt,
+      destinationId: targetId,
+      childIds: children.map((child) => child.id),
+      skillIds: startedSkills.map((skill) => skill.id),
+      todoIds: movedTodos.map((todo) => todo.id),
+      lines: movedLines.map((line): [number, number | null] => [
+        line.id,
+        revisionByLine.get(line.id) ?? null,
+      ]),
+    } satisfies DeletedCategory,
   }
 }
 
@@ -595,6 +627,7 @@ export const deleteCategory = authMiddleware
       success: z.literal(true),
       movedToCategoryId: z.number().int().positive(),
       promotedCategoryIds: z.array(z.number().int().positive()),
+      deleted: DeletedCategorySchema,
     }),
   )
   .handler(async ({ input, context }) => {

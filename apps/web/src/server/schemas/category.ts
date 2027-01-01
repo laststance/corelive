@@ -56,3 +56,33 @@ export const UpdateCategorySchema = z.object({
   parentId: z.number().int().positive().nullable().optional(),
   color: CategoryColorSchema.optional(),
 })
+
+const IdSchema = z.number().int().positive()
+/** More lines than one person finishes in many years; it only keeps an endless list out. */
+const MAX_RESTORED_ROWS = 200_000
+
+/**
+ * What a deletion took apart: the category, and which rows left it.
+ *
+ * `category.delete` answers with it, the browser keeps it beside its Undo, and `category.restore` takes it
+ * back. The server trusts no id in it: each row has to belong to the person and has to be where the
+ * deletion put it.
+ */
+export const DeletedCategorySchema = z.object({
+  id: IdSchema,
+  name: z.string().trim().min(1).max(30),
+  color: z.string().max(40),
+  parentId: IdSchema.nullable(),
+  /** Decides the place in the list. */
+  createdAt: z.date(),
+  destinationId: IdSchema,
+  childIds: z.array(IdSchema).max(MAX_RESTORED_ROWS),
+  /** Skills that started from the category. */
+  skillIds: z.array(IdSchema).max(MAX_RESTORED_ROWS),
+  todoIds: z.array(IdSchema).max(MAX_RESTORED_ROWS),
+  /** Finished lines, each with the revision that the deletion gave it. A line that no Mac sent has none. */
+  lines: z
+    .array(z.tuple([IdSchema, IdSchema.nullable()]))
+    .max(MAX_RESTORED_ROWS),
+})
+export type DeletedCategory = z.infer<typeof DeletedCategorySchema>
