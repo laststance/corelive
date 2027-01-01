@@ -15,7 +15,7 @@ function checkAddress(value: string): string | null {
   if (/^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]{2,}$/.test(value)) return null
   return /^[^\s@]+@$/.test(value)
     ? 'The part after @ is missing. Example: name@example.com'
-    : 'Not complete yet. Example: name@example.com'
+    : 'Not an email address. Example: name@example.com'
 }
 
 /**
@@ -51,5 +51,6 @@ export function checkSignUpField(name: string, typed: string): string | null {
  * @example keepsRule('password', 'long enough') // => true
  */
 export function keepsRule(name: string, value: string): boolean {
-  return value !== '' && checkSignUpField(name, value) === null
+  const sent = name === 'password' ? value : value.trim()
+  return sent !== '' && checkSignUpField(name, value) === null
 }

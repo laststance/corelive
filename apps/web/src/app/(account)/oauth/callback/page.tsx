@@ -42,11 +42,11 @@ type CallbackStatus =
   | 'return-error'
 
 /** Says why the page could not hand the sign-in over. The browser's own words for a lost request are for programmers.
- * @example describeReturnFailure(new TypeError('Failed to fetch')) // => 'You are signed in, but there was no answer. …'
+ * @example describeReturnFailure(new TypeError('Failed to fetch')) // => 'There was no answer. Check your connection, then try again.'
  */
 function describeReturnFailure(failure: unknown): string {
   if (failure instanceof TypeError)
-    return 'You are signed in, but there was no answer. Check your connection, then try again.'
+    return 'There was no answer. Check your connection, then try again.'
   return failure instanceof Error
     ? failure.message
     : 'You are signed in, but CoreLive did not open yet. Please try again.'
@@ -163,7 +163,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         errorDescription,
       })
       setErrorMessage(
-        `${isStoppedByChoice(error) ? 'You stopped the sign-in' : 'The sign-in was refused'}. You can try it here once more, or go back to CoreLive.`,
+        `${isStoppedByChoice(error) ? 'The sign-in was stopped' : 'The sign-in was refused'}. You can try it here once more, or go back to CoreLive.`,
       )
       return
     }

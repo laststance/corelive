@@ -917,3 +917,24 @@ test('Back stays back while the account is being finished', async () => {
   expect(screen.getByLabelText('Email address')).toBeVisible()
   expect(window.location.hash).toBe('')
 })
+
+// Value: protects=a press never looks dead; fails_when=the button stops turning while the finished account is signed in; no_claim=how long the service takes.
+test('after Google “Create account” turns until the account is signed in', async () => {
+  // Arrange
+  signUp.missingFields = ['username']
+  signUp.update.mockImplementation(async () => {
+    signUp.status = 'complete'
+    return work()
+  })
+  signUp.finalize.mockReturnValue(new Promise(() => undefined))
+  show({ isAfterGoogle: true })
+  await userEvent.type(screen.getByLabelText('Username'), 'hana_k')
+
+  // Act
+  const button = screen.getByRole('button', { name: 'Create account' })
+  await userEvent.click(button)
+
+  // Assert
+  expect(signUp.finalize).toHaveBeenCalledTimes(1)
+  expect(button).toHaveAttribute('aria-busy', 'true')
+})

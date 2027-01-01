@@ -293,7 +293,7 @@ test('a lost request is said in words', async () => {
   // Assert
   expect(
     await screen.findByText(
-      'You are signed in, but there was no answer. Check your connection, then try again.',
+      'There was no answer. Check your connection, then try again.',
     ),
   ).toBeVisible()
   expect(screen.queryByText(/Failed to fetch/)).toBeNull()
