@@ -40,7 +40,6 @@ minimumReleaseAgeExclude:
   - tailwindcss
   - '@tanstack/react-query'
   - zod
-  - react-hook-form
   - eslint-config-ts-prefixer
   - '@laststance/redux-storage-middleware'
 nodeLinker: hoisted

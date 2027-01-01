@@ -189,7 +189,7 @@ test('an address and a password sign in with one press, and lead to the page tha
     signIn.status = 'complete'
     return work()
   })
-  show('/skill-tree')
+  show('/exp')
 
   // Act
   await enter('  hana@example.com ', 'my secret words')
@@ -199,7 +199,7 @@ test('an address and a password sign in with one press, and lead to the page tha
     identifier: 'hana@example.com',
     password: 'my secret words',
   })
-  expect(onDone).toHaveBeenCalledExactlyOnceWith('/skill-tree')
+  expect(onDone).toHaveBeenCalledExactlyOnceWith('/exp')
 })
 
 // Value: protects=each mistake stands below its field, and the keyboard is there; fails_when=a mistake is silent, in words of the server, or at the wrong place; no_claim=every code of the service.
@@ -457,7 +457,7 @@ test('Google gets the page to return to, and a no at Google is explained once', 
   }
 
   // Act
-  show('/skill-tree')
+  show('/exp')
 
   // Assert
   expect(screen.getByRole('alert')).toHaveTextContent(
@@ -474,7 +474,7 @@ test('Google gets the page to return to, and a no at Google is explained once', 
   expect(signIn.authenticateWithRedirect).toHaveBeenCalledExactlyOnceWith({
     strategy: 'oauth_google',
     redirectUrl: '/login/sso-callback?redirect_url=%2Fhome',
-    redirectUrlComplete: '/skill-tree',
+    redirectUrlComplete: '/exp',
   })
 })
 
@@ -879,7 +879,7 @@ test('Google opens with a sign-in of its own after another way was tried', async
   signIn.password.mockResolvedValue(
     refuse('strategy_for_user_invalid', 'password'),
   )
-  show('/skill-tree')
+  show('/exp')
   await enter('hana@example.com', 'some words')
   expect(
     await screen.findByText(/Press “Continue with Google”, or get a code/),
@@ -894,7 +894,7 @@ test('Google opens with a sign-in of its own after another way was tried', async
   expect(signIn.authenticateWithRedirect).toHaveBeenCalledExactlyOnceWith({
     strategy: 'oauth_google',
     redirectUrl: '/login/sso-callback?redirect_url=%2Fhome',
-    redirectUrlComplete: '/skill-tree',
+    redirectUrlComplete: '/exp',
   })
   expect(screen.queryByText(/There was no answer/)).toBeNull()
 })
@@ -1109,14 +1109,14 @@ test('Forward finds the code again after a reload of the first step', async () =
 // Value: protects=the Mac app and a shared link get the person where they wanted; fails_when=the sign of a later step takes the place of the next page, which Clerk's links keep behind the `#`; no_claim=who makes such a link.
 test('the next page behind the # survives the later steps', async () => {
   // Arrange
-  window.history.replaceState(null, '', '/login#/?redirect_url=%2Fskill-tree')
-  show('/skill-tree')
+  window.history.replaceState(null, '', '/login#/?redirect_url=%2Fexp')
+  show('/exp')
 
   // Act
   await askForCode()
 
   // Assert
-  expect(window.location.search).toBe('?redirect_url=%2Fskill-tree')
+  expect(window.location.search).toBe('?redirect_url=%2Fexp')
   expect(window.location.hash).toBe('#next')
   window.history.replaceState(null, '', '/login')
 })

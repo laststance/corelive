@@ -112,6 +112,24 @@ describe('proxy route protection', () => {
   })
 })
 
+test('a signed-out visitor of EXP+ signs in first and comes back to it', async () => {
+  // Arrange
+  const proxyModule = await import('./proxy')
+  const handler = proxyModule.default as unknown as ProxyHandler
+
+  // Act
+  const result = await handler(
+    async () => ({ isAuthenticated: false }),
+    requestFor('/exp'),
+  )
+
+  // Assert
+  expect(result?.status).toBe(307)
+  expect(result?.headers.get('location')).toBe(
+    'https://corelive.app/login?redirect_url=https%3A%2F%2Fcorelive.app%2Fexp',
+  )
+})
+
 /** Every address under a folder of `src/app`, from the folders that hold a page. */
 function listPagePaths(group: string): string[] {
   const root = join(process.cwd(), 'src/app', group)

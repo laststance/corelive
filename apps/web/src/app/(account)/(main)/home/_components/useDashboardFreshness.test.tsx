@@ -144,6 +144,54 @@ describe('useDashboardFreshness', () => {
     expect(client.getQueryState(journalKey)?.isInvalidated).toBe(true)
   })
 
+  test('a refresh waits while somebody loads older lines, and the next one reads the list again', async () => {
+    // Arrange
+    const client = mountFreshness()
+    const categoryKey = orpc.category.list.key()
+    client.setQueryData(categoryKey, { categories: [{ completionCount: 60 }] })
+    let sendPage = (): void => undefined
+    const askedOffsets: number[] = []
+    const observer = new InfiniteQueryObserver(client, {
+      queryKey: orpc.completed.journal.key(),
+      queryFn: async ({ pageParam }) => {
+        askedOffsets.push(pageParam)
+        if (pageParam === 50)
+          await new Promise<void>((resolve) => {
+            sendPage = resolve
+          })
+        return { next: pageParam === 0 ? 50 : undefined }
+      },
+      initialPageParam: 0,
+      getNextPageParam: (page: { next?: number }) => page.next,
+    })
+    const stop = observer.subscribe(() => undefined)
+    await vi.advanceTimersByTimeAsync(0)
+    const more = observer.fetchNextPage({ cancelRefetch: false })
+    changeDataOnRefresh(client, categoryKey, {
+      categories: [{ completionCount: 61 }],
+    })
+
+    // Act
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(INTERVAL_MS)
+    })
+
+    // Assert
+    expect(askedOffsets).toEqual([0, 50])
+    sendPage()
+    expect((await more).data?.pages).toHaveLength(2)
+
+    // Act
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(INTERVAL_MS)
+    })
+
+    // Assert
+    expect(askedOffsets.slice(0, 3)).toEqual([0, 50, 0])
+    stop()
+    sendPage()
+  })
+
   test('re-reads the journal when the refreshed category list changed', async () => {
     // Arrange
     const client = mountFreshness()

@@ -209,7 +209,7 @@ interface NearPage {
 const PAGES: readonly NearPage[] = [
   { href: '/home', label: 'Dashboard', needsAccount: true },
   { href: '/home', place: '#journal', label: 'Journal', needsAccount: true },
-  { href: '/skill-tree', label: 'Skill Tree', needsAccount: true },
+  { href: '/exp', label: 'EXP+', needsAccount: true },
   { href: '/settings', label: 'Settings', needsAccount: true },
   {
     href: '/settings',
@@ -237,7 +237,7 @@ function countAllowed(name: string): number {
  * More is another word.
  * @param pathname - The address that has no page.
  * @returns The nearest page, or undefined when none is near or two are as near.
- * @example findNearestPage('/skil-tree') // => { href: '/skill-tree', label: 'Skill Tree', … }
+ * @example findNearestPage('/setings') // => { href: '/settings', label: 'Settings', … }
  */
 export function findNearestPage(pathname: string): NearPage | undefined {
   const typed = pathname.toLowerCase().replace(/\/+$/, '')

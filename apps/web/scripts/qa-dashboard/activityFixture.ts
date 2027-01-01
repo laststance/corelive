@@ -158,6 +158,7 @@ export function createActivityFixture(
       }
     }),
     dayDetail: os.input(DayDetailInputSchema).handler(({ input }) => {
+      if (mode === 'no-today') throw new ORPCError('INTERNAL_SERVER_ERROR')
       const zone = input.timezone ?? null
       const entries = datedEntries.filter(
         ({ completedAt }) => toLocalDayKey(completedAt, zone) === input.date,

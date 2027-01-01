@@ -60,7 +60,7 @@ interface DayDetailDialogProps {
  * chart and from the journal. The arrow keys, J and K go to the day before and after, up to today.
  * @param date - YYYY-MM-DD day; null keeps the dialog closed.
  * @param onOpenChange - Reports a close.
- * @param onNavigate - Moves by one day; without it there are no day buttons.
+ * @param onNavigate - Moves by one day; without it there are no day buttons and no keys for them.
  * @param fallbackFocusRef - Takes the focus when the opener is gone.
  * @example
  * <DayDetailDialog date={selectedDate} onOpenChange={(open) => !open && setSelectedDate(null)} />
@@ -149,7 +149,7 @@ export const DayDetailDialog = function DayDetailDialog({
   // The keys share the handlers of the two buttons, so both stop at today.
   // Esc dismiss is delegated to Radix Dialog natively (don't double-handle).
   useKeyboardNav({
-    isOpen,
+    isOpen: isOpen && onNavigate !== undefined,
     onPrev: handlePreviousDay,
     onNext: handleNextDay,
     // Dictated text would press J and K; the arrow keys stay.
