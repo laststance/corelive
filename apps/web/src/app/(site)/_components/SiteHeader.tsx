@@ -9,7 +9,7 @@ import { NavLink } from './NavLink'
 import { SITE_WIDTH_CLASS } from './siteWidth'
 
 /** On a phone the links stand closer, so that the name keeps its place beside them. */
-const LINK_CLASS = 'max-sm:px-2.5 max-[389px]:px-1.5'
+const LINK_CLASS = 'px-1.5 min-[24.375rem]:px-2.5 sm:px-4'
 
 /**
  * Name and main links of the public pages. The site layout renders it above every one of them, and
@@ -46,7 +46,7 @@ export function SiteHeader({ isSignedIn = false }: { isSignedIn?: boolean }) {
         {/* The text of the last link ends where the content ends. */}
         <nav
           aria-label="Main"
-          className="-mr-2.5 flex items-center max-[389px]:-mr-1.5 sm:-mr-4"
+          className="min-[24.375rem]:-mr-2.5 -mr-1.5 flex items-center sm:-mr-4"
         >
           <NavLink
             href="/download"

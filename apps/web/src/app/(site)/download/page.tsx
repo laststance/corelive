@@ -194,7 +194,13 @@ export default async function DownloadPage() {
           {RELEASE_STAGE ? (
             <p className="type-small mt-4 max-w-[48ch] text-pretty text-muted-foreground">
               {RELEASE_STAGE_NOTE}{' '}
-              <Link href="/help/alpha" className={STANDALONE_LINK_CLASS}>
+              <Link
+                href="/help/alpha"
+                className={cn(
+                  STANDALONE_LINK_CLASS,
+                  'pointer-coarse:flex pointer-coarse:w-fit',
+                )}
+              >
                 What does {RELEASE_STAGE} mean?
               </Link>
             </p>
