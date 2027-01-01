@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 
+import { OfflineNotice } from '@/components/OfflineNotice'
+
 import { SiteFooter } from './_components/SiteFooter'
 import { SiteHeader } from './_components/SiteHeader'
 import { SkipLink } from './_components/SkipLink'
@@ -21,6 +23,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
         {children}
       </main>
       <SiteFooter />
+      <OfflineNotice />
     </div>
   )
 }

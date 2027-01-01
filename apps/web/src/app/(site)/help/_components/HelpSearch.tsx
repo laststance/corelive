@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { cn } from '@/lib/utils'
+import { openWhenThere } from '@/lib/waitingPress'
 
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
 import {
@@ -163,6 +164,12 @@ export function HelpSearch({ className }: { className?: string }) {
       isLoading.current = false
     }
   }
+  useCycleEffect(() => {
+    if (index.state !== 'failed') return
+    const loadAgain = (): void => void load()
+    window.addEventListener('online', loadAgain)
+    return (): void => window.removeEventListener('online', loadAgain)
+  }, [index.state])
   const open = (word = readLastWord()): void => {
     const { activeElement } = document
     // Safari gives a button no focus when it is clicked.
@@ -240,7 +247,16 @@ export function HelpSearch({ className }: { className?: string }) {
     leavingFor.current = href
     close()
     // A row of this page can only take the focus after the dialog has let it go.
-    if (!isOnThisPage(href)) window.location.assign(href)
+    if (isOnThisPage(href)) return
+    if (navigator.onLine) window.location.assign(href)
+    // A new document would be the error page of the browser now. The notice says that the page waits.
+    else {
+      const title =
+        index.state === 'ready'
+          ? index.entries.find((entry) => entry.href === href)?.title
+          : undefined
+      openWhenThere(title ? `“${title}”` : 'The page', href)
+    }
   }
 
   return (
@@ -293,7 +309,11 @@ export function HelpSearch({ className }: { className?: string }) {
               // The same address again is no change for the browser, and the filter may hide the row.
               if (isSameRow)
                 window.dispatchEvent(new HashChangeEvent('hashchange'))
-            } else if (href === null && opener.current instanceof HTMLElement)
+            } else if (
+              // Without a connection this page stays, and the keyboard goes on where it was.
+              (href === null || !navigator.onLine) &&
+              opener.current instanceof HTMLElement
+            )
               opener.current.focus()
           }}
           className="top-[10vh] flex max-h-[80vh] translate-y-0 flex-col gap-0 overflow-hidden p-0 max-sm:top-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:border-0 sm:max-w-2xl"

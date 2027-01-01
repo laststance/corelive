@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 
-import { MessageCard } from '@/components/MessageCard'
+import { PAGE_FAILURE_TITLE } from '@/components/failureTitles'
 import {
   PageFailureActions,
   PageFailureNote,
@@ -10,57 +10,60 @@ import {
   usePageFailure,
   type PageFailureProps,
 } from '@/components/PageFailure'
+import { useMounted } from '@/hooks/use-mounted'
+import { mayBeSignedIn } from '@/lib/mayBeSignedIn'
+
+import { SiteMessage } from './(site)/_components/SiteMessage'
 
 /**
- * Stands in for a page outside the Dashboard that failed, such as sign-in.
+ * Stands in for a page outside the Dashboard that failed, such as sign-in, in the frame of the website.
  *
  * Next.js renders it. `(main)/error.tsx` does the same beside the sidebar, and `global-error.tsx`
- * catches a failure of the root layout. The way out is the start page, because the Dashboard would send
- * a person who is not signed in back to the page that failed.
+ * catches a failure of the root layout.
  * @example
  * // Rendered by Next.js when a page throws.
  */
 const RouteError = function RouteError(props: PageFailureProps) {
-  const {
-    titleRef,
-    isConnectionLost,
-    isServerError,
-    isTrying,
-    hasFailedAgain,
-    tryAgain,
-  } = usePageFailure(props, 'CoreLive')
-  const pathname = usePathname()
+  const { pageRef, failure } = usePageFailure(props, 'CoreLive')
+  // Without a page there is no address either, for example in a test.
+  const pathname = usePathname() ?? ''
+  const isMounted = useMounted()
+  const isSignedIn = isMounted && mayBeSignedIn(document.cookie)
+  /** The frame of the signed-in pages can fail too, and then this page stands in for them. */
+  const isDashboard = /^\/(?:home|settings|skill-tree)\b/.test(pathname)
 
   return (
-    <div ref={titleRef}>
-      <MessageCard
-        title="This page could not open"
-        product="CoreLive"
+    <div ref={pageRef}>
+      <SiteMessage
+        title={PAGE_FAILURE_TITLE}
+        isSignedIn={isSignedIn}
         actions={
           <PageFailureActions
-            isTrying={isTrying}
-            hasFailedAgain={hasFailedAgain}
-            onTryAgain={tryAgain}
-            exits={[
-              { href: '/', label: 'Start page' },
-              { href: '/home', label: 'Go to Dashboard' },
-            ]}
+            failure={failure}
+            // The Dashboard would lead back to the page that failed when its own frame did.
+            exits={
+              isSignedIn && !isDashboard
+                ? [{ href: '/home', label: 'Go to Dashboard' }]
+                : [
+                    { href: '/', label: 'Start page' },
+                    { href: '/help', label: 'Help' },
+                  ]
+            }
           />
         }
-        note={<PageFailureNote digest={props.error.digest} />}
+        note={
+          <PageFailureNote
+            digest={props.error.digest}
+            isOffline={failure.recovery.state !== 'failed'}
+          />
+        }
       >
         {/* Without a sidebar, nothing else says which page it was. */}
-        <p className="wrap-anywhere font-mono text-sm text-foreground">
+        <p className="wrap-anywhere font-mono text-base text-foreground">
           {pathname}
         </p>
-        <PageFailureText
-          hasFailedAgain={hasFailedAgain}
-          isConnectionLost={isConnectionLost}
-          isServerError={isServerError}
-          // The frame of the signed-in pages can fail too, and then this page stands in for them.
-          hasLines={/^\/(?:home|settings|skill-tree)\b/.test(pathname)}
-        />
-      </MessageCard>
+        <PageFailureText failure={failure} hasLines={isDashboard} />
+      </SiteMessage>
     </div>
   )
 }

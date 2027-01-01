@@ -10,13 +10,14 @@ export const TEXT_ID = 'help-text'
  *
  * It can be seen only while it has the focus. On a page of the help it also goes past the list of
  * all help pages.
+ * @param target - The id of the text, where the address does not tell it: an error page has no list beside it.
  * @example <SkipLink />
  */
-export function SkipLink() {
+export function SkipLink({ target }: { target?: string }) {
   const isBesideList = (usePathname() ?? '').startsWith('/help/')
   return (
     <a
-      href={isBesideList ? `#${TEXT_ID}` : '#content'}
+      href={`#${target ?? (isBesideList ? TEXT_ID : 'content')}`}
       className="focus:not-sr-only! focus:fixed! focus:px-4! focus:py-2! sr-only z-50 rounded-md bg-primary text-sm font-medium text-primary-foreground focus:left-4 focus:top-4"
     >
       Skip to the text

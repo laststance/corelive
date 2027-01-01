@@ -32,14 +32,18 @@ export const DAY_LEVELS = [
 
 const OPEN_HELP_EVENT = 'corelive-open-help'
 
-/** What the page shows that is open. */
-export type HelpSubject = 'days' | 'skills' | 'settings'
+/** What the page shows that is open; `failure` is a page that did not open. */
+export type HelpSubject = 'days' | 'skills' | 'settings' | 'failure'
 
 /** The article of the full help about each page. */
 const ARTICLES: Record<HelpSubject, { href: string; name: string }> = {
   days: { href: '/help/dashboard', name: 'More about the Dashboard' },
   skills: { href: '/help/skill-tree', name: 'More about Skill Tree' },
   settings: { href: '/help/account', name: 'More about your account' },
+  failure: {
+    href: '/help/page-does-not-open',
+    name: 'More about a page that does not open',
+  },
 }
 
 const HELP_LINK =
@@ -162,6 +166,10 @@ function KeyList({ about }: { about: HelpSubject }) {
           .with('days', () => !('isAboutSkills' in entry))
           .with('skills', () => !('isAboutDays' in entry))
           .with('settings', () => true)
+          .with(
+            'failure',
+            () => !('isAboutDays' in entry) && !('isAboutSkills' in entry),
+          )
           .exhaustive(),
       ).map(({ keys, action, ...rest }) => (
         <div
@@ -193,8 +201,8 @@ function KeyList({ about }: { about: HelpSubject }) {
  *
  * {@link PageHeader} renders it, so help is one press away on every page.
  * @param about - What the page shows. It chooses the keys, the colors, and the article of the full help.
- * @param children - Questions about the page that is open. On Settings they come first, because nobody asks there
- * what a finished line is.
+ * @param children - Questions about the page that is open. On Settings and on a failed page they come first,
+ * because nobody asks there what a finished line is.
  * @example <PageHelp />
  */
 export function PageHelp({
@@ -224,6 +232,7 @@ export function PageHelp({
     return (): void => window.removeEventListener(OPEN_HELP_EVENT, open)
   })
 
+  const comesFirst = about === 'settings' || about === 'failure'
   const pageQuestions =
     children || about === 'days' ? (
       <HelpGroup title="This page">
@@ -303,7 +312,7 @@ export function PageHelp({
             </p>
           </DialogHeader>
           <div className="flex flex-col">
-            {about === 'settings' ? pageQuestions : null}
+            {comesFirst ? pageQuestions : null}
             <HelpGroup title="Finished lines">
               <HelpTopic question="What is a finished line?">
                 A line that you finished with <Kbd>⌘</Kbd> <Kbd>Enter</Kbd> in
@@ -324,7 +333,7 @@ export function PageHelp({
                 there, and this page follows by itself.
               </HelpTopic>
             </HelpGroup>
-            {about === 'settings' ? null : pageQuestions}
+            {comesFirst ? null : pageQuestions}
             {group ? (
               <HelpGroup title={group.title}>{group.questions}</HelpGroup>
             ) : null}
