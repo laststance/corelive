@@ -108,7 +108,7 @@ export function setBaseFieldValue(
  * @returns The final id; `ok: false` when the chain loops or exceeds 1,000 hops.
  * @example resolveMove({ a: 'b', b: 'c' }, 'a') // { id: 'c', ok: true }
  */
-export function resolveMove(
+function resolveMove(
   moves: Record<string, string>,
   id: string,
 ): { id: string; ok: boolean } {
