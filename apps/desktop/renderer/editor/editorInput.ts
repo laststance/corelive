@@ -66,6 +66,8 @@ export function useEditorInput(options: {
   onComposition?: (composing: boolean) => void
 }) {
   const pendingEdit = useRef<TextEditRange | null>(null)
+  /** Moves the caret behind a dictated text where the browser left it inside, and tells whether it did. */
+  const settleCaret = useRef<(() => boolean) | null>(null)
   const capture = (
     event:
       ClipboardEvent<HTMLTextAreaElement> | InputEvent<HTMLTextAreaElement>,
@@ -105,29 +107,44 @@ export function useEditorInput(options: {
     return true
   }
   /**
-   * Takes a text that arrives at once and without a key, as dictation writes it.
+   * Takes typed letters, or a text that arrives at once and without a key, as dictation writes it.
    *
-   * Behind a finished line it goes in together with its line break. Chromium then puts the caret where
-   * the text alone would end, one letter too early and inside its last word, so it is moved there.
+   * Behind a finished line, such a text goes in together with its line break. For one without a key,
+   * Chromium measures the place of the caret before this runs, so it leaves the caret one letter too
+   * early and inside the last word. The caret moves on right after, or before the next letter when that
+   * one comes first.
+   * @param event - Just before the browser inserts the text.
+   * @param text - The letters.
+   * @param hasMoved - The caret has just moved behind the text before this one. Its place after this text was measured before that.
    */
-  const insertDictated = (
-    field: HTMLTextAreaElement,
-    text: string,
+  const insertLetters = (
     event: InputEvent<HTMLTextAreaElement>,
+    text: string,
+    hasMoved: boolean,
   ): void => {
-    const end = field.selectionStart + 1 + text.length
-    if (!leaveFinishedLine(field, text)) {
-      capture(event)
-      return
+    const field = event.currentTarget
+    const start = field.selectionStart
+    const isWhole = text.length > 1
+    const isLeft = leaveFinishedLine(field, isWhole ? text : '')
+    // The new line stands for the space that somebody types between two things.
+    if (isLeft && (isWhole || text.trim() === '')) event.preventDefault()
+    else capture(event)
+    if (!isLeft && !hasMoved) return
+    const end = start + text.length + (isLeft ? 1 : 0)
+    const settle = (): boolean => {
+      if (settleCaret.current !== settle) return false
+      settleCaret.current = null
+      const { value, selectionStart, selectionEnd } = field
+      // Whoever moved the caret or selected something meanwhile keeps it.
+      const isInside =
+        selectionStart === end - 1 &&
+        selectionEnd === end - 1 &&
+        value.slice(0, end).endsWith(text)
+      if (isInside) field.setSelectionRange(end, end)
+      return isInside
     }
-    event.preventDefault()
-    setTimeout(() => {
-      const isThere = field.value.slice(0, end).endsWith(`\n${text}`)
-      const { selectionStart, selectionEnd } = field
-      // Whoever selected something meanwhile keeps it.
-      if (isThere && selectionStart === end - 1 && selectionEnd === end - 1)
-        field.setSelectionRange(end, end)
-    })
+    settleCaret.current = settle
+    setTimeout(settle)
   }
   const selection = (event: SyntheticEvent<HTMLTextAreaElement>): void => {
     options.onSelection?.({
@@ -149,6 +166,7 @@ export function useEditorInput(options: {
       ref: options.ref,
       value: options.value,
       onPaste: (event: ClipboardEvent<HTMLTextAreaElement>): void => {
+        settleCaret.current?.()
         // A picture on the clipboard writes nothing into the note.
         if (event.clipboardData.getData('text/plain') !== '')
           leaveFinishedLine(event.currentTarget)
@@ -160,19 +178,14 @@ export function useEditorInput(options: {
       },
       onBeforeInput: (event: InputEvent<HTMLTextAreaElement>): void => {
         const { data } = event
+        const hasMoved = settleCaret.current?.() === true
         const isTyped =
           !isEditorComposing(event) &&
           typeof data === 'string' &&
           data !== '' &&
-          !data.startsWith('\n')
-        if (isTyped && data.length > 1) {
-          insertDictated(event.currentTarget, data, event)
-          return
-        }
-        const isLeft = isTyped && leaveFinishedLine(event.currentTarget)
-        // The new line stands for the space that somebody types between two things.
-        if (isLeft && data.trim() === '') event.preventDefault()
-        capture(event)
+          (hasMoved || !data.startsWith('\n'))
+        if (isTyped) insertLetters(event, data, hasMoved)
+        else capture(event)
       },
       onClick: (event: MouseEvent<HTMLTextAreaElement>): void => {
         if (!options.hasCheckMarks) return
@@ -192,6 +205,7 @@ export function useEditorInput(options: {
       onCompositionStart: (
         event: CompositionEvent<HTMLTextAreaElement>,
       ): void => {
+        settleCaret.current?.()
         // Dictation can start a word without a key. The browser puts its letters where the caret is after this.
         leaveFinishedLine(event.currentTarget)
         options.onComposition?.(true)
@@ -199,6 +213,7 @@ export function useEditorInput(options: {
       onCompositionEnd: (_event: CompositionEvent<HTMLTextAreaElement>): void =>
         options.onComposition?.(false),
       onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+        settleCaret.current?.()
         if (
           event.key.toLowerCase() === 'z' &&
           event.metaKey &&
