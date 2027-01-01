@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { SignUpForm } from './SignUpForm'
+import { readWaitingNames } from './typedNames'
 
 /** Plays the object of Clerk that holds one sign-up. Each test says what the next call answers. */
 const signUp = vi.hoisted(() => ({
@@ -284,7 +285,12 @@ test('after Google only the username is missing', async () => {
   expect(screen.queryByLabelText('Password')).toBeNull()
   expect(screen.queryByRole('button', { name: /Google/ })).toBeNull()
 
-  expect(screen.getByText('hana.k@example.com')).toBeVisible()
+  // Somebody who only wanted to sign in learns that there was no account.
+  expect(
+    screen.getByText(/It has no CoreLive account yet\./),
+  ).toHaveTextContent(
+    'Google gave us hana.k@example.com. It has no CoreLive account yet. Choose a username to create one.',
+  )
 
   // Act: the name is suggested here too.
   expect(screen.getByLabelText('Username')).toHaveValue('hana_k')
@@ -822,10 +828,12 @@ test('a step after Google that asks for more than a username goes to the form of
   )
 })
 
-test('a reload after the account was made offers only the sign-in', () => {
+// Value: protects=an account that is made can be entered; fails_when=the way out leads to the filled sign-up, which can only refuse the address; no_claim=how the sign-in goes on.
+test('a reload after the account was made offers only the sign-in', async () => {
   // Arrange
   window.history.replaceState(null, '', '/sign-up#next')
   signUp.status = 'complete'
+  signUp.emailAddress = 'hana.k@example.com'
 
   // Act
   show()
@@ -835,6 +843,18 @@ test('a reload after the account was made offers only the sign-in', () => {
     screen.getByRole('heading', { name: 'Your account is ready' }),
   ).toBeVisible()
   expect(screen.queryByLabelText('Password')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull()
+
+  // Act
+  const link = screen.getByRole('link', { name: 'Go to the sign-in' })
+  expect(link).toHaveAttribute('href', '/login')
+  link.addEventListener('click', (event) => event.preventDefault())
+  await userEvent.click(link)
+
+  // Assert
+  expect(readWaitingNames('sign-in')).toEqual({
+    emailAddress: 'hana.k@example.com',
+  })
 })
 
 // Value: protects=somebody who said no at Google knows why they are back; fails_when=the form stands there as if nothing had happened; no_claim=what Google says.

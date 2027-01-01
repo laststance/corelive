@@ -447,8 +447,11 @@ export function SignInForm({
         reason={step.reason}
         asks={asks}
         onFinish={() => void finishUp(step.title)}
-        onBack={goBack}
-      />
+      >
+        <button type="button" className={AUTH_LINK_CLASS} onClick={goBack}>
+          Start again
+        </button>
+      </FinishStep>
     )
 
   /** Says a reason of the password, or one of the whole form at the button that was pressed.

@@ -36,7 +36,12 @@ import { CodeStep, noteSending, type SentCode } from './CodeStep'
 import { FinishStep } from './FinishStep'
 import { stopMacSignIn } from './macSignIn'
 import { suggestUsername } from './suggestUsername'
-import { forgetNames, handOverNames, type TypedNames } from './typedNames'
+import {
+  forgetNames,
+  handOverAddress,
+  handOverNames,
+  type TypedNames,
+} from './typedNames'
 import { useAsk } from './useAsk'
 import { useFormSteps } from './useFormSteps'
 import { useReasons } from './useReasons'
@@ -285,8 +290,16 @@ export function SignUpForm({
         reason={step.reason}
         asks={asks}
         onFinish={() => void finishUp()}
-        onBack={goBack}
-      />
+      >
+        {/* The form would only refuse the address now. */}
+        <Link
+          href={signInHref}
+          className={AUTH_LINK_CLASS}
+          onClick={() => handOverAddress(signUp.emailAddress)}
+        >
+          Go to the sign-in
+        </Link>
+      </FinishStep>
     )
 
   const refusedName = reasonFor('username')
@@ -311,7 +324,7 @@ export function SignUpForm({
             <span className="font-medium text-foreground">
               {(isLoaded ? signUp.emailAddress : null) ?? 'your address'}
             </span>
-            . Only a username is missing.
+            . It has no CoreLive account yet. Choose a username to create one.
           </p>
         ) : macState === null ? (
           'See your finished lines in the browser too. CoreLive for Mac works without an account.'

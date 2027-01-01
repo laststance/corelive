@@ -1,6 +1,6 @@
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 
-import { AUTH_LINK_CLASS, AuthButton, AuthMessage, AuthStep } from './AuthParts'
+import { AuthButton, AuthMessage, AuthStep } from './AuthParts'
 import type { AuthReason } from './authReasons'
 import type { HelpTopicName } from './SignInHelp'
 import type { useAsk } from './useAsk'
@@ -13,7 +13,8 @@ import type { useAsk } from './useAsk'
  * @param title - What is done, such as "Your new password is saved".
  * @param reason - Why the last step did not work.
  * @param onFinish - Tries the last step once more. It leads on by itself.
- * @example <FinishStep title="Your account is ready" help="sign-up" asks={asks} onFinish={finish} onBack={goBack} />
+ * @param children - The way out, when the last step does not work: a link or a small button.
+ * @example <FinishStep title="Your account is ready" help="sign-up" asks={asks} onFinish={finish}>{wayOut}</FinishStep>
  */
 export function FinishStep({
   title,
@@ -21,14 +22,14 @@ export function FinishStep({
   reason,
   asks,
   onFinish,
-  onBack,
+  children,
 }: {
   title: string
   help: HelpTopicName
   reason?: AuthReason
   asks: ReturnType<typeof useAsk>
   onFinish: () => void
-  onBack: () => void
+  children: ReactNode
 }) {
   const { asking } = asks
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -51,11 +52,7 @@ export function FinishStep({
         reason={asking === null ? reason?.text : undefined}
         asks={asks}
       />
-      <p className="mt-3">
-        <button type="button" className={AUTH_LINK_CLASS} onClick={onBack}>
-          Start again
-        </button>
-      </p>
+      <p className="mt-3">{children}</p>
     </AuthStep>
   )
 }
