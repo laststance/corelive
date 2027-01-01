@@ -136,20 +136,13 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
       .insert(completedTable)
       .values({ userId, categoryId, title: 'Fix the menu' })
       .returning({ id: completedTable.id })
-    await scratch.db
-      .insert(categoryTable)
-      .values({ userId, name: 'Client site', parentId: categoryId })
     const work = await addSkill('Work')
-    await putUnder(work, await addSkill('Client site'))
     await addReadyMadeTree(READY_MADE)
     await scratch.db.execute(
       sql`INSERT INTO "NodeAssignment" ("nodeId", "completedId", "todoText") VALUES (${work}, ${line!.id}, 'Fix the menu')`,
     )
     await scratch.db.execute(
       sql`INSERT INTO "NodeAssignment" ("nodeId", "todoId", "todoText") VALUES (${work}, ${task!.id}, 'Old task')`,
-    )
-    await scratch.db.execute(
-      sql`INSERT INTO "NodeAssignment" ("nodeId", "todoText") VALUES (${work}, '')`,
     )
     const readRest = async () => ({
       categories: await scratch.db.select().from(categoryTable),
@@ -242,12 +235,24 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
       '0 texts of finished lines, 1 skills, names of trees and places that a person made',
     ],
     [
-      'the place of a skill that a person put under another one',
+      'the place of a skill under another one, also where the categories do the same',
       async (): Promise<void> => {
-        await scratch.db.insert(categoryTable).values({ userId, name: 'Home' })
-        await putUnder(await addSkill('Work'), await addSkill('Home'))
+        await scratch.db
+          .insert(categoryTable)
+          .values({ userId, name: 'Client site', parentId: categoryId })
+        await putUnder(await addSkill('Work'), await addSkill('Client site'))
       },
       '0 texts of finished lines, 1 skills, names of trees and places that a person made',
+    ],
+    [
+      'a line that is gone and left no words',
+      async (): Promise<void> => {
+        const work = await addSkill('Work')
+        await scratch.db.execute(
+          sql`INSERT INTO "NodeAssignment" ("nodeId", "todoText") VALUES (${work}, '')`,
+        )
+      },
+      '1 texts of finished lines, 0 skills, names of trees and places that a person made',
     ],
     [
       'a description',
