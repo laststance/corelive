@@ -28,6 +28,86 @@ test('somebody without an account finishes a line in the note of the start page'
     .toEqual([expect.stringMatching(/^\d+:\d\d [AP]M\nBuy stamps$/)])
 })
 
+test.for([
+  [1440, 900],
+  [430, 932],
+] as const)(
+  'somebody with a window of %i by %i sees the download, the button for a line and what a reload does without scrolling',
+  async ([width, height], { person }) => {
+    // Arrange
+    const page = await person.openSignedOut('/')
+
+    // Act
+    await page.setViewportSize({ width, height })
+
+    // Assert
+    for (const control of [
+      page.getByRole('link', { name: 'Download for Mac' }).first(),
+      page.getByRole('button', { name: /^Finish the line/ }),
+      page.getByText('A reload brings the example back.'),
+    ]) {
+      const place = await control.boundingBox()
+      expect(place!.y + place!.height).toBeLessThanOrEqual(height)
+    }
+  },
+)
+
+test('on a narrow screen, a pressed button finishes the line and stays where it was pressed', async ({
+  person,
+}) => {
+  // Arrange
+  const page = await person.openSignedOut('/')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => window.scrollTo(0, 300))
+
+  // Act
+  await page.getByRole('button', { name: /^Finish the line/ }).click()
+  await page.getByText('4 finished lines', { exact: true }).waitFor()
+
+  // Assert
+  expect(await page.evaluate(() => window.scrollY)).toBe(300)
+})
+
+test('the list of today scrolls to the newest finished line', async ({
+  person,
+}) => {
+  // Arrange
+  const page = await person.openSignedOut('/')
+  const note = page.getByRole('textbox', { name: 'Note to try' })
+  await note.fill('')
+
+  // Act
+  for (const line of ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven']) {
+    await note.pressSequentially(line)
+    await note.press('Meta+Enter')
+    await note.press('Enter')
+  }
+
+  // Assert
+  const list = page.getByRole('list', { name: 'Finished today' })
+  const room = await list.boundingBox()
+  const newest = await list.getByText('Seven').boundingBox()
+  expect(newest!.y + newest!.height).toBeLessThanOrEqual(room!.y + room!.height)
+})
+
+test('a finished line that is longer than the list of today shows its beginning there', async ({
+  person,
+}) => {
+  // Arrange
+  const page = await person.openSignedOut('/')
+  const note = page.getByRole('textbox', { name: 'Note to try' })
+  await note.fill('Call Ada about Friday. '.repeat(20).trim())
+
+  // Act
+  await note.press('Meta+Enter')
+
+  // Assert
+  const list = page.getByRole('list', { name: 'Finished today' })
+  const room = await list.boundingBox()
+  const time = await list.getByText(/^\d+:\d\d [AP]M$/).boundingBox()
+  expect(time!.y).toBeGreaterThanOrEqual(room!.y)
+})
+
 test('the start page names the newest release, and its button leads to the file', async ({
   person,
 }) => {
