@@ -8,8 +8,13 @@
  */
 
 import { DOCUMENTATION_URL } from '@corelive/desktop-contract/constants'
-import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
-import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeImage, shell } from 'electron'
+import type {
+  BaseWindow,
+  KeyboardEvent,
+  MenuItemConstructorOptions,
+  MessageBoxOptions,
+} from 'electron'
 
 import type { AutoUpdater } from './AutoUpdater'
 import type { ConfigManager } from './ConfigManager'
@@ -26,6 +31,18 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
   Ctrl: 'Control',
   Alt: 'Option',
   '-': 'Minus',
+}
+
+/** Gives a menu item the symbol that macOS 26 puts beside its own Undo and Redo. Older versions show none.
+ * @param name - The name of an SF Symbol.
+ * @returns Nothing outside Electron, as in tests and in the script of the help.
+ * @example menuSymbol('arrow.uturn.backward') // => { icon }
+ */
+function menuSymbol(name: string): Pick<MenuItemConstructorOptions, 'icon'> {
+  const hasSymbols =
+    process.versions.electron !== undefined &&
+    Number.parseInt(process.getSystemVersion(), 10) >= 26
+  return hasSymbols ? { icon: nativeImage.createMenuSymbol(name) } : {}
 }
 
 /** Makes a menu item that only a development run has, so the help for people does not name it.
@@ -228,8 +245,21 @@ export class MenuManager {
     return {
       label: 'Edit',
       submenu: [
-        { label: 'Undo', accelerator: 'CmdOrCtrl+Z', role: 'undo' },
-        { label: 'Redo', accelerator: 'Shift+CmdOrCtrl+Z', role: 'redo' },
+        // The roles would reach only the field, and LiveEditor has an answer of its own to these keys.
+        {
+          label: 'Undo',
+          accelerator: 'CmdOrCtrl+Z',
+          ...menuSymbol('arrow.uturn.backward'),
+          click: async (_item, window, event): Promise<void> =>
+            this.takeStep('undo', window, event),
+        },
+        {
+          label: 'Redo',
+          accelerator: 'Shift+CmdOrCtrl+Z',
+          ...menuSymbol('arrow.uturn.forward'),
+          click: async (_item, window, event): Promise<void> =>
+            this.takeStep('redo', window, event),
+        },
         { type: 'separator' },
         { label: 'Cut', accelerator: 'CmdOrCtrl+X', role: 'cut' },
         { label: 'Copy', accelerator: 'CmdOrCtrl+C', role: 'copy' },
@@ -379,6 +409,35 @@ export class MenuManager {
       return
     }
     this.windowManager.showLiveEditor()
+  }
+
+  /**
+   * Undoes or redoes, for Edit ▸ Undo and Edit ▸ Redo and for their keys.
+   *
+   * LiveEditor opens a finished line for ⌘Z where its field has nothing to undo. A pressed key reaches the page
+   * first, and macOS brings it here only when the page left it. A click comes here at once, so the page gets the
+   * key from here and answers the same way.
+   * @param window - The window with the focus; none while a dialog of macOS has it.
+   * @param event - What chose the item. A program that chooses it gives none and counts as a click.
+   * @example await this.takeStep('undo', window, event)
+   */
+  private async takeStep(
+    step: 'undo' | 'redo',
+    window: BaseWindow | undefined,
+    event?: KeyboardEvent,
+  ): Promise<void> {
+    const editor = this.windowManager?.getLiveEditorWindow()
+    // Return on a chosen item is no click either, but it is not the key that the page has seen.
+    const isKey = event?.triggeredByAccelerator && event.metaKey
+    if (isKey || !editor || window !== editor) {
+      // macOS knows the field with the caret, also in its own dialogs.
+      Menu.sendActionToFirstResponder(`${step}:`)
+      return
+    }
+    const isLeft = await editor.webContents.executeJavaScript(
+      `(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: ${step === 'redo'}, bubbles: true, cancelable: true }))`,
+    )
+    if (isLeft) editor.webContents[step]()
   }
 
   /** Runs one File menu action on the selected note. It does nothing before the workspace exists.
