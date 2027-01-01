@@ -184,6 +184,8 @@ describe('a file in which something is named that is not there', () => {
       ...state,
       drafts: { [general]: drafts[general]! },
       categories: state.categories.filter(({ id }) => id !== work),
+      // The new category went into the old one, which had gone into General before.
+      selectedCategoryId: gone,
       categoryMoves: { [work]: gone, [gone]: general },
     }))
 
@@ -202,6 +204,37 @@ describe('a file in which something is named that is not there', () => {
     expect(view.recoveryCopyCount).toBe(1)
     const copies = await client.call('recoveryCopies', { offset: 0, limit: 10 })
     expect(copies.copies.map((copy) => copy.text)).toEqual(['Call Ada'])
+  })
+
+  test('makes no recovery copy of a note that stands in another note now', async () => {
+    // Arrange
+    const workspace: OfflineWorkspace = {
+      ...usedWorkspace(),
+      dailyLines: { categoryId: null, lines: [], lastAddedDay: null },
+    }
+    const { client, file } = await openFile(workspace)
+    await file.update(({ drafts, ...state }) => ({
+      ...state,
+      drafts: {
+        [general]: {
+          ...drafts[general]!,
+          rows: [...drafts[general]!.rows, ...drafts[work]!.rows],
+        },
+      },
+      categories: state.categories.filter(({ id }) => id !== work),
+      selectedCategoryId: gone,
+      categoryMoves: { [work]: general, [gone]: general },
+    }))
+
+    // Act
+    const view = await client.call('open', null)
+
+    // Assert
+    expect(view.recoveryCopyCount).toBe(0)
+    expect(view.draft.rows.map((row) => row.text)).toEqual([
+      'Buy tea',
+      'Call Ada',
+    ])
   })
 
   test('leaves a line that the dashboard has as it is, so it goes on following the deletions there', async () => {

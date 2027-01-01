@@ -93,37 +93,46 @@ export function mendReferences(state: OfflineWorkspace): OfflineWorkspace {
 }
 
 /**
- * Keeps the note of an open category that is gone, when the file before this one still has it.
+ * Keeps the writing that was thrown away with a category, when the file before this one still has it.
  *
  * {@link mendReferences} opens the file again, and the next save would replace the one before it. When CoreLive
  * was closed right after the category had gone away, that one is the last place with the words. Details shows
- * them under "Recovery copies".
+ * them under "Recovery copies". A row keeps its id when its category goes into another one, so a row that is
+ * in no note any more was thrown away.
  *
  * @param state - The file in which the open category is missing.
  * @param previous - The file before it, or null when it cannot be read.
- * @returns The recovery copies of the workspace, with the note at their end when there is one.
- * @example withLostNote(state, previous, { now: Date.now(), nextId: randomUUID }).at(-1)?.text // => 'Call Ada'
+ * @returns The recovery copies of the workspace, with one more for each note that was thrown away.
+ * @example withLostNotes(state, previous, { now: Date.now(), nextId: randomUUID }).at(-1)?.text // => 'Call Ada'
  */
-export function withLostNote(
+export function withLostNotes(
   state: OfflineWorkspace,
   previous: OfflineWorkspace | null,
   { now, nextId }: Pick<CategoryContext, 'now' | 'nextId'>,
 ): OfflineWorkspace['recoveryCopies'] {
   const categoryId = findFallback(state)
-  const text = previous?.drafts[state.selectedCategoryId]?.rows
-    .map((row) => row.text)
-    .join('\n')
-  const isLost = !hasNote(state, state.selectedCategoryId)
-  if (!isLost || !text?.trim() || categoryId === undefined)
+  if (
+    !previous ||
+    categoryId === undefined ||
+    hasNote(state, state.selectedCategoryId)
+  )
     return state.recoveryCopies
+  const kept = new Set(
+    Object.values(state.drafts).flatMap(({ rows }) => rows.map(({ id }) => id)),
+  )
+  const lost = Object.entries(previous.drafts).filter(
+    ([id, { rows }]) =>
+      !hasNote(state, id) &&
+      rows.some((row) => row.text.trim() !== '' && !kept.has(row.id)),
+  )
   return [
     ...state.recoveryCopies,
-    {
+    ...lost.map(([, { rows }]) => ({
       id: nextId(),
       categoryId,
-      text,
+      text: rows.map(({ text }) => text).join('\n'),
       reason: 'Note of a category that went away',
       createdAt: now,
-    },
+    })),
   ]
 }

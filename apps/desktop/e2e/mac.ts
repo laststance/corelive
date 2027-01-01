@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import {
   copyFileSync,
   cpSync,
@@ -42,12 +42,14 @@ class Mac {
   }
 
   /**
-   * Leaves the files of this Mac as CoreLive 0.37.0 and older did after the sync had thrown away the
-   * category that was open (#370): the category and its note are gone, and the files still name it.
-   * @example mac.loseOpenCategory()
+   * Leaves the files of this Mac as CoreLive 0.37.0 and older did after the sync had thrown away a new
+   * category that was open (#370): it went into the old one of its name, which was deleted before.
+   * @param files - Both files, or only the current one when CoreLive was closed right afterwards.
+   * @example mac.loseOpenCategory(['device.json', 'device.recovery.json'])
    */
-  loseOpenCategory(): void {
-    for (const name of ['device.json', 'device.recovery.json']) {
+  loseOpenCategory(files: string[]): void {
+    const old = randomUUID()
+    for (const name of files) {
       const path = join(this.home, 'data/offline/workspaces', name)
       const file = JSON.parse(readFileSync(path, 'utf8'))
       const workspace = JSON.parse(file.payload)
@@ -56,7 +58,15 @@ class Mac {
         (category: { id: string }) => category.id !== open,
       )
       delete workspace.drafts[open]
-      workspace.categoryMoves[open] = workspace.categories[0].id
+      workspace.selectedCategoryId = old
+      workspace.categoryMoves = {
+        [open]: old,
+        [old]: workspace.categories[0].id,
+      }
+      for (const line of Object.values<{ categoryId: string }>(
+        workspace.completions,
+      ))
+        if (line.categoryId === open) line.categoryId = old
       const payload = JSON.stringify(workspace)
       const checksum = createHash('sha256').update(payload).digest('hex')
       writeFileSync(path, JSON.stringify({ ...file, payload, checksum }))

@@ -39,6 +39,7 @@ import {
   type CategoryContext,
 } from './categoryState'
 import { selectUploads } from './completionUpload'
+import { waitsForName } from './waitsForName'
 
 type CategoryReceipt = Extract<SyncOutcome, { kind: 'category' }>
 
@@ -485,14 +486,9 @@ function applyAdopted(
   const holder = reverse.get(receipt.serverId)
   if (holder && !state.categories.some((category) => category.id === holder)) {
     // The dashboard still has the category that was deleted here, and took the new one for it.
-    const isDeletionSent = Object.values(state.categoryOutbox).some(
-      (entry) =>
-        entry.state === 'sent' &&
-        entry.operation.type === 'delete' &&
-        entry.operation.localId === holder,
-    )
-    // It goes away there in a moment. The next merge sends the new one again, as one of its own.
-    if (isDeletionSent) return
+    const category = state.categories.find(({ id }) => id === operation.localId)
+    // Its deletion goes first now. Then the next merge sends the new one again, as one of its own.
+    if (!category || waitsForName(category, state, binding)) return
     // Neither could go first, so the new one goes on in the place of the old one.
     dropCategoryOperations(state, holder)
     for (const base of Object.values(binding.base))

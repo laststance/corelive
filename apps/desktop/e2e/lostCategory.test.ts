@@ -7,7 +7,7 @@ test.for(['0.36.0', '0.37.0'])(
   async (version, { mac }) => {
     // Arrange
     mac.useDataOf(version)
-    mac.loseOpenCategory()
+    mac.loseOpenCategory(['device.json', 'device.recovery.json'])
 
     // The first start mends the files, and the second one reads what it made of them.
     for (const text of ['Feed the cat', 'Buy tea']) {
@@ -53,3 +53,22 @@ test.for(['0.36.0', '0.37.0'])(
       .toMatch(/after an empty line {2}\nFeed the cat\nBuy tea$/)
   },
 )
+
+test('a note that the sync threw away is under Recovery copies when CoreLive was closed right afterwards', async ({
+  mac,
+}) => {
+  // Arrange: only the current file is from after the sync.
+  mac.useDataOf('0.37.0')
+  mac.loseOpenCategory(['device.json'])
+
+  // Act
+  const app = await mac.openCoreLive()
+  await app.type('Feed the cat')
+  await app.quit()
+  const reopened = await mac.openCoreLive()
+
+  // Assert
+  const copies = await reopened.readRecoveryCopies()
+  expect(copies).toHaveLength(1)
+  expect(copies[0]).toContain('- [x] Reply to Ada\nHalf a sent')
+})
