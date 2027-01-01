@@ -55,6 +55,8 @@ export function createSettingsBridge(): SettingsWindowAPI {
     onChanged: (listener) =>
       subscribeToMain('settings-window-changed', listener),
     onHidden: (listener) => subscribeToMain('settings-window-hidden', listener),
+    onOpenSection: (listener) =>
+      subscribeToMain('settings-open-section', listener),
     preferences: {
       patch: async (generation, command) =>
         typedInvoke('settings-window-preferences-patch', generation, command),
@@ -97,6 +99,7 @@ export function createSettingsBridge(): SettingsWindowAPI {
     place: createAppPlaceBridge(),
     updater: {
       checkForUpdates: async () => typedInvoke('updater-check-for-updates'),
+      download: async () => typedInvoke('updater-download'),
       quitAndInstall: async () => typedInvoke('updater-quit-and-install'),
       // A failed poll must reject so the renderer keeps its last successful snapshot; main's
       // error text stays out of the renderer and its logs.

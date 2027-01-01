@@ -173,6 +173,18 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
     [api],
   )
 
+  // The menus lead to one section, also while this window shows another one.
+  useCycleEffect(
+    () =>
+      api.onOpenSection((name) => {
+        const wanted = findSection(name)
+        if (!wanted) return
+        setView(wanted)
+        window.scrollTo(0, 0)
+      }),
+    [api],
+  )
+
   // A window that was closed starts where the last one was, for example at an agent that was just connected.
   useCycleEffect(() => {
     void window.settingsAPI?.settings

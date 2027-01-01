@@ -46,6 +46,7 @@ import {
   type NextAfterResult,
 } from './NativeFooter'
 import { NativeStateScene } from './NativeStateScene'
+import { UpdateLine } from './UpdateLine'
 import { YourYear } from './year/YourYear'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
@@ -572,6 +573,11 @@ function PreparedEditor({
       if (view === 'note') textarea.current?.focus()
     }
   }
+  /** Puts the focus back to the note, or to the button of the view that covers it. */
+  const goOn = (): void =>
+    ({ note: textarea, details: detailsButton, year: yearButton })[
+      view
+    ].current?.focus()
   const statusProps = {
     retrying,
     onRetry: retrySave,
@@ -672,14 +678,30 @@ function PreparedEditor({
       }
       nativeHeader={<NativeHeaderActions {...statusProps} />}
       nativeFooter={
-        settings.liveEditorShowStatusBar ? (
-          <div className="shrink-0">
-            {hasWritingStatus(view, viewFeedback, state) && (
-              <NativeFooter {...statusProps} />
-            )}
-            <MoveToApplicationsLine api={api.place} store={store} main={main} />
-          </div>
-        ) : undefined
+        // News about the app stands above the save line, which so keeps its place under the pointer. The Tab key
+        // still reaches the save line first: Tab and Return finish a line, and must never restart CoreLive.
+        <div className="flex shrink-0 flex-col-reverse">
+          {settings.liveEditorShowStatusBar && (
+            <>
+              {hasWritingStatus(view, viewFeedback, state) && (
+                <NativeFooter {...statusProps} />
+              )}
+              <MoveToApplicationsLine
+                api={api.place}
+                store={store}
+                main={main}
+              />
+            </>
+          )}
+          {/* Neither save nor sync, and without it nobody who turned the status off would hear of an update. */}
+          <UpdateLine
+            api={api}
+            note={textarea}
+            hasStatusLine={settings.liveEditorShowStatusBar}
+            isUnsaved={state.save === 'failed' || retrying}
+            onGoOn={goOn}
+          />
+        </div>
       }
       details={
         view === 'year' ? (

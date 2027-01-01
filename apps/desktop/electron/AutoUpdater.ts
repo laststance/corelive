@@ -6,6 +6,7 @@
  * @module electron/AutoUpdater
  */
 
+import type { AppUpdate } from '@corelive/desktop-contract/app-update'
 import {
   UPDATE_PROGRESS_PERCENT_MAX,
   UPDATE_PROGRESS_PERCENT_MIN,
@@ -22,8 +23,7 @@ import {
   readThemeChoice,
   toStoredTheme,
 } from '@corelive/live-editor/themes/choice'
-import { BrowserWindow, dialog, screen } from 'electron'
-import type { MessageBoxOptions, MessageBoxReturnValue } from 'electron'
+import { app, BrowserWindow, screen, autoUpdater as squirrel } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import type { ProgressInfo, UpdateInfo } from 'electron-updater'
 
@@ -105,18 +105,22 @@ export function normalizeDownloadProgress(
 // ============================================================================
 
 /**
- * Manages automatic application updates.
+ * Finds, downloads and installs newer versions.
+ *
+ * It opens no dialog: one that comes by itself takes the keys of somebody who writes (#336). What it knows
+ * stands in LiveEditor, in Settings and in the menus, and only a press there downloads or restarts.
  */
 export class AutoUpdater {
-  /** Track if update is available */
-  private updateAvailable: boolean
+  /** The newer version and how far it is, or null while none is known. */
+  private update: AppUpdate | null = null
 
-  /** Track if update is ready */
-  private updateDownloaded: boolean
+  /** The sentence that the person put away. */
+  private dismissedMessage: string | null = null
+
+  /** From the press on Restart until CoreLive is gone or stays open. */
+  private isRestarting = false
 
   private isChecking = false
-
-  private updatePromptPending = false
 
   private statusMessage: string | null = null
 
@@ -135,17 +139,20 @@ export class AutoUpdater {
   /**
    * Creates the updater and schedules its checks. Constructed once by `main.ts`
    * in packaged builds only.
-   * @param beforeInstall - Runs before quit-and-install; resolve `false` to cancel the install.
+   * @param beforeInstall - Runs before quit-and-install; resolve `false` to cancel the install. After `true` the
+   *   writing is closed, so CoreLive has to go.
    * @param scheduleAutomaticChecks - False keeps the updater quiet until someone asks for a check.
    * @param readThemePreference - Returns the raw stored desktop theme for the
    *   download HUD (#214). Contract: synchronous; called exactly once when a HUD
-   *   is created (on Download Now), and again for the next HUD after one closes;
+   *   is created (on Download), and again for the next HUD after one closes;
    *   later progress ticks never call it. Returning `undefined`, or throwing,
    *   paints the Default theme following the OS (a throw also logs
    *   `UPDATE_HUD_THEME_READ_FAILED`). Defaults to "no theme known".
+   * @param onUpdate - Runs when the version, its step or its sentence changed, but not for the progress.
    * @example
    * new AutoUpdater(prepareForQuit, true, () =>
    *   readUpdateHudThemePreference(offlineEditor?.controller.getSnapshot()),
+   *   showUpdate,
    * )
    */
   constructor(
@@ -153,9 +160,8 @@ export class AutoUpdater {
     scheduleAutomaticChecks = true,
     private readonly readThemePreference: () =>
       OfflinePreferences['theme'] | undefined = () => undefined,
+    private readonly onUpdate: () => void = () => undefined,
   ) {
-    this.updateAvailable = false
-    this.updateDownloaded = false
     this.downloadProgress = null
     this.updateProgressWindow = null
 
@@ -169,11 +175,19 @@ export class AutoUpdater {
       debug: (...args) => (log.debug as LogMethod)(...args),
     }
     autoUpdater.logger = updaterLogger
-    // The native Download Now prompt owns consent; electron-updater defaults to downloading immediately.
+    // Only a press downloads; electron-updater would start right after the check.
     autoUpdater.autoDownload = false
 
     this.setupAutoUpdater()
     if (scheduleAutomaticChecks) this.enableAutomaticChecks()
+  }
+
+  /** Takes the next step of the update, and tells everybody who shows it.
+   * @example this.setUpdate({ version: '0.38.0', step: 'ready', message: 'CoreLive 0.38.0 is ready' })
+   */
+  private setUpdate(update: AppUpdate | null): void {
+    this.update = update
+    this.onUpdate()
   }
 
   /**
@@ -182,37 +196,35 @@ export class AutoUpdater {
   setupAutoUpdater(): void {
     autoUpdater.on('checking-for-update', () => {
       log.info('Checking for update...')
-      // Reset state flags at the start of each check to ensure consistency
-      this.updateAvailable = false
-      this.updateDownloaded = false
-      this.clearDownloadProgress()
       this.logUpdaterStatus('Checking for update...')
     })
 
     autoUpdater.on('update-available', (info: UpdateInfo) => {
       log.info('Update available', info)
-      this.updateAvailable = true
       this.logUpdaterStatus('Update available')
-      this.showUpdateAvailableDialog(info).catch((err) => {
-        log.error('Failed to show update available dialog:', err)
+      // One that is on its way is finished first, and a known version keeps its sentence.
+      if (
+        this.update &&
+        (this.update.step !== 'available' ||
+          this.update.version === info.version)
+      )
+        return
+      this.setUpdate({
+        version: info.version,
+        step: 'available',
+        message: `CoreLive ${info.version} is available`,
       })
     })
 
     autoUpdater.on('update-not-available', (info: UpdateInfo) => {
       log.info('Update not available', info)
-      // Reset status flags when no update is available
-      this.updateAvailable = false
-      this.updateDownloaded = false
-      this.clearDownloadProgress()
       this.logUpdaterStatus('Update not available')
+      if (this.update?.step === 'available') this.setUpdate(null)
     })
 
+    // Who asked for a check or a download gets the error from its promise. A known update stays as it is.
     autoUpdater.on('error', (err: Error) => {
       log.error('Error in auto-updater:', err)
-      // A failed check cannot invalidate a package that already finished downloading.
-      this.updateAvailable = this.updateDownloaded
-      this.clearDownloadProgress()
-      this.logUpdaterStatus('Error in auto-updater')
     })
 
     autoUpdater.on('download-progress', (progressObj: ProgressInfo) => {
@@ -227,22 +239,62 @@ export class AutoUpdater {
       )
     })
 
+    // The file has arrived. Squirrel, the updater of macOS, unpacks it now and checks its signature.
     autoUpdater.on('update-downloaded', (info: UpdateInfo) => {
       log.info('Update downloaded', info)
-      this.updateDownloaded = true
       this.sendDownloadProgress({
         percent: UPDATE_PROGRESS_PERCENT_MAX,
         bytesPerSecond: this.downloadProgress?.bytesPerSecond ?? 0,
         transferred: this.downloadProgress?.total ?? 0,
         total: this.downloadProgress?.total ?? 0,
       })
-      this.closeUpdateProgressWindow()
-      this.downloadProgress = null
-      this.logUpdaterStatus('Update downloaded')
-      this.showUpdateDownloadedDialog().catch((err) => {
-        log.error('Failed to show update downloaded dialog:', err)
-      })
     })
+    squirrel.on('update-downloaded', this.onPackageChecked)
+    squirrel.on('error', this.onSquirrelError)
+  }
+
+  /** Offers the restart. `quitAndInstall` of electron-updater waits for the same event, so from here on it works at once. */
+  private readonly onPackageChecked = (): void => {
+    this.clearDownloadProgress()
+    this.logUpdaterStatus('Update downloaded')
+    if (!this.update) return
+    const { version } = this.update
+    this.setUpdate({
+      version,
+      step: 'ready',
+      message: `CoreLive ${version} is ready`,
+    })
+  }
+
+  /** Squirrel could not take the package, or could not install it after the press on Restart. */
+  private readonly onSquirrelError = (error: Error): void => {
+    log.error('macOS refused the update:', error)
+    if (this.isRestarting) this.openAgain()
+    else this.failDownload()
+  }
+
+  /** Offers the download again, after the connection or the package was bad.
+   * @example this.failDownload()
+   */
+  private failDownload(): void {
+    if (this.update?.step !== 'downloading') return
+    const { version } = this.update
+    this.clearDownloadProgress()
+    this.logUpdaterStatus('Failed to download update')
+    this.setUpdate({
+      version,
+      step: 'available',
+      message: `CoreLive ${version} was not downloaded`,
+    })
+  }
+
+  /** Starts this version again when the new one could not be installed: the writing is saved and closed by now,
+   * so a note that stayed open would take no letter.
+   * @example this.openAgain()
+   */
+  private openAgain(): void {
+    app.relaunch()
+    app.quit()
   }
 
   /**
@@ -271,13 +323,7 @@ export class AutoUpdater {
    * Checks for available updates.
    */
   checkForUpdates(): void {
-    // Keep an active or downloaded package until the user finishes this update.
-    if (
-      this.updateDownloaded ||
-      this.downloadProgress ||
-      this.updatePromptPending
-    )
-      return
+    if (this.isUnderWay()) return
     if (process.env.NODE_ENV === 'development') {
       log.info('Skipping update check in development mode')
       return
@@ -286,84 +332,32 @@ export class AutoUpdater {
     // Handle async rejection from electron-updater Promise
     void autoUpdater.checkForUpdatesAndNotify().catch((error) => {
       log.error('Failed to check for updates:', error)
-      // Preserve a package that finished while this check was in flight.
-      this.updateAvailable = this.updateDownloaded
-      this.clearDownloadProgress()
       this.logUpdaterStatus('Error in auto-updater')
     })
   }
 
-  /**
-   * Anchors an updater dialog to the main window when one is up, else shows it
-   * parentless — companion-mode update prompts (available / downloaded) must
-   * surface even with no main window (post-T18 the main window is gone).
-   * Mirrors `MenuManager.showMenuMessageBox`'s parent-or-parentless dispatch but
-   * returns the result so the caller can act on the clicked button.
-   * @param options - Electron message-box options (type/title/message/detail/buttons).
-   * @returns The dismissed-button result (`response` is the clicked button index).
-   * @example
-   * const { response } = await this.showUpdaterMessageBox({ type: 'info', message: 'Update Ready', buttons: ['Restart Now', 'Later'] })
+  /** True from the press on Download to the end of the update, when no check may disturb it.
+   * @example if (this.isUnderWay()) return
    */
-  private async showUpdaterMessageBox(
-    options: MessageBoxOptions,
-  ): Promise<MessageBoxReturnValue> {
-    // Always the app-modal (parentless) overload — there is no main window to
-    // anchor to (retired T18); this keeps update prompts reachable regardless.
-    return dialog.showMessageBox(options)
-  }
-
-  /**
-   * Shows dialog when update is available.
-   *
-   * @param info - Update information including version
-   */
-  async showUpdateAvailableDialog(info: UpdateInfo): Promise<void> {
-    // Repeated checks must not stack consent dialogs or restart an existing transfer.
-    if (
-      this.updatePromptPending ||
-      this.updateDownloaded ||
-      this.downloadProgress
+  private isUnderWay(): boolean {
+    return (
+      this.downloadProgress !== null ||
+      (this.update !== null && this.update.step !== 'available')
     )
-      return
-    this.updatePromptPending = true
-    try {
-      const result = await this.showUpdaterMessageBox({
-        type: 'info',
-        title: 'Update Available',
-        message: `A new version (${info.version}) is available!`,
-        detail:
-          'Would you like to download it now? The update will be installed when you restart the application.',
-        buttons: ['Download Now', 'Later'],
-        defaultId: 0,
-        cancelId: 1,
-      })
-
-      if (result.response === 0) {
-        this.startDownload()
-      } else {
-        this.logUpdaterStatus('Update postponed')
-      }
-    } finally {
-      this.updatePromptPending = false
-    }
   }
 
-  /** Starts the update selected from the Mac tool or its native download prompt exactly once.
+  /** Starts the download that somebody pressed for in LiveEditor or Settings, or that an agent asked for, exactly once.
+   * @returns False when no version waits for its download.
    * @example updater.startAvailableDownload()
    */
   startAvailableDownload(): boolean {
-    if (!this.updateAvailable || this.updateDownloaded || this.downloadProgress)
-      return false
-    this.startDownload()
-    return true
-  }
-
-  /** Begins the updater transfer after a user-authorized download and publishes its progress.
-   * @example this.startDownload()
-   */
-  private startDownload(): void {
-    // The native prompt can resolve after the same transfer was started from a client.
-    if (this.downloadProgress || this.updateDownloaded) return
+    if (this.update?.step !== 'available') return false
+    const { version } = this.update
+    this.setUpdate({
+      version,
+      step: 'downloading',
+      message: `Downloading CoreLive ${version}…`,
+    })
     this.sendDownloadProgress({
       percent: UPDATE_PROGRESS_PERCENT_MIN,
       bytesPerSecond: 0,
@@ -372,33 +366,29 @@ export class AutoUpdater {
     })
     void autoUpdater.downloadUpdate().catch((error) => {
       log.error('Failed to download update:', error)
-      this.clearDownloadProgress()
-      this.logUpdaterStatus('Failed to download update')
+      this.failDownload()
     })
+    return true
   }
 
-  /**
-   * Shows dialog when update has been downloaded.
+  /** What the line of LiveEditor shows: the update, until its sentence was put away.
+   * @example typedSend(window.webContents, 'updater-line-changed', updater.getLine())
    */
-  async showUpdateDownloadedDialog(): Promise<void> {
-    const result = await this.showUpdaterMessageBox({
-      type: 'info',
-      title: 'Update Ready',
-      message: 'Update downloaded successfully!',
-      detail: 'The application will restart to apply the update.',
-      buttons: ['Restart Now', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-    })
+  getLine(): AppUpdate | null {
+    return this.update?.message === this.dismissedMessage ? null : this.update
+  }
 
-    if (result.response === 0) {
-      await this.quitAndInstall()
-    }
+  /** Puts the sentence of {@link getLine} away until CoreLive starts again. The next sentence is shown again.
+   * @example updater.dismissLine()
+   */
+  dismissLine(): void {
+    this.dismissedMessage = this.update?.message ?? null
+    this.onUpdate()
   }
 
   /**
    * Stores native updater status for the Settings poll and writes the same line to the log.
-   * Called by update events and manual checks; actionable states also use native dialogs.
+   * Called by update events and manual checks.
    *
    * @param text - Status message to log.
    */
@@ -565,12 +555,7 @@ export class AutoUpdater {
    */
   async manualCheckForUpdates(): Promise<void> {
     // The renderer can continue showing progress or Restart without another network request.
-    if (
-      this.updateDownloaded ||
-      this.downloadProgress ||
-      this.updatePromptPending
-    )
-      return
+    if (this.isUnderWay()) return
     this.logUpdaterStatus('Checking for update...')
     try {
       const result = await autoUpdater.checkForUpdatesAndNotify()
@@ -582,9 +567,6 @@ export class AutoUpdater {
       }
     } catch (error) {
       log.error('Failed to manually check for updates:', error)
-      // A concurrent completed download remains installable even when the check fails.
-      this.updateAvailable = this.updateDownloaded
-      this.clearDownloadProgress()
       this.logUpdaterStatus('Error in auto-updater')
       throw error
     } finally {
@@ -593,18 +575,30 @@ export class AutoUpdater {
   }
 
   /**
-   * Force update installation.
+   * Saves everything, then installs the update and opens CoreLive again.
+   * LiveEditor, Settings and agents call it.
+   * @returns False when CoreLive stays open, because no update is ready or the writing could not be saved.
    */
   async quitAndInstall(): Promise<boolean> {
-    if (!this.updateDownloaded) return false
-    try {
-      if (!(await this.beforeInstall())) return false
-      autoUpdater.quitAndInstall()
-      return true
-    } catch {
+    if (this.update?.step !== 'ready' || this.isRestarting) return false
+    this.isRestarting = true
+    const isSaved = await this.beforeInstall().catch(() => false)
+    if (!isSaved) {
+      this.isRestarting = false
       log.error('Could not safely prepare writing for the update restart')
+      this.setUpdate({
+        ...this.update,
+        message: 'CoreLive did not restart',
+      })
       return false
     }
+    try {
+      autoUpdater.quitAndInstall()
+    } catch (error) {
+      log.error('Failed to install the update:', error)
+      this.openAgain()
+    }
+    return true
   }
 
   /**
@@ -614,11 +608,12 @@ export class AutoUpdater {
    */
   getUpdateStatus(): UpdaterStatus {
     return {
-      updateAvailable: this.updateAvailable,
-      updateDownloaded: this.updateDownloaded,
+      updateAvailable: this.update !== null,
+      updateDownloaded: this.update?.step === 'ready',
       downloadProgress: this.downloadProgress,
       isChecking: this.isChecking,
       message: this.statusMessage,
+      update: this.update,
     }
   }
 
@@ -645,12 +640,14 @@ export class AutoUpdater {
     autoUpdater.removeAllListeners('error')
     autoUpdater.removeAllListeners('download-progress')
     autoUpdater.removeAllListeners('update-downloaded')
+    // Only its own: electron-updater listens to Squirrel too.
+    squirrel.off('update-downloaded', this.onPackageChecked)
+    squirrel.off('error', this.onSquirrelError)
 
     this.closeUpdateProgressWindow()
 
     // Reset status flags
-    this.updateAvailable = false
-    this.updateDownloaded = false
+    this.update = null
     this.downloadProgress = null
     this.isChecking = false
     this.statusMessage = null

@@ -6,32 +6,17 @@ import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-w
 import { cn } from '@corelive/live-editor/cn'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 
 import type { DurableEditorStore } from './editor/DurableEditorStore'
+import { useMainValue } from './useMainValue'
 
 /** Reads where the app runs, and follows what main sends while it moves.
  * @returns The place, or null until main has answered.
  * @example const place = useAppPlace(api)
  */
-export function useAppPlace(api: AppPlaceAPI): AppPlace | null {
-  const [place, setPlace] = useState<AppPlace | null>(null)
-  useCycleEffect(() => {
-    let alive = true
-    const stop = api.onChanged(setPlace)
-    void api
-      .read()
-      // A change that came first is newer than this answer.
-      .then((answer) => alive && setPlace((current) => current ?? answer))
-      // Without an answer nothing is offered, and writing goes on.
-      .catch(() => undefined)
-    return (): void => {
-      alive = false
-      stop()
-    }
-  }, [api])
-  return place
-}
+export const useAppPlace = (api: AppPlaceAPI): AppPlace | null =>
+  useMainValue(api)
 
 /** The button that both places share. It keeps the focus while the app moves, so no key gets lost.
  * @example <MoveButton api={api} place={place} />
@@ -126,20 +111,22 @@ function OfferAfterFirstLine({
 }
 
 /** One sentence with its button. The empty status stays mounted, so a screen reader hears the sentence arrive.
+ * {@link UpdateLine} shares it. Two rows of text fit in its height.
  * @example <Line message="CoreLive was already open." />
  */
-function Line({
+export function Line({
   message,
   children,
-}: {
-  message: string | null
-  children?: ReactNode
-}) {
+  className,
+  ...props
+}: ComponentProps<'div'> & { message: string | null }) {
   return (
     <div
+      {...props}
       className={cn(
         'flex items-center gap-3 pl-6 pr-2 font-sans text-[13px] text-muted-foreground',
-        message && 'min-h-10 border-t border-border py-1',
+        message && 'min-h-10 border-t border-border py-0.5',
+        className,
       )}
     >
       <p role="status" className="min-w-0 flex-1 leading-4">

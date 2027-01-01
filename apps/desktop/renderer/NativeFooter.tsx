@@ -820,15 +820,22 @@ function FeedbackActions({
 }
 
 /** Puts a message away that has no time limit.
+ * @param label - For a screen reader, when another message can stand near it.
  * @example <DismissButton onDismiss={dismiss} />
  */
-function DismissButton({ onDismiss }: { onDismiss: () => void }) {
+export function DismissButton({
+  label = 'Dismiss message',
+  onDismiss,
+}: {
+  label?: string
+  onDismiss: () => void
+}) {
   return (
     <Button
       variant="ghost"
       size="icon"
       className="size-8 shrink-0"
-      aria-label="Dismiss message"
+      aria-label={label}
       title="Dismiss"
       onClick={onDismiss}
     >

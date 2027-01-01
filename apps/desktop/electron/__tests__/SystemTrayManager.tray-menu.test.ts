@@ -133,6 +133,28 @@ describe('SystemTrayManager tray menu — LiveEditor toggle + live hotkeys', () 
     expect(restoreFromTray).not.toHaveBeenCalled()
   })
 
+  // Value: protects=a person whose only menu is the icon, without a Dock icon or an open LiveEditor; fails_when=a version that was found is missing there, or its item stays after the version is gone.
+  test('the menu of the icon leads to a version that was found, as long as there is one', () => {
+    // Arrange
+    const { manager } = createManager()
+    const openUpdates = vi.fn()
+
+    // Act
+    manager.showUpdate('0.38.0', openUpdates)
+
+    // Assert
+    const first = lastBuiltTemplate()[0]
+    expect(first?.label).toBe('Update to CoreLive 0.38.0...')
+    ;(first?.click as () => void)()
+    expect(openUpdates).toHaveBeenCalledTimes(1)
+
+    // Act
+    manager.showUpdate(null, openUpdates)
+
+    // Assert
+    expect(lastBuiltTemplate()[0]?.label).toBe('Open Dashboard in browser ↗')
+  })
+
   test('opens Settings from the tray without exposing the retired Preferences label', () => {
     // Arrange
     const { manager, openSettings } = createManager()

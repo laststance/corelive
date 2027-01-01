@@ -370,6 +370,45 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
   ])
 })
 
+// Value: protects=a person without an open LiveEditor who should hear of an update; fails_when=the item still says "Check for Updates..." although a version is known, or it looks again in place of leading to the page with the buttons.
+test('the app menu names a version that was found and leads to its buttons in Settings', () => {
+  // Arrange
+  const openUpdates = vi.fn()
+  const manualCheckForUpdates = vi.fn(async () => undefined)
+  const menuManager = new MenuManager(
+    () => ({ manualCheckForUpdates }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    openUpdates,
+  )
+  menuManager.initialize({} as WindowManager, {} as unknown as ConfigManager)
+
+  // Act
+  menuManager.showUpdate('0.38.0')
+  const item = findItemByLabel(
+    lastBuiltTemplate(),
+    'Update to CoreLive 0.38.0...',
+  )
+  ;(item?.click as () => void)()
+
+  // Assert
+  expect(openUpdates).toHaveBeenCalledTimes(1)
+  expect(manualCheckForUpdates).not.toHaveBeenCalled()
+  expect(
+    findItemByLabel(lastBuiltTemplate(), 'Check for Updates...'),
+  ).toBeUndefined()
+
+  // Act: the server took the version back.
+  menuManager.showUpdate(null)
+
+  // Assert
+  expect(
+    findItemByLabel(lastBuiltTemplate(), 'Check for Updates...'),
+  ).toBeDefined()
+})
+
 // Value: protects=the year can be opened from the menu bar; fails_when=the item is gone or does nothing;
 // no_claim=what opens, see OfflineEditorIPC.test.ts.
 test('View ▸ Your Year opens the year', () => {

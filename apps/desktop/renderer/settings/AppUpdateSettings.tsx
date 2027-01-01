@@ -5,11 +5,12 @@
  *
  * Surfaces a "Check for updates" action when auto-update does not fire on its
  * own. The mounted Settings page polls the main process's current status;
- * update checks resolve only after the native check settles. When a download finishes, a
- * "Restart to update" button calls `updater.quitAndInstall()`.
+ * update checks resolve only after the native check settles. A newer version has the same sentence
+ * and the same button as in LiveEditor: **Download**, then **Restart**.
  *
  * @module components/electron/AppUpdateSettings
  */
+import type { AppUpdate } from '@corelive/desktop-contract/app-update'
 import { UPDATE_PROGRESS_PERCENT_MAX as UPDATE_DOWNLOAD_PROGRESS_MAX_PERCENT } from '@corelive/desktop-contract/constants'
 import type { UpdaterStatus } from '@corelive/desktop-contract/ipc'
 import { cn } from '@corelive/live-editor/cn'
@@ -25,7 +26,9 @@ import {
 } from '@corelive/live-editor/ui/card'
 import { Progress } from '@corelive/live-editor/ui/progress'
 import { Download, RefreshCw } from 'lucide-react'
-import { useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
+
+import { UpdateButton } from '../UpdateButton'
 
 import { log } from './lib/log'
 
@@ -39,35 +42,32 @@ function formatUpdaterStatus(rawMessage: string): string {
     return 'Checking for updates…'
   }
 
-  if (rawMessage === 'Update available') {
-    return 'A new version is available. Follow the prompt to download it.'
-  }
-
-  if (rawMessage === 'Update postponed') {
-    return "A new version is available. Check again when you're ready to download."
-  }
-
   if (rawMessage === 'Update not available') {
     return "You're on the latest version."
-  }
-
-  if (rawMessage === 'Update downloaded') {
-    return 'Update ready. Restart CoreLive to finish installing.'
-  }
-
-  if (rawMessage.startsWith('Downloading update:')) {
-    return rawMessage.replace('Downloading update:', 'Downloading update —')
   }
 
   if (rawMessage === 'Error in auto-updater') {
     return 'Could not check for updates. Try again in a moment.'
   }
 
-  if (rawMessage === 'Failed to download update') {
-    return 'Could not download the update. Try checking again.'
-  }
-
   return rawMessage
+}
+
+/** Adds to the sentence of LiveEditor what there is room for here.
+ * @param hasFailed - The download that somebody asked for has just stopped.
+ * @example describeUpdate({ version: '0.38.0', step: 'ready', message: 'CoreLive 0.38.0 is ready' }, false)
+ * // => 'CoreLive 0.38.0 is ready. It also installs when you quit CoreLive.'
+ */
+function describeUpdate(
+  { step, message }: AppUpdate,
+  hasFailed: boolean,
+): string {
+  if (step === 'downloading') return message
+  if (step === 'ready')
+    return `${message}. It also installs when you quit CoreLive.`
+  return hasFailed
+    ? `${message}. Check your connection, then download it again.`
+    : `${message}.`
 }
 
 /**
@@ -92,30 +92,30 @@ export const AppUpdateSettings = function AppUpdateSettings({
     downloadProgress: null,
     isChecking: false,
     message: null,
+    update: null,
   })
+  const checkButton = useRef<HTMLButtonElement>(null)
   const isChecking = manualCheckPending || updaterStatus.isChecking === true
-  const updateDownloaded = updaterStatus.updateDownloaded
-  const downloadProgress = updateDownloaded
-    ? null
-    : updaterStatus.downloadProgress
+  const { updateDownloaded, downloadProgress, update } = updaterStatus
   const isBusy = isChecking || downloadProgress !== null
   const statusMessage = isChecking
     ? formatUpdaterStatus('Checking for update...')
     : actionError
       ? actionError
-      : updateDownloaded
-        ? formatUpdaterStatus('Update downloaded')
-        : downloadProgress
-          ? // Announce the phase once; the progress bar exposes changing percentages.
-            'Downloading update…'
-          : updaterStatus.message
-            ? formatUpdaterStatus(updaterStatus.message)
-            : null
+      : update
+        ? // The sentence names the phase once; the progress bar exposes changing percentages.
+          describeUpdate(
+            update,
+            updaterStatus.message === 'Failed to download update',
+          )
+        : updaterStatus.message
+          ? formatUpdaterStatus(updaterStatus.message)
+          : null
 
   const hasFailed =
     !isChecking &&
     (actionError !== null ||
-      updaterStatus.message === 'Error in auto-updater' ||
+      (!update && updaterStatus.message === 'Error in auto-updater') ||
       updaterStatus.message === 'Failed to download update')
 
   // Clear an old action error only when native update work advances, not on identical polls.
@@ -194,6 +194,22 @@ export const AppUpdateSettings = function AppUpdateSettings({
     }
   }
 
+  /** Starts the download and shows it at once, before the next poll.
+   * @example <UpdateButton onDownload={() => void handleDownload()} />
+   */
+  const handleDownload = async (): Promise<void> => {
+    const updaterApi = window.settingsAPI?.updater
+    if (!updaterApi) return
+    setActionError(null)
+    try {
+      await updaterApi.download()
+      setUpdaterStatus(await updaterApi.getStatus())
+    } catch (error: unknown) {
+      log.error('Failed to start the download:', error)
+      setActionError('Could not download the update. Try again.')
+    }
+  }
+
   /**
    * Restarts the app to apply a downloaded update package.
    */
@@ -240,6 +256,7 @@ export const AppUpdateSettings = function AppUpdateSettings({
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button
+          ref={checkButton}
           type="button"
           variant="outline"
           size="sm"
@@ -259,10 +276,13 @@ export const AppUpdateSettings = function AppUpdateSettings({
               : 'Check for updates'}
         </Button>
 
-        {updateDownloaded ? (
-          <Button type="button" size="sm" onClick={handleRestartToUpdate}>
-            Restart to update
-          </Button>
+        {update ? (
+          <UpdateButton
+            step={update.step}
+            onDownload={() => void handleDownload()}
+            onRestart={() => void handleRestartToUpdate()}
+            onLeave={() => checkButton.current?.focus()}
+          />
         ) : null}
       </div>
 

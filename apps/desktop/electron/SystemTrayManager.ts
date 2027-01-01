@@ -41,6 +41,9 @@ export class SystemTrayManager {
   /** Flag to distinguish quit vs minimize */
   private isQuitting: boolean
 
+  /** The newer version that {@link showUpdate} brought in, or null. */
+  private update: { version: string; openUpdates: () => void } | null = null
+
   /** Fallback mode flag */
   private fallbackMode: boolean
 
@@ -490,6 +493,28 @@ export class SystemTrayManager {
     return this.updateTrayMenu()
   }
 
+  /** Offers a newer version at the top of the menu of the icon. Main calls it when one was found.
+   * @example systemTrayManager.showUpdate('0.38.0', openUpdates)
+   */
+  showUpdate(version: string | null, openUpdates: () => void): void {
+    if (version === this.update?.version) return
+    this.update = version === null ? null : { version, openUpdates }
+    // The icon can be turned off; it brings the item along when it comes back.
+    if (this.hasTray()) this.updateTrayMenu()
+  }
+
+  /** The item of {@link showUpdate} with its line, or nothing.
+   * @example const template = [...this.updateItems()]
+   */
+  private updateItems(): MenuItemConstructorOptions[] {
+    if (!this.update) return []
+    const { version, openUpdates } = this.update
+    return [
+      { label: `Update to CoreLive ${version}...`, click: openUpdates },
+      { type: 'separator' },
+    ]
+  }
+
   /**
    * Update tray context menu.
    */
@@ -506,6 +531,7 @@ export class SystemTrayManager {
       const liveEditorAccelerator = accelerators.toggleLiveEditor
 
       const template: MenuItemConstructorOptions[] = [
+        ...this.updateItems(),
         {
           label: 'Open Dashboard in browser ↗',
           click: (): void => {

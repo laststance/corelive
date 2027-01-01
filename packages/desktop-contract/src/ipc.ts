@@ -13,6 +13,7 @@
 
 import type { AgentChange, AgentList } from './agents'
 import type { AppPlace } from './app-place'
+import type { AppUpdate } from './app-update'
 import type { OfflineAuthRequest, OfflineAuthResult } from './offline-auth'
 import type {
   OfflineFlushRequest,
@@ -130,6 +131,8 @@ export interface UpdaterStatus {
   downloadProgress: UpdaterDownloadProgress | null
   isChecking: boolean
   message: string | null
+  /** The newer version, as LiveEditor and Settings show it. The two booleans above say the same for agents. */
+  update: AppUpdate | null
 }
 
 /** Normalized auto-update download progress sent from main to renderer. */
@@ -374,10 +377,15 @@ export interface IPCChannels extends OfflineIPCChannels {
     request: void
     response: boolean
   }
+  /** Starts the download of a version that was found; false when there is none to download. */
+  'updater-download': { request: void; response: boolean }
   'updater-quit-and-install': {
     request: void
     response: boolean
   }
+  /** What the line of LiveEditor shows; null also after the person has put it away. */
+  'updater-line': { request: void; response: AppUpdate | null }
+  'updater-dismiss-line': { request: void; response: void }
   'updater-get-status': {
     request: void
     response: UpdaterStatus
@@ -468,6 +476,9 @@ export interface IPCEventChannels {
   'offline-editor-open-details': boolean
   'settings-window-changed': void
   'settings-window-hidden': void
+  /** Shows a section of the open Settings window, such as Updates from the menu. */
+  'settings-open-section': string
+  'updater-line-changed': AppUpdate | null
   'app-place-changed': AppPlace
   'offline-auth-request': OfflineAuthRequest
   // Sent by {@link OAuthManager}; received in preload-shared/auth-oauth-bridge.ts.

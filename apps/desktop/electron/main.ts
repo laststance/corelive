@@ -53,6 +53,7 @@ import { readHourCycle } from './hourCycle'
 import { isRendererReadableConfigPath } from './ipc/ipc-schemas'
 import { registerAuthHandlers } from './ipc/registerAuthHandlers'
 import { typedHandle } from './ipc/typedHandle'
+import { typedSend } from './ipc/typedSend'
 import { lazyLoadManager } from './LazyLoadManager'
 import { log } from './logger'
 import { registerNativeSetting } from './mcp/nativeSettings'
@@ -209,6 +210,8 @@ let ipcHandlersInitialized = false
  * - Notifications are event-driven, not needed at launch
  */
 let autoUpdater: AutoUpdaterType | null = null
+/** The section of Settings that was open last. An opening window starts there. */
+let lastSettingsSection: string | null = null
 let finishUpdaterStartup = (): void => {}
 const updaterStartup = new Promise<void>((resolve) => {
   finishUpdaterStartup = resolve
@@ -827,6 +830,7 @@ async function createWindow(background = false): Promise<void> {
         () => offlineEditor?.ipc.openYear(),
         () => applicationsFolder?.offerMove() ?? false,
         () => offlineEditor?.ipc.openDetails(),
+        openUpdates,
       )
 
       // The menu bar is companion chrome after main-window retirement (T18):
@@ -849,13 +853,15 @@ async function createWindow(background = false): Promise<void> {
           const AutoUpdaterCls =
             await lazyLoadManager.loadComponent('AutoUpdater')
           // The download window paints the workspace's theme (#214), read when the window opens.
-          autoUpdater = new AutoUpdaterCls(prepareForQuit, foreground, () =>
-            readUpdateHudThemePreference(
-              offlineEditor?.controller.getSnapshot(),
-            ),
+          autoUpdater = new AutoUpdaterCls(
+            prepareForQuit,
+            foreground,
+            () =>
+              readUpdateHudThemePreference(
+                offlineEditor?.controller.getSnapshot(),
+              ),
+            showUpdate,
           )
-          // No main window to bind dialogs to after T18; the updater surfaces
-          // through its own notifications.
         } catch (autoUpdaterError) {
           log.error('❌ Failed to initialize AutoUpdater:', autoUpdaterError)
         }
@@ -1457,7 +1463,6 @@ function setupIPCHandlers(): void {
   typedHandle('settings:setChromeExtension', async (_event, enabled) =>
     chromeExtension.set(enabled),
   )
-  let lastSettingsSection: string | null = null
   typedHandle('settings:lastSection', (_event, section) => {
     lastSettingsSection = section ?? lastSettingsSection
     return lastSettingsSection
@@ -1541,12 +1546,20 @@ function setupIPCHandlers(): void {
     return false
   })
 
+  typedHandle(
+    'updater-download',
+    () => autoUpdater?.startAvailableDownload() ?? false,
+  )
+
   typedHandle('updater-quit-and-install', async () => {
     if (autoUpdater) {
       return autoUpdater.quitAndInstall()
     }
     return false
   })
+
+  typedHandle('updater-line', () => autoUpdater?.getLine() ?? null)
+  typedHandle('updater-dismiss-line', () => autoUpdater?.dismissLine())
 
   typedHandle('updater-get-status', () => {
     if (autoUpdater) {
@@ -1558,6 +1571,7 @@ function setupIPCHandlers(): void {
       downloadProgress: null,
       isChecking: false,
       message: null,
+      update: null,
     }
   })
 }
@@ -1715,6 +1729,39 @@ app.on('window-all-closed', () => {
  * - Memory leaks from orphaned processes
  * - System resource leaks (tray icons persisting)
  */
+/** Tells LiveEditor and the menus what the updater knows now. Settings asks by itself while it is open.
+ * {@link AutoUpdaterType} calls it at each step of an update.
+ * @example new AutoUpdaterCls(prepareForQuit, foreground, readTheme, showUpdate)
+ */
+function showUpdate(): void {
+  const editor = windowManager?.getLiveEditorWindow()
+  if (editor && !editor.isDestroyed())
+    typedSend(
+      editor.webContents,
+      'updater-line-changed',
+      autoUpdater?.getLine() ?? null,
+    )
+  const version = autoUpdater?.getUpdateStatus().update?.version ?? null
+  menuManager?.showUpdate(version)
+  systemTrayManager?.showUpdate(version, openUpdates)
+}
+
+/** Opens Settings at Updates, for the menus.
+ * @example openUpdates()
+ */
+function openUpdates(): void {
+  // A window that opens now reads it; one that is open gets the event.
+  lastSettingsSection = 'Updates'
+  windowManager.openSettings()
+  const settings = windowManager.getSettingsWindow()
+  if (settings)
+    typedSend(
+      settings.webContents,
+      'settings-open-section',
+      lastSettingsSection,
+    )
+}
+
 /** Drains acknowledged writing, and a file that is being saved, before either a normal quit or an updater restart.
  * @example if (await prepareForQuit()) app.quit()
  */

@@ -1,0 +1,245 @@
+// @vitest-environment node
+/**
+ * @fileoverview The line of an update around a note in a real Chromium, with real keys and the built LiveEditor.
+ *
+ * Value: protects=the letters, the place and the history of somebody who writes while an update is found, downloaded
+ * and ready (#336); fails_when=the line moves the note under the writer, splits a step of Command+Z, or puts a button
+ * where a key or a second click lands; no_claim=the updater of main and the keys of macOS, which the hidden app and
+ * the virtual machine show.
+ */
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+} from 'vitest'
+
+import { isEditorBuilt, openNotePage, type NotePage } from './openNotePage'
+
+describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
+  let editor: NotePage
+  beforeAll(async () => {
+    editor = await openNotePage()
+  }, 60_000)
+  afterAll(async () => editor?.close())
+  afterEach(async () => editor.sendUpdate(null))
+
+  /** Finds the update, and waits until nobody has used LiveEditor for five seconds. */
+  const showLine = async (): Promise<void> => {
+    await editor.sendUpdate('available')
+    await editor.page
+      .getByText('CoreLive 0.38.0 is available')
+      .waitFor({ timeout: 8000 })
+  }
+  /** Where the note stands in its field, and how high the field is. */
+  const view = async (): Promise<{ top: number; height: number }> =>
+    editor.note.evaluate((field) => ({
+      top: field.scrollTop,
+      height: field.clientHeight,
+    }))
+  /** The edges of something on the screen. */
+  const box = async (name: string) => {
+    const found = await editor.page.getByRole('button', { name }).boundingBox()
+    if (!found) throw new Error(`"${name}" cannot be seen`)
+    return found
+  }
+
+  test('in a long note the last line stays in sight, and the next letter moves nothing', async () => {
+    // Arrange
+    await editor.write(
+      Array.from({ length: 60 }, (_, index) => `Line ${index + 1}`).join('\n'),
+    )
+    const before = await view()
+
+    // Act
+    await showLine()
+    const shown = await view()
+    await editor.page.keyboard.type(' and more')
+    const after = await view()
+
+    // Assert: the field gave 40px to the line at its lower edge.
+    expect(before.height - shown.height).toBe(40)
+    expect(shown.top - before.top).toBe(40)
+    expect(after).toEqual(shown)
+    expect(await editor.text()).toMatch(/Line 60 and more$/)
+
+    // Act
+    await editor.sendUpdate(null)
+    await editor.page.getByText('CoreLive 0.38.0 is available').waitFor({
+      state: 'detached',
+    })
+
+    // Assert
+    expect((await view()).height).toBe(before.height)
+  }, 20_000)
+
+  test('a short note and the line of "Finish the line" keep their places', async () => {
+    // Arrange
+    await editor.write('Call the dentist')
+    const finish = await box('Finish the line')
+
+    // Act
+    await showLine()
+
+    // Assert
+    expect(await box('Finish the line')).toEqual(finish)
+    expect((await view()).top).toBe(0)
+    await editor.press('Tab')
+    expect(
+      await editor.page.evaluate(() => document.activeElement?.textContent),
+    ).toContain('Finish the line')
+  }, 20_000)
+
+  // Value: protects=200 letters with Space and Return, and one step back; fails_when=a step of the update takes a key, moves the note between two letters, or ends a step of Command+Z too early.
+  test('200 letters stay in the note while the update goes through all its steps', async () => {
+    // Arrange
+    await editor.write('')
+    await showLine()
+    await editor.note.click()
+    const place = await view()
+    const words = 'Water the plants \nCall Ada \n'.repeat(8).slice(0, 200)
+
+    // Act
+    for (const [index, letter] of [...words].entries()) {
+      if (index === 50) await editor.sendUpdate('downloading')
+      if (index === 100) await editor.sendUpdate('failed')
+      if (index === 130) await editor.sendUpdate('downloading')
+      if (index === 170) await editor.sendUpdate('ready')
+      await editor.press(letter === '\n' ? 'Enter' : letter)
+    }
+
+    // Assert
+    expect(await editor.text()).toBe(words)
+    expect((await view()).height).toBe(place.height)
+    expect(await editor.updateCalls()).toEqual([])
+    expect(
+      await editor.page.evaluate(() => document.activeElement?.tagName),
+    ).toBe('TEXTAREA')
+
+    // Act
+    let steps = 0
+    while ((await editor.text()) !== '' && steps++ < 100)
+      await editor.press('Meta+z')
+    expect(await editor.text()).toBe('')
+    while ((await editor.text()) !== words && steps++ < 200)
+      await editor.press('Shift+Meta+z')
+
+    // Assert
+    expect(await editor.text()).toBe(words)
+  }, 60_000)
+
+  test('a Japanese word is finished before the line comes, and keeps every letter', async () => {
+    // Arrange
+    await editor.write('')
+    const compose = async (text: string): Promise<void> => {
+      await editor.session.send('Input.imeSetComposition', {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      })
+    }
+
+    // Act: the writer looks at the candidates for longer than the rest of five seconds.
+    await compose('せいきゅうしょ')
+    await editor.sendUpdate('available')
+    await editor.page.waitForTimeout(6000)
+
+    // Assert
+    expect(
+      await editor.page.getByText('CoreLive 0.38.0 is available').count(),
+    ).toBe(0)
+
+    // Act
+    await compose('請求書')
+    await editor.sendUpdate('downloading')
+    await compose('請求書を')
+    await editor.sendUpdate('ready')
+    await editor.session.send('Input.insertText', { text: '請求書を送る' })
+
+    // Assert
+    expect(await editor.text()).toBe('請求書を送る')
+  }, 20_000)
+
+  test('a held Return on Download asks once, and never restarts', async () => {
+    // Arrange
+    await editor.write('Call the dentist')
+    await showLine()
+    const calls = (await editor.updateCalls()).length
+    await editor.page.getByRole('button', { name: 'Download' }).focus()
+
+    // Act
+    for (let repeat = 0; repeat < 5; repeat++) {
+      await editor.page.keyboard.down('Enter')
+      if (repeat === 2) await editor.sendUpdate('ready')
+    }
+    await editor.page.keyboard.up('Enter')
+
+    // Assert
+    expect((await editor.updateCalls()).slice(calls)).toEqual(['download'])
+  }, 20_000)
+
+  test('a double-click on Download does not restart, also when the update is ready at once', async () => {
+    // Arrange
+    await editor.write('Call the dentist')
+    await showLine()
+    const calls = (await editor.updateCalls()).length
+    await editor.page.evaluate(() => {
+      const { update } = window.liveEditorAPI!
+      const { download } = update
+      update.download = async () => {
+        const isStarted = await download()
+        const fixture = window as unknown as {
+          __offlineFixture: { update: { send: (step: string) => void } }
+        }
+        fixture.__offlineFixture.update.send('ready')
+        update.download = download
+        return isStarted
+      }
+    })
+
+    // Act
+    await editor.page
+      .getByRole('button', { name: 'Download' })
+      .dblclick({ delay: 30 })
+    await editor.page.keyboard.type('!')
+
+    // Assert
+    expect((await editor.updateCalls()).slice(calls)).toEqual(['download'])
+    expect(await editor.text()).toBe('Call the dentist!')
+  }, 20_000)
+
+  // Value: protects=a narrow window; fails_when=a sentence needs a third row or a button leaves the window; no_claim=the colors, which the design review looks at.
+  test.each(['available', 'downloading', 'ready', 'failed'] as const)(
+    'at 320px the line is 40px high and whole, when the update is %s',
+    async (step) => {
+      // Arrange
+      onTestFinished(async () =>
+        editor.page.setViewportSize({ width: 480, height: 640 }),
+      )
+      await editor.page.setViewportSize({ width: 320, height: 480 })
+      await editor.write('Call the dentist')
+      await showLine()
+
+      // Act
+      await editor.sendUpdate(step)
+
+      // Assert
+      const line = editor.page
+        .getByRole('button', { name: 'Dismiss update message' })
+        .locator('..')
+      const found = await line.boundingBox()
+      expect(found).toMatchObject({ width: 320, height: 40 })
+      const sentence = line.getByRole('status')
+      expect(
+        await sentence.evaluate((text) => [
+          text.scrollWidth <= text.clientWidth,
+          text.scrollHeight <= 32,
+        ]),
+      ).toEqual([true, true])
+    },
+    20_000,
+  )
+})
