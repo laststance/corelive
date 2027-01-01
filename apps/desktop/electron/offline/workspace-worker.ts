@@ -31,7 +31,7 @@ import {
 } from './completionUpload'
 import { draftTextPage } from './draftTextPage'
 import { finishedDay, finishedYear } from './finishedLines'
-import { mendReferences } from './mendReferences'
+import { mendReferences, withLostNote } from './mendReferences'
 import { openRecoveryCopyCount } from './syncDetails'
 import {
   workspaceView,
@@ -70,7 +70,7 @@ const file = new AtomicWorkspaceFile({
     // The worker accepts only the device workspace (D1).
     if (state.ownerId !== DEVICE_OWNER_ID)
       throw new WorkspaceFileError('invalid')
-    return mendReferences(state)
+    return state
   },
   // Commands change a few entries; only those are re-validated (#216 perf gate).
   validateChange: validateWorkspaceChange,
@@ -138,10 +138,29 @@ async function finishDueWork(): Promise<WorkspaceView> {
  */
 async function openWorkspace(): Promise<WorkspaceView> {
   try {
+    await mendFile()
     return await finishDueWork()
   } catch {
-    return view(await file.read())
+    return view(mendReferences(await file.read()))
   }
+}
+
+/** Repairs a file that names a category that is gone, before anything reads the open note.
+ * @example await mendFile()
+ */
+async function mendFile(): Promise<void> {
+  const state = await file.update((current) => current, { shared: true })
+  if (mendReferences(state) === state) return
+  // Read before the write below, which replaces the file that can still have the lost note.
+  const previous = await file.previewRecoveryInfo().catch(() => null)
+  await file.update((current) => ({
+    ...mendReferences(current),
+    recoveryCopies: withLostNote(current, previous?.workspace ?? null, {
+      now: Date.now(),
+      nextId: randomUUID,
+    }),
+    revision: current.revision + 1,
+  }))
 }
 
 const pageSchema = z.object({
@@ -400,18 +419,19 @@ async function dispatchHistory(
       return exportWriting()
     case 'previewRecovery': {
       const preview = await file.previewRecoveryInfo()
+      const workspace = mendReferences(preview.workspace)
       return {
-        workspace: view(preview.workspace),
+        workspace: view(workspace),
         savedAt: preview.savedAt,
-        notes: previewNotes(preview.workspace),
-        otherTextCount: countOtherTexts(preview.workspace),
-        finishedLines: previewFinishedLines(preview.workspace),
+        notes: previewNotes(workspace),
+        otherTextCount: countOtherTexts(workspace),
+        finishedLines: previewFinishedLines(workspace),
       }
     }
     case 'recover':
       return view(
         await file.restoreRecovery((current) => ({
-          ...current,
+          ...mendReferences(current),
           revision: current.revision + 1,
           // A previous file generation cannot prove that a retained queued operation was never sent later.
           checkpoint: null,

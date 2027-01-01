@@ -343,8 +343,9 @@ export function retireIntoCategory(
   nextId: () => string,
 ): void {
   // The given one can have been deleted on this Mac meanwhile. Its note is gone, so it takes nothing.
+  const followed = resolveMove(state.categoryMoves, given).id
   const destination = [
-    resolveMove(state.categoryMoves, given).id,
+    followed,
     state.categories.find((category) => category.isDefault)?.id,
   ].find(
     (id) =>
@@ -369,7 +370,8 @@ export function retireIntoCategory(
   for (const child of state.categories)
     if (child.parentId === source)
       child.parentId = survivor?.parentId === null ? destination : null
-  state.categoryMoves[source] = destination
+  // Older lines follow the way that the dashboard went, so the given one stays on it.
+  state.categoryMoves[source] = destination === followed ? given : destination
   delete state.drafts[source]
   state.categories = state.categories.filter((c) => c.id !== source)
   if (state.selectedCategoryId === source)
