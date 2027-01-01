@@ -93,6 +93,7 @@ const NOT_DELETED_MS = 60 * 60 * 1000
 export class OfflineEditorController {
   private readonly registry: OfflineAccountRegistry
   private actorInstance: Actor | null = null
+  /** What could not be saved last, by category. Only a page that saves it, or an exit with all of it saved, ends this. */
   private readonly failedDrafts = new Map<
     string,
     Extract<WorkspaceCommand, { type: 'save' }>
@@ -1087,7 +1088,7 @@ export class OfflineEditorController {
         'command',
         command,
       )
-      if (command.type === 'save') this.failedDrafts.delete(context.ownerId)
+      if (command.type === 'save') this.failedDrafts.delete(command.categoryId)
       const current = this.context === context && generation === this.generation
       if (current) {
         this.publishView(view, generation)
@@ -1111,7 +1112,7 @@ export class OfflineEditorController {
         !command.requireActiveCategory &&
         reason !== 'revision-conflict'
       ) {
-        this.failedDrafts.set(context.ownerId, command)
+        this.failedDrafts.set(command.categoryId, command)
         // A replacement renderer must receive rescued writing before any later refresh.
         if (this.snapshot.phase === 'ready')
           this.publishView(this.snapshot.workspace, generation)
@@ -1331,11 +1332,10 @@ export class OfflineEditorController {
     await this.clearRun?.catch(() => undefined)
     await this.reopenRun
     const generation = this.generation
-    if (
-      !(await this.options.requestFlush(generation)) ||
-      !this.canLeaveWithoutRenderer(generation)
-    )
-      return false
+    if (!(await this.options.requestFlush(generation))) return false
+    // The page has saved everything, also under another category when somebody merged the one of a refused save.
+    this.failedDrafts.clear()
+    if (!this.canLeaveWithoutRenderer(generation)) return false
     this.invalidateMcpAccount()
     this.generation++
     this.context = null
@@ -1395,8 +1395,8 @@ export class OfflineEditorController {
       generation,
       workspace: view,
       sync: this.syncStatus(view),
-      ...(this.failedDrafts.has(view.ownerId)
-        ? { unsavedDraft: this.failedDrafts.get(view.ownerId)! }
+      ...(this.failedDrafts.size > 0
+        ? { unsavedDrafts: [...this.failedDrafts.values()] }
         : {}),
     })
     if (this.clearTimer) clearTimeout(this.clearTimer)

@@ -83,7 +83,7 @@ export interface WorkspaceWorkerCalls {
     output: WorkspaceView & { writtenDraft: OfflineDraftRecord }
   }
   draft: { input: { categoryId: string }; output: OfflineDraftRecord }
-  /** The note as it was saved last, also while the next change is being written. */
+  /** The note as it is now, with a change that is still being written. It waits for nothing. */
   draftNow: { input: { categoryId: string }; output: OfflineDraftRecord }
   draftPage: {
     input: { categoryId: string; page: DraftTextPageInput }

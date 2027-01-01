@@ -96,6 +96,8 @@ async function startApp(note = '') {
   let pendingSwitch: string | null = null
   /** The note that the window names, when this workspace does not know of the last choice yet. */
   let openNoteId: string | null = null
+  /** The window can need its time for an answer. */
+  let windowAnswers = Promise.resolve()
   /** The window saves one thing after the other. */
   let saving: Promise<unknown> = Promise.resolve()
   const flush = async (): Promise<FlushAnswer> => {
@@ -105,6 +107,7 @@ async function startApp(note = '') {
     const save = saving.then(async () => saveWindow(typed))
     saving = save
     await save
+    await windowAnswers
     return { saved: true, openNoteId: shown }
   }
   const saveWindow = async (typed: string | null): Promise<void> => {
@@ -186,6 +189,14 @@ async function startApp(note = '') {
     /** The writer has another note open, and only the window knows it. */
     openOnlyInWindow: (categoryId: string | null): void => {
       openNoteId = categoryId
+    },
+    /** Lets the window answer late from now on.
+     * @returns Lets the answers come.
+     */
+    holdWindow: (): (() => void) => {
+      let letIn = (): void => undefined
+      windowAnswers = new Promise((done) => (letIn = done))
+      return letIn
     },
     /** The writer picks another note; it opens only after the next save. */
     startSwitchTo: (categoryId: string): void => {
@@ -637,6 +648,34 @@ test('Command+S right after a choice saves the chosen note, also while the save 
   // Assert
   expect(await readFile(general, 'utf8')).toBe('Second')
   expect(await readFile(work, 'utf8')).toBe('Report, page 3')
+})
+
+// Value: protects=the newest text in the file; fails_when=the second Command+S is forgotten, because the first save ends and Open File begins before the window has answered; no_claim=the dialog of Open File.
+test('a second Command+S is done also when its window answers after the first save has ended', async () => {
+  // Arrange
+  const app = await startApp('One')
+  const path = app.path('Plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  app.type('Two')
+  let letIn = (): void => undefined
+  let second = Promise.resolve()
+  app.whileWriting(async () => {
+    app.type('Three')
+    letIn = app.holdWindow()
+    second = app.noteFiles.save()
+  })
+
+  // Act
+  const first = app.noteFiles.save()
+  await vi.waitFor(async () => expect(await readFile(path, 'utf8')).toBe('Two'))
+  await new Promise((done) => setTimeout(done, 50))
+  void app.noteFiles.open()
+  letIn()
+  await Promise.all([first, second])
+
+  // Assert
+  expect(await readFile(path, 'utf8')).toBe('Three')
 })
 
 // Value: protects=the file of a deleted category; fails_when=a save that was still waiting puts the note that took over into it; no_claim=none beyond protects.

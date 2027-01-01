@@ -186,6 +186,8 @@ export class NoteFiles {
   private isSaving = false
   /** Notes whose Command+S was pressed again during a save; their files need the newer text too. */
   private readonly repeated = new Set<string>()
+  /** Such presses whose note the window has not named yet. */
+  private readonly asked = new Set<Promise<void>>()
   /** A dialog waits for the writer, so nothing is being written. */
   private isDialogOpen = false
 
@@ -248,33 +250,36 @@ export class NoteFiles {
       return this.saveWith(async (note) => this.writeLinked(note))
     const now = this.deps.controller.getSnapshot()
     if (now.phase !== 'ready') return
-    const { openNoteId } = await this.deps.flush(now.generation)
-    const categoryId = openNoteId ?? now.workspace.selectedCategoryId
-    if (this.isSaving) this.repeated.add(categoryId)
-    // The save before has ended while the window answered.
-    else await this.saveWith(async (note) => this.writeLinked(note), categoryId)
+    const asking = this.deps.flush(now.generation).then(({ openNoteId }) => {
+      this.repeated.add(openNoteId ?? now.workspace.selectedCategoryId)
+      this.asked.delete(asking)
+    })
+    this.asked.add(asking)
+    return asking
   }
 
   /** Saves a note, then once more each note whose Command+S was pressed again meanwhile.
    * @param write - Writes the first note; the later ones already know how.
-   * @param categoryId - The first note; without it, the open one.
    * @example return this.saveWith(async (note) => this.writeAs(note))
    */
   private async saveWith(
     write: (note: SavedNote) => Promise<boolean>,
-    categoryId?: string,
   ): Promise<void> {
     return this.run(async () => {
       this.isSaving = true
       try {
-        const note = await this.readNote(categoryId)
+        const note = await this.readNote()
         // A cancelled or failed save answers the second press too; asking again would only repeat the dialog.
         if (note && !(await write(note))) this.repeated.delete(note.category.id)
-        for (const categoryId of this.repeated) {
-          this.repeated.delete(categoryId)
-          const newer = await this.readNote(categoryId)
-          if (newer && !(await this.writeLinked(newer)))
+        while (this.repeated.size > 0 || this.asked.size > 0) {
+          // Nothing else may begin before the window has named the note, or the press would be forgotten.
+          await Promise.all(this.asked)
+          for (const categoryId of this.repeated) {
             this.repeated.delete(categoryId)
+            const newer = await this.readNote(categoryId)
+            if (newer && !(await this.writeLinked(newer)))
+              this.repeated.delete(categoryId)
+          }
         }
       } finally {
         this.isSaving = false

@@ -696,7 +696,8 @@ export type OfflineEditorSnapshot = {
       workspace: OfflineWorkspaceView
       sync: OfflineSyncStatus
       storageError?: boolean
-      unsavedDraft?: Extract<WorkspaceCommand, { type: 'save' }>
+      /** What could not be saved last, one for each note. A page that starts anew shows it again. */
+      unsavedDrafts?: Extract<WorkspaceCommand, { type: 'save' }>[]
     }
   | {
       phase: 'opening' | 'recovery'

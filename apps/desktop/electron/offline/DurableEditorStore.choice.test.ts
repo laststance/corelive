@@ -11,7 +11,7 @@ import type {
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { afterEach, expect, test, vi } from 'vitest'
 
-import type { DurableEditorStore } from '../../renderer/editor/DurableEditorStore'
+import { DurableEditorStore } from '../../renderer/editor/DurableEditorStore'
 
 import { categoryUuid } from './deviceWorkspaceFixture'
 import {
@@ -718,4 +718,325 @@ test('letters of a note that an agent merges into the open one are saved, and so
   expect(text).toContain('!')
   expect(text).toContain('Destination writing Pay')
   expect(await fixture.saved(CATEGORY_ONE)).toBe(text)
+})
+
+/** Refuses the next commands, as a full disk does.
+ * @example refuse(fixture, 2)
+ */
+function refuse({ command }: Fixture, count: number): void {
+  for (let index = 0; index < count; index++)
+    command.mockResolvedValueOnce({ ok: false, reason: 'storage-failed' })
+}
+
+// Value: protects=a line that an agent has finished in a note that somebody visited before; fails_when=the note opens with its old rows because another note is being saved, and the first letter takes the finished line away; no_claim=an agent that finishes the very line at the same moment.
+test('a note that was open before shows what an agent did in it, also while another note is being saved', async () => {
+  // Arrange: an agent finishes the line of a note that is not open
+  const fixture = await createFixture('First')
+  const { store, worker } = fixture
+  await choose(store, CATEGORY_TWO)
+  await choose(store, CATEGORY_ONE)
+  const { draft } = await worker.call('draft', { categoryId: CATEGORY_TWO })
+  await worker.call('command', {
+    type: 'complete',
+    commandId: randomUUID(),
+    completionId: randomUUID(),
+    categoryId: CATEGORY_TWO,
+    baseRevision: draft.revision,
+    rowId: draft.rows[0]!.id,
+    completedAt: Date.now(),
+    timezone: 'Asia/Tokyo',
+  })
+  fixture.known.set(
+    CATEGORY_TWO,
+    await worker.call('draft', { categoryId: CATEGORY_TWO }),
+  )
+  type(store, '!')
+  const delivery = fixture.hold('save')
+  void store.flush()
+  await delivery.ready()
+
+  // Act
+  const choosing = choose(store, CATEGORY_TWO)
+  const atOnce = seen(store)
+  type(store, '\nPay')
+  delivery.release()
+  await choosing
+  await store.flush()
+
+  // Assert
+  expect(atOnce).toEqual([CATEGORY_TWO, '- [x] Destination writing'])
+  expect(await fixture.saved(CATEGORY_TWO)).toBe(
+    '- [x] Destination writing\nPay',
+  )
+})
+
+// Value: protects=each letter and each line once, when a deleted category could not be saved before; fails_when=the same line is written on in two notes that are one on the disk; no_claim=none beyond protects.
+test('a note whose unsaved letters belong to a category that Settings has merged into it opens with them', async () => {
+  // Arrange: letters that the disk refused, in a category that goes into an empty one meanwhile
+  const fixture = await createFixture('First', false, [], [], 3)
+  const { store, worker } = fixture
+  await choose(store, CATEGORY_TWO)
+  type(store, 'x')
+  refuse(fixture, 1)
+  await store.flush()
+  await worker.call('command', {
+    type: 'categoryDelete',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_TWO,
+    destinationId: CATEGORY_THREE,
+  })
+  fixture.known.set(
+    CATEGORY_THREE,
+    await worker.call('draft', { categoryId: CATEGORY_THREE }),
+  )
+
+  // Act
+  const choosing = choose(store, CATEGORY_THREE)
+  type(store, 'y')
+  await choosing
+  expect(await store.flush()).toBe(true)
+
+  // Assert
+  expect(seen(store)).toEqual([CATEGORY_THREE, 'Destination writingxy'])
+  expect(await fixture.saved(CATEGORY_THREE)).toBe('Destination writingxy')
+})
+
+// Value: protects=the new category under the fingers; fails_when=a choice that the disk refused before is saved later and opens its note again; no_claim=none beyond protects.
+test('a choice that the disk refused does not come back after a new category was made', async () => {
+  // Arrange
+  const fixture = await createFixture('First')
+  const { store } = fixture
+  refuse(fixture, 1)
+  await choose(store, CATEGORY_TWO)
+  const command = newCategory('Ideas')
+  await fixture.answerNow(command)
+
+  // Act
+  await store.categoryCommand(command)
+  type(store, 'x')
+  await store.flush()
+  type(store, 'y')
+  await store.flush()
+
+  // Assert
+  expect(seen(store)).toEqual([command.categoryId, 'xy'])
+  expect(await fixture.saved(command.categoryId)).toBe('xy')
+  expect(await fixture.saved(CATEGORY_TWO)).toBe('Destination writing')
+  const { selectedCategoryId } = await fixture.worker.call('open', null)
+  expect(selectedCategoryId).toBe(command.categoryId)
+})
+
+// Value: protects=Command+Return just before a new category; fails_when=the finish that the disk refused is forgotten; no_claim=none beyond protects.
+test('a finish that the disk refused while a category was made is done afterwards', async () => {
+  // Arrange: the answer to the finish comes only after the new category
+  const fixture = await createFixture('Tea')
+  const { store } = fixture
+  let answerFinish = (): void => undefined
+  fixture.command.mockReturnValueOnce(
+    new Promise((resolve) => {
+      answerFinish = (): void =>
+        resolve({ ok: false, reason: 'storage-failed' })
+    }),
+  )
+  const finishing = store.completeAt(0)
+  const command = newCategory('Ideas')
+  await fixture.answerNow(command)
+
+  // Act
+  const creating = store.categoryCommand(command)
+  answerFinish()
+  await Promise.all([finishing, creating])
+  await store.retry()
+
+  // Assert
+  expect(await fixture.saved(CATEGORY_ONE)).toBe('- [x] Tea')
+  expect(seen(store)).toEqual([command.categoryId, ''])
+})
+
+// Value: protects=the last of several choices; fails_when=a choice whose rows came too late is sent after a later one and opens its note under the fingers; no_claim=none beyond protects.
+test('a choice whose rows came too late opens nothing when somebody has chosen another note since', async () => {
+  // Arrange
+  const fixture = await createFixture('a', false, [], [], 3)
+  const { store } = fixture
+  type(store, '1')
+  const delivery = fixture.hold('save')
+
+  // Act
+  const choices = [choose(store, CATEGORY_TWO)]
+  await delivery.ready()
+  fixture.draftNow.mockReturnValueOnce(null)
+  choices.push(choose(store, CATEGORY_THREE))
+  choices.push(choose(store, CATEGORY_ONE))
+  delivery.release()
+  await Promise.all(choices)
+  type(store, '!')
+  await store.flush()
+
+  // Assert
+  expect(seen(store)).toEqual([CATEGORY_ONE, 'a1!'])
+  expect(await fixture.saved(CATEGORY_ONE)).toBe('a1!')
+  const { selectedCategoryId } = await fixture.worker.call('open', null)
+  expect(selectedCategoryId).toBe(CATEGORY_ONE)
+})
+
+// Value: protects=the last of several choices; fails_when=a choice whose rows came too late never opens, because an earlier one is open and not saved yet; no_claim=none beyond protects.
+test('a choice whose rows came too late opens with the answer, also behind another choice', async () => {
+  // Arrange
+  const fixture = await createFixture('a', false, [], [], 3)
+  const { store } = fixture
+  const first = choose(store, CATEGORY_TWO)
+  fixture.draftNow.mockReturnValueOnce(null)
+
+  // Act
+  const second = choose(store, CATEGORY_THREE)
+  await Promise.all([first, second])
+
+  // Assert
+  expect(seen(store)).toEqual([CATEGORY_THREE, ''])
+})
+
+// Value: protects=a file that somebody opens, and the work of an agent, after a choice that the disk refused; fails_when=the save before them says yes although main still has another note open; no_claim=the file, see NoteFiles.test.ts.
+test('a save for a file also saves a choice that the disk refused before, or says no', async () => {
+  // Arrange
+  const fixture = await createFixture('Home')
+  const { store, worker } = fixture
+  type(store, '!')
+  refuse(fixture, 1)
+  await choose(store, CATEGORY_TWO)
+
+  // Act: the disk takes the letters, and refuses the choice again
+  const { command } = fixture
+  const isSelect = vi.fn(fixture.apply)
+  command.mockImplementation(async (generation, input) =>
+    input.type === 'select' && isSelect.mock.calls.length === 0
+      ? (isSelect(generation, input), { ok: false, reason: 'storage-failed' })
+      : fixture.apply(generation, input),
+  )
+  fixture.requestFileFlush()
+  await vi.waitFor(() => expect(fixture.replyFlush).toHaveBeenCalledOnce())
+
+  // Assert
+  expect(fixture.replyFlush.mock.calls[0]?.[1]).toBe(false)
+
+  // Act
+  fixture.requestFileFlush()
+  await vi.waitFor(() => expect(fixture.replyFlush).toHaveBeenCalledTimes(2))
+
+  // Assert
+  expect(fixture.replyFlush.mock.calls[1]?.[1]).toBe(true)
+  expect((await worker.call('open', null)).selectedCategoryId).toBe(
+    CATEGORY_TWO,
+  )
+  await meanwhile(fixture, {
+    type: 'select',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_ONE,
+  })
+  expect(seen(store)).toEqual([CATEGORY_ONE, 'Home!'])
+})
+
+// Value: protects=letters of several notes that the disk refused, when the page dies; fails_when=the new page shows only those of the open note, or Retry forgets the others; no_claim=how main keeps them, see OfflineEditorController.test.ts.
+test('a page that starts anew has the unsaved letters of every note, and Retry saves them all', async () => {
+  // Arrange: main has kept two refused saves
+  const fixture = await createFixture('First')
+  const before = await fixture.host.snapshot()
+  if (before.phase !== 'ready') throw new Error('Workspace not prepared')
+  const unsaved = (
+    categoryId: string,
+    text: string,
+  ): Extract<WorkspaceCommand, { type: 'save' }> => ({
+    type: 'save',
+    commandId: randomUUID(),
+    categoryId,
+    baseRevision: 0,
+    rows: [{ id: randomUUID(), text }],
+  })
+  fixture.publish({
+    ...before,
+    unsavedDrafts: [
+      unsaved(CATEGORY_ONE, 'First!'),
+      unsaved(CATEGORY_TWO, 'Destination writing Pay'),
+    ],
+  })
+  const page = new DurableEditorStore(fixture.host)
+
+  // Act
+  await page.connect()
+
+  // Assert
+  expect(page.getSnapshot()).toMatchObject({
+    text: 'First!',
+    save: 'failed',
+    unsavedCategoryCount: 2,
+  })
+  void choose(page, CATEGORY_TWO)
+  expect(seen(page)).toEqual([CATEGORY_TWO, 'Destination writing Pay'])
+
+  // Act
+  expect(await page.retry()).toBe(true)
+
+  // Assert
+  expect(page.getSnapshot()).toMatchObject({ save: 'saved', error: null })
+  expect(await fixture.saved(CATEGORY_ONE)).toBe('First!')
+  expect(await fixture.saved(CATEGORY_TWO)).toBe('Destination writing Pay')
+  page.disconnect()
+})
+
+// Value: protects=letters in a note into which another one goes; fails_when=the window has the note twice then, and shows the one without them; no_claim=none beyond protects.
+test('a note into which the deleted one goes keeps its unsaved letters in sight, also for somebody who comes back to it', async () => {
+  // Arrange: the open category goes into another one, and the answer is late
+  const fixture = await createFixture('First', false, [], [], 3)
+  const { store } = fixture
+  await choose(store, CATEGORY_TWO)
+  const delivery = fixture.hold('categoryDelete')
+  const deleting = store.categoryCommand({
+    type: 'categoryDelete',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_TWO,
+    destinationId: CATEGORY_ONE,
+  })
+  await delivery.ready()
+  const choices = [choose(store, CATEGORY_ONE)]
+  type(store, '!')
+  choices.push(choose(store, CATEGORY_THREE))
+
+  // Act: the disk refuses the letters, and the writer comes back before they are saved
+  refuse(fixture, 1)
+  delivery.release()
+  await deleting
+  await Promise.all(choices)
+  void choose(store, CATEGORY_ONE)
+
+  // Assert
+  expect(seen(store)[1]).toContain('First!')
+
+  // Act
+  type(store, '?')
+  expect(await store.retry()).toBe(true)
+
+  // Assert
+  expect(seen(store)).toEqual([CATEGORY_ONE, 'First!?\n\nDestination writing'])
+  expect(await fixture.saved(CATEGORY_ONE)).toBe(
+    'First!?\n\nDestination writing',
+  )
+})
+
+// Value: protects=the last letters before a new category; fails_when=they wait for a pause in the typing there, so that a crash takes them away; no_claim=none beyond protects.
+test('letters of the note before are saved at once when a new category opens, also while somebody types on', async () => {
+  // Arrange
+  const fixture = await createFixture('First')
+  const { store } = fixture
+  type(store, '!')
+  const command = newCategory('Ideas')
+  await fixture.answerNow(command)
+
+  // Act: no pause of 400 ms
+  await store.categoryCommand(command)
+  for (let letter = 0; letter < 10; letter++) {
+    type(store, 'x')
+    await new Promise((done) => setTimeout(done, 30))
+  }
+
+  // Assert
+  expect(await fixture.saved(CATEGORY_ONE)).toBe('First!')
 })

@@ -121,7 +121,8 @@ export type OfflineSettingsResult =
 export interface OfflineFlushRequest {
   requestId: string
   generation: number
-  /** For a file or an AI agent: the field stays on. Every other request stops input until the window is gone. */
+  /** For a file, an AI agent or a window that hides: the field stays on. Every other request stops input until the page
+   * is gone. */
   keepsWriting?: boolean
   /** For a file: a word that is still being composed belongs to it, so the save waits for its end. */
   waitsForWord?: boolean
@@ -137,7 +138,7 @@ export interface OfflineEditorAPI {
   version: 1
   snapshot: () => Promise<OfflineEditorSnapshot>
   draft: (generation: number, categoryId: string) => Promise<OfflineDraftRecord>
-  /** Reads a note as it was saved last, while the page stands still. Keys that are pressed meanwhile wait, and go
+  /** Reads a note as main has it now, while the page stands still. Keys that are pressed meanwhile wait, and go
    * into the note that the page opens with it. Null when main does not know it in time.
    */
   draftNow: (

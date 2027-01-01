@@ -90,6 +90,8 @@ export class AtomicWorkspaceFile<T> {
    * instance wrote itself (#216 perf gate). Never handed out: callers get clones.
    */
   private committedState: T | undefined
+  /** The validated state that is being written now. It is the newest one, and nearly always the next committed one. */
+  private writingState: T | undefined
   private primaryDirectoryFlushed = false
 
   constructor(options: WorkspaceFileOptions<T>) {
@@ -133,19 +135,21 @@ export class AtomicWorkspaceFile<T> {
   }
 
   /**
-   * Clones the requested projection of the state that was committed last, without a place in the queue.
+   * Clones the requested projection of the newest state, without a place in the queue.
    *
    * A page that stands still for the answer calls it, so a change that a slow disk is still writing must not hold it
-   * up. The answer is from before that change then, as if it had been asked for a moment earlier.
-   * @param project - A pure projection that treats the entire committed state as immutable.
+   * up. That change is in the answer already. When the disk refuses it in the end, the revision of the answer does
+   * not exist, and the next save with it gets a conflict, which reads the note again.
+   * @param project - A pure projection that treats the entire state as immutable.
    * @throws {@link WorkspaceFileError} when the file has to be read first and cannot be.
-   * @example const note = await file.readCommitted((state) => state.drafts[categoryId])
+   * @example const note = await file.readNewest((state) => state.drafts[categoryId])
    */
-  async readCommitted<R>(project: (current: Readonly<T>) => R): Promise<R> {
+  async readNewest<R>(project: (current: Readonly<T>) => R): Promise<R> {
+    const newest = this.writingState ?? this.committedState
     // Before the first read and after a failed write, only the file itself tells the state.
-    return this.committedState === undefined
+    return newest === undefined
       ? this.readProjection(project)
-      : structuredClone(project(this.committedState))
+      : structuredClone(project(newest))
   }
 
   /**
@@ -449,6 +453,7 @@ export class AtomicWorkspaceFile<T> {
     // A rejection before `replace` awaits it must not become an unhandled rejection.
     preserved?.catch(() => undefined)
     try {
+      this.writingState = value
       this.primaryDirectoryFlushed = false
       await this.replace(this.path, bytes, true, preserved)
       this.committedBytes = bytes
@@ -460,6 +465,7 @@ export class AtomicWorkspaceFile<T> {
       this.committedState = undefined
       throw error
     } finally {
+      this.writingState = undefined
       // Recovery work never keeps running behind a failed or finished commit.
       await preserved?.catch(() => undefined)
     }

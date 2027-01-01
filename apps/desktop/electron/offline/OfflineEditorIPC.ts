@@ -41,13 +41,16 @@ import {
 import type { OfflineEditorController } from './OfflineEditorController'
 import { SignInCoordinator } from './SignInCoordinator'
 
-/** How long the editor has to answer before a hide, reload or quit is called off. */
+/** How long the editor has to answer before a hide, reload or quit is called off, or an agent gets a no. */
 const FLUSH_TIMEOUT_MS = 15_000
 /** A file save also waits for the end of a composition, and nothing else waits for the file save. */
 const FILE_FLUSH_TIMEOUT_MS = 120_000
-/** Who asks the page to save, and what the writer may do meanwhile. Only an exit stops the typing. */
+/** Who asks the page to save, and what the writer may do meanwhile. Only an exit stops the typing: after a quit, an
+ * update, a sign-out or a reload, this page saves nothing any more. Behind a hidden window it goes on.
+ */
 const FLUSHES = {
   exit: { timeout: FLUSH_TIMEOUT_MS, request: {} },
+  hide: { timeout: FLUSH_TIMEOUT_MS, request: { keepsWriting: true } },
   agent: { timeout: FLUSH_TIMEOUT_MS, request: { keepsWriting: true } },
   file: {
     timeout: FILE_FLUSH_TIMEOUT_MS,
@@ -522,14 +525,14 @@ export class OfflineEditorIPC {
     }
   }
 
-  /** Saves the live buffer for a file or an AI agent without stopping the writer.
-   * @param who - A file waits for the end of a word that is being composed. An agent gets a no at once.
+  /** Saves the live buffer for a file, an AI agent or a window that hides, without stopping the writer.
+   * @param who - A file waits for the end of a word that is being composed. The others get a no at once.
    * @returns Whether everything typed before the request is on disk, and the note that was open then.
    * @example const { saved, openNoteId } = await ipc.saveTyped(generation, 'file')
    */
   async saveTyped(
     generation: number,
-    who: 'file' | 'agent',
+    who: Exclude<keyof typeof FLUSHES, 'exit'>,
   ): Promise<FlushAnswer> {
     const attempt = this.requestFlush(generation, who)
     return typeof attempt === 'boolean'
@@ -538,7 +541,8 @@ export class OfflineEditorIPC {
   }
 
   /** Reuses the current renderer challenge or starts one for the requested generation.
-   * @param who - Each save for a file or an agent has a request of its own, so a hide or quit can stop input at once meanwhile.
+   * @param who - An exit shares its request with the exit before it. Everybody else has a request of their own, so a quit
+   * can stop input at once meanwhile.
    * @example const attempt = this.requestFlush(generation, 'exit')
    */
   private requestFlush(

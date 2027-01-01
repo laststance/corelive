@@ -55,8 +55,9 @@ export function createOfflineEditor(
   })
   const ipc: OfflineEditorIPC = new OfflineEditorIPC(windows, controller, deps)
   ipc.register()
-  windows.setBeforeEditorHide(async () =>
-    ipc.flush(controller.getSnapshot().generation),
+  windows.setBeforeEditorHide(
+    async () =>
+      (await ipc.saveTyped(controller.getSnapshot().generation, 'hide')).saved,
   )
   windows.setOnEditorShown(() => {
     ipc.shown()

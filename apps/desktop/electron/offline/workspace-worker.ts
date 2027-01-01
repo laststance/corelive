@@ -315,7 +315,7 @@ async function dispatchRead(
     case 'draft':
       return file.readProjection(draftOf(request.input.categoryId))
     case 'draftNow':
-      return file.readCommitted(draftOf(request.input.categoryId))
+      return file.readNewest(draftOf(request.input.categoryId))
     case 'draftPage': {
       const { categoryId, page } = request.input
       return file.readProjection<WorkspaceWorkerCalls['draftPage']['output']>(

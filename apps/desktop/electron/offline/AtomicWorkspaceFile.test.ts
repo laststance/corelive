@@ -49,6 +49,52 @@ afterEach(async () => {
 })
 
 describe('durable account workspace', () => {
+  // Value: protects=a page that stands still until it has the rows of a note; fails_when=the answer waits for a slow disk, or has the rows from before a change that is being written; no_claim=how long a page waits at most.
+  test('the newest state is there at once while a slow disk still writes it, and the old one after a refusal', async () => {
+    // Arrange
+    let letDiskGo = (): void => undefined
+    let isWriting = false
+    let isRefusing = false
+    const { options } = await createFixture()
+    const file = new AtomicWorkspaceFile({
+      ...options,
+      onStage: async (stage): Promise<void> => {
+        if (stage !== 'file-flushed') return
+        isWriting = true
+        await new Promise<void>((done) => (letDiskGo = done))
+        isWriting = false
+        if (isRefusing) throw new Error('The disk refuses')
+      },
+    })
+    const text = (state: Fixture): string => state.text
+    const initializing = file.initialize({
+      revision: 0,
+      text: 'One',
+      completions: [],
+      receipts: [],
+    })
+    await expect.poll(() => isWriting).toBe(true)
+    letDiskGo()
+    await initializing
+
+    // Act / Assert: while it is written
+    const writing = file.update((state) => ({ ...state, text: 'Two' }))
+    await expect.poll(() => isWriting).toBe(true)
+    expect(await file.readNewest(text)).toBe('Two')
+    letDiskGo()
+    await writing
+    expect(await file.readNewest(text)).toBe('Two')
+
+    // Act / Assert: refused
+    isRefusing = true
+    const refused = file.update((state) => ({ ...state, text: 'Three' }))
+    await expect.poll(() => isWriting).toBe(true)
+    expect(await file.readNewest(text)).toBe('Three')
+    letDiskGo()
+    await expect(refused).rejects.toThrow('The disk refuses')
+    expect(await file.readNewest(text)).toBe('Two')
+  })
+
   test('replaying a renamed command flushes its directory before acknowledging and still rejects a failed barrier', async () => {
     // Arrange
     let failure: WorkspaceWriteStage | undefined

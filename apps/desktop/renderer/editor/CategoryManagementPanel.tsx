@@ -266,7 +266,13 @@ export function CategoryManagementPanel({
         if (command.type === 'categoryCreate') setIsCreated(true)
         setShown((current) => ({ ...current, ...fieldsOf(command) }))
       }
-      onSaved(message)
+      // Letters that were typed into the name since the press would go away with the form. After a deletion, there is
+      // no name any more.
+      const isTypedOn =
+        message === undefined &&
+        nameField.current !== null &&
+        nameField.current.value !== name
+      if (!isTypedOn) onSaved(message)
     } finally {
       setBusy(false)
     }

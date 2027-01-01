@@ -590,7 +590,7 @@ test.each(['after', 'before', 'queued'] as const)(
 
     // Assert: a baseline ACK also removes the retained failed text in main.
     expect(command).toHaveBeenCalledTimes(2)
-    expect(controller.getSnapshot()).not.toHaveProperty('unsavedDraft')
+    expect(controller.getSnapshot()).not.toHaveProperty('unsavedDrafts')
     expect(fresh.getSnapshot()).toMatchObject({
       text: 'Writing survives offline startup',
       save: 'saved',
@@ -644,7 +644,7 @@ test.each(['crashed', 'loading', 'destroyed', 'contents-destroyed', 'missing'])(
     expect(editor.webContents.send).not.toHaveBeenCalled()
     controller.retrySync()
     await waitForState(() =>
-      expect(controller.getSnapshot()).toMatchObject({ unsavedDraft: save }),
+      expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: [save] }),
     )
 
     // A successful recovery ACK removes the rescue and permits a later exit.
@@ -658,6 +658,48 @@ test.each(['crashed', 'loading', 'destroyed', 'contents-destroyed', 'missing'])(
     await expect(controller.shutdown()).resolves.toBe(true)
   },
 )
+
+// Value: protects=refused writing of several notes until it is saved; fails_when=a second refusal or a save in another note throws the first one away; no_claim=how the page shows it, see DurableEditorStore.choice.test.ts.
+test('main keeps what could not be saved for each note, until that note or a whole exit is saved', async () => {
+  // Arrange
+  const { controller, requestFlush } = await createFixture({
+    categoryNames: ['Work', 'Personal'],
+  })
+  await controller.initialize()
+  const refused = (category: number) => ({
+    type: 'save' as const,
+    commandId: randomUUID(),
+    categoryId: categoryUuid(category),
+    baseRevision: 0,
+    rows: [{ id: randomUUID(), text: 'x'.repeat(51001) }],
+  })
+  const first = refused(1)
+  const second = refused(2)
+
+  // Act
+  await controller.command(0, first)
+  await controller.command(0, second)
+
+  // Assert
+  expect(controller.getSnapshot()).toMatchObject({
+    unsavedDrafts: [first, second],
+  })
+
+  // Act: the second note is saved
+  await controller.command(0, {
+    ...second,
+    commandId: randomUUID(),
+    rows: [{ id: randomUUID(), text: 'Short' }],
+  })
+
+  // Assert: the first one still holds back an exit without a page
+  expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: [first] })
+  expect(controller.canLeaveWithoutRenderer(0)).toBe(false)
+
+  // Act / Assert: a page that has saved everything, perhaps under another category, ends it
+  requestFlush.mockResolvedValue(true)
+  await expect(controller.shutdown()).resolves.toBe(true)
+})
 
 test('normal exit waits for a main-process writing command even when the renderer is unavailable', async () => {
   // Arrange
