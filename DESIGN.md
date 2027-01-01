@@ -280,7 +280,7 @@ This is the center of the app, and it is the window: no border and no box. The c
 
 One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window. With **Compact Header** the row uses the small control of 32px and is 37px high in place of 49px.
 
-One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back. It says "Saved" when the writing rests, and not between two words.
+One line of text, the save line, stands at the lower edge of the window, 40px high and in the same place at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back. It says "Saved" when the writing rests, and not between two words.
 
 Details and Your year stand in the quiet color until a line is finished, because both are empty before. The empty note says until then what belongs there and why; afterwards it only names the key. An answer to what somebody just did stands in ink, and the state of saving in the quiet color. Under 400px the state loses the words that the button beside it says too.
 
@@ -390,9 +390,26 @@ The forms are ours (`components/auth/`), on the calls that Clerk documents. Only
 
 300 by 400px. The strip at the top has the name in its middle, like the title bar of macOS. It moves the window and never scrolls away. The window says what it is for, and that CoreLive works without an account. What comes after the sign-in is said after it. **Not now** and Escape close it. Its help takes the whole window, with **Back** at the top. While it waits for the browser, a ribbon in the color of the theme runs, and with reduced motion it stands still.
 
+### News about the app
+
+What CoreLive has to say about itself stands in one line between the note and the save line, in the quiet color, with one outlined button. It is there only when there is news, and it holds one message at a time. Because the save line keeps its place, no button slides under a pointer that is on its way to **Finish the line**. The Tab key reaches the save line first.
+
+When several things want to be said, this is the order:
+
+1. Writing that is not saved. The save line says it, with **Retry** and **Copy writing**. Until it is saved, the line of an update is empty. It keeps its height, so nothing moves.
+2. The save line: the result of what somebody just did, then **Undo**, then saving and sync. A result of Details or Your year stands in its place, and the news goes away until the save line is back.
+3. The Applications folder, because CoreLive cannot update from any other place.
+4. An update.
+
+Nothing in this line ever takes the focus by itself, and CoreLive never opens a dialog by itself: a dialog that comes while somebody writes takes their letters.
+
 ### The move to Applications
 
-A CoreLive that runs from the DMG or from Downloads says so in one quiet sentence below the save line, with an outlined **Move to Applications** beside it. It comes after the first finished line and never before it. It takes no focus and covers no text, and the button keeps the focus while the app moves. After the move, one sentence says that CoreLive arrived, and it goes away after 30 seconds. In Settings the same sentence and button stand in place of the settings that need the Applications folder.
+A CoreLive that runs from the DMG or from Downloads says so in one quiet sentence above the save line, with an outlined **Move to Applications** beside it. It comes after the first finished line and never before it. It takes no focus and covers no text, and the button keeps the focus while the app moves. After the move, one sentence says that CoreLive arrived, and it goes away after 30 seconds. In Settings the same sentence and button stand in place of the settings that need the Applications folder.
+
+### An update
+
+"CoreLive 0.38.0 Alpha is available" has **Download**, and "CoreLive 0.38.0 Alpha is ready" has **Restart**, each with a × beside it. Settings ▸ Updates has the same sentences and buttons, and the menus name the version and lead there. The line takes its place when nobody has typed, dictated, scrolled or moved the pointer for 5 seconds, and gives it back after 1 second of rest, so the note never changes its height under somebody who writes. The caret stays in sight. × puts a sentence away until the next start; the next sentence is new news. A press with the pointer leaves the caret in the note. The first stop of the Tab key is the line and not a button, and a letter that is typed there goes to the note. **Download** never turns into **Restart** under the focus or under a press. Where macOS needs a password to change the app, it asks after the press on **Restart** and never before. "Show save and sync status" does not hide the line, because an update is neither.
 
 ### The window of the DMG
 

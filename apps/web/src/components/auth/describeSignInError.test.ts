@@ -13,7 +13,7 @@ test.each([
   ],
   [
     'No supported browser found',
-    'Your browser did not open. Open it yourself, then press the button again. Reason: No supported browser found',
+    'Your browser did not open. Open it yourself, then press the button again.',
   ],
   [
     'OAuth session expired. Please try again.',
@@ -29,7 +29,17 @@ test.each([
   ],
   [
     'Disk is full',
-    'Something happened that we did not expect (Disk is full). Press the button to try again.',
+    'Something happened that we did not expect. Press the button to try again.',
+  ],
+  // What Clerk says about a ticket that it does not take.
+  [
+    'ticket_invalid',
+    'Something happened that we did not expect. Press the button to try again.',
+  ],
+  // The browser did open here, and its name in the message does not mean otherwise.
+  [
+    'Additional sign-in steps are required. Please complete sign-in in the browser.',
+    'Your account asks for one more step. Sign in at corelive.app in your browser first, then press the button again.',
   ],
   ['Unknown', 'Press the button to try again.'],
   // What the browser page sends when somebody gives up there.

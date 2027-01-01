@@ -135,6 +135,7 @@ if (!spec) {
     platform: 'darwin',
     snapshot: async () => ({ ...WORKSPACE, preferences: structuredClone(stored), account }),
     onChanged: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+    onOpenSection: () => () => {},
     onHidden: (listener) => { window.addEventListener('settings-window-hidden', listener); return () => window.removeEventListener('settings-window-hidden', listener); },
     preferences: { patch: async (_generation, command) => {
       if (command.expectedRevision !== stored.revision) return { ok:false, reason:'revision-conflict' };
@@ -161,8 +162,9 @@ if (!spec) {
     place: { read: async () => spec.place ?? IN_APPLICATIONS, move: async () => {}, onChanged: () => () => {} },
     updater: {
       checkForUpdates: async () => { await sleep(700); isChecked = true; return true; },
+      download: async () => true,
       quitAndInstall: async () => true,
-      getStatus: async () => ({ updateAvailable:false, updateDownloaded:false, downloadProgress:null, isChecking:false, message: isChecked ? 'Update not available' : null }),
+      getStatus: async () => ({ updateAvailable:false, updateDownloaded:false, downloadProgress:null, isChecking:false, message: isChecked ? 'Update not available' : null, update: null }),
     },
     settings: {
       setHideAppIcon: async () => true,
