@@ -115,11 +115,16 @@ function wireOperation(
       const destinationId = server(operation.destinationLocalId)
       if (typeof own !== 'number' || typeof destinationId !== 'number')
         return null
+      const { expected } = operation
+      const parentId = server(expected?.parentLocalId ?? null)
+      // A category that came back has a new id here. The next merge says again what this Mac knew.
+      if (parentId === undefined) return null
       return {
         operationId: operation.operationId,
         type: 'delete',
         serverId: own,
         destinationId,
+        ...(expected && { expected: { name: expected.name, parentId } }),
       }
     }
     case 'renameSet': {
@@ -546,8 +551,14 @@ function applyAdopted(
   if (holder && !state.categories.some(({ id }) => id === holder)) {
     // The dashboard still has the category that was deleted here, and took the new one for it. When its deletion
     // can go first, a later merge sends the new one again, as one of its own.
+    // When another Mac has just given that one this name or place, the next merge takes the deletion back instead.
     const pair = { oldId: holder, newId: operation.localId }
-    if (!isSame(operation.localId) || !isInRing(state, binding, pair)) return
+    if (
+      isChangedElsewhere(binding, holder, receipt.current) ||
+      !isSame(operation.localId) ||
+      !isInRing(state, binding, pair)
+    )
+      return
     // Neither could go first, so the new one goes on in the place of the old one. What waits for it is asked again.
     dropCategoryOperations(state, holder)
     dropCategoryOperations(state, operation.localId)
@@ -575,6 +586,31 @@ function applyAdopted(
         ? null
         : (reverse.get(receipt.current.parentId) ?? null),
   }
+}
+
+/**
+ * Whether somebody has given a category another name or place since this Mac read the list.
+ *
+ * The deletion of its main category brings it to the top as well, and that is no choice of theirs.
+ *
+ * @example isChangedElsewhere(binding, booksId, receipt.current) // => true after another Mac has moved it
+ */
+function isChangedElsewhere(
+  binding: AccountBinding,
+  localId: string,
+  current: { name: string; parentId: number | null },
+): boolean {
+  const base = binding.base[localId]
+  if (!base) return false
+  const mainBefore =
+    base.parentLocalId === null
+      ? null
+      : binding.serverCategoryIds[base.parentLocalId]
+  const isMainGone = mainBefore === undefined && current.parentId === null
+  return (
+    !isSameName(base.name, current.name) ||
+    (current.parentId !== mainBefore && !isMainGone)
+  )
 }
 
 /**

@@ -375,6 +375,7 @@ function RepairFields({
                 repair.completion.completedAt,
                 repair.completion.timezone,
               )}
+              {repair.completion.cancelled ? ' · Open again' : ''}
             </p>
           </section>
           <section className="space-y-1 border-t border-border pt-2">

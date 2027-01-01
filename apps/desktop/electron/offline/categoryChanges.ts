@@ -195,7 +195,13 @@ function toOperation(
         expected: { parentLocalId: there.parentLocalId },
       }
     case 'delete':
-      return { operationId, type: 'delete', localId, destinationLocalId: value }
+      return {
+        operationId,
+        type: 'delete',
+        localId,
+        destinationLocalId: value,
+        expected: { name: there.name, parentLocalId: there.parentLocalId },
+      }
   }
 }
 
@@ -350,21 +356,21 @@ export function deriveChanges(
   }
 
   /**
-   * Finds a subcategory that has to go to the top before the deletion of its main category.
+   * Finds a subcategory that has to go to the top before its main category is deleted.
    *
-   * That deletion sends its lines into a new category, and that one can only be made when this one is at the top.
+   * A new category stands in it here, and the dashboard can only make that one in a main category.
    */
   const findPromotion = (list: List): Change | undefined =>
     entries
       .filter(({ id, entry }) => {
         const main = list.get(id)?.parentLocalId ?? null
-        if (main === null || entry.parentLocalId !== null) return false
-        const destination = findDestination(state, binding, main)
         return (
+          main !== null &&
           isDeletedHere(main) &&
-          destination !== null &&
-          isNew(destination) &&
-          !list.has(destination)
+          entry.parentLocalId === null &&
+          entries.some(
+            (other) => other.entry.parentLocalId === id && !list.has(other.id),
+          )
         )
       })
       .map(({ id }): Change => ({ id, field: 'parentLocalId', value: null }))

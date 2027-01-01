@@ -60,22 +60,6 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   },
   {
     issue: 364,
-    what: 'a late Undo takes a line back that was moved elsewhere',
-    promised: ['a late Undo asks'],
-    acts: [
-      makeWork,
-      { on: 'MacBook', do: 'write', words: 'Tea', in: 'General' },
-      { on: 'MacBook', do: 'finish', words: 'Tea' },
-      syncMacBook,
-      { on: 'Mac mini', do: 'set up', as: 'a copy of the MacBook' },
-      { on: 'Mac mini', do: 'move the line', words: 'Tea', to: 'Work' },
-      { on: 'Mac mini', do: 'sync' },
-      { on: 'MacBook', do: 'undo', words: 'Tea' },
-      syncMacBook,
-    ],
-  },
-  {
-    issue: 364,
     what: 'the second try after a deleted category replaces a choice that was made elsewhere',
     promised: ['a late change asks'],
     acts: [
@@ -431,6 +415,20 @@ export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
       { on: 'MacBook', do: 'delete', category: 'Garden', into: 'General' },
       { on: 'website', do: 'rename', category: 'Work', to: 'Books' },
       { on: 'website', do: 'rename', category: 'Garden', to: 'Reading' },
+      syncMacBook,
+    ],
+  },
+  {
+    what: 'a late Undo meets a line that was moved elsewhere, and asks (#364)',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'General' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'Mac mini', do: 'set up', as: 'a copy of the MacBook' },
+      { on: 'Mac mini', do: 'move the line', words: 'Tea', to: 'Work' },
+      { on: 'Mac mini', do: 'sync' },
+      { on: 'MacBook', do: 'undo', words: 'Tea' },
       syncMacBook,
     ],
   },

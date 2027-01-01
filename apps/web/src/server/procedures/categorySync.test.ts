@@ -376,6 +376,61 @@ describeIfDb('category.syncApply', () => {
     expect(await readRow(doomed)).toBeUndefined()
   })
 
+  test('keeps a category that has got another name or place since the Mac read the list (#364)', async () => {
+    // Arrange
+    const account = await createAccount()
+    const main = await webCreate(account, 'Main')
+    const renamed = await webCreate(account, 'Garden')
+    const moved = await webCreate(account, 'Books', main)
+    const untouched = await webCreate(account, 'Plans')
+    const remove = async (serverId: number, name: string) =>
+      send(account, {
+        type: 'delete',
+        serverId,
+        destinationId: account.defaultId,
+        expected: { name, parentId: null },
+      })
+
+    // Act: this Mac knew "Work", and "Books" as a main category.
+    const receipts = [
+      await remove(renamed, 'Work'),
+      await remove(moved, 'Books'),
+      await remove(untouched, 'Plans'),
+    ]
+
+    // Assert
+    expect(receipts).toMatchObject([
+      { result: 'conflict', current: { name: 'Garden' } },
+      { result: 'conflict', current: { parentId: main } },
+      { result: 'applied', serverId: untouched },
+    ])
+    expect(await readRow(renamed)).toBeDefined()
+    expect(await readRow(moved)).toBeDefined()
+    expect(await readRow(untouched)).toBeUndefined()
+  })
+
+  test('deletes a category whose older name has a space at its end', async () => {
+    // Arrange: the Mac sends the name without it.
+    const account = await createAccount()
+    const old = await webCreate(account, 'Old')
+    await db
+      .update(categoryTable)
+      .set({ name: 'Old ' })
+      .where(eq(categoryTable.id, old))
+
+    // Act
+    const receipt = await send(account, {
+      type: 'delete',
+      serverId: old,
+      destinationId: account.defaultId,
+      expected: { name: 'Old ', parentId: null },
+    })
+
+    // Assert
+    expect(receipt).toMatchObject({ result: 'applied', serverId: old })
+    expect(await readRow(old)).toBeUndefined()
+  })
+
   test('blocks a delete whose promoted child would collide with a root name', async () => {
     // Arrange
     const account = await createAccount()

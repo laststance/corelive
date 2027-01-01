@@ -94,7 +94,8 @@ export function createFakeDashboard(initial: EditorCategory[]) {
             result: 'adopted',
             serverId: twin.id,
             current: {
-              name: twin.name,
+              // The contract takes the spaces off an older name, in the answers only.
+              name: twin.name.trim(),
               color: twin.color,
               parentId: twin.parentId,
             },
@@ -173,6 +174,21 @@ export function createFakeDashboard(initial: EditorCategory[]) {
             : outcome(id, { result: 'forbidden' })
         }
         if (target.isDefault) return outcome(id, { result: 'forbidden' })
+        const { expected } = operation
+        if (
+          expected &&
+          normalizeCategoryName(expected.name) !==
+            normalizeCategoryName(target.name)
+        )
+          return outcome(id, {
+            result: 'conflict',
+            current: { name: target.name },
+          })
+        if (expected && expected.parentId !== target.parentId)
+          return outcome(id, {
+            result: 'conflict',
+            current: { parentId: target.parentId },
+          })
         const verdict = validateCategoryAction(asRows(), {
           type: 'delete',
           id: target.id,
