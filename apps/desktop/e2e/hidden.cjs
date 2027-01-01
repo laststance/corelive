@@ -21,12 +21,18 @@ const {
   dialog,
   globalShortcut,
   Menu,
+  net,
+  session,
   shell,
   systemPreferences,
 } = electron
 
 /** The side of the app that the person at the Mac has: the menu bar and the dialogs. */
 const outside = {
+  /** The connection of this Mac: `on` or `off`. */
+  connection: process.env.E2E_CONNECTION ?? 'off',
+  /** The connection goes off as soon as the server gets these words. */
+  breaksAfter: null,
   /** Dialogs that wait for an answer, the oldest first. */
   dialogs: [],
   /** Lists the items of the menu bar that can be chosen now, each with the key beside it, such as `⇧⌘S`. */
@@ -203,6 +209,40 @@ Module._load = function (id, ...rest) {
   if (id === 'uiohook-napi') return keyTap
   return load.call(this, id, ...rest)
 }
+
+// The network. With the server of the E2E tests for the website, `corelive.app` is that website, and every other host
+// is its made-up internet. Without it, this Mac has no connection.
+const { E2E_WEBSITE, E2E_INTERNET } = process.env
+const send = globalThis.fetch
+const answer = async (request) => {
+  if (outside.connection === 'off') throw new TypeError('fetch failed')
+  const isBreaking =
+    outside.breaksAfter !== null &&
+    (await request.clone().text()).includes(outside.breaksAfter)
+  if (isBreaking)
+    Object.assign(outside, { connection: 'off', breaksAfter: null })
+  const { host, pathname, search } = new URL(request.url)
+  const address = pathname + search
+  // As the real address does
+  if (host === 'corelive.app')
+    return Response.redirect(`https://www.corelive.app${address}`, 307)
+  const server =
+    host === 'www.corelive.app' ? E2E_WEBSITE : `${E2E_INTERNET}/${host}`
+  const response = await send(
+    new Request(server + address, request),
+    // Whoever asked follows a redirect, and comes by here again.
+    request.redirect === 'follow' ? { redirect: 'manual' } : undefined,
+  )
+  // The server has the words, and the Mac never hears of it.
+  if (isBreaking) throw new TypeError('fetch failed')
+  return response
+}
+// The main process sends the lines, and the windows load the sign-in.
+globalThis.fetch = async (input, init) => answer(new Request(input, init))
+net.isOnline = () => outside.connection !== 'off'
+app
+  .whenReady()
+  .then(() => session.defaultSession.protocol.handle('https', answer))
 
 // The built app, started the way Electron starts it.
 const built = join(process.resourcesPath, 'built', 'app.asar')

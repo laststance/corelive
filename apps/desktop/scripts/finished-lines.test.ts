@@ -35,6 +35,9 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
   /** Whether each row belongs to a record. */
   const tiedRows = async (): Promise<boolean[]> =>
     (await editor.rows()).map(({ completionId }) => Boolean(completionId))
+  /** The record that each row belongs to. */
+  const readRecordIds = async (): Promise<(string | undefined)[]> =>
+    (await editor.rows()).map(({ completionId }) => completionId)
   /** Presses Undo in Details for the line that stands there at this place, and goes back to the note. */
   const undoInDetails = async (place: number): Promise<void> => {
     const { page } = editor
@@ -222,6 +225,120 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       // Assert
       expect(await editor.text()).toBe(`${same}\n- [x] ${same}\nBx`)
     })
+
+    // Value: protects=finished lines that somebody only selected; fails_when=Undo or Redo of a letter elsewhere counts every selected line as rewritten, so that Undo in Details cannot open it any more; no_claim=the Edit menu, and two selected lines with the same words.
+    test.each<
+      [
+        what: string,
+        key: string,
+        choose: () => Promise<void>,
+        before: string,
+        after: string,
+      ]
+    >([
+      [
+        'Command+Z with the whole note selected',
+        'Meta+z',
+        async (): Promise<void> => editor.press('Meta+a'),
+        'First\n- [x] Tea\n- [x] Milk\nB',
+        'First\n- [x] Tea\n- [x] Milk\nBx',
+      ],
+      [
+        'Shift+Command+Z with the whole note selected',
+        'Meta+Shift+z',
+        async (): Promise<void> => editor.press('Meta+a'),
+        'First\n- [x] Tea\n- [x] Milk\nBx',
+        'First\n- [x] Tea\n- [x] Milk\nB',
+      ],
+      [
+        'Command+Z with two finished lines selected',
+        'Meta+z',
+        // From between the letters of "Tea" to the end
+        async (): Promise<void> => editor.select(13, 28),
+        'First\n- [x] Tea\n- [x] Milk\nB',
+        'First\n- [x] Tea\n- [x] Milk\nBx',
+      ],
+      [
+        'Shift+Command+Z with two finished lines selected',
+        'Meta+Shift+z',
+        async (): Promise<void> => editor.select(13, 29),
+        'First\n- [x] Tea\n- [x] Milk\nBx',
+        'First\n- [x] Tea\n- [x] Milk\nB',
+      ],
+    ])(
+      'after %s, which changes another line',
+      async (_what, key, choose, before, after) => {
+        // Arrange
+        await editor.write('First\nTea\nMilk\nBx')
+        await editor.finish('Tea')
+        await editor.finish('Milk')
+        await waitForSave()
+        const records = await readRecords()
+        const recordIds = await readRecordIds()
+        await editor.select(28, 29)
+        await editor.press('Meta+x')
+        if (key === 'Meta+Shift+z') await editor.press('Meta+z')
+        await waitForSave()
+        expect(await editor.text()).toBe(before)
+
+        // Act
+        await choose()
+        await editor.press(key)
+        await waitForSave()
+
+        // Assert
+        expect(await editor.text()).toBe(after)
+        expect(await tiedRows()).toEqual([false, true, true, false])
+        expect(await readRecordIds()).toEqual(recordIds)
+        expect(await readRecords()).toEqual(records)
+      },
+    )
+
+    // Value: protects=two equal finished lines beside the change; fails_when=Shift+Command+Z comes without its place, which alone tells equal lines apart; no_claim=equal lines that are selected.
+    test('after two rows below were cut, brought back with Command+Z and cut again with Shift+Command+Z', async () => {
+      // Arrange
+      await editor.write('Run\nRun\nB\nCC\nDD')
+      await editor.finish('Run')
+      await editor.finish('Run')
+      await waitForSave()
+      const recordIds = await readRecordIds()
+      await editor.select(22, 27)
+
+      // Act
+      await editor.press('Meta+x', 'Meta+z')
+      expect(await editor.text()).toBe('- [x] Run\n- [x] Run\nB\nCC\nDD')
+      // So that the rows read below are those after Redo, and not those of the first cut.
+      await waitForSave()
+      await editor.press('Meta+Shift+z')
+      await waitForSave()
+
+      // Assert
+      expect(await editor.text()).toBe('- [x] Run\n- [x] Run\nB\n')
+      expect(await tiedRows()).toEqual([true, true, false, false])
+      expect((await readRecordIds()).slice(0, 2)).toEqual(recordIds.slice(0, 2))
+    })
+
+    // Value: protects=a line that Undo brings back; fails_when=it counts as the line with the same words that it replaces, and the finish of that one marks it; no_claim=an agent that finishes the other line.
+    test('and a line that Command+Z brings back gets no mark from another one that is still being finished', async () => {
+      // Arrange
+      await editor.write('Home\nSwim')
+      await editor.press('Meta+a')
+      await editor.paste('Work\nSwim')
+      await waitForSave()
+
+      // Act
+      await editor.control({ delay: 1500 })
+      await editor.press('Meta+a', 'Meta+Enter', 'Meta+a', 'Meta+z')
+      await editor.control({ delay: 0 })
+      // The answer for "Work" comes, and the finish goes on to the next line that is still there.
+      await editor.page.waitForTimeout(2500)
+      await waitForSave()
+
+      // Assert
+      expect(await countRecords('Work')).toBe(1)
+      expect(await editor.text()).toBe('Home\nSwim')
+      expect(await countRecords('Swim')).toBe(0)
+    }, 15_000)
 
     test.each<[what: string, note: string, act: () => Promise<void>]>([
       [

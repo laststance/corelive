@@ -591,6 +591,52 @@ test('an identical checked line inserted before a completion does not steal its 
   expect(fixture.store.getSnapshot().text).toBe('- [x] Same\nSame\nLater')
 })
 
+// Value: protects=a finished line that was only selected; fails_when=Undo of a letter in another line takes the record from it, so that Undo in Details cannot open it; no_claim=the keys, see finished-lines.test.ts.
+test('a finished line that was selected while Undo brought back a letter below it can still be opened', async () => {
+  // Arrange
+  const { store } = await createFixture('Tea\nCall Adam')
+  await store.completeAt(1)
+  const id = store.getSnapshot().notice!.id
+  store.edit('- [x] Tea\nCall Ada', { start: 18, end: 19 })
+  await store.flush()
+
+  // Act
+  store.edit('- [x] Tea\nCall Adam', { start: 0, end: 18, isHistory: true })
+  await store.flush()
+  await store.command({
+    type: 'undo',
+    commandId: randomUUID(),
+    completionId: id,
+  })
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('Tea\nCall Adam')
+})
+
+// Value: protects=the record of each of two equal lines; fails_when=the line that is left after Redo gets the record of the one that Redo took away; no_claim=that it keeps its own, see issue 392.
+test('when Redo takes away one of two equal finished lines that are selected, the other one gets no record of it', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Tea\nTea\nLater')
+  await store.completeAt(1)
+  await store.completeAt(11)
+  await store.flush()
+  const before = (await worker.call('open', null)).draft.rows
+  expect(before.map((row) => Boolean(row.completionId))).toEqual([
+    true,
+    true,
+    false,
+  ])
+
+  // Act
+  store.edit('- [x] Tea\nLater', { start: 0, end: 25, isHistory: true })
+  await store.flush()
+
+  // Assert
+  const { rows } = (await worker.call('open', null)).draft
+  expect(rows.map((row) => row.text)).toEqual(['- [x] Tea', 'Later'])
+  expect(rows[0]?.completionId).toBeUndefined()
+})
+
 test('clear-on-complete and success feedback wait for the durable acknowledgement', async () => {
   // Arrange
   const fixture = await createFixture('First\nSecond', true)

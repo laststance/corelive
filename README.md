@@ -86,9 +86,11 @@ pnpm exec playwright-core install chromium webkit
 
 To run one test, name a part of its title: `pnpm test:e2e:web -t "23:59"`. To run one engine, add `--project chromium`.
 
+The project `mac` follows a finished line from the real Mac app to the website and back: with one Mac, with two, and without a connection. It uses the hidden app of the tests below, and builds it first when the code is newer. `corelive.app` is the website of the tests there.
+
 Each test has an account of its own. No other service gets a request: `apps/web/e2e/server/internet.ts` plays Clerk, which signs people in, and GitHub, which has the releases. Each run makes a database for itself and deletes it afterwards. The tests refuse to start on any other one. One run at a time fits into a checkout, because it writes `.next` like `pnpm build`.
 
-A failure prints what the test expected and what it saw. `apps/web/e2e/failures` then has the log of the website and a picture of each page, in a folder with the title of the test. In CI, they are in the artifact `e2e-failures` of the run.
+A failure prints what the test expected and what it saw. `apps/web/e2e/failures` then has the log of the website and a picture of each page, in a folder with the title of the test. What belongs to the Mac app is in `apps/desktop/e2e/failures`. In CI, they are in the artifact `e2e-failures` of the run.
 
 ### Use the Mac app as a person does
 
