@@ -231,8 +231,7 @@ function StaticNote({ text }: { text: string }) {
  * The top row of the real window. It is a picture: the page has one note, and nothing here to open.
  *
  * It has the names and the order of LiveEditor, so that a visitor finds the same window after the
- * download. All but the category stand in the quiet color, as in the app before the first finished
- * line, because nobody can press them here.
+ * download. All but the category stand in the quiet color, because nobody can press them here.
  */
 function WindowRow() {
   return (
