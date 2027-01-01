@@ -43,6 +43,7 @@ test('a file that is read twice gives the separated line the same identity', () 
   const second = separateRows(structuredClone(workspace))
 
   // Assert
+  expect(first.drafts[note]!.rows[1]!.id).not.toBe(id)
   expect(second.drafts).toEqual(first.drafts)
 })
 
