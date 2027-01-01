@@ -785,6 +785,37 @@ test('an empty LiveEditor whose page has died comes back behind, with a page, wh
   expect(settings.isFocused()).toBe(true)
 })
 
+// Value: protects=the keyboard of somebody who works in another app; fails_when=LiveEditor comes to the front or takes the keyboard because its page has died and is loaded again; no_claim=that the real page comes back, which was seen in the hidden app.
+test('LiveEditor whose page has died gets a new page, and the app in front keeps the keyboard', async () => {
+  // Arrange
+  const windows = startCoreLive({ 'liveEditor.alwaysOnTop': true })
+  windows.openSettings()
+  const settings = find('settings.html')
+  settings.finishLoading()
+  const liveEditor = writeInLiveEditor(windows)
+  await visit(settings)
+  clickOtherApp()
+  const order = [...mac.order]
+  const load = vi.spyOn(
+    liveEditor as unknown as Electron.BrowserWindow,
+    'loadURL',
+  )
+
+  // Act
+  senderOf(liveEditor).emit('render-process-gone', {}, { reason: 'crashed' })
+  liveEditor.finishLoading()
+  await new Promise((resolve) => {
+    setTimeout(resolve, 150)
+  })
+
+  // Assert
+  expect(load).toHaveBeenCalledOnce()
+  expect(liveEditor.isVisible()).toBe(true)
+  expect(mac.isCoreLiveInFront).toBe(false)
+  expect(mac.withKeyboard).toBeNull()
+  expect(mac.order).toEqual(order)
+})
+
 /** The page of a window, the way a message of it arrives in the main process. */
 function senderOf(window: MacWindow): Electron.WebContents {
   return (window as unknown as Electron.BrowserWindow).webContents
