@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.38.0] - Unreleased
+
+### Added
+
+- When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
+
 ## [0.37.0] - 2027-01-01
 
 ### Added
@@ -8,7 +14,6 @@
 - **Details** lists all finished lines in one list that grows while you scroll. ⌘F searches it, and **View ▸ Details** (⌘D) opens it.
 - **System** under **Mode** works with every palette.
 - **Options and help** (⋯) leads to the help.
-- When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
 
 ### Changed
 
