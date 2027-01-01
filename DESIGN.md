@@ -216,7 +216,7 @@ There is one family for everything people read, and a second one for numbers tha
 
 ## Layout
 
-Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. In LiveEditor, every text starts 24px from the edge: the name of the category, the note, the lists, and the line below. Only the signs of the lines stand in that margin.
+Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. In LiveEditor, every text starts 24px from the edge: the name of the category, the note, the lists, and the line below.
 
 The Dashboard has a sidebar and one column that is at most 1180px wide, with 16px on each side and 24px from `sm`. Titles, text, and lines share one left edge. The layout changes at 640px (`sm`), 768px (`md`), and 1024px (`lg`).
 
@@ -274,9 +274,7 @@ Plain and quiet. One filled button per view, and everything else is outlined or 
 
 ### The note field
 
-This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter.
-
-**Nothing moves when a line is finished.** Its check mark hangs in the left margin, so its words stand where they were typed, and the second row of a long line has the same edge as the first. A `- [ ] ` has an empty box there. The text itself keeps `- [x] ` and `- [ ] `, without any width. Both signs are quiet, 16px at most, and only pictures: the keys and **Finish the line** finish a line, and **Undo** opens it again. A plain open line has no sign, because a note is no checklist.
+This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it. The mark keeps its width, because in a text field each row starts at the same edge: without the width, the place before the mark and the place before the words would look the same, and letters would go to the wrong one. The mark is a picture. A click on it puts the caret before the first word, and **Undo** opens the line again.
 
 One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window. With **Compact Header** the row uses the small control of 32px and is 37px high in place of 49px.
 
@@ -287,8 +285,6 @@ Details and Your year stand in the quiet color until a line is finished, because
 A finished line is closed. Someone who goes on typing at its end gets a new line, and so does text that comes without a key, such as dictated words or a paste. **Finish again** after Undo gives a line its old time, because a line belongs to its day. Somebody can still change the words of a finished line in the note. Its record keeps the words that were finished.
 
 Command+Z right after a finish opens the line again, and Shift+Command+Z finishes it again. Whoever has typed since then means the typing, which belongs to the browser as in every text field. These keys do nothing in Details.
-
-`- [x] ` and `- [ ] ` are hidden while nobody is there. When the caret stands before or in one, the note shows them as characters, because a letter there goes before the mark or into it. They hide again when the caret is at the words. The words never move under a pressed mouse. Every key does what it does in any text field, and a click on a check mark puts the caret before the first word.
 
 ### Details
 
@@ -380,7 +376,7 @@ One white picture for light and dark, because Finder writes the names of the ico
 
 ### Don't:
 
-- **Don't** load a web font. `CoreLive Line Marks` is no exception: it draws no letter, it only takes the width from `- [x] ` and `- [ ] ` in the note.
+- **Don't** load a web font.
 - **Don't** use warm color outside the heatmap.
 - **Don't** put a card inside a card.
 - **Don't** show a streak, a percentage of finished tasks, a grade, or a comparison with other people.

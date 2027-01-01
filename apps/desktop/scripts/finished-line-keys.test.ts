@@ -1,17 +1,17 @@
 // @vitest-environment node
 /**
- * @fileoverview The hidden `- [x] ` of the note in a real Chromium, with real keys and the built LiveEditor.
+ * @fileoverview The keys around the `- [x] ` of a finished line, in a real Chromium with the built LiveEditor.
  *
- * Value: protects=the words of the writer, which must not move and of which no character may go away; fails_when=a new
- * Electron or Chromium draws the font in another way, or a key leaves a part of a mark behind; no_claim=the Chromium
+ * Value: protects=the words of the writer, of which no character may go away or change its place; fails_when=a new
+ * Electron or Chromium, or LiveEditor itself, makes a key take more or less than in any text field; no_claim=the Chromium
  * inside Electron, which the QA in the real app looks at.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 import { isEditorBuilt, openNotePage, type NotePage } from './openNotePage'
 
 describe.skipIf(!isEditorBuilt)(
-  'the hidden marks of the note in Chromium',
+  'the keys around a finished line in Chromium',
   () => {
     let editor: NotePage
     beforeAll(async () => {
@@ -19,65 +19,9 @@ describe.skipIf(!isEditorBuilt)(
     }, 60_000)
     afterAll(async () => editor?.close())
 
-    /** Measures words in the font of the note: where they start and how wide they are.
-     * @param text - One row; its words start behind the first `hidden` characters.
-     */
-    const place = async (text: string, hidden: number): Promise<number[]> =>
-      editor.note.evaluate(
-        (field: HTMLTextAreaElement, [row, from]) => {
-          const { fontFamily, fontSize } = getComputedStyle(field)
-          const copy = document.createElement('div')
-          copy.style.cssText = `position:fixed;left:0;white-space:pre-wrap;font-size:${fontSize};font-family:${fontFamily}`
-          copy.textContent = row
-          document.body.append(copy)
-          const range = document.createRange()
-          range.setStart(copy.firstChild!, from)
-          range.setEnd(copy.firstChild!, row.length)
-          const { left, width } = range.getBoundingClientRect()
-          copy.remove()
-          return [left, width]
-        },
-        [text, hidden] as const,
-      )
-
-    describe('the place of the words', () => {
-      beforeEach(async () => editor.write('- [x] A finished line'))
-
-      test.each([
-        'Water the plants',
-        '請求書を送る',
-        'שלום עולם',
-        'مرحبا بالعالم',
-        '😀 A party - [y] or [x] not',
-        '-- a [link](https://corelive.app)',
-      ])(
-        '"%s" stands at the same place with a mark and without',
-        async (words) => {
-          // Act
-          const open = await place(words, 0)
-
-          // Assert
-          expect(await place(`- [x] ${words}`, 6)).toEqual(open)
-          expect(await place(`- [ ] ${words}`, 6)).toEqual(open)
-          expect(open[1]).toBeGreaterThan(20)
-        },
-      )
-
-      test('a mark that is not at the start of a row keeps its width', async () => {
-        // Arrange
-        await editor.write('Type - [x] here\n- [x] Two')
-
-        // Act
-        const [left] = await place('- [x] Two', 6)
-
-        // Assert: the whole note shows its marks as characters
-        expect(left).toBeGreaterThan(20)
-      })
-    })
-
     const NOTE = 'One\n- [x] Water the plants\nLast'
 
-    // Value: protects=the characters around a mark that nobody can see; fails_when=a key takes more or less than the browser does, as in 0.35.0; no_claim=the record of the line, see finished-lines.test.ts.
+    // Value: protects=the characters around a mark, which a check mark covers; fails_when=a key takes more or less than the browser does, as in 0.35.0; no_claim=the record of the line, see finished-lines.test.ts.
     test.each<
       [what: string, start: number, end: number, key: string, result: string]
     >([
@@ -366,144 +310,44 @@ describe.skipIf(!isEditorBuilt)(
       )
     })
 
-    /** How far the words of the finished row in {@link NOTE} stand from the left edge. */
-    const readWordsLeft = async (): Promise<number> =>
-      editor.page.evaluate(() => {
-        const mark = document.querySelector('[data-finished-check]')
-        return mark ? mark.getBoundingClientRect().right : 0
-      })
-
-    // Value: protects=a caret that goes where it goes in every text field, and letters that are typed where somebody sees the caret; fails_when=an arrow key skips a hidden letter, or the caret stands between letters that nobody sees; no_claim=up and down, where the browser counts only the letters that have a width.
-    test('the arrow keys go through a mark letter by letter and show it, and hide it behind it', async () => {
-      // Arrange
-      await editor.write(NOTE)
-      await editor.select(10)
-      const hidden = await readWordsLeft()
-
-      // Act / Assert
-      for (const caret of [9, 8, 7, 6, 5, 4]) {
-        await editor.press('ArrowLeft')
-        expect(await editor.caret()).toEqual([caret, caret])
-        await expect.poll(readWordsLeft).toBeGreaterThan(hidden + 20)
-      }
-      await editor.press('ArrowLeft')
-      expect(await editor.caret()).toEqual([3, 3])
-      await expect.poll(readWordsLeft).toBe(hidden)
-      for (const caret of [4, 5, 6, 7, 8, 9]) {
-        await editor.press('ArrowRight')
-        expect(await editor.caret()).toEqual([caret, caret])
-        await expect.poll(readWordsLeft).toBeGreaterThan(hidden + 20)
-      }
-      await editor.press('ArrowRight')
-      expect(await editor.caret()).toEqual([10, 10])
-      await expect.poll(readWordsLeft).toBe(hidden)
-      expect(await editor.text()).toBe(NOTE)
-    })
-
-    // Value: protects=a letter for the first word; fails_when=Command+Left, or up and down at the left edge, leave the caret before a mark that nobody sees, so that the letter takes the line its check mark; no_claim=what the letter does there, which is as in 0.35.0.
-    test.each([
-      ['Command+Left', 12, ['Meta+ArrowLeft'], 4],
-      ['the down arrow from the start of the row above', 0, ['ArrowDown'], 4],
-      ['the right arrow from the end of the row above', 3, ['ArrowRight'], 4],
-      ['Option and the left arrow', 10, ['Alt+ArrowLeft'], 8],
+    // Value: protects=a finished line from whoever walks over it with the keys; fails_when=the caret comes back to another place than it left, so that a letter stands before the mark and the line loses its record; no_claim=where up and down go in rows of other lengths.
+    test.each<[way: string, keys: string[]]>([
+      ['left and right', ['ArrowLeft', 'ArrowRight']],
+      ['right and left', ['ArrowRight', 'ArrowLeft']],
+      ['Control+B and Control+F', ['Control+b', 'Control+f']],
+      ['up and down', ['ArrowUp', 'ArrowDown']],
+      ['down and up', ['ArrowDown', 'ArrowUp']],
+      ['Shift with up and down', ['Shift+ArrowUp', 'Shift+ArrowDown']],
+      ['Shift with left and right', ['Shift+ArrowLeft', 'Shift+ArrowRight']],
     ])(
-      'after %s the mark before the caret is in sight',
-      async (_name, from, keys, caret) => {
+      'after %s from the first word, a letter goes into that word',
+      async (_way, keys) => {
         // Arrange
         await editor.write(NOTE)
         await editor.select(10)
-        const hidden = await readWordsLeft()
-        await editor.select(from)
 
         // Act
-        await editor.press(...keys)
+        await editor.press(...keys, 'X')
 
         // Assert
-        expect(await editor.caret()).toEqual([caret, caret])
-        await expect.poll(readWordsLeft).toBeGreaterThan(hidden + 20)
+        expect(await editor.text()).toBe('One\n- [x] XWater the plants\nLast')
       },
     )
 
-    // Value: protects=a whole line that somebody selected; fails_when=the words move when a selection begins at the start of the line; no_claim=what replaces it.
-    test('a selection that takes the whole mark does not show it', async () => {
+    // Value: protects=the line below a pasted one; fails_when=right and left from the start of a finished line end behind its mark, so that the paste takes the mark; no_claim=a paste behind the mark, which splits the line as everywhere.
+    test('after Command+Left, right and left, a pasted line stands above the finished one', async () => {
       // Arrange
       await editor.write(NOTE)
-      await editor.select(10)
-      const hidden = await readWordsLeft()
+      await editor.select(12)
 
       // Act
-      await editor.select(4, 14)
-      await editor.page.waitForTimeout(100)
+      await editor.press('Meta+ArrowLeft', 'ArrowRight', 'ArrowLeft')
+      await editor.paste('Call\n')
 
       // Assert
-      expect(await readWordsLeft()).toBe(hidden)
-    })
-
-    // Value: protects=the first key after a click; fails_when=the wait for a double click hides the mark for half a second, and a fast key goes into it unseen; no_claim=none beyond protects.
-    test('a key right after a click shows the mark at once', async () => {
-      // Arrange
-      await editor.write(NOTE)
-      await editor.select(10)
-      const hidden = await readWordsLeft()
-      const { x, y } = (await editor.note.boundingBox())!
-      const line = await editor.note.evaluate((field) =>
-        Number.parseFloat(getComputedStyle(field).lineHeight),
+      expect(await editor.text()).toBe(
+        'One\nCall\n- [x] Water the plants\nLast',
       )
-
-      // Act
-      await editor.page.mouse.click(x + 25, y + 16 + line * 1.5)
-      expect(await editor.caret()).toEqual([10, 10])
-      await editor.press('ArrowLeft')
-
-      // Assert: the wait for a second click would take 500ms.
-      await expect
-        .poll(readWordsLeft, { timeout: 300, interval: 20 })
-        .toBeGreaterThan(hidden + 20)
-    })
-
-    // Value: protects=the word under the pointer; fails_when=the mark hides while the mouse is down or between the presses of a double click, so that the words move and another one is chosen; no_claim=how long a double click may take in System Settings.
-    test('words do not move under a pressed mouse when the caret leaves a shown mark', async () => {
-      // Arrange
-      await editor.write(NOTE)
-      await editor.select(10)
-      const hidden = await readWordsLeft()
-      await editor.press('ArrowLeft')
-      await expect.poll(readWordsLeft).toBeGreaterThan(hidden + 20)
-      const shown = await readWordsLeft()
-      const { y } = (await editor.note.boundingBox())!
-      const line = await editor.note.evaluate((field) =>
-        Number.parseFloat(getComputedStyle(field).lineHeight),
-      )
-      const { mouse } = editor.page
-
-      // Act: a drag from the first word into the second one
-      await mouse.move(shown + 4, y + 16 + line * 1.5)
-      await mouse.down()
-      await editor.page.waitForTimeout(100)
-      expect(await readWordsLeft()).toBe(shown)
-      await mouse.move(shown + 60, y + 16 + line * 1.5, { steps: 5 })
-      await editor.page.waitForTimeout(700)
-
-      // Assert: the press lasts longer than a double click, and nothing moved.
-      expect(await readWordsLeft()).toBe(shown)
-      await mouse.up()
-      await expect.poll(readWordsLeft).toBe(hidden)
-      const [start, end] = await editor.caret()
-      expect(start).toBe(10)
-      expect(end).toBeGreaterThan(14)
-
-      // Arrange
-      await editor.select(10)
-      await editor.press('ArrowLeft')
-      await expect.poll(readWordsLeft).toBe(shown)
-
-      // Act
-      await mouse.dblclick(shown + 50, y + 16 + line * 1.5)
-
-      // Assert
-      const [from, to] = await editor.caret()
-      expect(NOTE.slice(from, to).trim()).toBe('the')
-      await expect.poll(readWordsLeft).toBe(hidden)
     })
 
     test('Select All takes the characters that the file has', async () => {

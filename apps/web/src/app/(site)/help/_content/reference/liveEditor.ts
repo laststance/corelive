@@ -59,7 +59,7 @@ export const LIVE_EDITOR: ReferencePage = {
         {
           name: 'Finish the line',
           mark: 7,
-          text: 'Does the same as [[⌘ Enter]]. It is below the note while you are in an open line. A finished line has a check mark in front of it, and a line that starts with `- [ ]` has an empty box. Both are pictures, and a click on them finishes nothing.',
+          text: 'Does the same as [[⌘ Enter]]. It is below the note while you are in an open line. The check mark in front of a finished line is a picture, and a click on it changes nothing.',
           words: 'complete done',
         },
         {

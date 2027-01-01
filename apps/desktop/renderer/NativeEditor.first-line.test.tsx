@@ -464,26 +464,32 @@ test('"Options and help" changes the opacity and opens Settings', async () => {
   expect(screen.queryByRole('dialog', { name: 'Options and help' })).toBeNull()
 })
 
-// Value: protects=a sign that needs no knowledge of Markdown, beside text that stays as it is; fails_when=the text changes, a line has no sign, or a sign can be pressed; no_claim=that the characters have no width, which a test in Chromium checks.
-test('a finished line has a check mark and "- [ ]" a box, and the text keeps its characters', async () => {
+// Value: protects=a mark that needs no knowledge of Markdown, over text that stays as it is; fails_when=the text changes, or
+// the mark hides the letters that the caret is in; no_claim=that the mark covers the letters, which was checked in a browser.
+test('a finished line shows a check mark over "- [x]", which steps aside for the caret', async () => {
   // Arrange
-  const text =
-    '- [x] Water the plants\n  - [x] Call the dentist\n- [ ] Buy milk\nIdeas'
-
-  // Act
-  const { note } = await openEditor({ notes: { 1: text } })
-
-  // Assert
-  expect(
+  const { note } = await openEditor({
+    notes: { 1: '- [x] Water the plants\n  - [x] Call the dentist\nIdeas' },
+  })
+  const marks = (): string[] =>
     [...document.querySelectorAll('[data-finished-check]')].map(
       ({ textContent }) => textContent,
-    ),
-  ).toEqual(['- [x] ', '- [x] '])
-  const signs = document.querySelector('[data-finished-line-checks]')!
-  expect(signs.querySelectorAll('svg')).toHaveLength(3)
-  expect(signs.querySelector('button, [tabindex]')).toBeNull()
-  expect(signs).toHaveAttribute('aria-hidden', 'true')
-  expect(note).toHaveValue(text)
+    )
+  act(() => note.setSelectionRange(note.value.length, note.value.length))
+  document.dispatchEvent(new Event('selectionchange'))
+  await waitFor(() => expect(marks()).toEqual(['- [x] ', '- [x] ']))
+
+  // Act
+  act(() => {
+    note.setSelectionRange(3, 3)
+    document.dispatchEvent(new Event('selectionchange'))
+  })
+
+  // Assert
+  await waitFor(() => expect(marks()).toHaveLength(1))
+  expect(note).toHaveValue(
+    '- [x] Water the plants\n  - [x] Call the dentist\nIdeas',
+  )
 })
 
 /** The words of the finished lines that this Mac has, the newest first. */
@@ -1380,6 +1386,61 @@ test('View ▸ Details opens Details, and its key goes back to the note', async 
   expect(screen.queryByRole('region', { name: 'Details' })).toBeNull()
   expect(note).toHaveFocus()
 })
+
+// Value: protects=words that are selected in the note that somebody leaves; fails_when=a key that closes Details gives the keyboard back to that note before the other one is open, and the next letter replaces them; no_claim=where that letter goes.
+test.each([
+  ['the key of View ▸ Details', 'menu'],
+  ['Escape', 'escape'],
+  ['"Back to note"', 'button'],
+])(
+  'after "Open note", %s and a letter change nothing in the old note',
+  async (_name, way) => {
+    // Arrange: a line of another category is open again, and the words of this note are selected.
+    const { user, note, command, openDetails } = await openEditor({
+      notes: { 1: 'Keep!', 2: 'Tea' },
+    })
+    const picker = (): HTMLElement =>
+      screen.getByRole('combobox', { name: /Writing category/ })
+    await user.click(picker())
+    await user.click(await screen.findByRole('option', { name: /Category 2/ }))
+    await waitFor(() => expect(note).toHaveValue('Tea'))
+    act(() => note.focus())
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(note).toHaveValue('- [x] Tea'))
+    await user.click(picker())
+    await user.click(await screen.findByRole('option', { name: /General/ }))
+    await waitFor(() => expect(note).toHaveValue('Keep!'))
+    act(() => note.setSelectionRange(0, 5))
+    await user.click(screen.getByRole('button', { name: 'Details' }))
+    await user.click(await screen.findByRole('button', { name: 'Undo' }))
+    const open = await screen.findByRole('button', { name: 'Open note' })
+    const answer = command.getMockImplementation()!
+    let release = (): void => undefined
+    command.mockImplementation(async (generation, input) => {
+      if (input.type === 'select')
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+      return answer(generation, input)
+    })
+    await user.click(open)
+
+    // Act
+    if (way === 'menu') act(() => openDetails(true))
+    if (way === 'escape') await user.keyboard('{Escape}')
+    if (way === 'button')
+      await user.click(screen.getByRole('button', { name: 'Back to note' }))
+    await user.keyboard('X')
+    command.mockImplementation(answer)
+    release()
+
+    // Assert
+    await waitFor(() => expect(note).toHaveValue('Tea'))
+    await user.click(picker())
+    await user.click(await screen.findByRole('option', { name: /General/ }))
+    await waitFor(() => expect(note).toHaveValue('Keep!'))
+  },
+)
 
 // Value: protects=the lines below the pressed one; fails_when=a double click on Undo opens two lines, and only one of them can be finished again; no_claim=the time of a double click in System Settings.
 test('a double click on Undo in Details opens one line', async () => {

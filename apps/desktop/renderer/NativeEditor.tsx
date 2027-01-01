@@ -277,8 +277,12 @@ function PreparedEditor({
     })
     textarea.current?.focus()
   })
+  /** Another note is being opened. Until it is there, the field still has the text of the one before, with its selection. */
+  const isLeavingNote = useRef(false)
   /** Closes a view. The caret goes to the note, because "Back to note" means writing on: a focus on the button would take the next letters. */
   const showNote = (): void => {
+    // The note that comes closes the view itself. The next letters would replace what is selected in the one before.
+    if (isLeavingNote.current) return
     flushSync(() => onView('note'))
     textarea.current?.focus()
   }
@@ -447,13 +451,14 @@ function PreparedEditor({
 
   const select = useCallback(
     async (categoryId: string): Promise<void> => {
-      if (
-        await store.command({
-          type: 'select',
-          commandId: crypto.randomUUID(),
-          categoryId,
-        })
-      ) {
+      isLeavingNote.current = true
+      const isOpen = await store.command({
+        type: 'select',
+        commandId: crypto.randomUUID(),
+        categoryId,
+      })
+      isLeavingNote.current = false
+      if (isOpen) {
         onView('note')
         requestAnimationFrame(() => textarea.current?.focus())
       }

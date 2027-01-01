@@ -67,7 +67,7 @@ export interface NotePage {
  * Opens the built LiveEditor with a workspace of its own in headless Chromium.
  *
  * The keys, the selection and the undo history are those of the browser, which no test in happy-dom has.
- * The tests of the hidden marks and of finished lines call it once for all their cases.
+ * The tests of finished lines and of the keys around them call it once for all their cases.
  * @returns The note, and what a test does there.
  * @throws When the fixture ends early, for example without a build.
  * @example const { write, press, text, close } = await openNotePage()

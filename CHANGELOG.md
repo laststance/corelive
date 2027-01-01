@@ -11,9 +11,12 @@
 
 ### Changed
 
-- The words of a line stay where they are when you finish it. The check mark stands in the left margin, and a line that starts with `- [ ]` has an empty box there. The text, your files, and what each key does to them are the same as before. When the caret comes before or into the hidden `- [x] `, the note shows it as letters.
 - Times follow the clock of your Mac, with 12 or 24 hours.
 - **New Task** in the File menu is **New Line**, and **Hide app icon** is **Show in Dock**.
+
+### Fixed
+
+- After **Open note** in Details, Escape or **Back to note** no longer leads to the old note for a moment, where the next letter replaced what was selected.
 
 ## [0.36.0] - 2027-01-01
 

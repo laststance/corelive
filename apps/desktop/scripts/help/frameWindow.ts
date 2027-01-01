@@ -54,15 +54,10 @@ function planLines({
     const { x, y, width, height } = element.getBoundingClientRect()
     const tree = element.getRootNode() as Document | ShadowRoot
     const top = tree.elementFromPoint(x + width / 2, y + height / 2)
-    // The pointer goes through the signs of the lines, to the note beside their layer.
-    const signs = element.matches('svg')
-      ? element.closest('[data-finished-line-checks]')
-      : null
-    const owner = signs?.parentElement ?? element
     return (
       element.checkVisibility() &&
       top !== null &&
-      (owner.contains(top) || top.contains(owner))
+      (element.contains(top) || top.contains(element))
     )
   }
   /** What a line should not cross, with how bad that is. A line through a word is the worst. */

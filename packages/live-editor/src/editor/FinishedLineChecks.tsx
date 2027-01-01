@@ -60,8 +60,8 @@ export function FinishedCheck({ children }: { children: string }) {
  * The text and the file keep `- [x]`. The mark only covers it, at the same width, and steps aside
  * while the caret is inside it, so that it can still be edited. It is a mark and not a control: the
  * pointer goes through it, to the text below.
- * The note on the start page of the website puts it beside {@link FinishedLineStrikes}, for the same
- * lines. LiveEditor has {@link LineSigns} instead, which only Chromium can show.
+ * LiveEditor and the note on the start page of the website put it beside {@link FinishedLineStrikes},
+ * for the same lines.
  * @param props - The field's value and text metrics.
  * @example <FinishedLineChecks text="- [x] Ship it" paddingClassName="p-3" fontClassName="font-sans" fontStyle={style} />
  */

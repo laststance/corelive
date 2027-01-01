@@ -3,7 +3,7 @@
  * @fileoverview Finished lines and their records, with the keys, selections and undo history of a real Chromium.
  *
  * Value: protects=the record of every line that was done, and each character that somebody wrote or selected;
- * fails_when=a change of the note or a click on a sign reaches a record, or a key, a text or a selection means other characters
+ * fails_when=a change of the note or a click on a check mark reaches a record, or a key, a text or a selection means other characters
  * than in 0.35.0; no_claim=other orders of the same steps, which a random test outside this repository compared with 0.35.0.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
@@ -47,8 +47,8 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await page.getByRole('button', { name: 'Back to note' }).click()
     await note.waitFor()
   }
-  /** Presses the mouse on the sign that stands left of a row, counted from 0, and does something before it comes up. */
-  const pressSign = async (
+  /** Presses the mouse on the mark at the start of a row, counted from 0, and does something before it comes up. */
+  const pressMark = async (
     row: number,
     meanwhile = async (): Promise<void> => undefined,
   ): Promise<void> => {
@@ -56,7 +56,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     const height = await editor.note.evaluate((field) =>
       Number.parseFloat(getComputedStyle(field).lineHeight),
     )
-    await editor.page.mouse.move(x + 12, y + 16 + height * (row + 0.5))
+    await editor.page.mouse.move(x + 32, y + 16 + height * (row + 0.5))
     await editor.page.mouse.down()
     await meanwhile()
     await editor.page.mouse.up()
@@ -150,7 +150,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       expect(await editor.text()).toBe(`${tea}\n- [x] Coffee`)
     })
 
-    // Value: protects=words that go where somebody sees the caret; fails_when=a caret that looks as if it stood before the first word stands before the hidden mark, and the mark ends up inside the line; no_claim=what Details does with new words, which is nothing.
+    // Value: protects=words that go where somebody sees the caret; fails_when=left and right from the first word end before its mark, and the mark ends up inside the line; no_claim=what Details does with new words, which is nothing.
     test('when somebody goes left and right before the first word, and writes there', async () => {
       // Arrange
       const tea = nextWords('Tea')
@@ -274,7 +274,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
   })
 
   // Value: protects=what was done and when; fails_when=a click on a check mark or a box does more than place the caret, so that it reaches a record; no_claim=where the caret stands then, which the random comparison with 0.35.0 covers.
-  describe('a click on a sign changes no line and no record', () => {
+  describe('a click on a check mark changes no line and no record', () => {
     test('at a finished line, also when an agent changes the order meanwhile', async () => {
       // Arrange
       const [above, below] = [nextWords('A'), nextWords('B')]
@@ -284,7 +284,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       const before = await readRecords()
 
       // Act
-      await pressSign(0, async () =>
+      await pressMark(0, async () =>
         editor.changeByAgent(([first, second]) => [second!, first!]),
       )
       await editor.page.waitForTimeout(300)
@@ -314,7 +314,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       const before = await readRecords()
 
       // Act
-      await pressSign(0)
+      await pressMark(0)
       await editor.page.waitForTimeout(300)
       await editor.press('Meta+Shift+z')
       await editor.page.waitForTimeout(300)
@@ -333,7 +333,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       await editor.control({ delay: 300 })
 
       // Act
-      await pressSign(0)
+      await pressMark(0)
       await editor.page.keyboard.type('Re')
       await editor.page.waitForTimeout(500)
       await editor.control({ delay: 0 })
@@ -350,7 +350,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       const before = await readRecords()
 
       // Act
-      await pressSign(0)
+      await pressMark(0)
       await editor.page.waitForTimeout(300)
 
       // Assert
@@ -519,7 +519,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       expect(await editor.text()).toBe(result)
     })
 
-    test('Shift and the left arrow choose one character more, also of a hidden mark', async () => {
+    test('Shift and the left arrow choose one character more, also of a mark', async () => {
       // Arrange
       await editor.write('One\n- [x] Two')
       await editor.select(11)

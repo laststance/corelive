@@ -7,20 +7,17 @@ import {
 import type { UserSettingsState } from '@corelive/desktop-contract/settings'
 import { COMPLETED_TITLE_MAX_LENGTH } from '@corelive/live-editor/checkbox-lines'
 import { cn } from '@corelive/live-editor/cn'
+import { FinishedLineChecks } from '@corelive/live-editor/finished-line-checks'
 import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes'
-import { canHideLineMarks } from '@corelive/live-editor/line-marks'
-import { LINE_MARKS_CLASS } from '@corelive/live-editor/line-marks-font'
-import { LineSigns } from '@corelive/live-editor/line-signs'
 import { Button } from '@corelive/live-editor/ui/button'
 import { X } from 'lucide-react'
 import type * as React from 'react'
-import { useId, useState, useSyncExternalStore } from 'react'
+import { useId } from 'react'
 
 import { DRAG_REGION_STYLE, NO_DRAG_REGION_STYLE } from './dragRegion'
 import { FieldText } from './FieldText'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
 import { finishKeys } from './isApplePlatform'
-import { watchMarkAtCaret } from './markAtCaret'
 import { MarkdownHighlights } from './MarkdownHighlights'
 
 const NOTE_MAX_LENGTH =
@@ -287,27 +284,16 @@ function EditorNoteField({
 }) {
   const { liveEditorFontFamily, liveEditorFontSize, liveEditorTextColor } =
     settings
-  const { value, ...fieldProps } = textareaProps
-  const text = typeof value === 'string' ? value : ''
-  // A code block in a category for notes has to show its text as it is.
-  const hasLineSigns = strikeFinishedLines && !highlightMarkdown
-  const [markAtCaret] = useState(watchMarkAtCaret)
-  const isCaretAtMark = useSyncExternalStore(
-    markAtCaret.subscribe,
-    markAtCaret.isAtMark,
-  )
-  const hidesMarks = hasLineSigns && !isCaretAtMark && canHideLineMarks(text)
   // One source for the field's text metrics: the layers must wrap exactly like the field.
-  // The text starts under the name of its category, and the signs of the lines hang in the margin.
+  // The text starts under the name of its category.
   const noteFieldPaddingClass = 'px-6 py-4'
-  const noteFieldFontClass = cn(
-    LIVE_EDITOR_FONT_FAMILY_CLASS[liveEditorFontFamily],
-    hidesMarks && LINE_MARKS_CLASS,
-  )
+  const noteFieldFontClass = LIVE_EDITOR_FONT_FAMILY_CLASS[liveEditorFontFamily]
   const noteFieldFontStyle: React.CSSProperties = {
     fontSize: `${liveEditorFontSize}px`,
     lineHeight: LIVE_EDITOR_LINE_HEIGHT,
   }
+  const { value, ...fieldProps } = textareaProps
+  const text = typeof value === 'string' ? value : ''
   const layerProps = {
     text,
     paddingClassName: noteFieldPaddingClass,
@@ -363,7 +349,10 @@ function EditorNoteField({
       {strikeFinishedLines && (
         <FinishedLineStrikes {...layerProps} isMarkdown={highlightMarkdown} />
       )}
-      {hasLineSigns && <LineSigns {...layerProps} />}
+      {/* A code block in a category for notes has to show its text as it is. */}
+      {strikeFinishedLines && !highlightMarkdown && (
+        <FinishedLineChecks {...layerProps} />
+      )}
     </div>
   )
 }
