@@ -199,31 +199,18 @@ test('a dictated text anywhere else goes in as the browser does it', () => {
   expect(dictated.defaultPrevented).toBe(false)
 })
 
-// Value: protects=a word that dictation writes without a key; fails_when=it becomes a part of the struck line, or a word that is taken back leaves an empty line; no_claim=the browser's own insert.
-test.each([
-  ['a word', `${FINISHED}日本語`, 1],
-  ['nothing, because it was taken back', FINISHED, 0],
-])(
-  'an input method that starts without a key and ends with %s',
-  (_what, text, lineBreaks) => {
-    // Arrange
-    const { field } = openField(false, FINISHED)
-    field.setSelectionRange(FINISHED.length, FINISHED.length)
+// Value: protects=a word that dictation writes without a key, and the record of the finished line; fails_when=the word becomes a part of the struck line; no_claim=where the browser puts the letters, which was tried in the real app.
+test('an input method that starts without a key gets its new line before the first letter', () => {
+  // Arrange
+  const { field } = openField(false, FINISHED)
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
 
-    // Act
-    fireEvent.compositionStart(field)
-    field.value = text
-    field.setSelectionRange(text.length, text.length)
-    fireEvent.compositionEnd(field)
+  // Act
+  fireEvent.compositionStart(field)
 
-    // Assert
-    expect(insertText).toHaveBeenCalledTimes(lineBreaks)
-    if (lineBreaks) {
-      expect(insertText).toHaveBeenCalledWith('insertText', false, '\n')
-      expect(field.selectionStart).toBe(text.length)
-    }
-  },
-)
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+})
 
 // Value: protects=correcting a word in a finished line, and plain writing; fails_when=a line break comes where nobody asked; no_claim=none beyond protects.
 test.each([

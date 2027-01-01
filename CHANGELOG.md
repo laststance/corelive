@@ -10,7 +10,7 @@
 
 - Text that you dictate right after a finished line stands whole on the next line. Before, the next letters that you typed landed inside its last word, or the text became a part of the finished line.
 - **Retry** on the screen for a damaged file with your notes works.
-- **Settings ▸ AI agents** changes nothing when your login shell does not answer, and says so. Before, it could write to another settings folder than the one that your agent uses, and say that it is connected.
+- When your login shell does not answer, **Settings ▸ AI agents** no longer writes to a settings folder that may not be the one of your agent, and says so. Before, it could say that an agent is connected when it was not.
 - The command for an agent that is not in the list has quotes when its path needs them.
 - The Chrome extension says "finished lines", like the rest of CoreLive.
 
