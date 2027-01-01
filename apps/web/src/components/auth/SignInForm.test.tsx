@@ -718,7 +718,7 @@ test('a reload in the step of the code comes back to that step', () => {
     screen.getByRole('heading', { name: 'Check your email' }),
   ).toBeVisible()
   expect(screen.getByText('hana@example.com')).toBeVisible()
-  expect(screen.getByText(/After it you set a new password\./)).toBeVisible()
+  expect(screen.getByText(/Then you set a new password\./)).toBeVisible()
   signIn.identifier = null
 })
 
@@ -1000,9 +1000,7 @@ test('a stolen password leads to a new one from its message', async () => {
   )
 
   // Assert
-  expect(
-    await screen.findByText(/After it you set a new password\./),
-  ).toBeVisible()
+  expect(await screen.findByText(/Then you set a new password\./)).toBeVisible()
   expect(signIn.resetPasswordEmailCode.sendCode).toHaveBeenCalledTimes(1)
 })
 
@@ -1062,14 +1060,14 @@ test('the browser tab is called like the step that stands there', async () => {
   const field = await screen.findByLabelText('Code with 6 digits')
 
   // Assert
-  expect(document.title).toBe('Check your email | CoreLive')
+  expect(document.title).toBe('Check your email | CoreLive Dashboard')
 
   // Act: Next.js writes the title of the page late.
   document.title = 'Sign in | CoreLive Dashboard'
 
   // Assert
   await vi.waitFor(() =>
-    expect(document.title).toBe('Check your email | CoreLive'),
+    expect(document.title).toBe('Check your email | CoreLive Dashboard'),
   )
 
   // Act
@@ -1077,7 +1075,7 @@ test('the browser tab is called like the step that stands there', async () => {
   await screen.findByLabelText('New password')
 
   // Assert
-  expect(document.title).toBe('Set a new password | CoreLive')
+  expect(document.title).toBe('Set a new password | CoreLive Dashboard')
 
   // Act
   window.history.replaceState(null, '', '/login')

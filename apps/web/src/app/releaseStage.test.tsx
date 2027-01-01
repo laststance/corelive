@@ -141,7 +141,7 @@ test.each([
   [
     'at the end of a help page',
     <ReportMissing />,
-    /^These pages are for CoreLive 0\.37\.1 Alpha and later\./,
+    /^These pages are for CoreLive \d+\.\d+\.\d+ Alpha and later\./,
   ],
 ])('a version %s has the stage behind it', (_place, page, text) => {
   // Act

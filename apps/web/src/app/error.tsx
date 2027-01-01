@@ -51,12 +51,7 @@ const RouteError = function RouteError(props: PageFailureProps) {
             }
           />
         }
-        note={
-          <PageFailureNote
-            digest={props.error.digest}
-            isOffline={failure.recovery.state !== 'failed'}
-          />
-        }
+        note={<PageFailureNote digest={props.error.digest} failure={failure} />}
       >
         {/* Without a sidebar, nothing else says which page it was. */}
         <p className="font-mono text-base wrap-anywhere text-foreground">

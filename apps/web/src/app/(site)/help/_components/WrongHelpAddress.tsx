@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
-import { LinkWait } from '@/components/LinkWait'
+import { LINK_WAIT_ROOM, LinkWait } from '@/components/LinkWait'
 import { Button } from '@/components/ui/button'
 import {
   LONG_BUTTON_CLASS,
@@ -32,7 +32,7 @@ export function WrongHelpAddress({
   if (closest)
     return (
       <div>
-        Did you look for this?
+        Did you mean this page?
         <div className="mt-4 flex flex-wrap gap-2 text-foreground">
           <Button asChild className={LONG_BUTTON_CLASS}>
             <Link href={closest.href}>
@@ -48,18 +48,14 @@ export function WrongHelpAddress({
     <div>
       No page of the help has this name.
       <div className="mt-4 flex flex-wrap gap-2 text-foreground">
-        <SearchForWords words={wrong} />
-        <Button
-          asChild
-          variant={wrong.length > 0 ? 'outline' : 'default'}
-          className="relative"
-        >
+        <Button asChild className={LINK_WAIT_ROOM}>
           <Link href="/help">
             <LinkWait />
             All questions
           </Link>
         </Button>
         <WrongAddressExits isFirst={false} />
+        <SearchForWords words={wrong} />
       </div>
     </div>
   )
