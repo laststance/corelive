@@ -67,37 +67,41 @@ export const isSameName = (one: string, other: string): boolean =>
   normalizeCategoryName(one) === normalizeCategoryName(other)
 
 /**
- * Whether a new category waits for the deletion of the old one of its name, and that deletion in turn for the new
- * one: because it sends its lines there, or into a category that needs the new one.
+ * Whether the deletion of an old category waits for the new one of its name: because it sends its lines there, or
+ * into a category that needs the new one.
  *
- * None of them can go first. So the new one goes up as it is, and when the dashboard takes it for the old one, it
- * goes on as that one.
+ * The new one waits for that deletion too, so neither can go first. The new one goes up as it is then, and when the
+ * dashboard takes it for the old one, it goes on as that one.
  *
- * @example isInRing(state, binding, plans) // => true after Work was deleted into Plans, and Plans is Work now
+ * @param pair - The id of the old category and of the new one.
+ * @example isInRing(state, binding, { oldId: work, newId: plans }) // => true after Work was deleted into Plans
  */
 export function isInRing(
   state: OfflineWorkspace,
   binding: AccountBinding,
-  id: string,
+  { oldId, newId }: { oldId: string; newId: string },
 ): boolean {
-  const findNeeded = (each: string): string | null => {
-    const category = state.categories.find((entry) => entry.id === each)
-    if (!category || binding.serverCategoryIds[each] !== undefined) return null
+  const isDeletedHere = (id: string): boolean =>
+    !state.categories.some((category) => category.id === id)
+  const findNeeded = (id: string): string | null => {
+    const category = state.categories.find((each) => each.id === id)
+    if (!category || binding.serverCategoryIds[id] !== undefined) return null
     const { name, parentId } = category
     if (parentId !== null && binding.serverCategoryIds[parentId] === undefined)
       return parentId
-    const oldId = Object.keys(binding.base).find((old) => {
-      const there = binding.base[old]!
+    const namesake = Object.keys(binding.base).find((each) => {
+      const there = binding.base[each]!
       return there.parentLocalId === parentId && isSameName(there.name, name)
     })
-    const isDeletedHere =
-      oldId !== undefined && !state.categories.some((old) => old.id === oldId)
-    return isDeletedHere ? findDestination(state, binding, oldId) : null
+    return namesake !== undefined && isDeletedHere(namesake)
+      ? findDestination(state, binding, namesake)
+      : null
   }
-  let needed = findNeeded(id)
-  for (let step = 0; needed !== null && needed !== id; step++)
+  if (!isDeletedHere(oldId)) return false
+  let needed = findDestination(state, binding, oldId)
+  for (let step = 0; needed !== null && needed !== newId; step++)
     needed = step < state.categories.length ? findNeeded(needed) : null
-  return needed === id
+  return needed === newId
 }
 
 /** Whether the dashboard would take a change on this list. */
@@ -381,11 +385,16 @@ export function deriveChanges(
   if (operations.length) return operations
 
   // Nothing can go.
-  const heir = waiting.find(({ id }) => isInRing(state, binding, id))
-  const create = findWanted(list).find(
-    ({ id, field }) => field === 'create' && id === heir?.id,
+  const heir = findWanted(list).find(
+    (change) =>
+      change.field === 'create' &&
+      !isDeclined(change) &&
+      waiting.some(
+        ({ id, oldId }) =>
+          id === change.id && isInRing(state, binding, { oldId, newId: id }),
+      ),
   )
-  if (create) return [toOperation(create, list, nextId())]
+  if (heir) return [toOperation(heir, list, nextId())]
 
   // If the old one is still wanted, the dashboard would make the two one. So the person decides, and the changes
   // that wait for it wait too.

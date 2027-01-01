@@ -189,6 +189,34 @@ test.for<[string, CategoryLists, string[]]>([
     ['General (blue)', 'Home (blue)', 'Home / Work (blue)', 'Work (blue)'],
   ],
   [
+    'of two new ones that wait for each other, the main category goes on as the old one',
+    {
+      website: list({
+        2: ['A', 1],
+        3: ['B'],
+        4: ['Reading', 3],
+        5: ['Reading'],
+      }),
+      wanted: list({
+        4: ['Reading', 7],
+        5: ['Reading'],
+        6: ['A', 1],
+        7: ['B'],
+      }),
+      deletedInto: new Map([
+        [2, 7],
+        [3, 6],
+      ]),
+    },
+    [
+      'B (blue)',
+      'B / Reading (blue)',
+      'General (blue)',
+      'General / A (blue)',
+      'Reading (blue)',
+    ],
+  ],
+  [
     'a deletion waits while it would take the name of a new category that goes with the next sync',
     {
       website: list({ 2: ['Work'], 3: ['Home'], 4: ['Work', 3] }),

@@ -2371,4 +2371,161 @@ describe('a category that is made again with the name of an old one (#370)', () 
     })
     expect((await fx.service.syncDetails()).rows).toEqual([])
   })
+
+  test('a late answer for one old category does not give its id to a new one that waits for another', async () => {
+    // Arrange: 0.37.0 sent the new Work, and the website took it for the old one. The answer was lost.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Home'),
+    ])
+    const oldHome = (await fx.file.read()).categories.find(
+      ({ name }) => name === 'Home',
+    )!.id
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: general,
+    })
+    await fx.command({
+      type: 'categoryCreate',
+      categoryId: again,
+      name: 'Work',
+      color: 'blue',
+      parentId: null,
+    })
+    const create = {
+      operationId: categoryUuid(70),
+      type: 'create' as const,
+      name: 'Work',
+      color: 'blue' as const,
+    }
+    await fx.file.update((state) => ({
+      ...state,
+      categoryOutbox: {
+        [create.operationId]: {
+          operation: {
+            ...create,
+            localId: again,
+            parentLocalId: null,
+            isDefault: false,
+          },
+          wire: { ...create, parentId: null },
+          state: 'sent',
+          receiptQueries: 0,
+          frozenRevisions: [],
+        },
+      },
+    }))
+    fx.dashboard.apply([{ ...create, parentId: null }])
+    // The new Work is Home now, and the old Home went into it. The website deletes the old Work.
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: oldHome,
+      destinationId: again,
+    })
+    await fx.command({
+      type: 'categoryRename',
+      categoryId: again,
+      name: 'Home',
+    })
+    fx.dashboard.webDelete(2, 1)
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(state.categories.some(({ id }) => id === again)).toBe(true)
+    expect(localPaths(state)).toEqual({ General: 'blue', Home: 'blue' })
+    expect(dashboardPaths(fx.dashboard)).toEqual(localPaths(state))
+  })
+
+  test('a name that is given while a request is on its way is not lost to a change of the website', async () => {
+    // Arrange: a new subcategory keeps the rename in the queue for a second request.
+    const fx = await startSynced()
+    await write(fx, { id: home, name: 'Projects', text: 'Call Ada' })
+    await fx.command({
+      type: 'categoryCreate',
+      categoryId: again,
+      name: 'Books',
+      color: 'green',
+      parentId: home,
+    })
+    await fx.command({
+      type: 'categoryRename',
+      categoryId: work,
+      name: 'First',
+    })
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.webRename(2, 'Server')
+    const { sendable } = await fx.service.categoryPending(16)
+    const sent = await fx.service.markCategorySent(
+      accountId,
+      sendable.map(({ operation }) => operation.operationId),
+    )
+    await fx.command({
+      type: 'categoryRename',
+      categoryId: work,
+      name: 'Second',
+    })
+    await fx.service.acceptCategoryReceipts(
+      accountId,
+      fx.dashboard.apply(sent.map(({ wire }) => wire!)).receipts,
+    )
+
+    // Act
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    const isHere = state.categories.some(({ name }) => name === 'Second')
+    const { rows } = await fx.service.syncDetails()
+    expect(isHere || rows.some(({ macValue }) => macValue === 'Second')).toBe(
+      true,
+    )
+  })
+
+  test('the Mac asks when another device has moved a category into one that this Mac does not know yet', async () => {
+    // Arrange: both move Books right after this Mac has read the list.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Books', { parentId: 2 }),
+    ])
+    const books = (await fx.file.read()).categories.find(
+      ({ name }) => name === 'Books',
+    )!.id
+    await fx.command({
+      type: 'categoryReparent',
+      categoryId: books,
+      parentId: null,
+    })
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.apply([
+      {
+        operationId: 'website',
+        type: 'reparent',
+        serverId: 3,
+        parentId: fx.dashboard.webCreate('Archive'),
+        expected: { parentId: 2 },
+      },
+    ])
+
+    // Act
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { type: 'conflict', field: 'parentLocalId' },
+    ])
+  })
 })

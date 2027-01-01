@@ -363,3 +363,38 @@ test('a change that was made while a request had no answer goes up right after t
     { timeout: 15_000, interval: 100 },
   )
 }, 20_000)
+
+test('a parked new category that would take an old place is not sent again by itself', async () => {
+  // Arrange: Work is deleted into Plans, and Plans is Work now. The website rejects the request.
+  const fixture = await createFixture()
+  const [work, plans] = [randomUUID(), randomUUID()]
+  const create = { type: 'categoryCreate', color: 'blue', parentId: null }
+  await fixture.command({ ...create, categoryId: work, name: 'Work' })
+  await fixture.settle()
+  await fixture.settle()
+  await fixture.command({ ...create, categoryId: plans, name: 'Plans' })
+  await fixture.command({
+    type: 'categoryDelete',
+    categoryId: work,
+    destinationId: plans,
+  })
+  await fixture.command({
+    type: 'categoryRename',
+    categoryId: plans,
+    name: 'Work',
+  })
+  fixture.rejectedNames.add('Work')
+  await fixture.settle()
+  await fixture.settle()
+  const before = fixture.transport.categoryApply.mock.calls.length
+
+  // Act
+  await fixture.settle()
+  await fixture.settle()
+
+  // Assert
+  expect(fixture.transport.categoryApply).toHaveBeenCalledTimes(before)
+  expect((await fixture.worker.call('syncDetails', null)).rows).toMatchObject([
+    { type: 'parked', actions: ['try-again'] },
+  ])
+})

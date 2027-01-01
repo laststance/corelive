@@ -197,6 +197,8 @@ export function freezeCategoryBatch(
     if (entry?.state !== 'queued') continue
     const wire = wireOperation(binding, entry.operation)
     if (!wire) continue
+    // The person has changed it again since the last merge. The next merge makes the right one (#412).
+    if (isOutdated(state, entry.operation)) break
     // A dependent never shares a batch with what it waits on (D4).
     const ids = operationLocalIds(entry.operation)
     if (ids.some((localId) => blockedIds.has(localId))) continue
@@ -206,6 +208,40 @@ export function freezeCategoryBatch(
     frozen.push(id)
   }
   return frozen
+}
+
+/** Whether a name, a color or a place in the queue is no longer the one that this Mac has. */
+function isOutdated(
+  state: OfflineWorkspace,
+  operation: CategoryOperation,
+): boolean {
+  const isOther = (
+    localId: string,
+    field: CategoryField,
+    value: string | null,
+  ): boolean => {
+    const category = state.categories.find(({ id }) => id === localId)
+    return category !== undefined && fieldValue(category, field) !== value
+  }
+  switch (operation.type) {
+    case 'rename':
+      return isOther(operation.localId, 'name', operation.name)
+    case 'recolor':
+      return isOther(operation.localId, 'color', operation.color)
+    case 'reparent':
+      return isOther(
+        operation.localId,
+        'parentLocalId',
+        operation.parentLocalId,
+      )
+    case 'renameSet':
+      return operation.items.some(({ localId, name }) =>
+        isOther(localId, 'name', name),
+      )
+    case 'create':
+    case 'delete':
+      return false
+  }
 }
 
 /** Local revision of each touched field at freeze time (EA5). */
@@ -483,7 +519,8 @@ function applyAdopted(
   if (holder && !state.categories.some(({ id }) => id === holder)) {
     // The dashboard still has the category that was deleted here, and took the new one for it. When its deletion
     // can go first, a later merge sends the new one again, as one of its own.
-    if (!isInRing(state, binding, operation.localId)) return
+    const pair = { oldId: holder, newId: operation.localId }
+    if (!isInRing(state, binding, pair)) return
     // Neither could go first, so the new one goes on in the place of the old one. What waits for it is asked again.
     dropCategoryOperations(state, holder)
     dropCategoryOperations(state, operation.localId)
@@ -543,8 +580,14 @@ function applyConflict(
   const category = state.categories.find((item) => item.id === localId)
   const base = binding.base[localId]
   if (base) setBaseFieldValue(base, fieldKey, serverValue)
-  // Somebody else made the same change already, so there is nothing to ask.
-  if (serverValue === markerLocalValue(state, entry.operation)) return
+  // Somebody else made the same change already, so there is nothing to ask. A parent that this Mac does not know
+  // yet is another one.
+  const isKnown =
+    !('parentId' in current) ||
+    current.parentId === null ||
+    reverse.has(current.parentId)
+  if (isKnown && serverValue === markerLocalValue(state, entry.operation))
+    return
   if (category && mayRevert(state, entry, localId, fieldKey)) {
     setMarker(binding, localId, fieldKey, {
       kind: 'conflict',

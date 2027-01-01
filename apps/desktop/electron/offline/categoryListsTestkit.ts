@@ -37,7 +37,7 @@ const NAMES = ['A', 'B', 'C', 'Caf\u00e9', 'Cafe\u0301']
 const COLORS = ['blue', 'green', 'amber'] as const
 
 /** Deterministic numbers, so that a failing seed can be run again (mulberry32). */
-function createRandom(seed: number): () => number {
+export function createRandom(seed: number): () => number {
   let state = seed
   return () => {
     state = (state + 0x6d2b79f5) | 0
