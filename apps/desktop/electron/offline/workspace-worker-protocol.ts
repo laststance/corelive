@@ -3,6 +3,7 @@ import type { CompletionRange } from '@corelive/desktop-contract/completion-hist
 import type {
   FinishedDay,
   FinishedDayQuery,
+  FinishedLine,
   FinishedYear,
   FinishedYearQuery,
   OfflineRecoveryPreview,
@@ -184,7 +185,7 @@ export interface WorkspaceWorkerCalls {
   }
   finishedLine: {
     input: { completionId: string }
-    output: { completedAt: number } | null
+    output: FinishedLine | null
   }
   export: { input: null; output: string }
   previewRecovery: { input: null; output: OfflineRecoveryPreview }

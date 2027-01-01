@@ -3,6 +3,7 @@ import type {
   LocalCategory,
   OfflineEditorSnapshot,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import { toLocalDayKey } from '@corelive/live-editor/day'
 import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { shiftIsoDate } from '@corelive/live-editor/shiftIsoDate'
 import { Button } from '@corelive/live-editor/ui/button'
@@ -16,14 +17,15 @@ import {
 } from 'react'
 
 import { lineClock } from '../clock'
-import type {
-  DurableEditorStore,
-  UndoneLine,
-} from '../editor/DurableEditorStore'
+import type { DurableEditorStore } from '../editor/DurableEditorStore'
 import { finishKeys } from '../editor/isApplePlatform'
-import { FinishedLineRow } from '../FinishedLineRow'
+import { FinishedLineRow, type LineActions } from '../FinishedLineRow'
 import { ActionMessage, type ActionFeedback } from '../NativeFooter'
-import { RepairDialog } from '../RepairDialog'
+import {
+  useOpenedRows,
+  type LineRow,
+  type ViewLineActions,
+} from '../openedRows'
 
 import { useFinishedDay, useFinishedYear } from './useFinishedLines'
 import { useLocalDay } from './useLocalDay'
@@ -71,21 +73,19 @@ export function YourYear({
   store,
   main,
   busy,
-  onUndo,
+  lineActions,
   onClose,
   onWrite,
   error,
   feedback,
   onDismiss,
   onSelect,
-  onFeedback,
 }: {
   store: DurableEditorStore
   main: Extract<OfflineEditorSnapshot, { phase: 'ready' }>
   /** A command is running. */
   busy: boolean
-  onUndo: (line: UndoneLine) => Promise<void>
-  onFeedback: (text: string) => void
+  lineActions: ViewLineActions
   onClose: () => void
   onWrite: () => void
   error: string | null
@@ -94,10 +94,7 @@ export function YourYear({
   onSelect: (categoryId: string) => Promise<void>
 }) {
   const { today, timezone } = useLocalDay()
-  /** The line that gets another category. */
-  const [moving, setMoving] = useState<DayLine | null>(null)
-  /** The button that opened the dialog; its row can be gone when the dialog closes. */
-  const moveButton = useRef<Element | null>(null)
+  const { rowsOf, actions } = useOpenedRows<DayLine>(lineActions)
   /** Null follows today, also over midnight. */
   const [chosenDay, setChosenDay] = useState<string | null>(null)
   const firstDay = firstDayOfYear(today)
@@ -120,6 +117,8 @@ export function YourYear({
   const pane = useRef<HTMLDivElement>(null)
   /** Where the keyboard was last in this view. */
   const lastFocused = useRef<HTMLElement | null>(null)
+  /** The button whose command is running. It gets the keyboard back with the answer. */
+  const waitsForAnswer = useRef<HTMLElement | null>(null)
   const daySection = useRef<HTMLElement>(null)
   /** The first line of the day has to come into sight when it is there: after a click on a cell, and in a
    * low window from the start, because the last weeks and their lines stand below its edge. */
@@ -137,6 +136,17 @@ export function YourYear({
     const last = lastFocused.current
     const active = document.activeElement
     if (!last || (active !== last && active !== document.body)) return
+    if (busy) {
+      // The pressed button is only off until the answer.
+      waitsForAnswer.current = last
+      return
+    }
+    const isAnswered = waitsForAnswer.current === last
+    waitsForAnswer.current = null
+    if (isAnswered && last.isConnected && !last.matches(':disabled')) {
+      last.focus({ preventScroll: true })
+      return
+    }
     const isGone = !last.isConnected || last.matches(':disabled')
     // The cell with the focus is the open day, also after midnight or when a new width moved it.
     if (last.dataset.day && (isGone || last.dataset.day !== openDay))
@@ -284,15 +294,16 @@ export function YourYear({
               {day.value && (
                 <div className={lines ? undefined : 'invisible'}>
                   <DayLines
-                    lines={day.value.lines}
+                    rows={rowsOf(
+                      day.value.lines,
+                      ({ completedAt }) =>
+                        toLocalDayKey(new Date(completedAt), timezone) ===
+                        day.value?.day,
+                    )}
                     timezone={timezone}
                     categories={main.workspace.categories}
+                    selectedCategoryId={main.workspace.selectedCategoryId}
                     busy={busy}
-                    onUndo={onUndo}
-                    onMove={(line) => {
-                      moveButton.current = document.activeElement
-                      setMoving(line)
-                    }}
                     emptyText={
                       day.value.isArchiveUnreadable
                         ? 'No lines could be read for this day.'
@@ -300,6 +311,7 @@ export function YourYear({
                           ? 'Lines you finish today show up here.'
                           : 'A rest day.'
                     }
+                    {...actions}
                   />
                   {day.value.lines.length < day.value.total && (
                     <Button variant="outline" size="sm" onClick={day.showMore}>
@@ -312,32 +324,6 @@ export function YourYear({
           )}
         </div>
       </section>
-      {moving?.title && (
-        <RepairDialog
-          repair={{
-            kind: 'move',
-            completion: {
-              id: moving.id,
-              title: moving.title,
-              categoryId: moving.categoryId ?? '',
-            },
-          }}
-          main={main}
-          store={store}
-          onClose={() => setMoving(null)}
-          restoreFocus={() => {
-            const opener = moveButton.current
-            if (
-              opener instanceof HTMLButtonElement &&
-              opener.isConnected &&
-              !opener.disabled
-            )
-              opener.focus()
-            else (dayTitle.current ?? title.current)?.focus()
-          }}
-          onFeedback={onFeedback}
-        />
-      )}
       {(error || feedback) && (
         <div
           ref={(message) => {
@@ -466,23 +452,22 @@ const describeRange = (isEmpty: boolean, hasAccount: boolean): string =>
 
 /** Lists the lines of a day, with the buttons that {@link NativeDetails} has for each.
  * @param emptyText - What stands here on a day without lines.
- * @example <DayLines lines={lines} timezone="Asia/Tokyo" categories={categories} busy={false} onUndo={undo} onMove={move} emptyText="A rest day." />
+ * @example <DayLines rows={rows} timezone="Asia/Tokyo" categories={categories} selectedCategoryId={id} busy={false} emptyText="A rest day." {...actions} />
  */
 function DayLines({
-  lines,
+  rows,
   timezone,
   emptyText,
   ...rowProps
 }: {
-  lines: DayLine[]
+  rows: LineRow<DayLine>[]
   timezone: string
   categories: LocalCategory[]
+  selectedCategoryId: string
   busy: boolean
-  onUndo: (line: DayLine) => Promise<void>
-  onMove: (line: DayLine) => void
   emptyText: string
-}) {
-  if (lines.length === 0)
+} & LineActions<DayLine>) {
+  if (rows.length === 0)
     return (
       <p data-empty className="pb-1 text-muted-foreground">
         {emptyText}
@@ -491,13 +476,8 @@ function DayLines({
   const clock = lineClock(timezone)
   return (
     <ul>
-      {lines.map((line) => (
-        <FinishedLineRow
-          key={line.id}
-          line={line}
-          clock={clock}
-          {...rowProps}
-        />
+      {rows.map((row) => (
+        <FinishedLineRow key={row.key} row={row} clock={clock} {...rowProps} />
       ))}
     </ul>
   )

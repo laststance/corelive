@@ -6,6 +6,7 @@ import {
   validateCategoryAction,
   type CategoryAction,
 } from '@corelive/desktop-contract/category-validator'
+import type { FinishedLine } from '@corelive/desktop-contract/offline-editor-api'
 import {
   CompletionSyncReceiptSchema,
   CountCheckpointSchema,
@@ -767,7 +768,7 @@ export class WorkspaceService {
   async undoable(page: {
     offset: number
     limit: number
-    /** Leaves only the lines that contain this text, in any case. */
+    /** Leaves only the lines that contain this text, in any case, and all lines of a category that does. */
     search?: string | undefined
   }): Promise<{
     total: number
@@ -787,11 +788,19 @@ export class WorkspaceService {
       for (const [id, record] of Object.entries(source ?? {}))
         records.set(id, record)
     const search = page.search?.trim().toLocaleLowerCase() ?? ''
+    const isIn = (text: string): boolean =>
+      text.toLocaleLowerCase().includes(search)
+    /** The categories whose name or path has the text. */
+    const found = new Set(
+      hot.categories
+        .filter(({ id }) => isIn(pathOf(hot, id)))
+        .map(({ id }) => id),
+    )
     const undoable = [...records]
       .filter(
         ([, record]) =>
           isUndoable(record) &&
-          (record.title ?? '').toLocaleLowerCase().includes(search),
+          (isIn(record.title ?? '') || found.has(settledCategory(hot, record))),
       )
       .sort(
         ([leftId, left], [rightId, right]) =>
@@ -810,14 +819,12 @@ export class WorkspaceService {
     }
   }
 
-  /** Tells when a line was finished, while Undo can still open it.
+  /** Tells when a line was finished and where it is now, while Undo can still open it.
    * LiveEditor asks for the finished line with the caret, which can be one of years ago.
    * @returns Null for a line that is open again, and for one that nobody can open any more.
-   * @example await service.finishedLine(completionId) // => { completedAt: 1798726800000 }
+   * @example await service.finishedLine(completionId) // => { completedAt: 1798726800000, categoryId: '0b1f…' }
    */
-  async finishedLine(
-    completionId: string,
-  ): Promise<{ completedAt: number } | null> {
+  async finishedLine(completionId: string): Promise<FinishedLine | null> {
     await this.archiving
     const hot = await this.file.update((current) => current, { shared: true })
     const stored = async () => {
@@ -832,7 +839,10 @@ export class WorkspaceService {
       hot.completions[completionId] ??
       (await stored())
     return record && isUndoable(record)
-      ? { completedAt: record.completedAt }
+      ? {
+          completedAt: record.completedAt,
+          categoryId: settledCategory(hot, record),
+        }
       : null
   }
 

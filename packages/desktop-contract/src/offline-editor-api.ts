@@ -125,6 +125,13 @@ export interface OfflineFlushRequest {
   keepsWriting?: boolean
 }
 
+/** What LiveEditor asks about a finished line in the note. */
+export interface FinishedLine {
+  completedAt: number
+  /** Where it counts now. An agent or CoreLive Dashboard can have moved it. */
+  categoryId: string
+}
+
 /** Bundled editor capability; account identity and file locations are owned by main. */
 export interface OfflineEditorAPI {
   version: 1
@@ -147,11 +154,11 @@ export interface OfflineEditorAPI {
     limit: number,
     search: string,
   ) => Promise<OfflineUndoPage>
-  /** Tells when a line was finished, also years ago; null when Undo cannot open it any more. */
+  /** Tells when a line was finished, also years ago, and where it is; null when Undo cannot open it any more. */
   finishedLine: (
     generation: number,
     completionId: string,
-  ) => Promise<{ completedAt: number } | null>
+  ) => Promise<FinishedLine | null>
   recoveryCopies: (
     generation: number,
     offset: number,
@@ -291,7 +298,7 @@ export interface OfflineIPCChannels {
   }
   'offline-editor-finished-line': {
     request: [number, string]
-    response: { completedAt: number } | null
+    response: FinishedLine | null
   }
   'offline-editor-recovery-copies': {
     request: [number, number, number]

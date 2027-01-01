@@ -1,6 +1,5 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
-import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
 import { rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
@@ -33,6 +32,7 @@ import { TodayEmber } from './editor/TodayEmber'
 import { useEditorTheme } from './editor/useEditorTheme'
 import { useEditorWindowSettings } from './editor/useEditorWindowSettings'
 import { WindowOptions } from './editor/WindowOptions'
+import type { ListedLine } from './FinishedLineRow'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
 import { lineName } from './lineName'
 import { MoveToApplicationsLine } from './MoveToApplications'
@@ -48,6 +48,8 @@ import {
   type NextAfterResult,
 } from './NativeFooter'
 import { NativeStateScene } from './NativeStateScene'
+import type { OpenedLine } from './openedRows'
+import { nameCategory } from './RepairDialog'
 import { UpdateLine } from './UpdateLine'
 import { YourYear } from './year/YourYear'
 
@@ -456,7 +458,7 @@ function PreparedEditor({
         const completionId = store.completionAt(caret)
         answerKey(
           'This line is finished already.',
-          completionId ? () => void undoTogether([completionId]) : undefined,
+          completionId ? () => void undo({ id: completionId }) : undefined,
         )
       }
       void store.completeAt(caret)
@@ -512,23 +514,6 @@ function PreparedEditor({
     [store, onView, workspace.selectedCategoryId],
   )
 
-  const finishAgain = async (
-    line: UndoneLine,
-    noteId: string,
-  ): Promise<void> => {
-    const result = await store.finishAgain(line, noteId)
-    setFeedback({
-      text: {
-        finished: 'Finished again, with its old time.',
-        'in-note':
-          'Finished again, with its old time. Its category could not be changed.',
-        refused: 'Could not finish it again. Its text is safe in your note.',
-      }[result],
-      origin: view,
-      undoneBy: document.activeElement,
-    })
-  }
-
   /** Takes back the lines that were finished together, from the last to the first. */
   const undoTogether = async (finished: string[]): Promise<void> => {
     setFeedback(null)
@@ -546,41 +531,111 @@ function PreparedEditor({
     textarea.current?.focus()
   }
 
-  const undo = async (completion: UndoneLine): Promise<void> => {
+  /** Opens the line of the note that the save line or Command+Z means. */
+  const undo = async ({ id }: Pick<UndoneLine, 'id'>): Promise<void> => {
     const pressedButton = document.activeElement
-    const noteId = await store.undo(completion.id)
+    const noteId = await store.undo(id)
     if (noteId === null) {
       // An earlier result beside the error would read as one. A newer one stays.
       setFeedback((current) => (current === feedback ? null : current))
       return
     }
-    // A category can get another name while the answer is on its way.
+    // Somebody can have gone to another category while the answer was on its way.
     const answered = store.getSnapshot().main
     const { categories, selectedCategoryId } =
       answered.phase === 'ready' ? answered.workspace : workspace
-    const note = categories.find((entry) => entry.id === noteId)
-    const isInNote = view === 'note'
     const isHere = noteId === selectedCategoryId
     setFeedback({
-      text:
-        isInNote && isHere
-          ? 'The line is open again.'
-          : `${lineName(completion.title)} is open again in ${note ? getCategoryPath(note, categories) : 'its category'}.`,
-      origin: view,
+      text: isHere
+        ? 'The line is open again.'
+        : `The line is open again in ${nameCategory(categories, noteId)}.`,
+      origin: 'note',
       ...(isHere ? {} : { categoryId: noteId }),
-      // Beside the note, a message only stays for a moment: the save status has its place there.
-      ...(isInNote
-        ? { expiresAt: Date.now() + ANSWER_MS }
-        : note && !note.notesOnly
-          ? { onFinishAgain: () => void finishAgain(completion, noteId) }
-          : {}),
-      undoneBy: pressedButton,
+      expiresAt: Date.now() + ANSWER_MS,
     })
     // The pressed button goes away with its message, and the writer goes on in the note. Someone who went on
     // to another control meanwhile stays there.
     const focused = document.activeElement
-    if (isInNote && (focused === pressedButton || focused === document.body))
+    if (focused === pressedButton || focused === document.body)
       textarea.current?.focus()
+  }
+  /** What Details and Your year do with a line. Its row says what became of it. */
+  const lineActions = {
+    onUndo: async ({
+      id,
+    }: Pick<UndoneLine, 'id'>): Promise<OpenedLine | null> => {
+      setFeedback(null)
+      const noteId = await store.undo(id)
+      if (noteId === null) return null
+      return {
+        noteId,
+        // With "Clear finished lines", every line leaves the note, so a new one is no news.
+        isNewLine:
+          store.hasWrittenNewLine() && !settings.liveEditorClearOnComplete,
+      }
+    },
+    onFinishAgain: async (
+      line: Pick<UndoneLine, 'id'>,
+      noteId: string,
+      againId: string,
+    ): Promise<boolean> => {
+      const result = await store.finishAgain(line, noteId, againId)
+      setFeedback(
+        result === 'finished'
+          ? null
+          : {
+              text:
+                result === 'in-note'
+                  ? 'Finished again, with its old time. Its category could not be changed.'
+                  : 'Could not finish it again. Its text is safe in your note.',
+              origin: view,
+            },
+      )
+      return result !== 'refused'
+    },
+    onMove: async (line: ListedLine, categoryId: string): Promise<void> => {
+      setFeedback(null)
+      const moveTo = async (destination: string): Promise<boolean> =>
+        store.command({
+          type: 'moveCompletion',
+          commandId: crypto.randomUUID(),
+          completionId: line.id,
+          categoryId: destination,
+        })
+      if (!(await moveTo(categoryId))) return
+      const { categories } = workspace
+      const before = categories.find(({ id }) => id === line.categoryId)
+      const canGoBack = before && !before.removed && !before.historical
+      const name = lineName(line.title)
+      const moveBack = async (destination: string): Promise<void> => {
+        setFeedback(null)
+        const now = await store.host
+          .finishedLine(main.generation, line.id)
+          .catch(() => null)
+        // An agent or CoreLive Dashboard can have moved it on. That is the newer choice.
+        const isStillThere = now?.categoryId === categoryId
+        if (isStillThere && !(await moveTo(destination))) return
+        setFeedback({
+          text: isStillThere
+            ? `${name} is in ${nameCategory(categories, destination)} again.`
+            : `${name} was changed since, so it stays as it is.`,
+          origin: view,
+        })
+      }
+      const moved = before
+        ? `${name} moved from ${nameCategory(categories, before.id)} to ${nameCategory(categories, categoryId)}.`
+        : `${name} moved to ${nameCategory(categories, categoryId)}.`
+      setFeedback({
+        text: moved,
+        origin: view,
+        ...(canGoBack
+          ? {
+              onUndo: () => void moveBack(before.id),
+            }
+          : {}),
+      })
+    },
+    onOpenNote: async (categoryId: string): Promise<void> => select(categoryId),
   }
   /** Shows what an action of a view over the note did, with a way back or to its file when there is one. */
   const announce = (text: string, next: NextAfterResult = {}): void =>
@@ -725,8 +780,7 @@ function PreparedEditor({
             store={store}
             main={main}
             busy={state.busy}
-            onUndo={undo}
-            onFeedback={announce}
+            lineActions={lineActions}
             onClose={toggleYear}
             onWrite={writeLine}
             error={state.error}
@@ -745,7 +799,7 @@ function PreparedEditor({
             feedback={viewFeedback}
             onDismiss={() => setFeedback(null)}
             onClose={showNote}
-            onUndo={undo}
+            lineActions={lineActions}
             onSelect={select}
             onFeedback={announce}
             onWrite={writeLine}

@@ -1,9 +1,6 @@
 // @vitest-environment happy-dom
 import '@testing-library/jest-dom/vitest'
-import type {
-  OfflineEditorSnapshot,
-  WorkspaceCommand,
-} from '@corelive/desktop-contract/offline-workspace-v2'
+import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -17,9 +14,9 @@ const WORK = '00000000-0000-4000-8000-0000000000a1'
 const HOME = '00000000-0000-4000-8000-0000000000a2'
 const DONE = '00000000-0000-4000-8000-0000000000d1'
 
-/** Opens Details with one finished task in Work, and records the commands it sends. */
+/** Opens Details with one finished line in Work, and records where somebody moves it. */
 function openDetails() {
-  const command = vi.fn(async (_command: WorkspaceCommand) => true)
+  const onMove = vi.fn(async (_line: unknown, _categoryId: string) => undefined)
   const completion = {
     id: DONE,
     categoryId: WORK,
@@ -43,13 +40,18 @@ function openDetails() {
           name: 'Deleted',
           removed: true,
         },
+        {
+          ...category,
+          id: '00000000-0000-4000-8000-0000000000a4',
+          name: 'Recipes',
+          notesOnly: true,
+        },
       ],
       categoryMoves: {},
       binding: null,
     },
   } as unknown as Extract<OfflineEditorSnapshot, { phase: 'ready' }>
   const store = {
-    command,
     getSnapshot: () => ({ error: null }),
     subscribe: () => () => undefined,
     host: {
@@ -64,7 +66,12 @@ function openDetails() {
       main={main}
       busy={false}
       onClose={vi.fn()}
-      onUndo={vi.fn(async () => undefined)}
+      lineActions={{
+        onUndo: async () => null,
+        onFinishAgain: async () => true,
+        onMove,
+        onOpenNote: async () => undefined,
+      }}
       onSelect={vi.fn(async () => undefined)}
       onFeedback={vi.fn()}
       error={null}
@@ -73,13 +80,13 @@ function openDetails() {
       onWrite={vi.fn()}
     />,
   )
-  return { command, user: userEvent.setup() }
+  return { onMove, user: userEvent.setup() }
 }
 
-// Value: protects=correcting the category from Details, by keyboard; fails_when=its own or a deleted category is offered, or another task moves; no_claim=saving, which WorkspaceArchive covers.
-test('Change category moves the finished task to the category that was chosen', async () => {
+// Value: protects=correcting the category from Details, by keyboard; fails_when=the menu starts on another category than that of the line, so that Return moves it, or offers a deleted one or one for notes; no_claim=saving, which WorkspaceArchive covers.
+test('Change category opens on the category of the line, and moves it only to another one', async () => {
   // Arrange
-  const { command, user } = openDetails()
+  const { onMove, user } = openDetails()
   const button = await screen.findByRole('button', { name: 'Change category' })
   button.focus()
 
@@ -87,24 +94,32 @@ test('Change category moves the finished task to the category that was chosen', 
   await user.keyboard('{Enter}')
 
   // Assert
-  const list = await screen.findByRole('combobox', {
-    name: 'Destination category',
-  })
-  expect([...list.querySelectorAll('option')].map(({ text }) => text)).toEqual([
-    'Home',
-  ])
+  expect(
+    (await screen.findAllByRole('option')).map((option) =>
+      option.getAttribute('aria-label'),
+    ),
+  ).toEqual(['Work', 'Home'])
+  expect(screen.getByRole('option', { name: 'Work' })).toHaveAttribute(
+    'aria-description',
+    'Current category',
+  )
 
-  // Act
-  await user.click(screen.getByRole('button', { name: 'Move' }))
+  // Act: Return on what the menu starts with
+  await user.keyboard('{Enter}')
 
   // Assert
-  expect(command).toHaveBeenCalledExactlyOnceWith({
-    type: 'moveCompletion',
-    commandId: expect.any(String),
-    completionId: '00000000-0000-4000-8000-0000000000d1',
-    categoryId: '00000000-0000-4000-8000-0000000000a2',
-  })
-  await waitFor(() =>
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  await waitFor(() => expect(screen.queryByRole('option')).toBeNull())
+  expect(onMove).not.toHaveBeenCalled()
+  await waitFor(() => expect(button).toHaveFocus())
+
+  // Act
+  await user.keyboard('{Enter}')
+  await screen.findByRole('option', { name: 'Home' })
+  await user.keyboard('{ArrowDown}{Enter}')
+
+  // Assert
+  expect(onMove).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id: '00000000-0000-4000-8000-0000000000d1' }),
+    '00000000-0000-4000-8000-0000000000a2',
   )
 })

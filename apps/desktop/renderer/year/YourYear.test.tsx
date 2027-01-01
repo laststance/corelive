@@ -769,68 +769,33 @@ test('Details and the year take turns over the note', async () => {
   )
 })
 
-// Value: protects=the writer sees what Undo below the note did while the year is open, and Escape still works;
-// fails_when=the result shows only in Details, or the focus is lost with the button; no_claim=the undo itself.
-test('Undo below the year shows its result below the year and keeps the keyboard there', async () => {
+// Value: protects=knowing where the line is open, and the keyboard in the view; fails_when=the row goes away with Undo and takes the focus with it, or nothing says what happened; no_claim=the undo itself.
+test('after Undo in the year the row stays and says where the line is open, and Escape closes the year', async () => {
   // Arrange
-  const { host, workspace } = mountEditor({})
-  host.command.mockImplementation(async (_generation, command) => {
+  const { host, workspace } = mountEditor({
+    '2026-12-31': [finished(1, 'Draft', '2026-12-31T05:00:00Z')],
+  })
+  host.command.mockImplementation(async () => {
     const base = workspace()
-    const isUndo = command.type === 'undo'
-    const completionId = 'completionId' in command ? command.completionId : ''
     const draft = { ...base.draft, revision: base.draft.revision + 1 }
     return {
       ok: true,
       generation: 1,
       revision: base.revision + 1,
-      workspace: {
-        ...base,
-        revision: base.revision + 1,
-        draft,
-        recentUndo: isUndo
-          ? []
-          : [
-              {
-                ...finished(1, 'Draft', '2026-12-31T05:00:00Z'),
-                id: completionId,
-                title: 'Draft',
-                categoryId: GENERAL,
-                originalCategoryId: GENERAL,
-                rawText: 'Draft',
-                lineId: '00000000-0000-4000-8000-000000000001',
-                lineIndex: 0,
-                originalCompletedAt: Date.parse('2026-12-31T05:00:00Z'),
-                timezone: 'Asia/Tokyo',
-                revision: 1,
-                undoUntil: Date.parse('2026-12-31T06:00:00Z'),
-                cancelled: false,
-                restored: false,
-                remote: null,
-                clearAfter: null,
-                cleared: false,
-              },
-            ],
-      },
+      workspace: { ...base, revision: base.revision + 1, draft },
       writtenDraft: { categoryId: GENERAL, draft },
     }
   })
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await user.click(
-    await screen.findByRole('textbox', { name: 'Write one thing' }),
-  )
-  await user.keyboard('{Meta>}{Enter}{/Meta}')
-  const undo = await screen.findByRole('button', {
-    name: 'Undo the last finished line',
-  })
-  await user.click(screen.getByRole('button', { name: 'Your year' }))
+  const user = await openYear()
 
   // Act
-  await user.click(undo)
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
 
   // Assert
-  expect(
-    await screen.findByText('“Draft” is open again in General.'),
-  ).toBeVisible()
+  expect(await screen.findByText('Open again in General')).toBeVisible()
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Finish again' })).toHaveFocus(),
+  )
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('heading', { name: 'Your year' })).toBeNull()
 })

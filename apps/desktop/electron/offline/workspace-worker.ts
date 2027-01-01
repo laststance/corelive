@@ -588,6 +588,10 @@ async function readDraft(
 async function executeCommand(
   command: WorkspaceCommand,
 ): Promise<WorkspaceWorkerCalls['command']['output']> {
+  const before =
+    command.type === 'undo'
+      ? await file.update((current) => current, { shared: true })
+      : null
   const state = await service.execute(command)
   const completion =
     'completionId' in command ? state.completions[command.completionId] : null
@@ -609,7 +613,14 @@ async function executeCommand(
   const draft = state.drafts[categoryId]
   if (!draft) throw new WorkspaceCommandError('category-unavailable')
   const undone =
-    command.type === 'undo' && completion ? { undone: completion } : {}
+    before && completion
+      ? {
+          undone: completion,
+          isNewLine: Object.values(before.drafts).every(({ rows }) =>
+            rows.every((row) => row.id !== completion.lineId),
+          ),
+        }
+      : {}
   return { ...view(state), writtenDraft: { categoryId, draft, ...undone } }
 }
 

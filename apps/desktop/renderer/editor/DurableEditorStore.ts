@@ -670,6 +670,7 @@ export class DurableEditorStore {
    * The answer to Undo names the row and has the time and the category, which an agent can have corrected.
    * @param line - The line that Undo opened.
    * @param noteId - The note that got its text, from {@link undo}.
+   * @param completionId - The id of its new record, so that a list can follow the line.
    * @returns
    * - `finished`: as it was before Undo
    * - `in-note`: finished, but in the category of the note, because the other one refused it
@@ -679,11 +680,12 @@ export class DurableEditorStore {
   async finishAgain(
     { id }: Pick<UndoneLine, 'id'>,
     noteId: string,
+    completionId: string = crypto.randomUUID(),
   ): Promise<'finished' | 'in-note' | 'refused'> {
     const undone = this.undone.get(id)
     if (!undone) return 'refused'
     const time = {
-      completionId: crypto.randomUUID(),
+      completionId,
       completedAt: undone.completedAt,
       timezone:
         undone.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -803,6 +805,13 @@ export class DurableEditorStore {
       this.finishedSinceTyping.push(finish)
     }
     return accepted ? (this.written?.categoryId ?? null) : null
+  }
+
+  /** Tells whether the last Undo had to write a new line, because the note no longer had the finished one as it was.
+   * @example const noteId = await store.undo(id); if (store.hasWrittenNewLine()) explain()
+   */
+  hasWrittenNewLine(): boolean {
+    return this.written?.isNewLine === true
   }
 
   /**

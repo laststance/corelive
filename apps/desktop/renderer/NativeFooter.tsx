@@ -32,16 +32,12 @@ export type ActionFeedback = {
   origin: EditorView
   categoryId?: string
   expiresAt?: number
-  /** The pressed Undo button. It goes away with its row, so {@link NativeDetails} moves the focus to the message. */
-  undoneBy?: Element | null
-  /** Takes back what the message says, when it was more than one line. */
+  /** Takes back what the message says, such as another category or several finished lines. */
   onUndo?: () => void
   /** Leads to files in Finder: those that did not open, or the one that was just written. */
   onShowFiles?: () => void
   /** Names the button of {@link onShowFiles}. */
   files?: 'old' | 'exported'
-  /** Takes an Undo back, so that a line of an earlier day does not lose its time. */
-  onFinishAgain?: () => void
   /** Something the writer asked for did not happen, so the header asks for a look into Details. */
   isProblem?: true
 }
@@ -717,7 +713,7 @@ function syncCopy(
   }[sync.state]
 }
 
-/** Announces an actual action result and offers optional navigation after cross-category restoration.
+/** Announces an actual action result, with its Undo or the way to its file.
  * {@link NativeDetails} and {@link YourYear} show it below their lists, together with the reason for a failure.
  * Two lines of text in all leave room for the lists in the lowest window; the tooltips have the rest.
  * @example <ActionMessage error={null} feedback={feedback} onDismiss={dismiss} onSelect={select} />
@@ -790,16 +786,6 @@ function FeedbackActions({
           onClick={feedback.onShowFiles}
         >
           {feedback.files === 'exported' ? 'Show in Finder' : 'Show old files'}
-        </Button>
-      )}
-      {feedback.onFinishAgain && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-[13px]"
-          onClick={feedback.onFinishAgain}
-        >
-          Finish again
         </Button>
       )}
       {feedback.onUndo && (
