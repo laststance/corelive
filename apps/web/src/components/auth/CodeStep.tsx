@@ -111,6 +111,7 @@ export function CodeStep({
     if (asking !== null) return
     const field = formRef.current?.querySelector('input')
     let code = readDigits(field?.value ?? '')
+    asks.forgetStop()
     if (code.length !== DIGITS) {
       show(
         [
@@ -215,7 +216,7 @@ export function CodeStep({
           presses={['send']}
           label="Send a code"
           buttonRef={sendRef}
-          reason={(reasonFor(null) ?? sent).text}
+          reason={asks.hasStopped ? undefined : (reasonFor(null) ?? sent).text}
           asks={asks}
         />
         <div className="mt-4">{back}</div>
@@ -320,6 +321,7 @@ export function CodeStep({
           <AuthMessage
             presses={['send']}
             label="Send a new code"
+            stopped="The new code may still arrive."
             buttonRef={sendRef}
             reason={say(true)}
             asks={asks}

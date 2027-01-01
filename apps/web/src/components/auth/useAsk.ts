@@ -1,6 +1,7 @@
 import { useClerk, useUser } from '@clerk/nextjs'
 import { isClerkAPIResponseError } from '@clerk/nextjs/errors'
 import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
@@ -100,6 +101,7 @@ async function runInOrder(
  * - `hasStopped`: the last press was stopped, and nothing else has happened since
  * - `stop`: gives up waiting. An answer that comes later changes nothing any more
  * - `leave`: the same without a word, for somebody who has gone to another step
+ * - `forgetStop`: takes the words about a stop away, for a press that ends before Clerk is asked
  * @example
  * const { ask, asking } = useAsk()
  * const reasons = await ask('sign-in', answeredSignIn(signIn, async () => signIn.password({ identifier, password })))
@@ -112,6 +114,7 @@ export function useAsk(): {
   hasStopped: boolean
   stop: () => void
   leave: () => void
+  forgetStop: () => void
 } {
   const clerk = useClerk()
   const { isLoaded } = useUser()
@@ -167,7 +170,11 @@ export function useAsk(): {
       setHasStopped(true)
       giveUp.current([])
     },
-    leave: (): void => giveUp.current([]),
+    leave: (): void => {
+      setHasStopped(false)
+      giveUp.current([])
+    },
+    forgetStop: (): void => setHasStopped(false),
     ask: async (button, ...calls): Promise<AuthReason[] | null> => {
       if (clock.current !== null) return []
       setPressed(button)
@@ -177,7 +184,8 @@ export function useAsk(): {
         return [STILL_NOT_LOADED]
       // A question that came after somebody stopped belongs to the press before.
       dropProof()
-      setAsking(button)
+      // Clerk looks for the place of its check when it is called, and that place is at the pressed button.
+      flushSync(() => setAsking(button))
       newest.current += 1
       const own = newest.current
       const run = async (): Promise<AuthReason[] | null> =>

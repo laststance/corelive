@@ -189,6 +189,7 @@ export function SignUpForm({
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
     if (asking !== null) return
+    asks.forgetStop()
     const fields = readFields()
     setTyped(fields)
     setGoogleReason(undefined)

@@ -523,6 +523,34 @@ test.each([
   },
 )
 
+// Value: protects=the check for a person can be answered; fails_when=its place at the pressed button comes only after Clerk was called, which then takes a check that nobody sees; no_claim=which check Clerk takes.
+test.each([
+  ['Continue with Google', false],
+  ['Continue', true],
+])(
+  'the place for the check is at “%s” when Clerk is called',
+  (name, isInForm) => {
+    // Arrange
+    const places: (boolean | null)[] = []
+    const look = async (): Promise<never> => {
+      const place = document.getElementById('clerk-captcha')
+      places.push(
+        place && !place.hidden ? place.closest('form') !== null : null,
+      )
+      return new Promise(() => undefined)
+    }
+    signUp.create.mockImplementation(look)
+    signUp.authenticateWithRedirect.mockImplementation(look)
+
+    // Act
+    pressAndWait(name)
+
+    // Assert
+    expect(places).toEqual([isInForm])
+    vi.unstubAllGlobals()
+  },
+)
+
 test('a question that is answered goes on, and the button turns again', async () => {
   // Arrange
   signUp.create.mockReturnValue(new Promise(() => undefined))

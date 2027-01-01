@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
+import { useUpdateEffect } from '@/hooks/use-update-effect'
 import { cn } from '@/lib/utils'
 
 import { NOT_LOADED } from './authReasons'
@@ -57,7 +58,11 @@ export function AuthStep({
   useTabTitle(isFirst ? null : title)
   useInitialEffect(() => {
     const hasMouse = window.matchMedia('(pointer: fine)').matches
-    const fields = [...(ref.current?.querySelectorAll('input') ?? [])]
+    const fields = [
+      ...(ref.current?.querySelectorAll<HTMLInputElement>(
+        'input:not([hidden])',
+      ) ?? []),
+    ]
     // A name that came along from the other form is done already.
     const field = fields.find(({ value }) => value === '') ?? fields[0]
     const title = ref.current?.querySelector('h1')
@@ -222,7 +227,7 @@ export function GoogleChoice({
       <ProofPlace
         isHere={asks.pressed === 'google'}
         asks={asks}
-        className="mb-0! *:mt-2"
+        className="mb-0! *:pt-2"
       />
       <AuthMessage
         presses={GOOGLE}
@@ -248,6 +253,7 @@ export function GoogleChoice({
  * @param label - What stands on the button, for the sentence that leads back to it.
  * @param buttonRef - The button. It gets the keyboard back after a stop.
  * @param reason - Why it did not work.
+ * @param stopped - What is said after a stop, where the button cannot be pressed again at once.
  * @param canStop - Whether the wait can be stopped. A request that changes something for good has to be waited for.
  * @param className - The room of the message. Where its line is always free, no button moves when it comes.
  * @example <AuthMessage presses={['sign-in']} label="Sign in" buttonRef={ref} reason={reasonFor(null)?.text} asks={asks} />
@@ -257,6 +263,7 @@ export function AuthMessage({
   label,
   buttonRef,
   reason,
+  stopped = `Press “${label}” to try again.`,
   canStop = true,
   asks,
   className = 'mt-2 min-h-5',
@@ -265,6 +272,7 @@ export function AuthMessage({
   label: string
   buttonRef: RefObject<HTMLButtonElement | null>
   reason?: ReactNode
+  stopped?: string
   canStop?: boolean
   asks: Asks
   className?: string
@@ -278,6 +286,12 @@ export function AuthMessage({
     // New browsers answer with a promise, which must not become the clean-up of this effect.
     if (isPersonAsked) void ref.current?.scrollIntoView({ block: 'nearest' })
   }, [isPersonAsked])
+  const hasStop = isPersonAsked || isSlow
+  // A wait can end by itself while the keyboard is on the button that stops it.
+  useUpdateEffect(() => {
+    if (!hasStop && document.activeElement === document.body)
+      buttonRef.current?.focus()
+  }, [hasStop])
   return (
     <div ref={ref} className={cn('type-small text-pretty', className)}>
       {reason && !isSlow ? (
@@ -293,7 +307,7 @@ export function AuthMessage({
         role="status"
         className="text-muted-foreground pointer-coarse:[&_button]:-my-3"
       >
-        {isPersonAsked || isSlow ? (
+        {hasStop ? (
           <>
             {isPersonAsked
               ? 'Tick the box above, and it goes on by itself.'
@@ -314,7 +328,7 @@ export function AuthMessage({
             ) : null}
           </>
         ) : isHere && asks.hasStopped && !reason ? (
-          `Stopped. Press “${label}” to try again.`
+          `Stopped. ${stopped}`
         ) : null}
       </div>
     </div>

@@ -15,6 +15,7 @@ import {
   AuthMessage,
   AuthStep,
   GoogleChoice,
+  isAskedFor,
   ServiceTrouble,
   useLastWay,
 } from './AuthParts'
@@ -58,6 +59,9 @@ const SENDS = {
 
 /** What belongs to a press on "Sign in": the password, the code for a new browser, and the way in. */
 const SIGN_IN: readonly string[] = ['sign-in', 'send', 'finish']
+
+/** What belongs to a press on "Save and sign in". The service could ask for a code behind it. */
+const SAVE: readonly string[] = ['new-password', 'send', 'finish']
 
 /** The words of the code step: what the code proves, and what the button does. */
 const CODES = {
@@ -295,6 +299,7 @@ export function SignInForm({
    */
   const start = (isForCode: boolean): string | null => {
     if (asking !== null) return null
+    asks.forgetStop()
     setGoogleReason(undefined)
     const missing = findMissing(isForCode)
     show(missing, formRef.current)
@@ -572,6 +577,7 @@ export function SignInForm({
             type={isMounted ? 'submit' : 'button'}
             // A new browser needs a code first, and that is still the same press.
             isWaiting={SIGN_IN.includes(asking ?? '')}
+            isAsked={isAskedFor(SIGN_IN, asks)}
             isBlocked={isBlocked}
           >
             Sign in
@@ -815,16 +821,14 @@ function NewPasswordStep({
       >
         {/* Browsers take no `type="hidden"` for the name of an account. Without the name, a password manager can save
             the password for another one. */}
-        {account === '' ? null : (
-          <input
-            type="text"
-            name="username"
-            autoComplete="username"
-            value={account}
-            readOnly
-            hidden
-          />
-        )}
+        <input
+          type="text"
+          name="username"
+          autoComplete="username"
+          value={account}
+          readOnly
+          hidden
+        />
         <AuthField
           name="password"
           label="New password"
@@ -836,14 +840,11 @@ function NewPasswordStep({
           reason={reasonFor('password')?.text}
         />
         <div className="mt-3">
-          <AuthButton
-            ref={saveRef}
-            isWaiting={asking === 'new-password' || asking === 'finish'}
-          >
+          <AuthButton ref={saveRef} isWaiting={SAVE.includes(asking ?? '')}>
             Save and sign in
           </AuthButton>
           <AuthMessage
-            presses={['new-password', 'finish']}
+            presses={SAVE}
             label="Save and sign in"
             buttonRef={saveRef}
             reason={reasonFor(null)?.text}

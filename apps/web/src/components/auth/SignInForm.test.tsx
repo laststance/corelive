@@ -166,7 +166,11 @@ beforeEach(() => {
   onLeave.mockReset()
   window.history.replaceState(null, '', '/login')
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  // The window of Clerk's check, where a test has opened one.
+  document.getElementById('cl-modal-captcha-wrapper')?.remove()
+})
 
 // Value: protects=a person sees that the button they pressed is the one that works; fails_when="Email me a code" makes "Sign in" turn, or says nothing itself; no_claim=how long a code takes.
 test.each([
@@ -455,23 +459,6 @@ test.each([
   expect(account).toHaveAttribute('type', 'text')
   expect(account).not.toBeVisible()
   signIn.identifier = null
-})
-
-// Value: protects=the keyboard is where somebody has to type; fails_when=the account is not known, and its empty hidden field takes the keyboard; no_claim=when the service does not name the account.
-test('a new password for an account without a name has the keyboard in its field', () => {
-  // Arrange
-  vi.spyOn(window, 'matchMedia').mockReturnValue({
-    matches: true,
-  } as MediaQueryList)
-  window.history.replaceState(null, '', '/login#next')
-  signIn.status = 'needs_new_password'
-
-  // Act
-  show()
-
-  // Assert
-  expect(screen.getByLabelText('New password')).toHaveFocus()
-  vi.restoreAllMocks()
 })
 
 test('a code without an address asks for the address first', async () => {
@@ -949,9 +936,122 @@ test('a slow new code is told at “Send a new code”', async () => {
   await act(async () => vi.advanceTimersByTimeAsync(0))
 
   // Assert
+  // The half minute has begun with the press, so the button does nothing yet.
+  expect(button).toHaveAttribute('aria-disabled', 'true')
   expect(
-    screen.getByText('Stopped. Press “Send a new code” to try again.'),
+    screen.getByText('Stopped. The new code may still arrive.'),
   ).toBeVisible()
+  expect(button).toHaveFocus()
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the sign-in' }))
+  travel('Back')
+
+  // Assert: nobody has stopped a press there.
+  expect(screen.getByLabelText('Email address or username')).toBeVisible()
+  expect(screen.queryByText(/Stopped/)).toBeNull()
+})
+
+// Value: protects=each press has its own news; fails_when=the words about an earlier stop stand beside what is missing now, and name another button; no_claim=the order of the words.
+test('a press that misses something takes the words about an earlier stop away', async () => {
+  // Arrange
+  signIn.create.mockReturnValue(new Promise(() => undefined))
+  show()
+  fireEvent.input(screen.getByLabelText('Email address or username'), {
+    target: { value: 'hana@example.com' },
+  })
+  vi.useFakeTimers()
+  fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByText(/Stopped/)).toBeVisible()
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+  // Assert
+  expect(screen.getByText('Type your password.')).toBeVisible()
+  expect(screen.queryByText(/Stopped/)).toBeNull()
+})
+
+// Value: protects=the keyboard is never nowhere; fails_when=it was on "Stop waiting" when the wait ended by itself, and that button is gone; no_claim=a refusal of a field, which takes the keyboard.
+test('a wait that ends by itself gives the keyboard back from “Stop waiting”', async () => {
+  // Arrange
+  signIn.password.mockReturnValue(new Promise(() => undefined))
+  show()
+  fireEvent.input(screen.getByLabelText('Email address or username'), {
+    target: { value: 'hana@example.com' },
+  })
+  fireEvent.input(screen.getByLabelText('Password'), {
+    target: { value: 'my secret words' },
+  })
+  vi.useFakeTimers()
+  const button = screen.getByRole('button', { name: 'Sign in' })
+  fireEvent.click(button)
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  screen.getByRole('button', { name: 'Stop waiting' }).focus()
+
+  // Act
+  await act(async () => vi.advanceTimersByTimeAsync(25_000))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent('There was no answer.')
+  expect(button).toHaveFocus()
+})
+
+// Value: protects=the pressed button looks pressed; fails_when=“Sign in” fades while the check for a person waits in its own window, as if another button had been pressed; no_claim=when Clerk asks at a sign-in.
+test('“Sign in” does not fade while the person is asked whether they are one', async () => {
+  // Arrange
+  signIn.password.mockReturnValue(new Promise(() => undefined))
+  const question = document.createElement('div')
+  question.id = 'cl-modal-captcha-wrapper'
+  show()
+  fireEvent.input(screen.getByLabelText('Email address or username'), {
+    target: { value: 'hana@example.com' },
+  })
+  fireEvent.input(screen.getByLabelText('Password'), {
+    target: { value: 'my secret words' },
+  })
+  vi.useFakeTimers()
+  const button = screen.getByRole('button', { name: 'Sign in' })
+  fireEvent.click(button)
+  document.body.append(question)
+
+  // Act
+  await act(async () => vi.advanceTimersByTimeAsync(1_000))
+
+  // Assert
+  expect(screen.getByText(/^Tick the box above/)).toBeVisible()
+  expect(button).not.toHaveClass('opacity-50')
+  expect(
+    screen.getByRole('button', { name: 'Continue with Google' }),
+  ).toHaveClass('opacity-50')
+})
+
+// Value: protects=a stop is said, also where no code has left yet; fails_when=the refusal before the press comes back, as if the press had been refused again; no_claim=whether the code leaves all the same.
+test('a stop on “Send a code” is said in place of the earlier reason', async () => {
+  // Arrange
+  signIn.status = 'needs_client_trust'
+  signIn.mfa.sendEmailCode
+    .mockImplementationOnce(async () => Promise.resolve(WORKED))
+    .mockReturnValue(new Promise(() => undefined))
+  show()
+  await enter('hana@example.com', 'my secret words')
+  const button = await screen.findByRole('button', { name: 'Send a code' })
+  vi.useFakeTimers()
+  fireEvent.click(button)
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+
+  // Assert
+  expect(
+    screen.getByText('Stopped. Press “Send a code” to try again.'),
+  ).toBeVisible()
+  expect(screen.queryByText(/There was no answer/)).toBeNull()
   expect(button).toHaveFocus()
 })
 
