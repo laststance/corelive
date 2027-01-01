@@ -11,7 +11,7 @@
 ### Fixed
 
 - When you deleted a category and made a new one with the same name while your Mac was offline, the new one went away with its note at the next sync. Now it keeps its note and its finished lines. The same is true when you gave the old one another name.
-- After that, CoreLive could not open your notes any more. It opens them again now, with General. All other notes and all finished lines are there. The note of the category that went away cannot be brought back.
+- After that, CoreLive could not open your notes any more. It opens them again now, with General. All other notes and all finished lines are there. The note of the category that went away is only there when you closed CoreLive right after it happened: then you find it under **Recovery copies** in Details.
 
 ## [0.37.0] - 2027-01-01
 
