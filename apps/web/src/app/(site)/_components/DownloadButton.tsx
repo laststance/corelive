@@ -25,7 +25,7 @@ const DOWNLOAD_PAGE_ADDRESS = 'corelive.app/download'
  * other text. On a phone, "Share the link" and "Copy the link" still stand beside each other.
  */
 const MAIN_ACTION_CLASS =
-  'h-13 text-[17px] has-[>svg]:px-5 sm:has-[>svg]:px-6 [&_svg:not([class*="size-"])]:size-5'
+  'h-13 text-base has-[>svg]:px-5 sm:text-[17px] sm:has-[>svg]:px-6 [&_svg:not([class*="size-"])]:size-5'
 
 /** The device never changes while a page is open. */
 const subscribeToNothing = () => (): void => {}
