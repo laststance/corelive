@@ -77,7 +77,7 @@ The start page of the website shows pictures of the real app. After a change of 
 
 ### Use the website as a person does
 
-`pnpm test:e2e:web` builds the website, starts it with an empty database, and uses its pages in Chromium and in WebKit, the engine of Safari. Nothing appears on the screen. CI runs it on every pull request. Before the first run:
+`pnpm test:e2e:web` builds the website, starts it with an empty database, and uses its pages in Chromium and in WebKit, the engine of Safari. Nothing appears on the screen. CI runs it on every pull request, on Linux. Before the first run:
 
 ```sh
 docker compose up -d
@@ -90,11 +90,13 @@ The project `mac` follows a finished line from the real Mac app to the website a
 
 Each test has an account of its own. No other service gets a request: `apps/web/e2e/server/internet.ts` plays Clerk, which signs people in, and GitHub, which has the releases. Each run makes a database for itself and deletes it afterwards. The tests refuse to start on any other one. One run at a time fits into a checkout, because it writes `.next` like `pnpm build`.
 
-A failure prints what the test expected and what it saw. `apps/web/e2e/failures` then has the log of the website and a picture of each page, in a folder with the title of the test. What belongs to the Mac app is in `apps/desktop/e2e/failures`. In CI, they are in the artifact `e2e-failures` of the run.
+A failure prints what the test expected and what it saw. `apps/web/e2e/failures` then has the log of the website and a picture of each page, in a folder with the title of the test. What belongs to the Mac app is in `apps/desktop/e2e/failures`. In CI, the artifact `e2e-failures-website` of the run has those of the website, and `e2e-failures` those of the project `mac`.
 
 ### Use the Mac app as a person does
 
-`pnpm test:e2e:mac` starts the built CoreLive with an empty home folder, presses keys, and reads what the windows, the files and the menu show. It builds the app first when the code is newer. Nothing appears on the screen, and your own CoreLive and its notes stay untouched. CI runs it on every pull request.
+`pnpm test:e2e:mac` starts the built CoreLive with an empty home folder, presses keys, and reads what the windows, the files and the menu show. It builds the app first when the code is newer. Nothing appears on the screen, and your own CoreLive and its notes stay untouched.
+
+CI runs it, and the project `mac`, for the tag of a release, before anything is published. No pull request waits for it, because GitHub gives us only 5 Macs at a time. So run it here before you merge a change of the Mac app. To run it in CI for a branch, start the workflow `E2E` by hand.
 
 To run one test, name a part of its title: `pnpm test:e2e:mac -t "quit right after typing"`.
 
@@ -102,7 +104,7 @@ A failure prints what the test expected and what it saw. `apps/desktop/e2e/failu
 
 When a version changes what CoreLive saves, run `pnpm --filter @corelive/desktop e2e:older-version <version>` after its release. It lets the published app write some notes, and keeps the files for the test of an update.
 
-To see whether a test of the Mac app or of the website fails by chance, start the workflow `Build and Release Electron App` by hand with `e2e-runs` set to 20.
+To see whether a test of the Mac app or of the website fails by chance, start the workflow `E2E` by hand with `runs` set to 20.
 
 ### Look for a way to lose a word
 
@@ -118,6 +120,6 @@ For more sequences, start the workflow `Never lose writing` by hand.
 2. Open a pull request with both, and merge it when its checks have passed. `main` takes no direct push.
 3. Run `git tag -a v<version> -m "CoreLive v<version>"`, and push the tag.
 
-The `Build and Release Electron App` workflow signs, notarizes, checks, and publishes the app.
+The `Build and Release Electron App` workflow runs only for a tag. It signs, notarizes, checks, and publishes the app.
 
 `PRODUCT.md` says what CoreLive is for. `DESIGN.md` says how it looks. `AGENTS.md` holds the rules for coding agents.
