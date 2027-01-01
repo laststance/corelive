@@ -39,7 +39,6 @@ import {
   MONTH_PEAK_STROKE_PX,
 } from './HeatmapGrid'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
-import { readJournalLink, readJournalPeriod } from './journalLink'
 import { closeDay, openDay } from './openDay'
 import { narrowDays, readShownCategory } from './shownCategory'
 
@@ -286,7 +285,6 @@ export const ContributionGraph = function ContributionGraph({
                     ? describeDayCount(shownTotal)
                     : undefined
                 }
-                note={describeJournalScope(searchParams)}
                 categoryName={shownCategory?.name}
                 action={titleAction}
               />
@@ -395,19 +393,6 @@ export const ContributionGraph = function ContributionGraph({
       />
     </>
   )
-}
-
-/** Says behind the number of the year that it leaves no line out, when a search or a period narrows the Journal below:
- * both numbers stand on the same page.
- * @example describeJournalScope(new URLSearchParams('search=bank')) // => ', found or not'
- */
-function describeJournalScope(
-  searchParams: Pick<URLSearchParams, 'get'>,
-): string {
-  const isJournalNarrower =
-    readJournalLink(searchParams, []).search !== '' ||
-    readJournalPeriod(searchParams).period !== 'all'
-  return isJournalNarrower ? ', found or not' : ''
 }
 
 /**
@@ -625,11 +610,16 @@ function HeatmapLegend({
         ) : null}
         {startDay !== null && firstDay < startDay ? (
           <span className="flex items-center gap-1.5">
+            {/* The edge is not as pale as the days, or nobody sees the square on a white page. */}
             <span
               aria-hidden="true"
-              className="size-3 rounded-[2px] opacity-35"
-              style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[0] }}
-            />
+              className="size-3 rounded-[2px] border border-muted-foreground/50"
+            >
+              <span
+                className="block size-full opacity-35"
+                style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[0] }}
+              />
+            </span>
             Before your first line
           </span>
         ) : null}

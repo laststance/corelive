@@ -230,7 +230,7 @@ LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Set
 
 **The One Page Rule.** The sections of a page stand on the page with 32px and a 1px line between them. They have no box. A card is for something that stands alone: a dialog, an error, or a choice such as a palette.
 
-**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves. What is said about the connection takes the place of a sentence that stands there already.
+**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves. What is said about the connection takes the place of a sentence that stands there already. A search says what it found at the number of the Journal ("34 finished lines found"). Activity counts the whole year, and its heading says nothing about a search: more words there wrap, and push the year down.
 
 **The Control height Rule.** A control is 36px high. The small one is 32px, and the large one is 40px. On a touch screen every control is at least 44px high.
 

@@ -201,7 +201,6 @@ export function HeatmapGrid({
         {days.map(({ day, column, row }) => {
           const count = dataByDate.get(day)?.count ?? 0
           const level = getHeatmapIntensityFromCount(count)
-          const [year, month, date] = day.split('-').map(Number)
           const x = HEATMAP_LEFT_PAD_PX + column * pitch
           const y = HEATMAP_TOP_PAD_PX + row * pitch
           return (
@@ -223,7 +222,7 @@ export function HeatmapGrid({
                 }
                 strokeWidth={day === today ? 1.5 : 1}
                 data-day={day}
-                data-date={`${year}/${month}/${date}`}
+                data-date={day.split('-').map(Number).join('/')}
                 fill={HEATMAP_LEVEL_TOKENS[level]}
                 fillOpacity={startDay !== null && day < startDay ? 0.35 : 1}
                 role="button"
