@@ -20,3 +20,41 @@ test('choosing a version of a task needs the category the agent read', () => {
     }),
   ).not.toThrow()
 })
+
+// Value: protects=an agent that turns Compact Header on or off; fails_when=the tool refuses the setting, or drops its value; no_claim=the saving, which WorkspaceService covers.
+test.each([true, false])(
+  'an agent can set Compact Header to %s',
+  (liveEditorCompactHeader) => {
+    // Arrange
+    const change = { expectedRevision: 0, patch: { liveEditorCompactHeader } }
+
+    // Act
+    const call = parseMcpCall('update_editor_preferences', change)
+
+    // Assert
+    expect(call.args).toEqual({
+      expectedRevision: 0,
+      patch: { liveEditorCompactHeader },
+    })
+  },
+)
+
+// Value: protects=the saved settings from a value that is no switch; fails_when="yes" counts as on, or the agent does not learn which field is wrong; no_claim=none beyond protects.
+test('an agent that sets Compact Header to "yes" is refused and told the field', () => {
+  // Arrange
+  const change = {
+    expectedRevision: 0,
+    patch: { liveEditorCompactHeader: 'yes' },
+  }
+
+  // Act
+  const send = (): unknown => parseMcpCall('update_editor_preferences', change)
+
+  // Assert
+  expect(send).toThrow(
+    expect.objectContaining({
+      code: 'invalid-input',
+      detail: { fields: ['patch.liveEditorCompactHeader'] },
+    }),
+  )
+})

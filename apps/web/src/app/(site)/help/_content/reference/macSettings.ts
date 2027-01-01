@@ -149,6 +149,12 @@ export const MAC_SETTINGS: ReferencePage = {
           starts: 'Off',
         },
         {
+          name: 'Compact Header',
+          words: 'smaller lower toolbar top bar height room space',
+          text: 'Makes the row of buttons above the note lower, so the note has more room. The text keeps its size.',
+          starts: 'Off',
+        },
+        {
           name: 'Show save and sync status',
           text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says whether finished lines wait to be sent. If it is off, the line below the note is gone with its buttons, and **Undo** is a small arrow at the top. CoreLive still saves, and still tells you about a problem.',
           starts: 'On',
