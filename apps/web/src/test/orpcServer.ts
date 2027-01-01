@@ -289,7 +289,6 @@ const remove = os
         createdAt: existing.createdAt,
         destinationId: movedToCategoryId,
         childIds: promotedCategoryIds,
-        skillIds: [],
         todoIds: [],
         lines: Array.from(
           { length: existing.completionCount },

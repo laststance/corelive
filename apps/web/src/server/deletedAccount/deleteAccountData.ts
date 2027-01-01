@@ -4,7 +4,6 @@ import {
   categoryTable,
   completedTable,
   deletedAccountTable,
-  skillTreeTable,
   todoTable,
   userTable,
 } from '@/db/schema'
@@ -42,7 +41,6 @@ export async function deleteAccountData(clerkId: string): Promise<void> {
 
     // Categories, tasks and finished lines refuse to lose their owner, so they go first, and each
     // one before the table that it points to. All other tables follow the user by themselves.
-    await tx.delete(skillTreeTable).where(eq(skillTreeTable.userId, user.id))
     await tx.delete(completedTable).where(eq(completedTable.userId, user.id))
     await tx.delete(todoTable).where(eq(todoTable.userId, user.id))
     // One statement, so a category and its subcategories go together.

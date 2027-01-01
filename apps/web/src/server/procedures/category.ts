@@ -22,7 +22,6 @@ import {
   categoryDeletionTable,
   completedTable,
   completionSyncStateTable,
-  skillNodeTable,
   todoTable,
   type User,
 } from '@/db/schema'
@@ -610,11 +609,6 @@ export async function removeCategoryInTransaction(
   const revisionByLine = new Map(
     movedStates.map(({ lineId, revision }) => [lineId, revision]),
   )
-  // The foreign key empties their link to the category in a moment.
-  const startedSkills = await tx
-    .select({ id: skillNodeTable.id })
-    .from(skillNodeTable)
-    .where(eq(skillNodeTable.categoryId, id))
   // The receipt commits with deletion, preserving the chosen destination for other hosts.
   const receipt = requireRow(
     await tx
@@ -645,7 +639,6 @@ export async function removeCategoryInTransaction(
       createdAt: existing.createdAt,
       destinationId: targetId,
       childIds: children.map((child) => child.id),
-      skillIds: startedSkills.map((skill) => skill.id),
       todoIds: movedTodos.map((todo) => todo.id),
       lines: movedLines.map((line): [number, number | null] => [
         line.id,

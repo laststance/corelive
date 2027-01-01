@@ -12,9 +12,6 @@ import { db } from '@/db'
 import {
   categoryTable,
   completedTable,
-  nodeAssignmentTable,
-  skillNodeTable,
-  skillTreeTable,
   todoTable,
   userTable,
 } from '@/db/schema'
@@ -182,34 +179,12 @@ describeIfDb('v2 RPC transport with real PostgreSQL', () => {
     )
   })
 
-  test('CoreLive for Mac 0.36.0 is refused when an agent asks for skills, and the stored skills stay as they are', async () => {
+  test('CoreLive for Mac 0.36.0 is refused when an agent asks for skills', async () => {
     // Arrange
     const clerkId = `test_transport_skills_${randomUUID()}`
     createdClerkIds.add(clerkId)
     const client = transportClient(clerkId)
-    const { categories } = await client.category.list()
-    const general = categories.find(({ isDefault }) => isDefault)!
-    const [todo] = await db
-      .insert(todoTable)
-      .values({
-        userId: general.userId,
-        categoryId: general.id,
-        text: 'Read chapter 3',
-        completed: true,
-      })
-      .returning({ id: todoTable.id })
-    const [tree] = await db
-      .insert(skillTreeTable)
-      .values({ userId: general.userId, name: 'Earlier tree' })
-      .returning({ id: skillTreeTable.id })
-    const [node] = await db
-      .insert(skillNodeTable)
-      .values({ skillTreeId: tree!.id, name: 'Reading', x: 0, y: 0 })
-      .returning({ id: skillNodeTable.id })
-    const assignment = { nodeId: node!.id, todoId: todo!.id }
-    await db
-      .insert(nodeAssignmentTable)
-      .values({ ...assignment, todoText: 'Read chapter 3' })
+    const assignment = { nodeId: 3, todoId: 42 }
     const refusal = {
       code: 'NOT_FOUND',
       message:
@@ -231,19 +206,6 @@ describeIfDb('v2 RPC transport with real PostgreSQL', () => {
       { status: 'rejected', reason: expect.objectContaining(refusal) },
       { status: 'rejected', reason: expect.objectContaining(refusal) },
     ])
-    expect(
-      await db
-        .select({
-          nodeId: nodeAssignmentTable.nodeId,
-          todoId: nodeAssignmentTable.todoId,
-        })
-        .from(nodeAssignmentTable)
-        .innerJoin(
-          skillNodeTable,
-          eq(skillNodeTable.id, nodeAssignmentTable.nodeId),
-        )
-        .where(eq(skillNodeTable.skillTreeId, tree!.id)),
-    ).toEqual([assignment])
   })
 
   test('delivers the existing UNAUTHORIZED error over the v2 wire for missing authentication', async () => {

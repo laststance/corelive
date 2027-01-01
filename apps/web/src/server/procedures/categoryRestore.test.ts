@@ -7,13 +7,7 @@ import { and, eq, isNotNull } from 'drizzle-orm'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { db } from '@/db'
-import {
-  categoryTable,
-  completedTable,
-  skillNodeTable,
-  skillTreeTable,
-  userTable,
-} from '@/db/schema'
+import { categoryTable, completedTable, userTable } from '@/db/schema'
 
 import {
   createCategory,
@@ -544,36 +538,5 @@ describeIfDb('the way back for a deleted category', () => {
     await expect(attempt).rejects.toMatchObject({ code: 'CONFLICT' })
     expect(await readSidebar(stranger.options)).toHaveLength(1)
     expect(await readSidebar(owner.options)).toHaveLength(1)
-  })
-
-  test('a skill that started from the category knows it again', async () => {
-    // Arrange
-    const { options } = await createAccount()
-    const work = await call(createCategory, { name: 'Work' }, options)
-    const [tree] = await db
-      .insert(skillTreeTable)
-      .values({ userId: work.userId, name: 'Earlier tree' })
-      .returning({ id: skillTreeTable.id })
-    const [skill] = await db
-      .insert(skillNodeTable)
-      .values({
-        skillTreeId: tree!.id,
-        categoryId: work.id,
-        name: 'Work',
-        x: 0,
-        y: 0,
-      })
-      .returning({ id: skillNodeTable.id })
-    const { deleted } = await call(deleteCategory, { id: work.id }, options)
-
-    // Act
-    await call(restoreCategory, deleted, options)
-
-    // Assert
-    const [row] = await db
-      .select({ categoryId: skillNodeTable.categoryId })
-      .from(skillNodeTable)
-      .where(eq(skillNodeTable.id, skill!.id))
-    expect(row).toEqual({ categoryId: work.id })
   })
 })

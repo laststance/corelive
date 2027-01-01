@@ -23,7 +23,6 @@ function deletion(
     createdAt: new Date('2026-09-07T00:00:00.000Z'),
     destinationId: 1,
     childIds: [],
-    skillIds: [],
     todoIds: [],
     lines,
     lineCount: lines.length,
