@@ -120,7 +120,7 @@ export class World {
    */
   async perform(act: Act): Promise<Outcome> {
     this.step++
-    this.time += 5 * SECOND
+    this.time += act.soon ? SECOND / 5 : 5 * SECOND
     let outcome: Outcome = 'done'
     try {
       await this.do(act)
@@ -140,6 +140,12 @@ export class World {
       await side.mac.doDueWork()
       await side.refresh()
       side.checkWriting()
+      const [about] = side.look.emptyQuestions
+      if (about)
+        throw new Violation(
+          'a question has a reason',
+          `the ${side.name} asks which version of ${about} to keep, and both are the same`,
+        )
     }
   }
 
