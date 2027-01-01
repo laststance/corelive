@@ -558,7 +558,13 @@ function showUpdate(): void {
       'updater-line-changed',
       autoUpdater?.getLine() ?? null,
     )
-  const version = autoUpdater?.getUpdateStatus().update?.version ?? null
+  nameNewerVersion(autoUpdater?.getUpdateStatus().update?.version ?? null)
+}
+
+/** Puts the newer version into the menu bar and the menu of the icon, or takes it out again. {@link showUpdate} calls it.
+ * @example nameNewerVersion('0.38.0')
+ */
+function nameNewerVersion(version: string | null): void {
   menuManager?.showUpdate(version)
   systemTrayManager?.showUpdate(version, openUpdates)
 }
