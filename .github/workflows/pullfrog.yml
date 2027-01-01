@@ -28,8 +28,8 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Run agent
-        # Not pinned to a commit, as the other actions are: repairs come out in `v0` only (SECURITY.md of Pullfrog), and
-        # its GitHub App has the same rights anyway.
+        # Not pinned to a commit, as the other actions are. Its authors repair `v0` only, and its GitHub App has the
+        # same rights anyway.
         uses: pullfrog/pullfrog@v0
         with:
           prompt: ${{ inputs.prompt }}
