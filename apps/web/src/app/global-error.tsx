@@ -369,7 +369,7 @@ const GlobalError = function GlobalError({
                   isConnectionError(error)
                     ? 'connection'
                     : error.digest === undefined
-                      ? 'unknown'
+                      ? 'site'
                       : 'server',
                 )}
               </p>

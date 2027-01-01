@@ -11,8 +11,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 
+import RouteError from '@/app/error'
 import { useNextThemesPersistence } from '@/hooks/useThemeAxis'
 
 import {
@@ -24,6 +26,7 @@ import { ThemeProvider } from './ThemeProvider'
 
 const account = vi.hoisted(() => ({
   userId: 'account-a',
+  isLoaded: true,
   get: vi.fn<
     (input: {
       expectedAccountId: string
@@ -34,7 +37,10 @@ const account = vi.hoisted(() => ({
   >(),
 }))
 vi.mock('@clerk/nextjs', () => ({
-  useAuth: () => ({ userId: account.userId, isLoaded: true }),
+  useAuth: () => ({
+    userId: account.isLoaded ? account.userId : undefined,
+    isLoaded: account.isLoaded,
+  }),
 }))
 vi.mock('@/lib/orpc/create-client', () => ({
   createClient: () => ({
@@ -57,24 +63,24 @@ function AppearanceControls() {
   )
 }
 
-function openDashboard() {
+function openDashboard(content: ReactNode = <AppearanceControls />) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  const page = render(
+  const show = () => (
     <QueryClientProvider client={client}>
       <ThemeProvider>
-        <DashboardAppearanceProvider>
-          <AppearanceControls />
-        </DashboardAppearanceProvider>
+        <DashboardAppearanceProvider>{content}</DashboardAppearanceProvider>
       </ThemeProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
-  return { client, ...page }
+  const page = render(show())
+  return { client, ...page, drawAgain: (): void => page.rerender(show()) }
 }
 
 beforeEach(() => {
   account.userId = 'account-a'
+  account.isLoaded = true
   window.localStorage.clear()
   account.get.mockReset()
   account.set.mockReset()
@@ -309,4 +315,31 @@ test('a theme that was saved although its answer got lost is not called unsaved'
   expect(await screen.findByText('Status: success')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   expect(screen.getByTestId('theme')).toHaveTextContent('harbor-dark')
+})
+
+// Value: protects=what a page of the Dashboard says and where the keyboard stands stay when Clerk names the account; fails_when=the provider builds the page a second time; no_claim=how long Clerk needs.
+test('a page that failed again still says so, and keeps the keyboard, when the account is known', async () => {
+  // Arrange: the page was loaded again, and it fails again before Clerk has an answer.
+  account.isLoaded = false
+  account.get.mockResolvedValue({ theme: 'light' })
+  window.sessionStorage.setItem(
+    'corelive.tried',
+    `${Date.now()} ${window.location.pathname}`,
+  )
+  const age = vi.spyOn(performance, 'now').mockReturnValue(900)
+  const { drawAgain } = openDashboard(
+    <RouteError error={new Error('Still broken')} retry={vi.fn()} />,
+  )
+  age.mockRestore()
+  expect(screen.getByText(/It failed again\./)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus()
+
+  // Act
+  account.isLoaded = true
+  drawAgain()
+  await waitFor(() => expect(account.get).toHaveBeenCalledTimes(1))
+
+  // Assert
+  expect(screen.getByText(/It failed again\./)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus()
 })

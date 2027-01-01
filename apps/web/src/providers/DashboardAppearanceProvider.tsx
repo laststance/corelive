@@ -6,7 +6,12 @@ import {
   readThemeChoice,
   toStoredTheme,
 } from '@corelive/live-editor/themes/choice'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import {
@@ -84,51 +89,60 @@ function legacyBrowserTheme(userId: string): DashboardTheme {
   }
 }
 
-/** Loads one signed-in user's theme and orders rapid picker changes for that account.
- * @example <BoundAppearance userId={userId}>{children}</BoundAppearance>
+/** Binds the ordinary dashboard theme picker to the signed-in account, and orders rapid changes of it. A person who
+ * is signed out keeps the appearance of this browser.
+ *
+ * Clerk names the account some time after the page stands there. Everything around `children` has to be the same
+ * before and after that, because React builds a page anew when its parents change, and the page forgets what it has
+ * said and where the keyboard stands. When the account changes, `QueryClientProvider` starts anew.
+ * @example <DashboardAppearanceProvider>{children}</DashboardAppearanceProvider>
  */
-function BoundAppearance({
-  userId,
+export function DashboardAppearanceProvider({
   children,
 }: {
-  userId: string
   children: ReactNode
 }) {
+  const { userId } = useAuth()
   const pathname = usePathname()
   const { theme, setTheme } = useTheme()
   const queryClient = useQueryClient()
   const key = ['dashboardAppearance', userId] as const
   const saved = useQuery({
     queryKey: key,
-    queryFn: async ({ signal }) => {
-      const previous = await appearance.get(
-        { expectedAccountId: userId, knowsPalettesThatFollow: true },
-        { signal },
-      )
-      if (previous.theme !== null) return previous
-      // The server inserts only if unset. Another browser or agent may already have picked a theme.
-      return appearance.set(
-        {
-          theme: legacyBrowserTheme(userId),
-          initializeOnly: true,
-          expectedAccountId: userId,
-          knowsPalettesThatFollow: true,
-        },
-        { signal },
-      )
-    },
+    queryFn: userId
+      ? async ({ signal }) => {
+          const previous = await appearance.get(
+            { expectedAccountId: userId, knowsPalettesThatFollow: true },
+            { signal },
+          )
+          if (previous.theme !== null) return previous
+          // The server inserts only if unset. Another browser or agent may already have picked a theme.
+          return appearance.set(
+            {
+              theme: legacyBrowserTheme(userId),
+              initializeOnly: true,
+              expectedAccountId: userId,
+              knowsPalettesThatFollow: true,
+            },
+            { signal },
+          )
+        }
+      : skipToken,
     staleTime: 0,
     refetchOnWindowFocus: 'always',
     refetchOnMount: 'always',
   })
   const choice = useMutation({
     scope: { id: 'dashboardAppearance-' + userId },
-    mutationFn: async (newTheme: DashboardTheme) =>
-      appearance.set({
+    mutationFn: async (newTheme: DashboardTheme) => {
+      // "Try again" in a message can outlive the account, and no other one may get its theme.
+      if (!userId) throw new Error('Nobody is signed in')
+      return appearance.set({
         theme: newTheme,
         expectedAccountId: userId,
         knowsPalettesThatFollow: true,
-      }),
+      })
+    },
     onSuccess: (result) => queryClient.setQueryData(key, result),
     onError: (_error, failedTheme) => {
       // Settings says it beside the palettes. The account menu can change the theme on every page.
@@ -156,7 +170,7 @@ function BoundAppearance({
     if (value !== theme) setTheme(value)
   })
   useEffect(() => {
-    if (!visibleTheme) return
+    if (!userId || !visibleTheme) return
     // Storage can be disabled in a browser; the authenticated account still owns the preference.
     try {
       window.localStorage.setItem(THEME_OWNER_STORAGE_KEY, userId)
@@ -169,7 +183,11 @@ function BoundAppearance({
 
   return (
     <AccountThemeWriter.Provider
-      value={(value) => save(toStoredTheme(readThemeChoice(value)))}
+      value={
+        userId
+          ? (value): void => save(toStoredTheme(readThemeChoice(value)))
+          : undefined
+      }
     >
       <AccountThemeStatus.Provider
         // A paused save waits for the connection, for as long as that takes.
@@ -190,23 +208,5 @@ function BoundAppearance({
         </RetryAccountTheme.Provider>
       </AccountThemeStatus.Provider>
     </AccountThemeWriter.Provider>
-  )
-}
-
-/** Binds the ordinary dashboard theme picker to the signed-in account, preserving signed-out appearance.
- * @example <DashboardAppearanceProvider>{children}</DashboardAppearanceProvider>
- */
-export function DashboardAppearanceProvider({
-  children,
-}: {
-  children: ReactNode
-}) {
-  const { userId, isLoaded } = useAuth()
-  return isLoaded && userId ? (
-    <BoundAppearance key={userId} userId={userId}>
-      {children}
-    </BoundAppearance>
-  ) : (
-    <>{children}</>
   )
 }

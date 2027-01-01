@@ -1,8 +1,13 @@
 // @vitest-environment node
-import { unstable_getResponseFromNextConfig } from 'next/experimental/testing/server'
-import { describe, expect, it } from 'vitest'
+import {
+  getRewrittenUrl,
+  unstable_getResponseFromNextConfig,
+} from 'next/experimental/testing/server'
+import { describe, expect, it, test } from 'vitest'
 
 import nextConfig from '../next.config.js'
+
+import { GET } from './app/known-address/[name]/route'
 
 describe('next.config redirects', () => {
   it.each(['/write', '/live-editor', '/braindump'])(
@@ -39,3 +44,63 @@ describe('next.config redirects', () => {
     )
   })
 })
+
+// Value: protects=an address whose meaning is known opens its page; fails_when=a known name ends on "There is no page at this address", or a part of a foreign address travels along; no_claim=that the pages themselves come first, which QA covers.
+test.each([
+  ['/signup', '/sign-up'],
+  ['/signin', '/login'],
+  ['/log-in', '/login'],
+  ['/docs', '/help'],
+  ['/support', '/help'],
+  ['/changelog', '/download'],
+  ['/journal', '/home#journal'],
+  ['/signin?redirect_url=https://example.com/', '/login'],
+])('"%s" opens %s', async (address, page) => {
+  // Arrange
+  const url = `https://corelive.app${address}`
+
+  // Act
+  const found = getRewrittenUrl(
+    await unstable_getResponseFromNextConfig({ url, nextConfig }),
+  )
+  const name = found?.split('?')[0]?.split('/known-address/')[1] ?? ''
+  const answer = await GET(new Request(url), {
+    params: Promise.resolve({ name }),
+  })
+
+  // Assert
+  expect(answer.status).toBe(307)
+  expect(answer.headers.get('location')).toBe(page)
+})
+
+// The server ignores capital letters in a rule (`redirects.md` of Next.js), and the helper above does not. So this begins at the route.
+test.each([
+  ['Download', '/download'],
+  ['HELP', '/help'],
+  ['Dashboard', '/home'],
+  ['SignUp', '/sign-up'],
+])('"/%s" opens %s, whatever its capital letters', async (name, page) => {
+  // Act
+  const answer = await GET(new Request(`https://corelive.app/${name}`), {
+    params: Promise.resolve({ name }),
+  })
+
+  // Assert
+  expect(answer.status).toBe(307)
+  expect(answer.headers.get('location')).toBe(page)
+})
+
+test.each(['/skil-tree', '/skills', '/sign-out', '/signups', '/help/docs'])(
+  '"%s" is no certain name, so the page of wrong addresses asks',
+  async (address) => {
+    // Act
+    const answer = await unstable_getResponseFromNextConfig({
+      url: `https://corelive.app${address}`,
+      nextConfig,
+    })
+
+    // Assert
+    expect(getRewrittenUrl(answer)).toBeNull()
+    expect(answer.headers.get('location')).toBeNull()
+  },
+)
