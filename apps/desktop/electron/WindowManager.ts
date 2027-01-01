@@ -293,15 +293,28 @@ export class WindowManager {
   /**
    * Gives a window of an agent to the person: from now on it floats as it always does.
    *
-   * Each way of the person to open a window calls it before the window shows, and the first focus calls it
-   * for a click. A window that no agent opened stays as it is.
-   * @returns True when the window belonged to an agent until now.
+   * Each way of the person to open a window calls it before the window shows, and {@link noticeVisit} calls
+   * it for a click. A window that no agent opened stays as it is.
    * @example this.comeToFront(settings)
    */
-  private comeToFront(window: BrowserWindow): boolean {
-    if (!this.openedBehind.delete(window)) return false
-    this.floatAsSet(window)
-    return true
+  private comeToFront(window: BrowserWindow): void {
+    if (this.openedBehind.delete(window)) this.floatAsSet(window)
+  }
+
+  /**
+   * Counts the focus of a window of an agent as the visit of the person, when it is still there a moment
+   * later. When somebody comes back to CoreLive, macOS can give the keyboard to one window and at once to
+   * the next.
+   * @param onVisit - What else happens at the first visit.
+   * @example settings.on('focus', () => this.noticeVisit(settings))
+   */
+  private noticeVisit(window: BrowserWindow, onVisit?: () => void): void {
+    if (!this.openedBehind.has(window)) return
+    setTimeout(() => {
+      if (window.isDestroyed() || !window.isFocused()) return
+      this.comeToFront(window)
+      onVisit?.()
+    }, FOCUS_CHANGE_MS)
   }
 
   /**
@@ -805,10 +818,10 @@ export class WindowManager {
       log.debug('Login window ready-to-show event')
     })
 
-    loginWindow.on('focus', () => {
-      // A Settings that floats would cover it, as in {@link showLoginWindow}.
-      if (this.comeToFront(loginWindow)) this.hideSettings()
-    })
+    // A Settings that floats would cover it, as in {@link showLoginWindow}.
+    loginWindow.on('focus', () =>
+      this.noticeVisit(loginWindow, () => this.hideSettings()),
+    )
 
     loginWindow.webContents.on('did-finish-load', () => {
       // Chromium fires did-finish-load for the ERROR PAGE too, not only for a
@@ -1199,7 +1212,7 @@ export class WindowManager {
     })
     const liveEditor = this.liveEditorWindow
     liveEditor.on('focus', () => {
-      this.comeToFront(liveEditor)
+      this.noticeVisit(liveEditor)
       // Someone who writes again is done with the steps in the other app.
       this.settingsStaysOpen = false
     })
@@ -1843,7 +1856,7 @@ export class WindowManager {
     })
     // Someone who came back from another app is done there, so the next click outside hides it again.
     this.settingsWindow.on('focus', () => {
-      this.comeToFront(settings)
+      this.noticeVisit(settings)
       this.settingsStaysOpen = false
     })
 

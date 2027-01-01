@@ -168,6 +168,14 @@ function clickOtherApp(): void {
   mac.withKeyboard = null
 }
 
+/** The person clicks a window of CoreLive, and stays there. */
+async function visit(window: MacWindow): Promise<void> {
+  window.focus()
+  await new Promise((resolve) => {
+    setTimeout(resolve, 150)
+  })
+}
+
 beforeEach(() => {
   mac.windows = []
   mac.order = []
@@ -211,7 +219,7 @@ test('somebody who writes in another app keeps the keyboard when an agent opens 
   expect(liveEditor.floats).toBe(false)
 })
 
-test('a window that an agent opened floats again once the person clicks it', () => {
+test('a window that an agent opened floats again once the person clicks it', async () => {
   // Arrange
   const windows = startCoreLive({ 'liveEditor.alwaysOnTop': true })
   windows.openLiveEditorBehind()
@@ -222,15 +230,32 @@ test('a window that an agent opened floats again once the person clicks it', () 
   settings.finishLoading()
 
   // Act
-  liveEditor.focus()
-  settings.focus()
+  await visit(liveEditor)
+  await visit(settings)
 
   // Assert
   expect(liveEditor.floats).toBe(true)
   expect(settings.floats).toBe(true)
 })
 
-test('LiveEditor without "Keep on top" does not float after the person clicks it', () => {
+test('Settings of an agent does not rise over the note when macOS gives it the keyboard only for an instant', async () => {
+  // Arrange: the person comes back to CoreLive, and macOS tries its windows
+  const windows = startCoreLive()
+  const liveEditor = writeInLiveEditor(windows)
+  windows.openSettingsBehind()
+  const settings = find('settings.html')
+  settings.finishLoading()
+
+  // Act
+  settings.focus()
+  await visit(liveEditor)
+
+  // Assert
+  expect(settings.floats).toBe(false)
+  expect(settings.isVisible()).toBe(true)
+})
+
+test('LiveEditor without "Keep on top" does not float after the person clicks it', async () => {
   // Arrange
   const windows = startCoreLive()
   windows.openLiveEditorBehind()
@@ -238,7 +263,7 @@ test('LiveEditor without "Keep on top" does not float after the person clicks it
   liveEditor.finishLoading()
 
   // Act
-  liveEditor.focus()
+  await visit(liveEditor)
 
   // Assert
   expect(liveEditor.floats).toBe(false)
@@ -347,7 +372,7 @@ test('Settings that an agent opened once more stays behind, with the page it had
   expect(settings.floats).toBe(false)
 })
 
-test('Settings that an agent opened is still there when the person leaves CoreLive, and goes away after a visit', () => {
+test('Settings that an agent opened is still there when the person leaves CoreLive, and goes away after a visit', async () => {
   // Arrange
   const windows = startCoreLive()
   const app = new EventEmitter()
@@ -364,7 +389,7 @@ test('Settings that an agent opened is still there when the person leaves CoreLi
   // Act
   leave()
   const waits = settings.isVisible()
-  settings.show()
+  await visit(settings)
   leave()
 
   // Assert
@@ -473,7 +498,7 @@ test('LiveEditor with "Keep on top" does not cover the front app when an agent o
   expect(liveEditor.floats).toBe(false)
 })
 
-test('LiveEditor floats again when the person comes back to a CoreLive that was hidden, whatever they click', () => {
+test('LiveEditor floats again when the person comes back to a CoreLive that was hidden, whatever they click', async () => {
   // Arrange
   const windows = startCoreLive({ 'liveEditor.alwaysOnTop': true })
   const app = new EventEmitter()
@@ -489,7 +514,7 @@ test('LiveEditor floats again when the person comes back to a CoreLive that was 
   mac.isCoreLiveInFront = true
   app.emit('did-become-active')
   const settingsFloatsEarly = settings.floats
-  settings.focus()
+  await visit(settings)
 
   // Assert
   expect(liveEditor.floats).toBe(true)
@@ -497,7 +522,7 @@ test('LiveEditor floats again when the person comes back to a CoreLive that was 
   expect(settings.floats).toBe(true)
 })
 
-test('"Keep on top" that an agent turns on does not lift LiveEditor over the front app before the person comes to it', () => {
+test('"Keep on top" that an agent turns on does not lift LiveEditor over the front app before the person comes to it', async () => {
   // Arrange
   const saved: Record<string, unknown> = {}
   const windows = startCoreLive(saved)
@@ -509,7 +534,7 @@ test('"Keep on top" that an agent turns on does not lift LiveEditor over the fro
   windows.setLiveEditorAlwaysOnTop(true)
   saved['liveEditor.alwaysOnTop'] = true
   const floatsEarly = liveEditor.floats
-  liveEditor.focus()
+  await visit(liveEditor)
 
   // Assert
   expect(floatsEarly).toBe(false)
@@ -548,7 +573,7 @@ test('somebody who types in Settings keeps it when an agent opens the sign-in wi
   expect(settings.isFocused()).toBe(true)
 })
 
-test('Settings does not stand over the sign-in window once the person comes to it', () => {
+test('Settings does not stand over the sign-in window once the person comes to it', async () => {
   // Arrange: Settings floats beside LiveEditor, in which the person writes
   const windows = startCoreLive()
   const liveEditor = writeInLiveEditor(windows)
@@ -561,7 +586,7 @@ test('Settings does not stand over the sign-in window once the person comes to i
   const isOpenBefore = settings.isVisible()
 
   // Act
-  signIn.focus()
+  await visit(signIn)
 
   // Assert
   expect(isOpenBefore).toBe(true)
@@ -584,13 +609,13 @@ test('the sign-in window of an agent is still there when the person opens LiveEd
   expect(find('index.html').isFocused()).toBe(true)
 })
 
-test('the own sign-in of the person still goes when they open LiveEditor', () => {
+test('the own sign-in of the person still goes when they open LiveEditor', async () => {
   // Arrange
   const windows = startCoreLive()
   const liveEditor = writeInLiveEditor(windows)
   windows.openLoginWindowBehind()
   const signIn = find('/login-shell')
-  signIn.focus()
+  await visit(signIn)
 
   // Act
   windows.showLiveEditor()
@@ -667,12 +692,12 @@ test('the next sign-in works after one that found LiveEditor already open behind
   expect(find('index.html').isFocused()).toBe(true)
 })
 
-test('somebody who signed in themselves in the window of an agent sees LiveEditor in front', () => {
+test('somebody who signed in themselves in the window of an agent sees LiveEditor in front', async () => {
   // Arrange
   const windows = startCoreLive()
   windows.openLoginWindowBehind()
   const signIn = find('/login-shell')
-  signIn.focus()
+  await visit(signIn)
 
   // Act
   windows.completeLogin(senderOf(signIn))
