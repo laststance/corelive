@@ -9,7 +9,7 @@ import '@testing-library/jest-dom/vitest'
 import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor-api'
 import { cleanup, render, screen } from '@testing-library/react'
 import { app, dialog, Menu } from 'electron'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { AutoUpdater } from '../electron/AutoUpdater'
 import type { ConfigManager } from '../electron/ConfigManager'
@@ -170,6 +170,10 @@ test('each sentence about an update names the new version with the stage', async
 
 test('the app menu and the menu of the icon name the new version with the stage', () => {
   // Arrange
+  const platform = vi
+    .spyOn(process, 'platform', 'get')
+    .mockReturnValue('darwin')
+  onTestFinished(() => platform.mockRestore())
   const menu = new MenuManager()
   menu.initialize({} as WindowManager, {} as ConfigManager)
   const tray = new SystemTrayManager({} as WindowManager)
