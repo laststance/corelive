@@ -802,6 +802,12 @@ export class DurableEditorStore {
         })
       } finally {
         if (isLeaving) this.leaving--
+        // The other note did not open. The next letters are meant for it, and may not replace what is selected here.
+        if (isLeaving && this.current === buffer) {
+          const { end } = buffer.selection
+          buffer.selection = { start: end, end, direction: 'none' }
+          this.selectionRevision++
+        }
       }
     })
   }

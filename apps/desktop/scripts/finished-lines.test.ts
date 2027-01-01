@@ -625,32 +625,42 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await expect.poll(editor.text).toBe('Keep!')
   })
 
-  // Value: protects=every letter when the other note does not open; fails_when=letters that came meanwhile are lost, or stand in a note that a view covers; no_claim=why it did not open.
-  test('words that come before a note that does not open stand in the note before, behind what is selected', async () => {
-    // Arrange
-    const { page } = editor
-    await editor.write('Keep')
-    await waitForSave()
-    await editor.select(0, 4)
-    await page.getByRole('combobox', { name: /Writing category/ }).click()
-    await editor.control({ delay: 600, fail: true })
+  // Value: protects=every letter when the other note does not open; fails_when=letters that were meant for it are lost, or replace what is selected in the note before; no_claim=why it did not open.
+  test.each([
+    ['before', 600],
+    ['after', 0],
+  ])(
+    'words that come %s the answer that a note does not open stand in the note before, behind what is selected',
+    async (when, delay) => {
+      // Arrange
+      const { page } = editor
+      await editor.write('Keep')
+      await waitForSave()
+      await editor.select(0, 4)
+      await page.getByRole('combobox', { name: /Writing category/ }).click()
+      await editor.control({ delay, fail: true })
 
-    // Act
-    await page.getByRole('option', { name: 'Home' }).click()
-    await page.keyboard.type(' it')
+      // Act
+      await page.getByRole('option', { name: 'Home' }).click()
+      if (when === 'after')
+        await page.getByRole('button', { name: 'Retry' }).waitFor()
+      await page.keyboard.type(' it')
 
-    // Assert
-    await expect.poll(editor.text).toBe('Keep it')
+      // Assert
+      await expect.poll(editor.text).toBe('Keep it')
 
-    // Act: the disk works again, and CoreLive opens the note that was chosen.
-    await editor.control({ delay: 0, fail: false })
-    await page.getByRole('button', { name: 'Retry' }).click()
-    await page.getByRole('combobox', { name: 'Writing category: Home' }).click()
-    await page.getByRole('option', { name: 'General' }).click()
+      // Act: the disk works again, and CoreLive opens the note that was chosen.
+      await editor.control({ delay: 0, fail: false })
+      await page.getByRole('button', { name: 'Retry' }).click()
+      await page
+        .getByRole('combobox', { name: 'Writing category: Home' })
+        .click()
+      await page.getByRole('option', { name: 'General' }).click()
 
-    // Assert
-    await expect.poll(editor.text).toBe('Keep it')
-  })
+      // Assert
+      await expect.poll(editor.text).toBe('Keep it')
+    },
+  )
 
   // Value: protects=words that are selected in a note, while the note of another line is being opened; fails_when=the press leaves the focus in the old note, and the next letter replaces them or is lost; no_claim=none beyond protects.
   test.each(['below the note', 'in Details'])(

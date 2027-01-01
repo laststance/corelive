@@ -376,7 +376,10 @@ async function createEditorFixture(
     if (method === 'yearDay')
       return worker.call('finishedDay', FinishedDayQuerySchema.parse(args[1]))
     if (method === 'command') {
-      if (fail) return { ok: false, reason: 'storage-failed' }
+      if (fail) {
+        if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+        return { ok: false, reason: 'storage-failed' }
+      }
       try {
         const command = WorkspaceCommandSchema.parse(args[1])
         const view = await worker.call('command', command)
