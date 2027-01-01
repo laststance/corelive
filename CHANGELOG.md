@@ -10,6 +10,7 @@
 ### Changed
 
 - **Settings ▸ AI agents** says that a connected agent also reads the lines that you added from Chrome, and may send what it reads to the company that runs its model.
+- The small window in Chrome says from the start that a page goes to your finished lines in CoreLive, and that AI agents that you connect there can read it.
 
 ### Fixed
 
