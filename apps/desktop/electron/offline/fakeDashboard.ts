@@ -12,7 +12,7 @@ import type {
   SyncOutcome,
 } from '@corelive/desktop-contract/category-sync'
 import {
-  deleteRefusalBody,
+  findDeletionRefusal,
   normalizeCategoryName,
   reparentRefusalResult,
   validateCategoryAction,
@@ -173,28 +173,8 @@ export function createFakeDashboard(initial: EditorCategory[]) {
             ? outcome(id, { result: 'applied', serverId: operation.serverId })
             : outcome(id, { result: 'forbidden' })
         }
-        if (target.isDefault) return outcome(id, { result: 'forbidden' })
-        const { expected } = operation
-        if (
-          expected &&
-          normalizeCategoryName(expected.name) !==
-            normalizeCategoryName(target.name)
-        )
-          return outcome(id, {
-            result: 'conflict',
-            current: { name: target.name },
-          })
-        if (expected && expected.parentId !== target.parentId)
-          return outcome(id, {
-            result: 'conflict',
-            current: { parentId: target.parentId },
-          })
-        const verdict = validateCategoryAction(asRows(), {
-          type: 'delete',
-          id: target.id,
-          destinationId: operation.destinationId,
-        })
-        if (!verdict.ok) return outcome(id, deleteRefusalBody(verdict))
+        const refusal = findDeletionRefusal(asRows(), target, operation)
+        if (refusal) return outcome(id, refusal)
         webDelete(target.id, operation.destinationId)
         return outcome(id, { result: 'applied', serverId: target.id })
       }
