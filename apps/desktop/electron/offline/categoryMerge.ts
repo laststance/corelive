@@ -373,7 +373,9 @@ function keepChangedElsewhere(
     // They go back into it too. One of them can have been moved to the top by hand, so History names each that does.
     const subcategories = state.categories.filter(
       ({ id, parentId }) =>
-        parentId === null && binding.base[id]?.parentLocalId === localId,
+        parentId === null &&
+        serverById.get(binding.serverCategoryIds[id] ?? -1)?.parentId ===
+          serverId,
     )
     const kept = keepOnDashboard(state, localId, context)
     all.push(kept)

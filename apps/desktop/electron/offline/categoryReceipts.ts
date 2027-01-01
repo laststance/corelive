@@ -551,8 +551,15 @@ function applyAdopted(
   if (holder && !state.categories.some(({ id }) => id === holder)) {
     // The dashboard still has the category that was deleted here, and took the new one for it. When its deletion
     // can go first, a later merge sends the new one again, as one of its own.
+    // When another Mac has just given that one this name, the next merge takes the deletion back instead.
     const pair = { oldId: holder, newId: operation.localId }
-    if (!isSame(operation.localId) || !isInRing(state, binding, pair)) return
+    const isRenamed = binding.base[holder]?.name !== receipt.current.name
+    if (
+      isRenamed ||
+      !isSame(operation.localId) ||
+      !isInRing(state, binding, pair)
+    )
+      return
     // Neither could go first, so the new one goes on in the place of the old one. What waits for it is asked again.
     dropCategoryOperations(state, holder)
     dropCategoryOperations(state, operation.localId)

@@ -358,7 +358,7 @@ export function deriveChanges(
   /**
    * Finds a subcategory that has to go to the top before the deletion of its main category.
    *
-   * That deletion sends its lines into a new category, and that one can only be made when this one is at the top.
+   * That deletion sends its lines into a new category inside this one, which has to be a main category for that.
    */
   const findPromotion = (list: List): Change | undefined =>
     entries
@@ -368,9 +368,12 @@ export function deriveChanges(
         const destination = findDestination(state, binding, main)
         return (
           isDeletedHere(main) &&
-          destination !== null &&
-          isNew(destination) &&
-          !list.has(destination)
+          entries.some(
+            (other) =>
+              other.id === destination &&
+              other.entry.parentLocalId === id &&
+              !list.has(other.id),
+          )
         )
       })
       .map(({ id }): Change => ({ id, field: 'parentLocalId', value: null }))
