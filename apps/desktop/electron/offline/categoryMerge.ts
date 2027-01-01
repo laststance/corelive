@@ -46,7 +46,6 @@ import {
   operationSignature,
   pathOf,
   pushHistory,
-  resolveMove,
   retireIntoCategory,
   serverToLocalMap,
   setBaseFieldValue,
@@ -54,6 +53,7 @@ import {
   setMarker,
   type CategoryContext,
 } from './categoryState'
+import { categoryThatTookOver } from './effectiveCategory'
 
 /** What the server told the desktop about one account's categories. */
 export interface CategoryMergeInput {
@@ -477,7 +477,13 @@ function deriveOperations(
   const operationId = (): string => context.nextId()
 
   // Order of id allocation is part of the contract: creates, field edits, deletes, then renames.
-  const creates = deriveCreates(live, binding, operationId)
+  const creates = deriveCreates(
+    live.filter(
+      (category) => !waitsForName(category, state, binding, serverById),
+    ),
+    binding,
+    operationId,
+  )
   const { renames, recolors, reparents } = deriveFieldEdits(
     live,
     binding,
@@ -517,6 +523,68 @@ function derivePendingDeleted(
       )
       .map(([localId]) => localId),
   )
+}
+
+/** Whether two categories have the same name for a person. */
+function hasSameName(one: { name: string }, other: { name: string }): boolean {
+  return normalizeCategoryName(one.name) === normalizeCategoryName(other.name)
+}
+
+/**
+ * Finds the synced category that has the name and the place of a new one on the dashboard.
+ *
+ * @returns Its local id, also when it was deleted here; undefined when the name is free there.
+ * @example findOldNamesake(newWork, binding, serverById) // => the id of the Work that was deleted here
+ */
+function findOldNamesake(
+  category: LocalCategory,
+  { serverCategoryIds }: AccountBinding,
+  serverById: Map<number, EditorCategory>,
+): string | undefined {
+  const place =
+    category.parentId === null ? null : serverCategoryIds[category.parentId]
+  return Object.keys(serverCategoryIds).find((id) => {
+    const old = serverById.get(serverCategoryIds[id]!)
+    return old && old.parentId === place && hasSameName(old, category)
+  })
+}
+
+/**
+ * Whether a new category has to wait, because the dashboard still has an old one with its name.
+ *
+ * Somebody can delete, rename or move "Work" and make a new "Work" before the Mac has synced. Sent
+ * now, the dashboard would take the new one for the old one. So it waits for that change, also while
+ * the dashboard refuses it and the person has to decide. {@link deriveOperations} asks at every merge.
+ *
+ * @returns
+ * - true while the old one has the name there, and here another name, another place or no category
+ * - false when the old one has the same name here too: then the two become one
+ * - false when the change of the old one waits for this category in turn, so that neither could go first
+ * @example waitsForName(newWork, state, binding, serverById) // => true until the old Work is deleted there
+ */
+function waitsForName(
+  category: LocalCategory,
+  state: OfflineWorkspace,
+  binding: AccountBinding,
+  serverById: Map<number, EditorCategory>,
+): boolean {
+  const visited = new Set<string>()
+  let current: LocalCategory | undefined = category
+  // From a new category to the new one that the change of its old namesake needs on the dashboard first.
+  while (current && binding.serverCategoryIds[current.id] === undefined) {
+    if (visited.has(current.id)) return false
+    visited.add(current.id)
+    const waiting: LocalCategory = current
+    const oldId = findOldNamesake(waiting, binding, serverById)
+    const old = state.categories.find(({ id }) => id === oldId)
+    const isSame =
+      old && old.parentId === waiting.parentId && hasSameName(old, waiting)
+    // This one can go at once, and everything that waits for it can go after it.
+    if (oldId === undefined || isSame) return waiting !== category
+    const neededId = old ? old.parentId : categoryThatTookOver(state, oldId)
+    current = state.categories.find(({ id }) => id === neededId)
+  }
+  return true
 }
 
 /**
@@ -671,18 +739,19 @@ function deriveDeletes(
 ): CategoryOperation[] {
   const deletes: CategoryOperation[] = []
   for (const localId of pendingDeleted) {
-    const destination = resolveMove(state.categoryMoves, localId)
-    if (!destination.ok || destination.id === localId) continue
+    // The dashboard can have deleted the destination since, and then its lines went on to another one.
+    const destinationLocalId = categoryThatTookOver(state, localId)
+    if (destinationLocalId === localId) continue
     const marker = getMarker(binding, localId, 'delete')
     if (marker) {
-      if (marker.localValue === destination.id) continue
+      if (marker.localValue === destinationLocalId) continue
       clearMarker(binding, localId, 'delete')
     }
     deletes.push({
       operationId: operationId(),
       type: 'delete',
       localId,
-      destinationLocalId: destination.id,
+      destinationLocalId,
     })
   }
   return deletes
