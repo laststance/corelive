@@ -16,12 +16,7 @@ export function installChromeStandIn({ page, category }) {
   Object.defineProperty(window, 'chrome', {
     value: {
       tabs: { query: async () => [page] },
-      runtime: {
-        sendNativeMessage: async (_host, { type }) =>
-          type === 'add'
-            ? { ok: true, path: category }
-            : { ok: true, categories },
-      },
+      runtime: { sendNativeMessage: async () => ({ ok: true, categories }) },
       storage: {
         local: {
           get: async () => ({ lastCategoryId: '2' }),
