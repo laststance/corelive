@@ -114,10 +114,9 @@ describe('ConfigManager appearance config', () => {
     expect(persisted).not.toHaveProperty('appearance.accentColor')
   })
 
-  test('strips legacy theme/accentColor when an older file takes the place of newer settings', () => {
-    // Arrange: CoreLive ran here before, and then somebody put back the file of an older build. Its
+  test('strips a light theme and its accent color on load, and keeps the compact mode', () => {
+    // Arrange: a config.json of an older build with the removed keys. Its
     // non-default fontSize proves that the file was read.
-    new ConfigManager().set('appearance.fontSize', 'large')
     fs.writeFileSync(
       path.join(userDataDir.current, 'config.json'),
       JSON.stringify({

@@ -73,7 +73,7 @@ interface LiveEditorConfig {
   /**
    * @deprecated Legacy mirror with no readers — the live LiveEditor toggle keys
    * are `shortcuts.toggleLiveEditor` / `shortcuts.toggleLiveEditorSecondary`.
-   * Kept only so existing config.json files keep validating.
+   * Kept only because existing config.json files have it.
    */
   shortcut: string
   /** Per-category note text, keyed by categoryId stringified. */

@@ -10,6 +10,7 @@ import type {
   MessageBoxOptions,
   MessageBoxReturnValue,
   OpenDialogReturnValue,
+  Rectangle,
 } from 'electron'
 import {
   _electron,
@@ -635,6 +636,22 @@ export class CoreLive {
    */
   async setClock(moment: number): Promise<void> {
     await this.liveEditor.clock.setFixedTime(moment)
+  }
+
+  /** Moves LiveEditor and changes its size, as a person does with the pointer.
+   * @example await app.placeLiveEditor({ x: 140, y: 120, width: 520, height: 460 })
+   */
+  async placeLiveEditor(place: Rectangle): Promise<void> {
+    const window = await this.electron.browserWindow(this.liveEditor)
+    await window.evaluate((moved, place) => moved.setBounds(place), place)
+  }
+
+  /** Reads where LiveEditor is, and how large.
+   * @example await app.readPlace() // => { x: 140, y: 120, width: 520, height: 460 }
+   */
+  async readPlace(): Promise<Rectangle> {
+    const window = await this.electron.browserWindow(this.liveEditor)
+    return window.evaluate((open) => open.getBounds())
   }
 
   /** Hides LiveEditor and shows it again, as somebody who comes back to it. CoreLive then asks for news.
