@@ -18,6 +18,7 @@
 - After **Undo** in **Details** or **Your year**, the row stays in its place. It says where the line is open again, and **Finish again** is in the place of Undo. A double-click no longer opens two lines.
 - **Change category** is a menu on the row, with the current category checked, and its answer has **Undo**.
 - The first finished line leads to **Your year**, where it is.
+- The setting **Show Undo for** is gone, because **Undo** no longer goes away by itself. **Clear delay** works without it.
 - **⋯** and **Help ▸ Keyboard Shortcuts** list the same keys, with ⌘ return first.
 - The menu of categories starts on the category that is open.
 - **Settings** has eight sections in place of thirteen. **General** has what was in Application, Updates and Advanced, **Appearance** has the font, its size, the text color and the opacity of the window too, **LiveEditor** has Finished lines, and **Connections** has the AI agents and Chrome. Help stands at the lower left.

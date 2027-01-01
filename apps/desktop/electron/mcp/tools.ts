@@ -10,8 +10,6 @@ import {
   LIVE_EDITOR_TEXT_COLOR_PATTERN,
   LIVE_EDITOR_CLEAR_DELAY_MIN_MS,
   LIVE_EDITOR_CLEAR_DELAY_MAX_MS,
-  LIVE_EDITOR_TOAST_DURATION_MIN_MS,
-  LIVE_EDITOR_TOAST_DURATION_MAX_MS,
 } from '@corelive/desktop-contract/live-editor-constants'
 import { DraftRowSchema } from '@corelive/desktop-contract/offline-workspace'
 import { LocalCompletionProjectionSchema } from '@corelive/desktop-contract/offline-workspace-v2'
@@ -92,10 +90,6 @@ const editorPatch = z
       .int()
       .min(LIVE_EDITOR_CLEAR_DELAY_MIN_MS)
       .max(LIVE_EDITOR_CLEAR_DELAY_MAX_MS),
-    liveEditorToastDurationMs: z
-      .int()
-      .min(LIVE_EDITOR_TOAST_DURATION_MIN_MS)
-      .max(LIVE_EDITOR_TOAST_DURATION_MAX_MS),
   })
   .partial()
 

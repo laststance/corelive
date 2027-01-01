@@ -141,11 +141,6 @@ export const SETTINGS = {
     name: 'Clear delay',
     words: 'time wait seconds finished remove',
   },
-  'live-editor-toast-duration': {
-    section: 'LiveEditor',
-    name: 'Show Undo for',
-    words: 'time seconds finished reopen',
-  },
   shortcut: {
     section: 'Shortcuts & sound',
     name: 'Shortcut',

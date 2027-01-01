@@ -99,6 +99,12 @@ const NO_LINES: WorkspaceArchive = {
 export const ARCHIVE_MIN_AGE_MS = 48 * 60 * 60 * 1000
 
 /**
+ * How long a line that was just finished waits before it is sent to an account, so that an Undo right
+ * after it has nothing to take back there. Undo itself has no time limit.
+ */
+const FRESH_COMPLETION_MS = 5_000
+
+/**
  * Copies a workspace for a reducer that only adds or replaces whole records.
  *
  * Small fields are deep-cloned. The growing records get new containers but share their
@@ -1739,8 +1745,7 @@ export class WorkspaceService {
       originalCompletedAt: command.completedAt,
       timezone: command.timezone,
       revision: 1,
-      undoUntil:
-        this.now() + state.preferences.settings.liveEditorToastDurationMs,
+      undoUntil: this.now() + FRESH_COMPLETION_MS,
       cancelled: false,
       restored: false,
       remote: null,
@@ -1889,16 +1894,12 @@ export class WorkspaceService {
       originalCompletedAt: command.completedAt,
       timezone: command.timezone,
       revision: 1,
-      undoUntil: now + settings.liveEditorToastDurationMs,
+      undoUntil: now + FRESH_COMPLETION_MS,
       cancelled: false,
       restored: false,
       remote: null,
       clearAfter: settings.liveEditorClearOnComplete
-        ? now +
-          Math.min(
-            settings.liveEditorClearDelayMs,
-            settings.liveEditorToastDurationMs,
-          )
+        ? now + settings.liveEditorClearDelayMs
         : null,
       cleared: false,
     }

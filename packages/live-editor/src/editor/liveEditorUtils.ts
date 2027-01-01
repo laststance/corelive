@@ -7,8 +7,7 @@
  *     - [x] finished something   ← checked, promoted to a Completed row
  *
  * Toggling an unchecked box flips it to `[x]` and emits a `Completed` create
- * with the line text (sans prefix). Toggling back within the 5-second toast
- * window calls `Completed.delete` with the row id we cached.
+ * with the line text (sans prefix). Undo opens that line again.
  *
  * The complete command also finishes a plain (non-checkbox) line:
  * `markPlainLineCompleted` wraps it as `- [x] <text>` so an ordinary prose line
@@ -275,7 +274,7 @@ export function removeLineAtIndex(
 /**
  * Insert a line at a (clamped) index — the inverse of `removeLineAtIndex`, used
  * by the optimistic clear-on-complete flow to restore a line that was removed
- * the instant it completed (toast Undo / failed-create rollback). The index is
+ * the instant it completed (Undo / failed-create rollback). The index is
  * clamped to `[0, lines.length]` so a drifted/stale index never throws and the
  * line always lands in-document; an empty document returns just the line so a
  * remove→insert round-trip is lossless (no spurious trailing newline).
