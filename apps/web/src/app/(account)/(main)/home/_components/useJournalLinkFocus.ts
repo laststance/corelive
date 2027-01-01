@@ -1,24 +1,23 @@
-import { useRef, type RefObject } from 'react'
+import type { RefObject } from 'react'
 
-import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { DayDetailInputSchema } from '@/server/schemas/completed'
 
+/** What a person does when they go on by themselves. */
+const OWN_MOVES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+
 /**
- * Takes a person who followed a link to the journal down to it, and keeps it in view while the year loads.
+ * Takes a person who followed a link to the journal down to it, and keeps it at the top of the window while the page
+ * around it still loads.
  * {@link CompletedTodos} calls it. A link that also opens a day stays with that day.
  * @param journalRef - The section; it takes the focus.
- * @param hasActivityData - Whether the year above has its height.
  * @param isJournalLink - Whether the address has a search or a filter of the journal.
- * @example useJournalLinkFocus(journalRef, true, search !== '')
+ * @example useJournalLinkFocus(journalRef, search !== '')
  */
 export function useJournalLinkFocus(
   journalRef: RefObject<HTMLElement | null>,
-  hasActivityData: boolean,
   isJournalLink: boolean,
 ): void {
-  const initialScrollOffset = useRef<number | null>(null)
-
   // Next can consume the fragment while Dashboard still shows its loading state.
   useInitialEffect(() => {
     const { hash, search } = window.location
@@ -27,28 +26,30 @@ export function useJournalLinkFocus(
     }).success
     const isSearchLink = !hash && isJournalLink && !opensDayDetail
     const journal = journalRef.current
-    if (journal && (hash === '#journal' || isSearchLink)) {
-      journal.scrollIntoView()
-      journal.focus({ preventScroll: true })
-      if (!hasActivityData) initialScrollOffset.current = window.scrollY
-    }
-  })
-
-  // Activity cards can push the journal out of view after the first jump.
-  useCycleEffect(() => {
-    if (!hasActivityData) return
-
-    const scrollOffset = initialScrollOffset.current
-    initialScrollOffset.current = null
-    const journal = journalRef.current
-    if (
-      scrollOffset === null ||
-      scrollOffset !== window.scrollY ||
-      !journal ||
-      document.activeElement !== journal
-    )
-      return
-
+    if (!journal || (hash !== '#journal' && !isSearchLink)) return
     journal.scrollIntoView()
-  }, [hasActivityData, journalRef])
+    journal.focus({ preventScroll: true })
+    return keepAtTop(journal)
+  })
+}
+
+/**
+ * Scrolls to the journal again whenever the page gets another height: the year above it can push it down, and a page
+ * that is still short cannot scroll far enough. It ends as soon as the person does something.
+ * @returns Ends it.
+ * @example const stop = keepAtTop(journal)
+ */
+function keepAtTop(journal: HTMLElement): () => void {
+  const page = new ResizeObserver(() => {
+    if (document.activeElement === journal) journal.scrollIntoView()
+    else stop()
+  })
+  const stop = (): void => {
+    page.disconnect()
+    for (const move of OWN_MOVES) window.removeEventListener(move, stop)
+  }
+  page.observe(document.body)
+  for (const move of OWN_MOVES)
+    window.addEventListener(move, stop, { passive: true })
+  return stop
 }
