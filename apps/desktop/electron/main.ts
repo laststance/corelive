@@ -65,9 +65,7 @@ import type { NotificationManager as NotificationManagerType } from './Notificat
 import type { OAuthManager as OAuthManagerType } from './OAuthManager'
 import { createOfflineEditor } from './offline/createOfflineEditor'
 import {
-  isLocalEditorDocument,
   isLocalEditorURL,
-  isLocalSettingsDocument,
   LOCAL_EDITOR_SCHEME,
 } from './offline/localEditorOrigin'
 import {
@@ -147,8 +145,6 @@ applyDevUserData(app)
  * These affect security policies, performance optimizations, and debugging features.
  */
 const isDev = process.env.NODE_ENV === 'development'
-/** CoreLive Dashboard of this run: the local Next.js server in development, the website in a packaged app. */
-const DASHBOARD_URL = isDev ? 'http://localhost:4991' : 'https://corelive.app'
 const mainDirectory = fileURLToPath(new URL('.', import.meta.url))
 
 // Register before app readiness so the bundled renderer has a secure, separate origin.
@@ -558,13 +554,7 @@ function showUpdate(): void {
       'updater-line-changed',
       autoUpdater?.getLine() ?? null,
     )
-  nameNewerVersion(autoUpdater?.getUpdateStatus().update?.version ?? null)
-}
-
-/** Puts the newer version into the menu bar and the menu of the icon, or takes it out again. {@link showUpdate} calls it.
- * @example nameNewerVersion('0.38.0')
- */
-function nameNewerVersion(version: string | null): void {
+  const version = autoUpdater?.getNewerVersion() ?? null
   menuManager?.showUpdate(version)
   systemTrayManager?.showUpdate(version, openUpdates)
 }
@@ -809,7 +799,9 @@ async function createWindow(background = false): Promise<void> {
    * Critical initialization phase - these must complete before showing window.
    * Order matters here due to dependencies between managers.
    */
-  const criticalInit = async (): Promise<void> => {
+  const criticalInit = async (): Promise<{
+    dashboardUrl: string
+  }> => {
     // Initialize configuration manager
     configManager = new ConfigManager()
 
@@ -827,9 +819,14 @@ async function createWindow(background = false): Promise<void> {
     // Initialize window state manager
     windowStateManager = new WindowStateManager(configManager)
 
+    // Development uses the local Next.js server; packaged builds use the Dashboard.
+    const dashboardUrl = isDev
+      ? 'http://localhost:4991'
+      : 'https://corelive.app'
+
     // Initialize window manager with server URL and managers
     windowManager = new WindowManager(
-      DASHBOARD_URL,
+      dashboardUrl,
       configManager,
       windowStateManager,
     )
@@ -868,6 +865,8 @@ async function createWindow(background = false): Promise<void> {
       await mcpOwner
     }
     if (!background) windowManager.openStartupPanel()
+
+    return { dashboardUrl }
   }
 
   // Deferred initialization - happens after the startup panel is opened
@@ -939,6 +938,9 @@ async function createWindow(background = false): Promise<void> {
     }
   }
 
+  // Run critical initialization directly. Its return value (dashboardUrl) is no
+  // longer consumed here now that the Electron main window is retired (T18);
+  // criticalInit still wires up the renderer origin internally.
   await criticalInit()
 
   // Run deferred initialization
@@ -1871,26 +1873,6 @@ app.on('before-quit', (event) => {
 })
 
 /**
- * Finds the test of the one document that a bundled window shows.
- *
- * The navigation guard below calls it for every navigation. Windows are recognized by identity, not by their address.
- *
- * @param contents - The web contents attempting to navigate.
- * @returns The test for LiveEditor or Settings, or `null` for a window that shows the website.
- * @example
- * ownDocumentTest(editorContents) // => isLocalEditorDocument
- */
-function ownDocumentTest(
-  contents: WebContents,
-): ((url: string) => boolean) | null {
-  if (contents === windowManager?.getLiveEditorWindow()?.webContents)
-    return isLocalEditorDocument
-  if (contents === windowManager?.getSettingsWindow()?.webContents)
-    return isLocalSettingsDocument
-  return null
-}
-
-/**
  * Web content security handler.
  *
  * This is a critical security boundary. Every web page (renderer process)
@@ -1959,12 +1941,8 @@ app.on('web-contents-created', (_event, contents: WebContents) => {
     _isInPlace?: boolean,
     isMainFrame?: boolean,
   ): void => {
-    const allowed = isNavigationAllowed(navigationUrl, {
-      isOwnDocument: ownDocumentTest(contents),
-      isMainFrame,
-      dashboardOrigin: windowManager?.getDashboardOrigin() ?? DASHBOARD_URL,
-    })
-    if (!allowed) {
+    const navigation = { contents, navigationUrl, isMainFrame }
+    if (!isNavigationAllowed(navigation, windowManager, isDev)) {
       event.preventDefault()
     }
   }

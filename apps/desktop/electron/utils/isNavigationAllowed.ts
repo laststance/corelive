@@ -1,38 +1,57 @@
 import {
+  isLocalEditorDocument,
+  isLocalSettingsDocument,
+} from '../offline/localEditorOrigin'
+
+import {
   isTrustedClerkHandshake,
   isTrustedDashboardNavigation,
 } from './isTrustedDashboardNavigation'
 
-/** What the guard knows about the window that wants to leave its document. */
-type NavigatingWindow = {
-  /** Recognizes the one document of a bundled window; `null` for a window that shows the website. */
-  isOwnDocument: ((url: string) => boolean) | null
+/** One try of a window to leave its document, as `will-navigate` and `will-redirect` report it. */
+type Navigation = {
+  /** The web contents of the window. */
+  contents: unknown
+  navigationUrl: string
   /** `false` for an iframe request, which only redirect events report. */
   isMainFrame: boolean | undefined
-  /** Origin of CoreLive Dashboard in this run. */
-  dashboardOrigin: string
+}
+
+/** The part of `WindowManager` that tells the bundled windows apart from the sign-in window. */
+type AppWindows = {
+  getLiveEditorWindow: () => { webContents: unknown } | null
+  getSettingsWindow: () => { webContents: unknown } | null
+  getDashboardOrigin: () => string
 }
 
 /**
  * Decides whether a window may navigate or redirect to a URL.
  *
- * The `will-navigate` and `will-redirect` guards of `main.ts` call it. An external document must never inherit the
+ * The guards in the `web-contents-created` handler of `main.ts` call it. An external document must never inherit the
  * native preload capabilities of the bundled windows or of the sign-in window.
  *
- * @param navigationUrl - The destination.
- * @param window - What the guard knows about the window.
+ * @param navigation - The window, and where it wants to go.
+ * @param windows - Missing while CoreLive still starts.
+ * @param isDev - Chooses the Dashboard of that time: the local Next.js server or the website.
  * @returns `true` when the navigation may proceed, `false` when it must be blocked.
  * @example
- * isNavigationAllowed('https://evil.example/', { isOwnDocument: null, isMainFrame: true, dashboardOrigin: 'https://corelive.app' }) // => false
+ * isNavigationAllowed({ contents, navigationUrl: 'https://evil.example/', isMainFrame: true }, windowManager, false) // => false
  */
 export function isNavigationAllowed(
-  navigationUrl: string,
-  { isOwnDocument, isMainFrame, dashboardOrigin }: NavigatingWindow,
+  { contents, navigationUrl, isMainFrame }: Navigation,
+  windows: AppWindows | undefined,
+  isDev: boolean,
 ): boolean {
-  // A bundled window stays on its own document, in every frame.
-  if (isOwnDocument) return isOwnDocument(navigationUrl)
-  // Clerk's isolated frames do not receive preload APIs.
+  // Each bundled window may only stay on its own document: first which window it is, then the exact path.
+  if (contents === windows?.getLiveEditorWindow()?.webContents)
+    return isLocalEditorDocument(navigationUrl)
+  if (contents === windows?.getSettingsWindow()?.webContents)
+    return isLocalSettingsDocument(navigationUrl)
+  // Redirect events include iframe requests; Clerk's isolated frames do not receive preload APIs.
   if (isMainFrame === false) return true
+  const dashboardOrigin =
+    windows?.getDashboardOrigin() ??
+    (isDev ? 'http://localhost:4991' : 'https://corelive.app')
   return (
     isTrustedDashboardNavigation(navigationUrl, dashboardOrigin) ||
     isTrustedClerkHandshake(navigationUrl, dashboardOrigin)
