@@ -90,7 +90,7 @@ To see whether a test fails by chance, start the workflow `Build and Release Ele
 ### Release the Mac app
 
 1. Set the version in `apps/desktop/package.json`, and add the changes to `CHANGELOG.md`.
-2. Commit to `main`, and wait for the checks.
+2. Open a pull request with both, and merge it when its checks have passed. `main` takes no direct push.
 3. Run `git tag -a v<version> -m "CoreLive v<version>"`, and push the tag.
 
 The `Build and Release Electron App` workflow signs, notarizes, checks, and publishes the app.
