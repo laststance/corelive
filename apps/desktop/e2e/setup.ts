@@ -68,10 +68,3 @@ export default function setup(project: TestProject): () => void {
   project.provide('program', makeHiddenCopy(app, folder))
   return (): void => removeHiddenCopy(folder)
 }
-
-declare module 'vitest' {
-  export interface ProvidedContext {
-    /** The program of the hidden copy. */
-    program: string
-  }
-}
