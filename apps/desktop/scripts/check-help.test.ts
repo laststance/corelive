@@ -320,14 +320,14 @@ test('a new window of the Mac app without a help page fails the command', () => 
 test('a renamed button in a question of macOS fails the command, also when comments have the old name', () => {
   // Arrange
   const copy = copyRepository()
-  const updater = join(copy, 'apps/desktop/electron/AutoUpdater.ts')
-  const source = readFileSync(updater, 'utf8')
-  expect(source).toContain('* const { response } = await')
+  const folder = join(copy, 'apps/desktop/electron/applicationsFolder.ts')
+  const source = readFileSync(folder, 'utf8')
+  expect(source).toContain("buttons: ['Move to Applications', 'Not Now']")
   writeFileSync(
-    updater,
+    folder,
     source.replace(
-      /^(\s+buttons: \[.*)'Later'/gm,
-      "// buttons: ['Later']\n$1'Remind me'",
+      /^(\s+buttons: \[.*)'Not Now'/gm,
+      "// buttons: ['Not Now']\n$1'Remind me'",
     ),
   )
 
@@ -335,7 +335,9 @@ test('a renamed button in a question of macOS fails the command, also when comme
   const { status, stderr } = runCheck(copy)
 
   // Assert
-  expect(stderr).toContain('✗ updates: **Later** is on no screen of CoreLive.')
+  expect(stderr).toContain(
+    '✗ updates: **Not Now** is on no screen of CoreLive.',
+  )
   expect(stderr).toContain('✗ No text of the help says “Remind me”')
   expect(status).toBe(1)
 }, 60_000)

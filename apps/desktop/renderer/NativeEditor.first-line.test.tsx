@@ -180,6 +180,13 @@ async function openEditor({
       getBounds: async () => null,
       setBounds: async () => undefined,
     },
+    update: {
+      read: async () => null,
+      download: async () => true,
+      restart: async () => true,
+      dismiss: async () => undefined,
+      onChanged: () => () => undefined,
+    },
     place: {
       read: async () => ({ needsMove: false, isMoving: false, message: null }),
       move: async () => undefined,

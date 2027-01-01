@@ -8,8 +8,8 @@
 import '@testing-library/jest-dom/vitest'
 import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor-api'
 import { cleanup, render, screen } from '@testing-library/react'
-import { app, dialog } from 'electron'
-import { afterEach, expect, test, vi } from 'vitest'
+import { app, dialog, Menu } from 'electron'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { AutoUpdater } from '../electron/AutoUpdater'
 import type { ConfigManager } from '../electron/ConfigManager'
@@ -20,19 +20,45 @@ import {
 } from '../electron/mcp/nativeActions'
 import { parseMcpCall } from '../electron/mcp/tools'
 import { MenuManager } from '../electron/MenuManager'
+import { SystemTrayManager } from '../electron/SystemTrayManager'
 import type { WindowManager } from '../electron/WindowManager'
 
 import { NativeStateScene } from './NativeStateScene'
 import { AppUpdateSettings } from './settings/AppUpdateSettings'
 
+/** What the server of the updates says, and what macOS says about a package. */
+const { fromServer, fromMac, downloadUpdate, ProgressWindow } =
+  await vi.hoisted(async () => {
+    const { EventEmitter } = await import('node:events')
+    return {
+      fromServer: new EventEmitter(),
+      fromMac: new EventEmitter(),
+      downloadUpdate: vi.fn(async (): Promise<string[]> => []),
+      /** The window with the percentage, which has no version. */
+      ProgressWindow: class extends EventEmitter {
+        static getFocusedWindow = (): null => null
+        isDestroyed = (): boolean => false
+        setIgnoreMouseEvents = (): void => undefined
+        loadURL = async (): Promise<void> => undefined
+        destroy = (): void => undefined
+      },
+    }
+  })
+
 vi.mock('electron', () => ({
+  autoUpdater: fromMac,
   app: {
     getName: () => 'CoreLive',
     getVersion: () => '0.37.0',
     setAboutPanelOptions: vi.fn(),
     showAboutPanel: vi.fn(),
   },
-  BrowserWindow: { getFocusedWindow: () => null },
+  BrowserWindow: ProgressWindow,
+  screen: {
+    getPrimaryDisplay: () => ({
+      workArea: { x: 0, y: 0, width: 1440, height: 900 },
+    }),
+  },
   dialog: { showMessageBox: vi.fn(async () => ({ response: 1 })) },
   ipcMain: { handle: vi.fn() },
   Menu: {
@@ -41,7 +67,9 @@ vi.mock('electron', () => ({
   },
   shell: {},
 }))
-vi.mock('electron-updater', () => ({ autoUpdater: { on: vi.fn() } }))
+vi.mock('electron-updater', () => ({
+  autoUpdater: Object.assign(fromServer, { downloadUpdate }),
+}))
 vi.mock('../electron/logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
@@ -121,17 +149,50 @@ test('the About window that an agent opens says the same', async () => {
   )
 })
 
-test('the message about an update names the new version with the stage', async () => {
+test('each sentence about an update names the new version with the stage', async () => {
+  // Arrange
+  const updater = new AutoUpdater(undefined, false)
+  const say = (): string | undefined => updater.getLine()?.message
+  downloadUpdate.mockRejectedValueOnce(new Error('connection reset'))
+
+  // Act / Assert
+  fromServer.emit('update-available', { version: '0.38.0' })
+  expect(say()).toBe('CoreLive 0.38.0 Alpha is available')
+  updater.startAvailableDownload()
+  expect(say()).toBe('Downloading CoreLive 0.38.0 Alpha…')
+  await vi.waitFor(() =>
+    expect(say()).toBe('CoreLive 0.38.0 Alpha was not downloaded'),
+  )
+  updater.startAvailableDownload()
+  fromMac.emit('update-downloaded')
+  await vi.waitFor(() => expect(say()).toBe('CoreLive 0.38.0 Alpha is ready'))
+})
+
+test('the app menu and the menu of the icon name the new version with the stage', () => {
+  // Arrange
+  const platform = vi
+    .spyOn(process, 'platform', 'get')
+    .mockReturnValue('darwin')
+  onTestFinished(() => platform.mockRestore())
+  const menu = new MenuManager()
+  menu.initialize({} as WindowManager, {} as ConfigManager)
+  const tray = new SystemTrayManager({} as WindowManager)
+  const setContextMenu = vi.fn()
+  ;(tray as unknown as { tray: unknown }).tray = {
+    isDestroyed: () => false,
+    setContextMenu,
+  }
+
   // Act
-  await new AutoUpdater(undefined, false).showUpdateAvailableDialog({
-    version: '0.38.0',
-  } as Parameters<AutoUpdater['showUpdateAvailableDialog']>[0])
+  menu.showUpdate('0.38.0')
+  tray.showUpdate('0.38.0', () => undefined)
 
   // Assert
-  expect(dialog.showMessageBox).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({
-      message: 'A new version (0.38.0 Alpha) is available!',
-    }),
+  expect(
+    JSON.stringify(vi.mocked(Menu.setApplicationMenu).mock.lastCall),
+  ).toContain('"label":"Update to CoreLive 0.38.0 Alpha..."')
+  expect(JSON.stringify(setContextMenu.mock.lastCall)).toContain(
+    '"label":"Update to CoreLive 0.38.0 Alpha..."',
   )
 })
 

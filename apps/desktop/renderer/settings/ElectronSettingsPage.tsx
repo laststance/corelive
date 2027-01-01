@@ -152,6 +152,8 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
   const [view, setView] = useState<SettingsSectionName | 'sync-details'>(
     'Application',
   )
+  /** Counts what the menus asked for. A new look for updates starts without the error of an old one. */
+  const [visit, setVisit] = useState(0)
   const accountHeadingRef = useRef<HTMLHeadingElement>(null)
   const [isInDock, setIsInDock] = useState(true)
   const [hidesOnAppSwitch, setHidesOnAppSwitch] = useState(false)
@@ -170,6 +172,19 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
           current === 'sync-details' ? 'Account' : current,
         ),
       ),
+    [api],
+  )
+
+  // The menus lead to one section, also while this window shows another one.
+  useCycleEffect(
+    () =>
+      api.onOpenSection((name) => {
+        const wanted = findSection(name)
+        if (!wanted) return
+        setView(wanted)
+        setVisit((count) => count + 1)
+        window.scrollTo(0, 0)
+      }),
     [api],
   )
 
@@ -475,7 +490,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                 label="Updates"
                 about="CoreLive looks for new versions, and asks before it downloads one."
               >
-                <AppUpdateSettings />
+                <AppUpdateSettings key={visit} />
               </SettingsSection>
 
               <SettingsSection
