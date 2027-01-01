@@ -11,12 +11,16 @@
 
 ### Changed
 
+- An update does not ask in a window any more. LiveEditor says it in one line above the save status, with **Download** and then **Restart**, when you have not typed for 5 seconds. **Settings ▸ Updates** has the same buttons, and the menus name the new version. **Check for Updates...** opens that page, and also says so when you have the newest version. Updating **to** this version still shows the old windows once more.
 - Times follow the clock of your Mac, with 12 or 24 hours.
 - **New Task** in the File menu is **New Line**, and **Hide app icon** is **Show in Dock**.
 
 ### Fixed
 
 - After **Open note** in Details, Escape or **Back to note** no longer leads to the old note for a moment, where the next letter replaced what was selected.
+- The window of an update took the keys of somebody who was writing: letters were lost, and the return key downloaded the update and then restarted CoreLive.
+- **Restart** comes only when macOS has unpacked the new version and checked it. Before, a restart a moment too early closed the note and waited.
+- A list in **Settings ▸ Daily lines** that waits for **Save** is still there after a restart.
 
 ## [0.36.0] - 2027-01-01
 

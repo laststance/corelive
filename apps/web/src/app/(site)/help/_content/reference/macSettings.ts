@@ -325,8 +325,12 @@ export const MAC_SETTINGS: ReferencePage = {
           text: 'Looks for a new version now. CoreLive also looks by itself, a few seconds after it opens and then every 4 hours.',
         },
         {
-          name: 'Restart to update',
-          text: 'Appears when a new version is downloaded. It restarts CoreLive with that version.',
+          name: 'Download',
+          text: 'Appears when there is a new version. Nothing is downloaded before you click it.',
+        },
+        {
+          name: 'Restart',
+          text: 'Appears when the new version is ready. It saves your writing, and opens CoreLive again with that version. CoreLive also installs it when you quit.',
         },
       ],
     },

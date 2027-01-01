@@ -82,6 +82,20 @@ export const LIVE_EDITOR: ReferencePage = {
           words: 'install dmg downloads folder',
         },
         {
+          name: 'Download',
+          text: 'Appears below the note when there is a new version of CoreLive and you have not typed for a moment. Nothing is downloaded before you click it.',
+          words: 'update upgrade version',
+        },
+        {
+          name: 'Restart',
+          text: 'Appears below the note when the new version is ready. It saves your writing, and CoreLive opens again with the same text.',
+          words: 'update upgrade version',
+        },
+        {
+          name: 'Dismiss update message',
+          text: 'The × beside **Download** and **Restart**. It puts the line away until CoreLive opens the next time.',
+        },
+        {
           name: 'Keep line',
           text: 'Does the same as [[⌘ Enter]]. CoreLive shows it only on a touch screen.',
         },
