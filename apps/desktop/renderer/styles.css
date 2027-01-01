@@ -37,6 +37,28 @@ body,
   @apply outline-2 outline-offset-2 outline-ring;
 }
 
+/* "Compact Header" makes the controls of EditorHeader the small ones of DESIGN.md.
+   The menus of the header open outside of it and keep their size. */
+[data-compact-header='true'] {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+/* A touch screen keeps its 44px controls. */
+@media not all and (pointer: coarse) {
+  [data-compact-header='true'] button {
+    height: 32px;
+  }
+  /* The `icon` size of Button is a square. */
+  [data-compact-header='true'] button.size-9 {
+    width: 32px;
+  }
+}
+/* Button eases every change, so its size would follow the padding later. `:where` lets a theme change keep its own fade. */
+:where([data-compact-header]) button {
+  transition-property: all, height, width;
+  transition-duration: var(--default-transition-duration), 0s, 0s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-slot='dialog-content'],
   [data-slot='dialog-overlay'],
