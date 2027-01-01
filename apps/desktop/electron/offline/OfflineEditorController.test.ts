@@ -57,7 +57,7 @@ import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
 import { WorkspaceWorkerClient } from './WorkspaceWorkerClient'
 
 vi.mock('electron', () => ({
-  ipcMain: { handle: vi.fn() },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
   clipboard: { writeText: vi.fn() },
   dialog: { showSaveDialog: vi.fn() },
 }))
@@ -486,8 +486,10 @@ test.each(['after', 'before', 'queued'] as const)(
       snapshot: async () =>
         (await readSnapshot(event)) as OfflineEditorSnapshot,
       command,
+      commandNow: () => null,
       draft: async (generation, categoryId) =>
         controller.draft(generation, categoryId),
+      draftNow: () => null,
       retry: async () => undefined,
       details: async (generation, offset, limit) =>
         controller.details(generation, offset, limit),
@@ -2573,7 +2575,7 @@ describe('MCP operations in the device workspace', () => {
       throw new Error('Expected an editable workspace')
     const categoryId = snapshot.workspace.selectedCategoryId
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
+      flushOpenNote: async () => ({ saved: true, openNoteId: null }),
       shown: () => {},
     })
     const rowId = snapshot.workspace.draft.rows[0]!.id
@@ -2612,7 +2614,7 @@ describe('MCP operations in the device workspace', () => {
     const { controller } = await createFixture()
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
+      flushOpenNote: async () => ({ saved: true, openNoteId: null }),
       shown: () => {},
     })
 
@@ -2643,7 +2645,7 @@ describe('MCP operations in the device workspace', () => {
     })
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
+      flushOpenNote: async () => ({ saved: true, openNoteId: null }),
       shown: () => {},
     })
     const record = async () =>
@@ -2677,7 +2679,7 @@ describe('MCP operations in the device workspace', () => {
     await controller.initialize()
     const categoryId = categoryUuid(1)
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
+      flushOpenNote: async () => ({ saved: true, openNoteId: null }),
       shown: () => {},
     })
     const id = '00000000-0000-4000-8000-000000000118'
@@ -2814,7 +2816,7 @@ describe('MCP operations in the device workspace', () => {
     })
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
+      flushOpenNote: async () => ({ saved: true, openNoteId: null }),
       shown: () => {},
     })
     const work = categoryUuid(1)
@@ -2863,7 +2865,7 @@ describe('MCP operations in the device workspace', () => {
     })
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
+      flushOpenNote: async () => ({ saved: true, openNoteId: null }),
       shown: () => {},
     })
 
@@ -2890,7 +2892,7 @@ describe('MCP operations in the device workspace', () => {
     })
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
+      flushOpenNote: async () => ({ saved: true, openNoteId: null }),
       shown: () => {},
     })
     const categoryId = categoryUuid(1)
@@ -2939,7 +2941,7 @@ describe('MCP operations in the device workspace', () => {
     })
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
+      flushOpenNote: async () => ({ saved: true, openNoteId: null }),
       shown: () => {},
     })
     const removed = categoryUuid(2)
@@ -3349,9 +3351,12 @@ describe('MCP additions in the device workspace', () => {
           rows: [{ id: draft.rows[0]!.id, text: 'Typing still in the editor' }],
         })
       }
-      return true
+      return { saved: true, openNoteId: null }
     })
-    const dispatch = createEditorDispatcher(controller, { flush, shown })
+    const dispatch = createEditorDispatcher(controller, {
+      flushOpenNote: flush,
+      shown,
+    })
     // Act
     const before = await dispatch(parseMcpCall('read_draft', {}))
     await dispatch(parseMcpCall('select_category', { categoryId: personal }))
@@ -3392,7 +3397,7 @@ describe('MCP additions in the device workspace', () => {
     await controller.initialize()
     const makeClient = () =>
       createEditorDispatcher(controller, {
-        flush: async () => true,
+        flushOpenNote: async () => ({ saved: true, openNoteId: null }),
         shown: () => undefined,
       })
     const first = makeClient(),
@@ -3435,9 +3440,9 @@ describe('MCP additions in the device workspace', () => {
     const { generation } = controller.getSnapshot()
     const categoryId = categoryUuid(1)
     const before = await controller.draft(generation, categoryId)
-    const flush = vi.fn(async () => false)
+    const flush = vi.fn(async () => ({ saved: false, openNoteId: null }))
     const dispatch = createEditorDispatcher(controller, {
-      flush,
+      flushOpenNote: flush,
       shown: () => undefined,
     })
     const operationId = '00000000-0000-4000-8000-000000000104'
@@ -3463,7 +3468,7 @@ describe('MCP additions in the device workspace', () => {
     const { controller } = await createFixture()
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
+      flushOpenNote: async () => ({ saved: true, openNoteId: null }),
       shown: () => undefined,
     })
     const before = await dispatch(parseMcpCall('read_draft', {}))

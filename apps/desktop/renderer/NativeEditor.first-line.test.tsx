@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor-api'
 import type {
+  OfflineDraftRecord,
   OfflineEditorSnapshot,
   OfflineSyncStatus,
 } from '@corelive/desktop-contract/offline-workspace-v2'
@@ -149,6 +150,7 @@ async function openEditor({
           'command',
           input,
         )
+        known.set(writtenDraft.categoryId, writtenDraft)
         snapshot = { phase: 'ready', generation, sync, workspace }
         for (const listener of listeners) listener(snapshot)
         return {
@@ -169,6 +171,10 @@ async function openEditor({
       }
     },
   )
+  /** What the worker has said last about each note. A test cannot stand still for its thread, as the page does. */
+  const known = new Map<string, OfflineDraftRecord>()
+  for (const { id } of snapshot.workspace.categories)
+    known.set(id, await worker.call('draft', { categoryId: id }))
   for (const number of notesOnlyCategories ?? [])
     await command(0, {
       type: 'categorySetNotesOnly',
@@ -180,8 +186,11 @@ async function openEditor({
     version: 1,
     snapshot: async () => snapshot,
     command,
+    // The worker cannot answer while the test stands still, so a new category goes the usual way.
+    commandNow: () => null,
     draft: async (_generation, categoryId) =>
       worker.call('draft', { categoryId }),
+    draftNow: (_generation, categoryId) => known.get(categoryId) ?? null,
     retry: async () => undefined,
     details: async (_generation, offset, limit) =>
       worker.call('details', { offset, limit }),
@@ -935,33 +944,45 @@ test('Edit ▸ Finish the Line finishes the line with the caret, and nothing beh
   expect(note).toHaveFocus()
 })
 
-// Value: protects=the note that somebody leaves; fails_when=a letter or a finish that comes before the next note is open still reaches it; no_claim=how long the answer takes.
-test('from the choice of another category until its note is open, nothing is written or finished', async () => {
+// Value: protects=the letters and the finish that follow a choice, and the note that somebody leaves; fails_when=the chosen note is not there before the next key, or a finish reaches the note before; no_claim=the keys of the real page, see switching.test.ts.
+test('from the choice of another category on, letters and a finish go into its note, before main has answered', async () => {
   // Arrange
   const { user, note, chooseFinishLine, host, command } = await openEditor({
     notes: { 1: 'Call Ada', 2: 'Book' },
   })
   const letIn = holdAnswers(command)
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
 
   // Act
-  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
   await user.click(await screen.findByRole('option', { name: 'Category 2' }))
 
   // Assert
-  expect(note).toBeDisabled()
+  expect(note).toBeEnabled()
+  expect(note).toHaveFocus()
+  expect(note).toHaveValue('Book')
+  expect(
+    screen.getByRole('combobox', { name: 'Writing category: Category 2' }),
+  ).toBeVisible()
 
   // Act
+  await user.keyboard(' a table')
   act(() => chooseFinishLine())
   act(() => letIn())
 
   // Assert
-  await waitFor(() => expect(note).toHaveValue('Book'))
-  await waitFor(() => expect(note).toHaveFocus())
-  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(0)
+  await waitFor(() => expect(note).toHaveValue('- [x] Book a table'))
+  expect(
+    (await host.undoHistory(0, 0, 20, '')).completions.map(
+      ({ title }) => title,
+    ),
+  ).toEqual(['Book a table'])
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await user.click(await screen.findByRole('option', { name: 'General' }))
+  expect(note).toHaveValue('Call Ada')
 })
 
-// Value: protects=the note that takes the place of a deleted one; fails_when=letters that come before it is open go into the deleted note; no_claim=where the writing of the deleted note goes.
-test('while the open category is being deleted, its note takes no letters', async () => {
+// Value: protects=letters that come while the open category is being deleted; fails_when=they go nowhere, or stay in a note that is gone; no_claim=where the writing of the deleted note goes.
+test('letters that come while the open category is being deleted go with its writing', async () => {
   // Arrange
   const { user, note, command } = await openEditor({
     notes: { 1: 'Call Ada', 2: 'Book' },
@@ -981,19 +1002,23 @@ test('while the open category is being deleted, its note takes no letters', asyn
     'General',
   )
   const letIn = holdAnswers(command)
-
-  // Act
   await user.click(screen.getByRole('button', { name: 'Delete category' }))
 
+  // Act
+  await user.keyboard('{Escape} a table')
+
   // Assert
-  expect(note).toBeDisabled()
+  expect(note).toHaveFocus()
+  expect(note).toHaveValue('Book a table')
 
   // Act
   act(() => letIn())
 
   // Assert
-  await waitFor(() => expect(note).toBeEnabled())
-  expect(note.value).toContain('Call Ada')
+  await waitFor(() => expect(note).toHaveValue('Call Ada\n\nBook a table'))
+  expect(
+    screen.getByRole('combobox', { name: 'Writing category: General' }),
+  ).toBeVisible()
 })
 
 // Value: protects=the line that comes under the same button after Undo; fails_when=the second half of a double-click opens it too; no_claim=the button below the note, which has the same rule.
@@ -2184,16 +2209,16 @@ test('View ▸ Details opens Details, and its key goes back to the note', async 
   expect(note).toHaveFocus()
 })
 
-// Value: protects=words that are selected in the note that somebody leaves; fails_when=a key that closes Details gives the keyboard back to that note before the other one is open, and the next letter replaces them; no_claim=where that letter goes.
+// Value: protects=words that are selected in the note that somebody leaves, and the letters for the other one; fails_when=a letter that comes before main has answered replaces them or goes nowhere, or the late answer closes Details again; no_claim=none beyond protects.
 test.each([
-  ['the key of View ▸ Details', 'menu'],
-  ['Escape', 'escape'],
-  ['"Back to note"', 'button'],
+  ['a letter', 'none'],
+  ['two presses of the key of View ▸ Details and a letter', 'menu'],
+  ['Escape and a letter', 'escape'],
 ])(
-  'after "Open note", %s and a letter change nothing in the old note',
+  'after "Open note", %s change nothing in the old note, and the letter is in the other one',
   async (_name, way) => {
     // Arrange: a line of another category is open again, and the words of this note are selected.
-    const { user, note, command, openDetails } = await openEditor({
+    const { user, note, command, line, openDetails } = await openEditor({
       notes: { 1: 'Keep!', 2: 'Tea' },
     })
     const picker = (): HTMLElement =>
@@ -2224,16 +2249,24 @@ test.each([
     await user.click(open)
 
     // Act
-    if (way === 'menu') act(() => openDetails(true))
+    if (way === 'menu') {
+      act(() => openDetails(true))
+      expect(screen.getByRole('region', { name: 'Details' })).toBeVisible()
+      act(() => openDetails(true))
+    }
     if (way === 'escape') await user.keyboard('{Escape}')
-    if (way === 'button')
-      await user.click(screen.getByRole('button', { name: 'Back to note' }))
     await user.keyboard('X')
+
+    // Assert
+    expect(note).toHaveValue('TeaX')
+
+    // Act
     command.mockImplementation(answer)
     release()
 
     // Assert
-    await waitFor(() => expect(note).toHaveValue('Tea'))
+    await waitFor(() => expect(line()).toHaveTextContent('Saved on this Mac'))
+    expect(note).toHaveValue('TeaX')
     await user.click(picker())
     await user.click(await screen.findByRole('option', { name: /General/ }))
     await waitFor(() => expect(note).toHaveValue('Keep!'))

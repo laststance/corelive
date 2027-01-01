@@ -3,6 +3,7 @@ import { contextBridge } from 'electron'
 
 import { subscribeToMain, subscribeWithEarlyEvent } from './ipc/subscribeToMain'
 import { typedInvoke } from './ipc/typedInvoke'
+import { typedInvokeNow } from './ipc/typedInvokeNow'
 import { isLocalEditorDocument } from './offline/localEditorOrigin'
 import { createAppPlaceBridge } from './preload-shared/app-place-bridge'
 
@@ -14,8 +15,12 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       snapshot: async () => typedInvoke('offline-editor-snapshot'),
       draft: async (generation, categoryId) =>
         typedInvoke('offline-editor-draft', generation, categoryId),
+      draftNow: (generation, categoryId) =>
+        typedInvokeNow('offline-editor-draft-now', generation, categoryId),
       command: async (generation, command) =>
         typedInvoke('offline-editor-command', generation, command),
+      commandNow: (generation, command) =>
+        typedInvokeNow('offline-editor-command-now', generation, command),
       retry: async () => typedInvoke('offline-editor-retry'),
       details: async (generation, offset, limit) =>
         typedInvoke('offline-editor-details', generation, offset, limit),
@@ -68,8 +73,8 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       onOpenDetails: subscribeWithEarlyEvent('offline-editor-open-details'),
       onFinishLine: (listener) =>
         subscribeToMain('offline-editor-finish-line', listener),
-      replyFlush: async (request, saved) =>
-        typedInvoke('offline-editor-flush-result', request, saved),
+      replyFlush: async (request, saved, openNoteId) =>
+        typedInvoke('offline-editor-flush-result', request, saved, openNoteId),
     },
     place: createAppPlaceBridge(),
     update: {

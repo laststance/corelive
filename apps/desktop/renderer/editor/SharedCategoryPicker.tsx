@@ -12,6 +12,7 @@ import {
 } from '@corelive/live-editor/ui/popover'
 import { ChevronDown, ChevronLeft, Plus, Settings2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { useMenuFocus } from '../noteKeyboard'
 
@@ -223,7 +224,10 @@ export function SharedCategoryPicker({
               onSaved={
                 state.panel.kind === 'create'
                   ? (): void => {
-                      setState((current) => ({ ...current, open: false }))
+                      // The next key belongs to the new note, so the menu gives the focus back before it comes.
+                      flushSync(() =>
+                        setState((current) => ({ ...current, open: false })),
+                      )
                       onCreated?.()
                     }
                   : (message): void => {

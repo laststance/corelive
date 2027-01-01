@@ -133,6 +133,22 @@ export class AtomicWorkspaceFile<T> {
   }
 
   /**
+   * Clones the requested projection of the state that was committed last, without a place in the queue.
+   *
+   * A page that stands still for the answer calls it, so a change that a slow disk is still writing must not hold it
+   * up. The answer is from before that change then, as if it had been asked for a moment earlier.
+   * @param project - A pure projection that treats the entire committed state as immutable.
+   * @throws {@link WorkspaceFileError} when the file has to be read first and cannot be.
+   * @example const note = await file.readCommitted((state) => state.drafts[categoryId])
+   */
+  async readCommitted<R>(project: (current: Readonly<T>) => R): Promise<R> {
+    // Before the first read and after a failed write, only the file itself tells the state.
+    return this.committedState === undefined
+      ? this.readProjection(project)
+      : structuredClone(project(this.committedState))
+  }
+
+  /**
    * Creates a workspace only after verified online preparation; never overwrites it.
    * A recovery file without a primary is also an existing workspace needing recovery.
    * @throws {@link WorkspaceFileError} if either committed generation already exists.

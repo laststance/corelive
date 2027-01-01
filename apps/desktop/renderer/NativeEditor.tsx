@@ -314,15 +314,12 @@ function PreparedEditor({
     refreshWindow,
     reportWindowError,
   )
-  const goBack = useNoteKeyboard(
-    textarea,
-    { title: VIEW_TITLES[view], onLeave: () => showNote() },
-    () => store.getSnapshot().isLeavingNote,
-  )
+  const goBack = useNoteKeyboard(textarea, {
+    title: VIEW_TITLES[view],
+    onLeave: () => showNote(),
+  })
   /** Closes a view. "Back to note" means writing on. */
   const showNote = (): void => {
-    // The note that comes closes the view itself.
-    if (store.getSnapshot().isLeavingNote) return
     flushSync(() => onView('note'))
     goBack()
   }
@@ -388,9 +385,9 @@ function PreparedEditor({
   // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
   useEffect(() => store.host.onFileOpened(onFileOpened), [store])
   useLayoutEffect(() => {
-    // Focus after the first render, and after a matching flush release or the next note re-enables the DOM field.
-    if (!state.exitPending && !state.isLeavingNote) focusWriting()
-  }, [state.exitPending, state.isLeavingNote])
+    // Focus after the first render, and after a matching flush release re-enables the DOM field.
+    if (!state.exitPending) focusWriting()
+  }, [state.exitPending])
   const { workspace } = main
   const { settings } = workspace.preferences
   const caretLine = useCaretLine(textarea, store, main)
@@ -422,7 +419,7 @@ function PreparedEditor({
       store.edit(text, range)
     },
     onKeep: (field, caret) => {
-      if (state.exitPending || state.isLeavingNote) return
+      if (state.exitPending) return
       const { value, selectionStart, selectionEnd } = field
       // The result of an earlier Undo beside the new line would read as one result.
       setFeedback(null)
@@ -511,19 +508,21 @@ function PreparedEditor({
       field.focus()
     }
   }, [workspace.selectedCategoryId])
+  /** Opens a note, also from a view over the one before. The next key comes after this, so the field has to have the
+   * text, the caret and the focus now. */
   const select = useCallback(
     async (categoryId: string): Promise<void> => {
-      const isOpen = await store.command({
+      const saving = store.command({
         type: 'select',
         commandId: crypto.randomUUID(),
         categoryId,
       })
-      if (isOpen) {
-        onView('note')
-        requestAnimationFrame(goBack)
-      }
+      flushSync(() => onView('note'))
+      // Unlike `goBack`, this scrolls to the caret, which can be far away in a note that was open before.
+      textarea.current?.focus()
+      await saving
     },
-    [store, onView, goBack],
+    [store, onView],
   )
 
   /** Takes back the lines that were finished together, from the last to the first. */
@@ -801,7 +800,7 @@ function PreparedEditor({
         isCategoryListError={false}
         isLiveEditorConfigReady
         activeCategoryId={workspace.selectedCategoryId}
-        isNoteFieldDisabled={state.exitPending || state.isLeavingNote}
+        isNoteFieldDisabled={state.exitPending}
         handleKeepLineClick={input.handleKeepLineClick}
         closeWindow={() => void run(async () => api.window.close())}
         closeHint={

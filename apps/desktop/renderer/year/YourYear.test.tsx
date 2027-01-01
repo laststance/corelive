@@ -181,6 +181,8 @@ function mountEditor(
       categoryId: GENERAL,
       draft: snapshot.workspace.draft,
     }),
+    draftNow: () => null,
+    commandNow: () => null,
     command: vi.fn<OfflineEditorAPI['command']>(async () => ({
       ok: false,
       reason: 'storage-failed',

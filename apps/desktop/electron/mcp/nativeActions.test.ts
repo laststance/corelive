@@ -12,6 +12,7 @@ import {
   buildDeviceWorkspace,
   categoryUuid,
 } from '../offline/deviceWorkspaceFixture'
+import type { FlushAnswer } from '../offline/OfflineEditorIPC'
 import { workspaceView } from '../offline/workspace-worker-protocol'
 
 import { createAppActions } from './appActions'
@@ -248,12 +249,12 @@ test('an MCP reload waits until another session finishes its task addition save 
     workspace: workspaceView(buildDeviceWorkspace()),
   } as const
   let acknowledge = (): void => {}
-  const retrySaving = new Promise<boolean>((resolve) => {
-    acknowledge = (): void => resolve(true)
+  const retrySaving = new Promise<FlushAnswer>((resolve) => {
+    acknowledge = (): void => resolve({ saved: true, openNoteId: null })
   })
   const flush = vi
-    .fn<() => Promise<boolean>>()
-    .mockResolvedValueOnce(false)
+    .fn<() => Promise<FlushAnswer>>()
+    .mockResolvedValueOnce({ saved: false, openNoteId: null })
     .mockReturnValueOnce(retrySaving)
   const shown = vi.fn()
   const releaseReload = vi.fn()
@@ -262,7 +263,7 @@ test('an MCP reload waits until another session finishes its task addition save 
     release: releaseReload,
   }))
   const runtime = {
-    ipc: { flush, flushForReload, shown },
+    ipc: { flushOpenNote: flush, flushForReload, shown },
     controller: {
       mcpAccountBinding: () => null,
       getSnapshot: () => ready,

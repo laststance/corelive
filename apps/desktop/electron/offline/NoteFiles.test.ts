@@ -36,6 +36,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { AtomicWorkspaceFile } from './AtomicWorkspaceFile'
 import { buildDeviceWorkspace, categoryUuid } from './deviceWorkspaceFixture'
 import { NoteFiles } from './NoteFiles'
+import type { FlushAnswer } from './OfflineEditorIPC'
 import { replaceFile } from './replaceFile'
 import { workspaceView } from './workspace-worker-protocol'
 import { WorkspaceService } from './WorkspaceService'
@@ -93,9 +94,20 @@ async function startApp(note = '') {
   }
   /** A switch that the editor has already begun when Command+S arrives. */
   let pendingSwitch: string | null = null
-  const flush = async (): Promise<boolean> => {
+  /** The note that the window names, when this workspace does not know of the last choice yet. */
+  let openNoteId: string | null = null
+  /** The window saves one thing after the other. */
+  let saving: Promise<unknown> = Promise.resolve()
+  const flush = async (): Promise<FlushAnswer> => {
+    const shown = openNoteId
     const typed = unsaved
     unsaved = null
+    const save = saving.then(async () => saveWindow(typed))
+    saving = save
+    await save
+    return { saved: true, openNoteId: shown }
+  }
+  const saveWindow = async (typed: string | null): Promise<void> => {
     if (typed !== null)
       await execute({
         type: 'save',
@@ -108,7 +120,6 @@ async function startApp(note = '') {
     pendingSwitch = null
     if (categoryId)
       await execute({ type: 'select', commandId: randomUUID(), categoryId })
-    return true
   }
   /** What the writer does while the note is read for the second save. */
   let actBeforeReading: (() => Promise<void>) | null = null
@@ -171,6 +182,10 @@ async function startApp(note = '') {
     select: async (categoryId: string): Promise<void> => {
       await flush()
       await execute({ type: 'select', commandId: randomUUID(), categoryId })
+    },
+    /** The writer has another note open, and only the window knows it. */
+    openOnlyInWindow: (categoryId: string | null): void => {
+      openNoteId = categoryId
     },
     /** The writer picks another note; it opens only after the next save. */
     startSwitchTo: (categoryId: string): void => {
@@ -582,6 +597,46 @@ test('Command+S during a switch to another note saves the one that was on screen
   expect(await readFile(path, 'utf8')).toBe('Second')
   expect(app.files()).toEqual({ General: 'Plan.md', Work: null })
   expect(app.dialogs.showSaveDialog).toHaveBeenCalledOnce()
+})
+
+// Value: protects=the file that Command+S means right after another note was chosen; fails_when=the note before is saved, because only it is known here; no_claim=what the window answers, see DurableEditorStore.choice.test.ts.
+test('Command+S right after a choice saves the chosen note, also while the save of another one runs', async () => {
+  // Arrange: both notes have a file
+  const app = await startApp('First')
+  const general = app.path('General.md')
+  const work = app.path('Work.md')
+  app.chooseToSave(general)
+  await app.noteFiles.save()
+  await app.select(categoryUuid(2))
+  app.type('Report')
+  app.chooseToSave(work)
+  await app.noteFiles.save()
+  app.type('Report, page 2')
+  await app.select(categoryUuid(1))
+
+  // Act
+  app.openOnlyInWindow(categoryUuid(2))
+  await app.noteFiles.save()
+
+  // Assert
+  expect(await readFile(work, 'utf8')).toBe('Report, page 2')
+  expect(await readFile(general, 'utf8')).toBe('First')
+
+  // Act: the second Command+S comes while General is written, and means Work
+  await app.select(categoryUuid(2))
+  app.type('Report, page 3')
+  await app.select(categoryUuid(1))
+  app.type('Second')
+  app.openOnlyInWindow(null)
+  app.whileWriting(async () => {
+    app.openOnlyInWindow(categoryUuid(2))
+    await app.noteFiles.save()
+  })
+  await app.noteFiles.save()
+
+  // Assert
+  expect(await readFile(general, 'utf8')).toBe('Second')
+  expect(await readFile(work, 'utf8')).toBe('Report, page 3')
 })
 
 // Value: protects=the file of a deleted category; fails_when=a save that was still waiting puts the note that took over into it; no_claim=none beyond protects.

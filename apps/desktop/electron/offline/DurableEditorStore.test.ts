@@ -537,8 +537,9 @@ test('a late acknowledgement from a previous workspace owner cannot restore its 
 })
 
 test('selecting another category never transplants late source edits into the destination', async () => {
-  // Arrange
+  // Arrange: main does not tell the other rows in time, so the source stays open until the answer
   const fixture = await createFixture()
+  fixture.draftNow.mockReturnValueOnce(null)
   const delivery = fixture.hold('select')
   const selecting = fixture.store.command({
     type: 'select',
@@ -862,6 +863,7 @@ test('a file save has what was typed before it, although typing never stops', as
     expect(fixture.replyFlush).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ keepsWriting: true }),
       true,
+      CATEGORY_ONE,
     ),
   )
 })
@@ -885,6 +887,7 @@ test('a file save waits for the word that is being composed', async () => {
     expect(fixture.replyFlush).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ keepsWriting: true }),
       true,
+      CATEGORY_ONE,
     ),
   )
   const { draft } = await fixture.worker.call('draft', {
@@ -1084,11 +1087,13 @@ test('a file save has both lines that Shift+Command+Z finished before it', async
 // Value: protects=a line that somebody finishes again on the way to another category; fails_when=the other note is open before the line is looked for, and nothing can finish it any more; no_claim=none beyond protects.
 test('Shift+Command+Z just before another category opens finishes the line in its note', async () => {
   // Arrange
+  // The other note opens only with the answer, because main does not tell its rows in time.
   const fixture = await createFixture('Tea')
   const { store, worker } = fixture
   await store.completeAt(0)
   const [before] = await readRecords(worker)
   await store.undo(store.lastFinish()!.id)
+  fixture.draftNow.mockReturnValueOnce(null)
   const answer = fixture.hold('select')
   const selecting = store.command({
     type: 'select',

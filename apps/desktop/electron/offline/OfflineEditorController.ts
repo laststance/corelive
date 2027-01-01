@@ -1176,6 +1176,15 @@ export class OfflineEditorController {
     return this.requireContext(generation).worker.call('draft', { categoryId })
   }
 
+  /** Reads a note for LiveEditor, which stands still until it has the answer and then opens the note.
+   * @example await controller.draftNow(generation, categoryId)
+   */
+  async draftNow(generation: number, categoryId: string) {
+    return this.requireContext(generation).worker.call('draftNow', {
+      categoryId,
+    })
+  }
+
   /** Reads one revision-bound draft page without transferring the rest of its writing to main.
    * @example await controller.draftPage(generation, { categoryId, page: { offset: 0, limit: 32768 } })
    */

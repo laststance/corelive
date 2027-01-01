@@ -843,7 +843,7 @@ async function createWindow(background = false): Promise<void> {
       config: configManager,
       windows: windowManager,
       saveWriting: async () =>
-        ipc.flushForFile(controller.getSnapshot().generation),
+        (await ipc.flushForFile(controller.getSnapshot().generation)).saved,
       prepareQuit: prepareForQuit,
     })
     setupIPCHandlers()

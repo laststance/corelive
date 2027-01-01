@@ -67,8 +67,6 @@ export interface DurableEditorSnapshot {
   error: string | null
   busy: boolean
   exitPending: boolean
-  /** Another note was asked for, and is not open yet. Nothing may be written or finished in the one before. */
-  isLeavingNote: boolean
   unsavedCategoryCount: number
   selection: EditorSelection
   selectionRevision: number
@@ -83,6 +81,12 @@ const CATEGORY_COMMAND_TYPES: ReadonlySet<WorkspaceCommand['type']> = new Set([
   'categoryReparent',
   'categoryDelete',
   'syncDetailAction',
+])
+/** Reasons after which nobody knows whether the command was saved, or after which a new try can save it. */
+const STORAGE_FAILURES: ReadonlySet<string> = new Set([
+  'storage-failed',
+  'worker-unavailable',
+  'invalid-reply',
 ])
 /** What LiveEditor says about a refusal that the writer can act on; see {@link DurableEditorStore} `rejectCommand`. */
 const REFUSALS: Readonly<Record<string, string>> = {
@@ -150,7 +154,6 @@ export class DurableEditorStore {
     error: null,
     busy: false,
     exitPending: false,
-    isLeavingNote: false,
     unsavedCategoryCount: 0,
     selection: EMPTY_SELECTION,
     selectionRevision: 0,
@@ -159,6 +162,8 @@ export class DurableEditorStore {
   private readonly listeners = new Set<() => void>()
   private readonly buffers = new Set<Buffer>()
   private current: Buffer | null = null
+  /** The note that was chosen here, until main has saved the choice. It is open already, and takes the letters. */
+  private opened: Buffer | null = null
   private pending: PendingCommand | null = null
   private categoryRefusal: {
     commandId: string
@@ -172,8 +177,6 @@ export class DurableEditorStore {
   private readonly completing = new Map<string, number>()
   private tail: Promise<unknown> = Promise.resolve()
   private queued = 0
-  /** The commands without an answer that open another note. */
-  private leaving = 0
   private timer: ReturnType<typeof setTimeout> | null = null
   private cleanups: (() => void)[] = []
   private connection = 0
@@ -223,6 +226,7 @@ export class DurableEditorStore {
     this.initializing = true
     this.main = { phase: 'opening', generation: this.main.generation }
     this.current = null
+    this.opened = null
     this.deferred = null
     this.publish()
     let queued: OfflineEditorSnapshot | null = null
@@ -244,13 +248,18 @@ export class DurableEditorStore {
           this.rememberCaret()
           this.publish()
         }
+        const openNoteId = this.current?.categoryId ?? null
         const release = (): void => this.releaseFlush(request.requestId)
         const saving = request.keepsWriting
           ? this.saveForFile(request.generation)
           : this.flush(request.generation)
         void saving
           .then(async (saved) => {
-            const accepted = await this.host.replyFlush(request, saved)
+            const accepted = await this.host.replyFlush(
+              request,
+              saved,
+              openNoteId,
+            )
             if (!saved || !accepted) release()
           })
           .catch(release)
@@ -413,7 +422,11 @@ export class DurableEditorStore {
           (buffer) =>
             buffer.generation === generation && buffer.edits.length > 0,
         )
-        if (!remaining.length) return true
+        if (!remaining.length) {
+          // Only a choice that could not be saved before is still there. All writing is safe without it.
+          await this.saveChoice(generation)
+          return true
+        }
         for (const buffer of remaining)
           if (
             buffer.composing ||
@@ -760,13 +773,20 @@ export class DurableEditorStore {
     })
   }
 
-  /** Flushes writing before selection, Undo or a repair changes its durable rows/references.
+  /** Flushes writing before Undo or a repair changes its durable rows/references. A chosen or new note opens at once.
+   * @returns Whether main has done it. Nobody has to wait for that after a `select`.
    * @example await store.command({ type: 'undo', commandId, completionId })
    */
   async command(command: WorkspaceCommand): Promise<boolean> {
     const buffer = this.current
     if (!buffer || this.main.phase !== 'ready' || buffer.composing) return false
     const generation = buffer.generation
+    if (command.type === 'categoryCreate') {
+      const isCreated = this.createNow(command, buffer)
+      if (isCreated !== null) return isCreated
+    }
+    const isOpen =
+      command.type === 'select' && this.openNow(command.categoryId, buffer)
     const captures = [...this.buffers]
       .filter(
         (item) =>
@@ -774,42 +794,115 @@ export class DurableEditorStore {
       )
       .map((item) => ({ buffer: item, version: item.version }))
     this.cancelAutosave()
-    // A new category opens with its note, and a deleted one gives way to another.
-    const isLeaving =
-      command.type === 'categoryCreate' ||
-      (command.type === 'categoryDelete' &&
-        command.categoryId === buffer.categoryId) ||
-      (command.type === 'select' && command.categoryId !== buffer.categoryId)
-    if (isLeaving) this.leaving++
     return this.enqueue(async () => {
-      try {
-        for (const capture of captures)
-          if (
-            !(await this.saveThrough(
-              capture.buffer,
-              generation,
-              capture.version,
-            ))
-          )
-            return false
-        if (!this.authorized(buffer, generation)) return false
-        return await this.send({
-          buffer,
-          generation,
-          version: buffer.acknowledged,
-          submittedRows: buffer.base.rows,
-          command,
-        })
-      } finally {
-        if (isLeaving) this.leaving--
-        // The other note did not open. The next letters are meant for it, and may not replace what is selected here.
-        if (isLeaving && this.current === buffer) {
-          const { end } = buffer.selection
-          buffer.selection = { start: end, end, direction: 'none' }
-          this.selectionRevision++
-        }
-      }
+      for (const capture of captures)
+        if (
+          !(await this.saveThrough(capture.buffer, generation, capture.version))
+        )
+          return false
+      if (!this.authorized(buffer, generation)) return false
+      if (isOpen) return this.saveChoice(generation, command.commandId)
+      return this.send({
+        buffer,
+        generation,
+        version: buffer.acknowledged,
+        submittedRows: buffer.base.rows,
+        command,
+      })
     })
+  }
+
+  /**
+   * Opens a note at the moment of the press, so that the next letter goes into it. {@link saveChoice} tells main.
+   *
+   * The page stands still until main has read the rows, and the keys wait. Without an answer the note before stays
+   * open, where the writer sees the letters, and the chosen one opens when main has saved the choice.
+   * @param before - The note that is open now.
+   * @returns Whether the chosen note is open.
+   * @example const isOpen = this.openNow(categoryId, buffer)
+   */
+  private openNow(categoryId: string, before: Buffer): boolean {
+    if (categoryId === before.categoryId) return this.opened === before
+    const { ownerId, generation } = before
+    const known = this.findBuffer(ownerId, categoryId)
+    // What this window has is newer than the file while it has letters to save, or a command without an answer.
+    const isNewer =
+      known !== undefined &&
+      (known.edits.length > 0 || this.uncertain.has(ownerId))
+    const record = isNewer ? null : this.host.draftNow(generation, categoryId)
+    const buffer =
+      known ??
+      // The category can have gone into another one, and then this is the note of that one.
+      (record
+        ? (this.findBuffer(ownerId, record.categoryId) ??
+          this.addBuffer(ownerId, generation, record))
+        : undefined)
+    if (!buffer) {
+      // The next letters are meant for the other note, and may not replace what is selected here.
+      const { end } = before.selection
+      before.selection = { start: end, end, direction: 'none' }
+      this.selectionRevision++
+      this.publish()
+      return false
+    }
+    if (record && !buffer.edits.length && !this.uncertain.has(ownerId))
+      this.acceptDraft(buffer, record, buffer.acknowledged)
+    this.opened = buffer
+    this.reconcileCurrent()
+    this.publish()
+    return true
+  }
+
+  /** Saves which note is open. An earlier choice is not sent any more when a later one has taken its place.
+   * @returns Whether main knows which note is open.
+   * @example await this.saveChoice(generation)
+   */
+  private async saveChoice(
+    generation: number,
+    commandId: string = crypto.randomUUID(),
+  ): Promise<boolean> {
+    const buffer = this.opened
+    if (!buffer) return true
+    return this.send({
+      buffer,
+      generation,
+      version: buffer.acknowledged,
+      submittedRows: buffer.base.rows,
+      command: { type: 'select', commandId, categoryId: buffer.categoryId },
+    })
+  }
+
+  /**
+   * Makes a category while the page stands still, and opens its note before the next letter.
+   *
+   * It has to wait for main, because main can refuse the name, and then there is no such note. It does not wait for
+   * the commands before it: they change other notes. A choice among them would open its note after this one, so the
+   * new note is chosen again behind them.
+   * @param before - The note that is open now.
+   * @returns Whether the category was made, or null when the command has to go the usual way.
+   * @example const isCreated = this.createNow(command, buffer)
+   */
+  private createNow(
+    command: Extract<WorkspaceCommand, { type: 'categoryCreate' }>,
+    { ownerId, generation }: Buffer,
+  ): boolean | null {
+    const result = this.host.commandNow(generation, command)
+    // The same command again answers what became of the first try.
+    if (!result || (!result.ok && this.isUnsettled(result.reason))) return null
+    if (!result.ok) {
+      this.refuseCategory(command, result.reason, result.detail)
+      return false
+    }
+    if (!result.workspace) return null
+    this.opened = null
+    this.acceptView(ownerId, generation, result.workspace)
+    this.reconcileCurrent()
+    if (this.queued > 0) {
+      this.opened = this.current
+      void this.enqueue(async () => this.saveChoice(generation))
+    }
+    this.publish()
+    return true
   }
 
   /**
@@ -1035,12 +1128,20 @@ export class DurableEditorStore {
           : null)
       this.written = written
       if (written?.undone) this.undone.set(written.undone.id, written.undone)
-      // The mark above an open word of an input method would cut the word in two, so it waits for its end.
-      // A command that comes next needs the new note now.
+      // The mark above an open word of an input method would cut the word in two, so it waits for its end. So do the
+      // rows of a chosen note that somebody else has changed. A command that comes next needs the new note now.
       const isWordOpen =
-        command.type === 'complete' && buffer.composing && this.queued === 1
+        (command.type === 'complete' || command.type === 'select') &&
+        buffer.composing &&
+        this.queued === 1
       if (written && !isWordOpen) this.acceptWrittenDraft(pending, written)
-      if (result.workspace) this.acceptView(pending, result.workspace)
+      if (
+        command.type === 'select' &&
+        this.opened?.categoryId === command.categoryId
+      )
+        this.opened = null
+      if (result.workspace)
+        this.acceptView(buffer.ownerId, generation, result.workspace)
       this.acceptNotice(pending)
       this.acceptFinish(pending)
       buffer.error = null
@@ -1088,21 +1189,9 @@ export class DurableEditorStore {
   ): Promise<boolean> {
     const { buffer, generation, command } = pending
     // A definite category refusal is the form's state, never the storage error.
-    if (
-      CATEGORY_COMMAND_TYPES.has(command.type) &&
-      ![
-        'storage-failed',
-        'worker-unavailable',
-        'invalid-reply',
-        'account-changed',
-      ].includes(reason)
-    ) {
+    if (CATEGORY_COMMAND_TYPES.has(command.type) && !this.isUnsettled(reason)) {
       this.uncertain.delete(buffer.ownerId)
-      this.categoryRefusal = {
-        commandId: command.commandId,
-        reason,
-        ...(detail ? { detail } : {}),
-      }
+      this.refuseCategory(command, reason, detail)
       return false
     }
     // Main refused completing an already finished row in keep mode: an intentional no-op, not a save failure.
@@ -1129,11 +1218,17 @@ export class DurableEditorStore {
         (pending.rebaseAttempts ?? 0) + 1,
       )
     }
-    const storageFailure = [
-      'storage-failed',
-      'worker-unavailable',
-      'invalid-reply',
-    ].includes(reason)
+    // Somebody else has merged the category into another one meanwhile. Its writing is there, and the letters follow.
+    if (reason === 'category-unavailable' && (await this.followMove(pending)))
+      return command.type === 'save'
+        ? this.saveThrough(
+            buffer,
+            generation,
+            pending.version,
+            (pending.rebaseAttempts ?? 0) + 1,
+          )
+        : this.saveChoice(generation)
+    const storageFailure = STORAGE_FAILURES.has(reason)
     if (!storageFailure) {
       this.uncertain.delete(buffer.ownerId)
       pending.isRefused = true
@@ -1155,25 +1250,66 @@ export class DurableEditorStore {
     )
   }
 
+  /** Whether a refusal does not settle a command: it can be saved all the same, or the same one can be saved later.
+   * @example if (this.isUnsettled(result.reason)) return null
+   */
+  private isUnsettled(reason: string): boolean {
+    return STORAGE_FAILURES.has(reason) || reason === 'account-changed'
+  }
+
+  /** Keeps why main refused a category command, for {@link categoryCommand}.
+   * @example this.refuseCategory(command, 'name-taken-local')
+   */
+  private refuseCategory(
+    { commandId }: WorkspaceCommand,
+    reason: string,
+    detail?: string,
+  ): void {
+    this.categoryRefusal = { commandId, reason, ...(detail ? { detail } : {}) }
+  }
+
+  /** Lets the note of a refused save or choice go on in the one that took over its category.
+   * @returns Whether there is such a note. A category without a trace closes its note, and its letters stay unsaved.
+   * @example if (await this.followMove(pending)) return this.saveChoice(generation)
+   */
+  private async followMove({
+    buffer,
+    generation,
+    command,
+    rebaseAttempts = 0,
+  }: PendingCommand): Promise<boolean> {
+    if (command.type !== 'save' && command.type !== 'select') return false
+    const record =
+      rebaseAttempts < 3
+        ? await this.host.draft(generation, buffer.categoryId).catch(() => null)
+        : null
+    const isMoved = record !== null && record.categoryId !== buffer.categoryId
+    if (isMoved) {
+      this.uncertain.delete(buffer.ownerId)
+      this.pending = null
+      this.moveBuffer(buffer, record)
+    } else if (this.opened === buffer) this.opened = null
+    return isMoved
+  }
+
   /** Accepts only the latest same-account workspace projection while preserving fresher sync status.
-   * @example this.acceptView(pending, workspace)
+   * @example this.acceptView(buffer.ownerId, generation, workspace)
    */
   private acceptView(
-    pending: PendingCommand,
+    ownerId: string,
+    generation: number,
     workspaceResult: NonNullable<
       Extract<OfflineCommandResult, { ok: true }>['workspace']
     >,
   ): void {
-    const { buffer, generation } = pending
     const deferred =
       this.deferred?.generation === generation ? this.deferred : null
     // Command settlement preserves buffers, but only this connection's snapshot can authorize display.
     if (
-      workspaceResult &&
       !this.initializing &&
       this.main.phase === 'ready' &&
       this.main.generation === generation &&
-      workspaceResult.ownerId === buffer.ownerId
+      workspaceResult.ownerId === ownerId
     ) {
       const sync = deferred?.sync ?? this.main.sync
       const workspace =
@@ -1291,10 +1427,12 @@ export class DurableEditorStore {
       this.notice = null
       this.deferred = null
       this.exitRequestId = null
+      this.opened = null
     }
     this.main = snapshot
     if (snapshot.phase !== 'ready') {
       this.current = null
+      this.opened = null
       this.publish()
       return
     }
@@ -1334,38 +1472,14 @@ export class DurableEditorStore {
     for (const retained of this.buffers)
       if (retained.ownerId === workspace.ownerId)
         retained.generation = generation
-    let buffer = [...this.buffers].find(
-      (item) =>
-        item.ownerId === workspace.ownerId &&
-        item.categoryId === workspace.selectedCategoryId,
-    )
-    if (!buffer) {
-      const { selectedCategoryId, draft } = workspace
-      const { length } = rowsText(draft.rows)
-      // Writing goes on at the end of a list of lines. A text in a category for notes opens at its start, as files do.
-      const usual = this.isForNotes(selectedCategoryId) ? 0 : length
-      const { start, end } = takeCaretPlace(selectedCategoryId, length) ?? {
-        start: usual,
-        end: usual,
-      }
-      buffer = {
-        ownerId: workspace.ownerId,
-        generation,
-        categoryId: workspace.selectedCategoryId,
-        base: workspace.draft,
-        rows: workspace.draft.rows,
-        version: 0,
-        finishedVersion: 0,
-        acknowledged: 0,
-        edits: [],
-        selection: { start, end, direction: 'none' },
-        selectionInputVersion: 0,
-        composing: false,
-        error: null,
-        saveFailed: false,
-      }
-      this.buffers.add(buffer)
+    const selected = {
+      categoryId: workspace.selectedCategoryId,
+      draft: workspace.draft,
     }
+    const buffer =
+      this.opened ??
+      this.findBuffer(workspace.ownerId, selected.categoryId) ??
+      this.addBuffer(workspace.ownerId, generation, selected)
     if (this.current !== buffer) this.selectionRevision++
     buffer.generation = generation
     this.current = buffer
@@ -1375,12 +1489,11 @@ export class DurableEditorStore {
       buffer.composing
     )
       return
-    if (workspace.draft.revision >= buffer.base.revision)
-      this.acceptDraft(
-        buffer,
-        { categoryId: workspace.selectedCategoryId, draft: workspace.draft },
-        buffer.acknowledged,
-      )
+    if (
+      buffer.categoryId === selected.categoryId &&
+      selected.draft.revision >= buffer.base.revision
+    )
+      this.acceptDraft(buffer, selected, buffer.acknowledged)
     if (this.main.unsavedDraft && buffer.version === 0) {
       const dirty = this.main.unsavedDraft
       if (dirty.categoryId === buffer.categoryId) {
@@ -1394,6 +1507,67 @@ export class DurableEditorStore {
         buffer.saveFailed = true
       }
     }
+  }
+
+  /** Finds the note of a category in this window, the open one first. After a merge, two can stand for one category.
+   * @example const buffer = this.findBuffer(ownerId, categoryId)
+   */
+  private findBuffer(ownerId: string, categoryId: string): Buffer | undefined {
+    const isIt = (buffer: Buffer): boolean =>
+      buffer.ownerId === ownerId && buffer.categoryId === categoryId
+    return this.current && isIt(this.current)
+      ? this.current
+      : [...this.buffers].find(isIt)
+  }
+
+  /** Opens a note that this window did not have before.
+   * @example const buffer = this.addBuffer(ownerId, generation, record)
+   */
+  private addBuffer(
+    ownerId: string,
+    generation: number,
+    { categoryId, draft }: OfflineDraftRecord,
+  ): Buffer {
+    const { length } = rowsText(draft.rows)
+    // Writing goes on at the end of a list of lines. A text in a category for notes opens at its start, as files do.
+    const usual = this.isForNotes(categoryId) ? 0 : length
+    const { start, end } = takeCaretPlace(categoryId, length) ?? {
+      start: usual,
+      end: usual,
+    }
+    const buffer: Buffer = {
+      ownerId,
+      generation,
+      categoryId,
+      base: draft,
+      rows: draft.rows,
+      version: 0,
+      finishedVersion: 0,
+      acknowledged: 0,
+      edits: [],
+      selection: { start, end, direction: 'none' },
+      selectionInputVersion: 0,
+      composing: false,
+      error: null,
+      saveFailed: false,
+    }
+    this.buffers.add(buffer)
+    return buffer
+  }
+
+  /** Lets a note go on as the one that took over its writing. Letters without an answer stay in their lines.
+   * @example this.moveBuffer(buffer, record)
+   */
+  private moveBuffer(buffer: Buffer, record: OfflineDraftRecord): void {
+    for (const other of this.buffers)
+      if (
+        other !== buffer &&
+        other.ownerId === buffer.ownerId &&
+        other.categoryId === record.categoryId &&
+        !other.edits.length
+      )
+        this.buffers.delete(other)
+    this.acceptDraft(buffer, record, buffer.acknowledged)
   }
 
   /** Applies a durable row generation while replaying only unacknowledged local edits.
@@ -1428,23 +1602,16 @@ export class DurableEditorStore {
   ): void {
     const { buffer, command } = pending
     const movingCurrent =
-      command.type === 'moveCategory' && command.sourceId === buffer.categoryId
+      (command.type === 'moveCategory' &&
+        command.sourceId === buffer.categoryId) ||
+      (command.type === 'categoryDelete' &&
+        command.categoryId === buffer.categoryId)
     if (
       command.type === 'save' ||
       movingCurrent ||
       record.categoryId === buffer.categoryId
     ) {
-      if (record.categoryId !== buffer.categoryId) {
-        for (const other of this.buffers)
-          if (
-            other !== buffer &&
-            other.ownerId === buffer.ownerId &&
-            other.categoryId === record.categoryId &&
-            !other.edits.length
-          )
-            this.buffers.delete(other)
-      }
-      this.acceptDraft(buffer, record, buffer.acknowledged)
+      this.moveBuffer(buffer, record)
       return
     }
     const target = [...this.buffers].find(
@@ -1533,6 +1700,28 @@ export class DurableEditorStore {
     )
   }
 
+  /** What main says, with the note that is open here. Main names the one before until it has saved a choice, and
+   * whoever draws the page needs the name, the rows and the letters of one note.
+   * @example const { selectedCategoryId } = this.shownMain().workspace
+   */
+  private shownMain(): OfflineEditorSnapshot {
+    const { main, current } = this
+    if (
+      main.phase !== 'ready' ||
+      !current ||
+      current.categoryId === main.workspace.selectedCategoryId
+    )
+      return main
+    return {
+      ...main,
+      workspace: {
+        ...main.workspace,
+        selectedCategoryId: current.categoryId,
+        draft: current.base,
+      },
+    }
+  }
+
   /** Publishes a fresh immutable snapshot only when state changes, omitting locked account data entirely.
    * @example this.publish()
    */
@@ -1550,7 +1739,7 @@ export class DurableEditorStore {
       (this.main.phase === 'ready' && this.main.storageError),
     )
     this.snapshot = {
-      main: this.main,
+      main: this.shownMain(),
       text: buffer ? rowsText(buffer.rows) : '',
       save: failed
         ? 'failed'
@@ -1562,7 +1751,6 @@ export class DurableEditorStore {
       error: buffer?.error ?? null,
       busy: this.queued > 0,
       exitPending: this.exitRequestId !== null,
-      isLeavingNote: this.leaving > 0,
       unsavedCategoryCount: owned.filter(
         (item) => item.edits.length > 0 || item.saveFailed,
       ).length,

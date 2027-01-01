@@ -382,7 +382,7 @@ export function createEditorOperationQueue() {
  */
 export function createEditorDispatcher(
   controller: OfflineEditorController,
-  ipc: Pick<OfflineEditorIPC, 'flush' | 'shown'>,
+  ipc: Pick<OfflineEditorIPC, 'flushOpenNote' | 'shown'>,
   enqueue = createEditorOperationQueue(),
 ) {
   return async (call: McpCall): Promise<Record<string, unknown>> =>
@@ -397,15 +397,15 @@ export function createEditorDispatcher(
         return runEditorAction(controller, snapshot, call)
       const binding = controller.mcpAccountBinding()
       try {
-        let flushed = await ipc.flush(snapshot.generation)
+        let flushed = await ipc.flushOpenNote(snapshot.generation)
         // An unacknowledged pre-write challenge cannot have dispatched the addition. Only this safe retry is automatic.
         if (
-          !flushed &&
+          !flushed.saved &&
           call.name === 'append_unfinished_task' &&
           !binding?.signal.aborted
         )
-          flushed = await ipc.flush(snapshot.generation)
-        if (!flushed)
+          flushed = await ipc.flushOpenNote(snapshot.generation)
+        if (!flushed.saved)
           throw new McpActionError(
             'flush-failed',
             'Finish typing or composing in LiveEditor and retry.',
@@ -423,7 +423,8 @@ export function createEditorDispatcher(
           controller,
           current,
           call,
-          snapshot.workspace.selectedCategoryId,
+          // The writer can have chosen a note that the workspace does not know of yet.
+          flushed.openNoteId ?? snapshot.workspace.selectedCategoryId,
         )
       } finally {
         ipc.shown()

@@ -15,6 +15,7 @@ import {
   NOTE_FILE_COMMAND_TYPES,
   type OfflineCommandResult,
   type OfflineEditorSnapshot,
+  type WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import {
   clipboard,
@@ -25,6 +26,7 @@ import {
 } from 'electron'
 
 import { typedHandle } from '../ipc/typedHandle'
+import { typedHandleNow } from '../ipc/typedHandleNow'
 import { typedSend } from '../ipc/typedSend'
 import { log } from '../logger'
 import { isTrustedDashboardNavigation } from '../utils/isTrustedDashboardNavigation'
@@ -44,20 +46,29 @@ const FLUSH_TIMEOUT_MS = 15_000
 /** A file save also waits for the end of a composition, and nothing else waits for the file save. */
 const FILE_FLUSH_TIMEOUT_MS = 120_000
 
+/** What the page says to a flush. */
+export interface FlushAnswer {
+  saved: boolean
+  /** The note that was open when the request came to the page, or null when no page could tell. */
+  openNoteId: string | null
+}
+
 type PendingFlush = {
   request: OfflineFlushRequest
   sender: Electron.WebContents
   shared: boolean
-  promise: Promise<boolean>
-  resolve: (saved: boolean) => void
+  promise: Promise<FlushAnswer>
+  resolve: (answer: FlushAnswer) => void
   timer: ReturnType<typeof setTimeout>
 }
+/** The two things in an event that tell who sent it. */
+type Sent = Pick<IpcMainInvokeEvent, 'sender' | 'senderFrame'>
 
 /** Verifies the exact current window and main frame before any account-bearing IPC access.
  * @example isCurrentWindowFrame(event, editor, isLocalEditorDocument)
  */
 function isCurrentWindowFrame(
-  event: IpcMainInvokeEvent,
+  event: Sent,
   window: BrowserWindow | null,
   document: (url: string) => boolean,
 ): boolean {
@@ -98,8 +109,8 @@ export function isTrustedAuthSender(
  */
 export class OfflineEditorIPC {
   private pending: PendingFlush | null = null
-  /** A file save that is still running, see {@link flushForFile}. */
-  private pendingFile: PendingFlush | null = null
+  /** The file saves that are still running, by the id of their request. Each means the note of its own moment. */
+  private readonly pendingFiles = new Map<string, PendingFlush>()
   private snapshotReaders = 0
   readonly signIn: SignInCoordinator
 
@@ -144,18 +155,25 @@ export class OfflineEditorIPC {
         return draft
       },
     )
+    typedHandleNow(
+      'offline-editor-draft-now',
+      async (event, generation, categoryId) => {
+        this.assertEditor(event, generation)
+        const draft = await this.controller.draftNow(generation, categoryId)
+        this.assertEditor(event, generation)
+        return draft
+      },
+    )
     typedHandle('offline-editor-snapshot', async (event) =>
       this.readSnapshot(event),
     )
-    typedHandle(
-      'offline-editor-command',
-      async (event, generation, command): Promise<OfflineCommandResult> => {
-        this.assertEditor(event)
-        // Only the File menu may name a file; a page must never choose what main reads or writes.
-        if (NOTE_FILE_COMMAND_TYPES.has(command.type))
-          return { ok: false, reason: 'invalid-command' }
-        return this.controller.command(generation, command)
-      },
+    typedHandle('offline-editor-command', async (event, generation, command) =>
+      this.runCommand(event, generation, command),
+    )
+    typedHandleNow(
+      'offline-editor-command-now',
+      async (event, generation, command) =>
+        this.runCommand(event, generation, command),
     )
     typedHandle('offline-editor-retry', (event) => {
       this.assertEditor(event)
@@ -286,25 +304,39 @@ export class OfflineEditorIPC {
       this.assertEditor(event, generation)
       return this.controller.recover(generation)
     })
-    typedHandle('offline-editor-flush-result', (event, request, saved) => {
-      this.assertEditor(event)
-      // By its id: the answer passes a schema that keeps only the known fields.
-      const slot =
-        this.pendingFile?.request.requestId === request.requestId
-          ? 'pendingFile'
-          : 'pending'
-      const pending = this[slot]
-      if (
-        !pending ||
-        pending.sender !== event.sender ||
-        pending.request.requestId !== request.requestId ||
-        pending.request.generation !== request.generation
-      )
-        return false
-      this.finishFlush(saved, slot)
-      return true
-    })
+    typedHandle(
+      'offline-editor-flush-result',
+      (event, request, saved, openNoteId) => {
+        this.assertEditor(event)
+        // By its id: the answer passes a schema that keeps only the known fields.
+        const pending = this.pendingFiles.get(request.requestId) ?? this.pending
+        if (
+          !pending ||
+          pending.sender !== event.sender ||
+          pending.request.requestId !== request.requestId ||
+          pending.request.generation !== request.generation
+        )
+          return false
+        this.finishFlush(pending, { saved, openNoteId })
+        return true
+      },
+    )
     this.registerSettings()
+  }
+
+  /** Runs a command of LiveEditor, whether its page waits for the answer or stands still for it.
+   * @example return this.runCommand(event, generation, command)
+   */
+  private async runCommand(
+    event: Sent,
+    generation: number,
+    command: WorkspaceCommand,
+  ): Promise<OfflineCommandResult> {
+    this.assertEditor(event)
+    // Only the File menu may name a file; a page must never choose what main reads or writes.
+    if (NOTE_FILE_COMMAND_TYPES.has(command.type))
+      return { ok: false, reason: 'invalid-command' }
+    return this.controller.command(generation, command)
   }
 
   /**
@@ -318,7 +350,7 @@ export class OfflineEditorIPC {
   ): Promise<OfflineEditorSnapshot> {
     this.assertEditor(event)
     // A page that starts anew cannot answer the file save of the one before.
-    this.finishFlush(false, 'pendingFile')
+    this.failFileFlushes()
     this.snapshotReaders++
     let snapshot: OfflineEditorSnapshot
     try {
@@ -458,8 +490,16 @@ export class OfflineEditorIPC {
    * @example const saved = await ipc.flush(generation)
    */
   async flush(generation: number): Promise<boolean> {
+    return (await this.flushOpenNote(generation)).saved
+  }
+
+  /** Does the same for an AI agent, which can mean the open note without its name.
+   * @example const { saved, openNoteId } = await ipc.flushOpenNote(generation)
+   */
+  async flushOpenNote(generation: number): Promise<FlushAnswer> {
     const attempt = this.requestFlush(generation)
-    if (typeof attempt === 'boolean') return attempt
+    if (typeof attempt === 'boolean')
+      return { saved: attempt, openNoteId: null }
     attempt.shared = true
     return attempt.promise
   }
@@ -472,7 +512,7 @@ export class OfflineEditorIPC {
     const attempt = this.requestFlush(generation)
     if (typeof attempt === 'boolean')
       return { saved: attempt, release: (): void => {} }
-    const saved = await attempt.promise
+    const { saved } = await attempt.promise
     return {
       saved,
       release: (): void => {
@@ -482,16 +522,18 @@ export class OfflineEditorIPC {
   }
 
   /** Saves the live buffer for {@link NoteFiles} without stopping the writer.
-   * @returns Whether everything typed before the request is on disk.
-   * @example const saved = await ipc.flushForFile(generation)
+   * @returns Whether everything typed before the request is on disk, and the note that was open then.
+   * @example const { saved, openNoteId } = await ipc.flushForFile(generation)
    */
-  async flushForFile(generation: number): Promise<boolean> {
+  async flushForFile(generation: number): Promise<FlushAnswer> {
     const attempt = this.requestFlush(generation, true)
-    return typeof attempt === 'boolean' ? attempt : attempt.promise
+    return typeof attempt === 'boolean'
+      ? { saved: attempt, openNoteId: null }
+      : attempt.promise
   }
 
   /** Reuses the current renderer challenge or starts one for the requested generation.
-   * @param keepsWriting - A file save. It has its own place, so a hide or quit can stop input at once meanwhile.
+   * @param keepsWriting - A file save. Each has a request of its own, so a hide or quit can stop input at once meanwhile.
    * @example const attempt = this.requestFlush(generation)
    */
   private requestFlush(
@@ -509,20 +551,21 @@ export class OfflineEditorIPC {
       editor.webContents.isCrashed()
     ) {
       // A dead renderer cannot reply, but main may still hold recoverable writing.
-      this.finishFlush(false)
-      this.finishFlush(false, 'pendingFile')
+      this.finishFlush(this.pending)
+      this.failFileFlushes()
       return this.controller.canLeaveWithoutRenderer(generation)
     }
-    const slot = keepsWriting ? 'pendingFile' : 'pending'
-    const running = this[slot]
-    if (
-      running?.request.generation === generation &&
-      running.sender === editor.webContents
-    )
-      return running
-    this.finishFlush(false, slot)
+    if (!keepsWriting) {
+      const running = this.pending
+      if (
+        running?.request.generation === generation &&
+        running.sender === editor.webContents
+      )
+        return running
+      this.finishFlush(running)
+    }
     let resolve: PendingFlush['resolve'] = () => undefined
-    const promise = new Promise<boolean>((done) => {
+    const promise = new Promise<FlushAnswer>((done) => {
       resolve = done
     })
     const request: OfflineFlushRequest = {
@@ -531,7 +574,7 @@ export class OfflineEditorIPC {
       ...(keepsWriting ? { keepsWriting } : {}),
     }
     const timer = setTimeout(
-      () => this.finishFlush(false, slot),
+      () => this.finishFlush(attempt),
       keepsWriting ? FILE_FLUSH_TIMEOUT_MS : FLUSH_TIMEOUT_MS,
     )
     timer.unref?.()
@@ -543,7 +586,8 @@ export class OfflineEditorIPC {
       resolve,
       timer,
     }
-    this[slot] = attempt
+    if (keepsWriting) this.pendingFiles.set(request.requestId, attempt)
+    else this.pending = attempt
     typedSend(editor.webContents, 'offline-editor-flush', request)
     return attempt
   }
@@ -665,7 +709,7 @@ export class OfflineEditorIPC {
   /** Rejects a former document, child frame, or generation before native data access.
    * @example this.assertEditor(event, generation)
    */
-  private assertEditor(event: IpcMainInvokeEvent, generation?: number): void {
+  private assertEditor(event: Sent, generation?: number): void {
     if (
       !isCurrentWindowFrame(
         event,
@@ -702,17 +746,24 @@ export class OfflineEditorIPC {
       throw new Error('Account changed')
   }
 
-  /** Completes one coalesced flush challenge and cancels its deadline.
-   * @example this.finishFlush(true)
+  /** Completes a flush challenge and cancels its deadline. Without an answer, nothing counts as saved.
+   * @example this.finishFlush(pending, { saved, openNoteId })
    */
   private finishFlush(
-    saved: boolean,
-    slot: 'pending' | 'pendingFile' = 'pending',
+    pending: PendingFlush | null,
+    answer: FlushAnswer = { saved: false, openNoteId: null },
   ): void {
-    const pending = this[slot]
-    this[slot] = null
     if (!pending) return
+    if (this.pending === pending) this.pending = null
+    this.pendingFiles.delete(pending.request.requestId)
     clearTimeout(pending.timer)
-    pending.resolve(saved)
+    pending.resolve(answer)
+  }
+
+  /** Ends all file saves that the page cannot answer any more.
+   * @example this.failFileFlushes()
+   */
+  private failFileFlushes(): void {
+    for (const pending of this.pendingFiles.values()) this.finishFlush(pending)
   }
 }

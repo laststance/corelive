@@ -13,6 +13,8 @@ import type {
   OfflineFlushRequest,
 } from '@corelive/desktop-contract/offline-editor-api'
 import type {
+  OfflineCommandResult,
+  OfflineDraftRecord,
   OfflineEditorSnapshot,
   OfflineSyncStatus,
   WorkspaceCommand,
@@ -78,11 +80,16 @@ export async function createFixture(
     snapshot = next
     for (const listener of listeners) listener(next)
   }
+  /** What the worker has said last about each note. A test cannot stand still for its thread, as the page does. */
+  const known = new Map<string, OfflineDraftRecord>()
+  for (const { id } of workspace.categories)
+    known.set(id, await worker.call('draft', { categoryId: id }))
   const apply: OfflineEditorAPI['command'] = async (generation, command) => {
     if (generation !== snapshot.generation || snapshot.phase !== 'ready')
       return { ok: false, reason: 'account-changed' }
     try {
       const { writtenDraft, ...view } = await worker.call('command', command)
+      known.set(writtenDraft.categoryId, writtenDraft)
       publish({
         phase: 'ready',
         generation,
@@ -112,12 +119,19 @@ export async function createFixture(
   const command = vi.fn(apply)
   const replyFlush = vi.fn<OfflineEditorAPI['replyFlush']>(async () => true)
   const copyWriting = vi.fn<OfflineEditorAPI['copyWriting']>(async () => true)
+  const draftNow = vi.fn<OfflineEditorAPI['draftNow']>(
+    (_generation, categoryId) => known.get(categoryId) ?? null,
+  )
+  /** Without {@link answerNow}, main is too late, and the command goes the usual way. */
+  const commandNow = vi.fn<OfflineEditorAPI['commandNow']>(() => null)
   const host: OfflineEditorAPI = {
     version: 1,
     snapshot: async () => snapshot,
     command,
+    commandNow,
     draft: async (_generation, categoryId) =>
       worker.call('draft', { categoryId }),
+    draftNow,
     retry: async () => {
       publish({
         phase: 'ready',
@@ -202,8 +216,35 @@ export async function createFixture(
     worker,
     host,
     command,
+    commandNow,
+    draftNow,
     apply,
     hold,
+    /** Does a command, and keeps its answer for the moment in which the page stands still for it. */
+    answerNow: async (input: WorkspaceCommand): Promise<void> => {
+      const result = await worker.call('command', input).then(
+        ({ writtenDraft, ...view }): OfflineCommandResult => ({
+          ok: true,
+          generation: snapshot.generation,
+          revision: view.revision,
+          workspace: view,
+          writtenDraft,
+        }),
+        (error: unknown): OfflineCommandResult => ({
+          ok: false,
+          reason:
+            error instanceof WorkspaceWorkerError
+              ? error.reason
+              : 'storage-failed',
+        }),
+      )
+      commandNow.mockReturnValueOnce(result)
+    },
+    /** Reads the note of a category as it is on the disk. */
+    saved: async (categoryId: string): Promise<string> =>
+      (await worker.call('draft', { categoryId })).draft.rows
+        .map(({ text }) => text)
+        .join('\n'),
     publish,
     replyFlush,
     copyWriting,

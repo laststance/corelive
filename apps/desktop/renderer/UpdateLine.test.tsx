@@ -71,11 +71,10 @@ async function mountLine({
   }
   function Note({ isUnsaved }: { isUnsaved: boolean }) {
     const note = useRef<HTMLTextAreaElement>(null)
-    const goBack = useNoteKeyboard(
-      note,
-      { title: null, onLeave: () => undefined },
-      () => false,
-    )
+    const goBack = useNoteKeyboard(note, {
+      title: null,
+      onLeave: () => undefined,
+    })
     return (
       <>
         <textarea ref={note} aria-label="Note" />

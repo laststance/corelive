@@ -172,6 +172,7 @@ type CategorySyncType =
   | 'parkCategory'
 type ReadType =
   | 'draft'
+  | 'draftNow'
   | 'draftPage'
   | 'pendingTotal'
   | 'syncDetails'
@@ -312,7 +313,9 @@ async function dispatchRead(
 ): Promise<unknown> {
   switch (request.type) {
     case 'draft':
-      return readDraft(request.input.categoryId)
+      return file.readProjection(draftOf(request.input.categoryId))
+    case 'draftNow':
+      return file.readCommitted(draftOf(request.input.categoryId))
     case 'draftPage': {
       const { categoryId, page } = request.input
       return file.readProjection<WorkspaceWorkerCalls['draftPage']['output']>(
@@ -571,20 +574,20 @@ async function exportArchive() {
   return {}
 }
 
-/** Reads the owned effective category draft without changing the selection.
- * @example await readDraft(categoryId)
+/** Finds the note of a category, or the one that took over its writing, without changing the selection.
+ * @returns A projection for {@link AtomicWorkspaceFile}, so that only this one note is cloned.
+ * @example await file.readProjection(draftOf(categoryId))
  */
-async function readDraft(
+function draftOf(
   requestedCategoryId: string,
-): Promise<WorkspaceWorkerCalls['draft']['output']> {
-  const state = await file.read()
-  const categoryId = effectiveCategory(
-    state,
-    z.uuid().parse(requestedCategoryId),
-  )
-  const draft = state.drafts[categoryId]
-  if (!draft) throw new WorkspaceCommandError('category-unavailable')
-  return { categoryId, draft }
+): (state: OfflineWorkspace) => WorkspaceWorkerCalls['draft']['output'] {
+  const requested = z.uuid().parse(requestedCategoryId)
+  return (state) => {
+    const categoryId = effectiveCategory(state, requested)
+    const draft = state.drafts[categoryId]
+    if (!draft) throw new WorkspaceCommandError('category-unavailable')
+    return { categoryId, draft }
+  }
 }
 
 /** Publishes a bounded view and the specifically affected draft after a durable command.

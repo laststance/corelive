@@ -720,7 +720,7 @@ await import(${JSON.stringify(workerURL)});
     )
 
     const ipc = {
-      flush: vi.fn(async () => true),
+      flushOpenNote: vi.fn(async () => ({ saved: true, openNoteId: null })),
       shown: vi.fn(),
     } as unknown as EditorRuntime['ipc']
     const actions = createAppActions({
