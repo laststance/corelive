@@ -247,11 +247,14 @@ export function CodeStep({
           correct(event)
           const { target } = event
           if (!(target instanceof HTMLInputElement)) return
+          if (!target.value.startsWith(refused.current)) refused.current = ''
           const digits = readNext(target.value, refused.current)
-          // A pasted sentence becomes its code.
-          if (target.value.length > DIGITS) target.value = digits
+          const isWhole = digits.length === DIGITS
+          // A pasted sentence becomes its code, and the next code begins without the refused one.
+          if (isWhole || digits !== readDigits(target.value))
+            target.value = digits
           // The last digit is the press on the button.
-          if (digits.length === DIGITS) void verify()
+          if (isWhole) void verify()
         }}
         onSubmit={(event: FormEvent) => {
           event.preventDefault()

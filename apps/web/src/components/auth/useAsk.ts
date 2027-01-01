@@ -175,16 +175,8 @@ export function useAsk(): {
       setAsking(button)
       newest.current += 1
       const own = newest.current
-      const run = async (): Promise<AuthReason[] | null> => {
-        const reasons = await runInOrder(calls, () => newest.current !== own)
-        // The end of this press counts one, so another press has begun since. Clerk takes every answer, also one about
-        // the sign-in before. Then it would hold that one for the open one, and the next code would go there.
-        if (newest.current > own + 1 && !isGone.current)
-          await clerk.client?.reload().catch((error: unknown) => {
-            log.warn('The open sign-in could not be read anew:', error)
-          })
-        return reasons
-      }
+      const run = async (): Promise<AuthReason[] | null> =>
+        runInOrder(calls, () => newest.current !== own)
       const answer = isLoaded ? run() : script.hasArrived.then(run)
       const reasons = await Promise.race([answer, waitForNobody(button)])
       // The form has left the page, most often because somebody is signed in. Nothing may follow here any more.

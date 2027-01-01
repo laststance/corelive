@@ -49,16 +49,11 @@ const signIn = vi.hoisted(() => ({
 const service = vi.hoisted(() => ({
   isLoaded: true,
   next: null as object | null,
-  /** Reads anew which sign-in is open. */
-  reload: vi.fn(),
 }))
 vi.mock('@clerk/nextjs', () => ({
   useSignIn: () => ({ signIn: service.next ?? signIn }),
   useUser: () => ({ isLoaded: service.isLoaded, user: null }),
-  useClerk: () => ({
-    loaded: service.isLoaded,
-    client: { signIn, reload: service.reload },
-  }),
+  useClerk: () => ({ loaded: service.isLoaded, client: { signIn } }),
   ClerkFailed: () => null,
 }))
 vi.mock('@/lib/logger', () => ({ log: { error: vi.fn(), warn: vi.fn() } }))
@@ -128,7 +123,6 @@ async function enter(identifier: string, password: string): Promise<void> {
 beforeEach(() => {
   service.isLoaded = true
   service.next = null
-  service.reload.mockReset().mockResolvedValue(undefined)
   signIn.status = 'needs_identifier'
   signIn.firstFactorVerification = { error: null, strategy: null, status: null }
   for (const call of [
@@ -2205,48 +2199,6 @@ test('Forward returns to the new password, also when an older answer came late',
   expect(screen.getByLabelText('New password')).toBeVisible()
 })
 
-// Value: protects=the right code is taken; fails_when=Clerk puts the sign-in of a late answer in the place of the open one, and the next code goes to the wrong one; no_claim=a late answer after which nobody has pressed anything.
-test('a late answer about an earlier sign-in does not take the place of the open one', async () => {
-  // Arrange: the answer about a new code for the first sign-in is on its way.
-  signIn.emailCode.verifyCode.mockResolvedValue(
-    refuse('form_code_incorrect', 'code'),
-  )
-  show()
-  await askForCode()
-  await userEvent.type(screen.getByLabelText('Code with 6 digits'), '111111')
-  const first = signIn.id
-  const late = Promise.withResolvers<undefined>()
-  signIn.emailCode.sendCode.mockImplementation(async () => {
-    await late.promise
-    signIn.id = first
-    signIn.status = 'needs_first_factor'
-    return work()
-  })
-  await userEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
-  travel('Back')
-  signIn.password.mockImplementation(async () => {
-    signIn.status = 'needs_client_trust'
-    return begin()
-  })
-  await userEvent.type(screen.getByLabelText('Password'), 'my secret words')
-  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-  await screen.findByText(/This browser is new for your account/)
-  const open = signIn.id
-  service.reload.mockImplementation(async () => {
-    signIn.id = open
-    signIn.status = 'needs_client_trust'
-    return Promise.resolve()
-  })
-
-  // Act
-  await act(async () => Promise.resolve(late.resolve(undefined)))
-  travel('Back')
-  travel('Forward')
-
-  // Assert
-  expect(screen.getByText(/This browser is new for your account/)).toBeVisible()
-})
-
 // Value: protects=a press never ends in silence; fails_when=Clerk arrives while a sign-in waits for it, and the page goes to the code of an earlier one; no_claim=how long the script takes.
 test('a sign-in that waits for the service is not left for an earlier code', async () => {
   // Arrange: after a reload Clerk still knows a code.
@@ -2327,4 +2279,47 @@ test('a refused address is named without taking the keyboard from the password',
   // Assert
   expect(screen.getByLabelText('Email address or username')).toBeInvalid()
   expect(screen.getByLabelText('Password')).toHaveFocus()
+})
+
+// Value: protects=a code is checked as it was typed; fails_when=the field is tidied before the code is whole, which moves the caret away from the missing digits; no_claim=how a code is written.
+test('missing digits can be typed in the middle of a code', async () => {
+  // Arrange
+  show()
+  await askForCode()
+  const user = userEvent.setup()
+  const field = screen.getByLabelText('Code with 6 digits')
+  await user.click(field)
+  await user.paste('12--56')
+
+  // Act
+  await user.type(field, '34', {
+    initialSelectionStart: 3,
+    initialSelectionEnd: 3,
+  })
+
+  // Assert
+  expect(signIn.emailCode.verifyCode).toHaveBeenCalledExactlyOnceWith({
+    code: '123456',
+  })
+})
+
+// Value: protects=digits are read as they stand there; fails_when=a code that was refused and deleted is still left out of what comes after it; no_claim=whether that code works.
+test('a refused code that was deleted is not left out of the next paste', async () => {
+  // Arrange
+  signIn.emailCode.verifyCode.mockResolvedValue(
+    refuse('form_code_incorrect', 'code'),
+  )
+  show()
+  await askForCode()
+  const user = userEvent.setup()
+  const field = screen.getByLabelText('Code with 6 digits')
+  await user.type(field, '123456')
+  await user.clear(field)
+
+  // Act
+  await user.paste('1234567')
+
+  // Assert
+  expect(field).toHaveValue('123456')
+  expect(signIn.emailCode.verifyCode).toHaveBeenCalledTimes(2)
 })
