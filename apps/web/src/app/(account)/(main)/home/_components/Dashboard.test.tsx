@@ -160,10 +160,30 @@ test('retrying a failed activity request shows an empty year only after the retr
   client.clear()
 })
 
+/** Everything that waits for a new height of the page. The test browser draws nothing, so a test says when it grows. */
+const pageWatchers = new Set<() => void>()
+class PageWatcher {
+  constructor(private readonly hear: () => void) {}
+  observe(element: Element): void {
+    if (element === document.body) pageWatchers.add(this.hear)
+  }
+  unobserve(): void {
+    this.disconnect()
+  }
+  disconnect(): void {
+    pageWatchers.delete(this.hear)
+  }
+}
+/** Gives the page another height, as Activity does when it has its data. */
+function growPage(): void {
+  for (const hear of [...pageWatchers]) hear()
+}
+
 test.each(['failed', 'paused'])(
   'the journal link stays in view when a %s initial activity load recovers',
   async (initialState) => {
     // Arrange
+    vi.stubGlobal('ResizeObserver', PageWatcher)
     window.history.replaceState(null, '', '/home#journal')
     heatmap.mockResolvedValue({
       data: [{ date: '2026-10-01', count: 1, categories: [] }],
@@ -206,11 +226,13 @@ test.each(['failed', 'paused'])(
 
     // Assert
     expect(await screen.findByText('1 finished line')).toBeVisible()
+    growPage()
     expect(screen.getByRole('region', { name: 'Journal' })).toHaveFocus()
     expect(scrollIntoView).toHaveBeenCalledTimes(2)
     showRange('7 days')
     expect(screen.getByRole('combobox', { name: 'Day to view' })).toBeVisible()
     expect(screen.getByText(/^Last 7 days:/)).toBeVisible()
+    vi.unstubAllGlobals()
     client.clear()
   },
 )

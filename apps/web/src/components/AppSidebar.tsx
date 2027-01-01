@@ -277,7 +277,10 @@ export const AppSidebar = function AppSidebar() {
 
         <SidebarFooter className="border-t px-4">
           {/* Outside of what scrolls, so the way back is in view with any number of categories. */}
-          <CategoryNoticeLine className="px-2 py-1" />
+          {/* EXP+ has it below its circles, near the change. */}
+          {pathname === '/exp' ? null : (
+            <CategoryNoticeLine className="px-2 py-1" />
+          )}
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={pathname === '/settings'}>

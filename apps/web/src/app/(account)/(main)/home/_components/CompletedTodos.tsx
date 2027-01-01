@@ -59,8 +59,6 @@ import { useMarkedSearch } from './useMarkedSearch'
 interface CompletedTodosProps {
   /** Dashboard categories, or undefined until the category list is available. */
   categories: readonly CompletedFilterCategory[] | undefined
-  /** Whether the first activity snapshot has rendered above this journal. */
-  hasActivityData?: boolean
   /** How many lines a whole day has; the loaded rows can end in the middle of one. */
   countByDay?: (day: string) => number | undefined
   /** One "Retry all" above stands for the journal too. */
@@ -723,7 +721,6 @@ function getLoadedEntries(
 
 function CompletedTodosContent({
   categories,
-  hasActivityData = true,
   countByDay,
   firstDay = null,
   rowsAbove = NO_ROWS,
@@ -751,11 +748,7 @@ function CompletedTodosContent({
   const { period, customDateRange, dateRange } = useJournalPeriod(searchParams)
   const includeSubcategories = searchParams.get('direct') === null
 
-  useJournalLinkFocus(
-    journalRef,
-    hasActivityData,
-    search !== '' || taskFilter !== null,
-  )
+  useJournalLinkFocus(journalRef, search !== '' || taskFilter !== null)
 
   useMarkedSearch(journalRef, canLoadJournal ? search : '')
   const isFiltered = period !== 'all' || categoryId !== null || search !== ''

@@ -4,18 +4,16 @@ import { PageHeader } from '@/app/(account)/(main)/_components/PageHeader'
 import { HelpTopic } from '@/app/(account)/(main)/_components/PageHelp'
 import { PAGE_WIDTH_CLASS } from '@/app/(account)/(main)/_components/pageWidth'
 import { CategoryNoticeLine } from '@/app/(account)/(main)/home/_components/CategoryNoticeLine'
-import { useSidebar } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCategoryNews } from '@/lib/categoryNotice'
 import { cn } from '@/lib/utils'
 
 /**
- * The page around the circles: its title, its Help, and the news about a category while the sidebar is closed.
+ * The page around the circles: its title, its Help, and the news about a category.
  * {@link ExpView} uses it in every state, so nothing jumps between them.
  * @example <ExpFrame><ExpPlaceholder /></ExpFrame>
  */
 export function ExpFrame({ children }: { children: ReactNode }) {
-  const { isMobile, state } = useSidebar()
   const { text, steps } = useCategoryNews()
   const hasNews = text !== null || steps.length > 0
   return (
@@ -58,20 +56,25 @@ export function ExpFrame({ children }: { children: ReactNode }) {
       <div className={cn(PAGE_WIDTH_CLASS, 'flex-1 space-y-8 pb-16 pt-6')}>
         {children}
       </div>
-      {/* The open sidebar says it at its end already. */}
-      {isMobile || state === 'collapsed' ? (
-        <div
-          data-page-news={hasNews || undefined}
+      {/* Below the circles, where the change was made. The sidebar leaves it to this page. */}
+      <div
+        data-page-news={hasNews || undefined}
+        className={cn(
+          'sticky bottom-0 z-10 bg-background',
+          hasNews && 'border-t',
+        )}
+      >
+        <CategoryNoticeLine
           className={cn(
-            'sticky bottom-0 z-10 bg-background',
-            hasNews && 'border-t',
+            hasNews && [
+              PAGE_WIDTH_CLASS,
+              'py-2',
+              // Undo stands right behind its text, and only on a phone at the edge where the thumb is.
+              'sm:[&>[data-category-notice]]:flex-initial',
+            ],
           )}
-        >
-          <CategoryNoticeLine
-            className={cn(hasNews && [PAGE_WIDTH_CLASS, 'py-2'])}
-          />
-        </div>
-      ) : null}
+        />
+      </div>
     </div>
   )
 }

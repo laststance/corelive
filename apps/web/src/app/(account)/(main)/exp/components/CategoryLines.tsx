@@ -118,7 +118,12 @@ export function CategoryLines({
       >
         <X />
       </Button>
-      <LinesByDay listRef={listRef} categoryId={category.id} path={path} />
+      <LinesByDay
+        listRef={listRef}
+        categoryId={category.id}
+        path={path}
+        expectedCount={total}
+      />
     </>
   )
   if (!hasRoomBeside)
@@ -177,16 +182,19 @@ export function CategoryLines({
  *
  * {@link CategoryLines} shows it. The box stays the same from loading to the last line, so it keeps the focus.
  * @param listRef - Receives the box, which takes the focus when the list opens.
- * @example <LinesByDay listRef={listRef} categoryId={3} path="Work" />
+ * @param expectedCount - How many lines the category has. The place for them is there before they are.
+ * @example <LinesByDay listRef={listRef} categoryId={3} path="Work" expectedCount={362} />
  */
 function LinesByDay({
   listRef,
   categoryId,
   path,
+  expectedCount,
 }: {
   listRef: RefObject<HTMLDivElement | null>
   categoryId: number
   path: string
+  expectedCount: number
 }) {
   const { query, lines, total, count, showMore } = useCategoryLines(categoryId)
   const today = useLocalDayKey()
@@ -275,10 +283,13 @@ function LinesByDay({
         .with({ isKnown: false }, () => (
           <div role="status" className="pt-4">
             <span className="sr-only">Loading finished lines…</span>
-            {['w-4/5', 'w-3/5', 'w-2/3'].map((width) => (
-              <div key={width} className="flex h-9 items-center gap-3">
+            {/* As many as will come, so the box does not grow under the pointer. */}
+            {Array.from({ length: Math.min(expectedCount, 14) }, (_, index) => (
+              <div key={index} className="flex h-9 items-center gap-3">
                 <Skeleton className="size-4" />
-                <Skeleton className={`h-4 ${width}`} />
+                <Skeleton
+                  className={cn('h-4', index % 2 === 0 ? 'w-4/5' : 'w-3/5')}
+                />
               </div>
             ))}
           </div>
