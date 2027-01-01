@@ -562,13 +562,14 @@ export class World {
     by: Device,
   ): void {
     for (const now of after.categories) {
-      const old = before.categories.find(({ id }) => id === now.id)
+      const earlier = before.categories.find(({ id }) => id === now.id)
       // The deletion of its main category brings it to the top, and that is no choice.
       const hasMovedUp =
         now.parentId === null &&
-        !after.categories.some(({ id }) => id === old?.parentId)
+        !after.categories.some(({ id }) => id === earlier?.parentId)
       const isSame =
-        now.name === old?.name && (now.parentId === old.parentId || hasMovedUp)
+        now.name === earlier?.name &&
+        (now.parentId === earlier.parentId || hasMovedUp)
       if (isSame) continue
       for (const side of this.macs.values())
         if (side.name !== by) side.changedElsewhere.add(now.id)
