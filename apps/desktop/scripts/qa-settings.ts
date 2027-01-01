@@ -135,6 +135,7 @@ if (!spec) {
     platform: 'darwin',
     snapshot: async () => ({ ...WORKSPACE, preferences: structuredClone(stored), account }),
     onChanged: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+    onOpenSection: () => () => {},
     onHidden: (listener) => { window.addEventListener('settings-window-hidden', listener); return () => window.removeEventListener('settings-window-hidden', listener); },
     preferences: { patch: async (_generation, command) => {
       if (command.expectedRevision !== stored.revision) return { ok:false, reason:'revision-conflict' };
