@@ -1210,11 +1210,10 @@ function setupIPCHandlers(): void {
   // Security: path is resolved from ConfigManager only — renderer cannot supply
   // an arbitrary filesystem target.
   typedHandle('config-open', async () => {
-    if (!configManager) {
-      return false
-    }
-    const { config: configPath } = configManager.getConfigPaths()
-    return openConfigFile(configPath)
+    const configPath = configManager?.provideFile()
+    if (!configPath) return false
+    await openConfigFile(configPath)
+    return true
   })
 
   // Authentication IPC handlers; `auth-set-user` from the login window also

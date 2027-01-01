@@ -700,6 +700,12 @@ test('without a shortcut, Settings names the icon that is left, and then the App
       'CoreLive has no icon and no shortcut now. Open it from the Applications folder.',
     ),
   ).toBeVisible()
+
+  // Act / Assert: the app there is called CoreLive
+  await show('Shortcuts & sound')
+  expect(screen.getByText(/^No shortcut is set\./)).toHaveTextContent(
+    'No shortcut is set. Open CoreLive from the Applications folder.',
+  )
 })
 
 // Value: protects=lines that wait for Save; fails_when=somebody leaves the section and nothing says that the lines are not saved, or the mark stays after Save; no_claim=closing the window, which keeps the text.
@@ -1096,7 +1102,7 @@ test('Escape closes an untouched category form, and leaves one with a change ope
   expect(screen.getByLabelText('Name')).toHaveValue('Reading')
   expect(
     screen.getByText(
-      'This form has a change that is not saved. Press Save or Cancel first.',
+      'This form has a change that is not saved. Press Create or Cancel first.',
     ),
   ).toBeVisible()
   expect(

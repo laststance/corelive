@@ -17,6 +17,18 @@ export const DEFAULT_CATEGORY_DESCRIPTION =
   'General is your default category. Its name and place stay as they are.'
 
 /**
+ * Says that a name is taken. The form of the website has the same words.
+ *
+ * @param name - The category that has the name, as it is written there.
+ * @param parentId - Where it stands; null is the top level.
+ * @example nameTakenCopy('General', null) // => 'There is a category called General at the top level already.'
+ */
+export const nameTakenCopy = (name: string, parentId: string | null): string =>
+  parentId === null
+    ? `There is a category called ${name} at the top level already.`
+    : `There is a category called ${name} in there already.`
+
+/**
  * Maps a refusal to its DA8 inline message.
  *
  * @param reason - The stable refusal reason from main.
@@ -25,7 +37,7 @@ export const DEFAULT_CATEGORY_DESCRIPTION =
  * @returns The exact inline copy.
  * @example
  * ```ts
- * categoryRefusalCopy('name-taken-local', 'Work') // `There's already a category called "Work" here.`
+ * categoryRefusalCopy('name-taken-local', 'Work') // 'There is a category called Work in the same place already.'
  * ```
  */
 export function categoryRefusalCopy(
@@ -36,8 +48,8 @@ export function categoryRefusalCopy(
   switch (reason) {
     case 'name-taken-local':
       return detail
-        ? `A category called "${detail}" already exists at the top level.`
-        : `There's already a category called "${name}" here.`
+        ? nameTakenCopy(detail, null)
+        : `There is a category called ${name} in the same place already.`
     case 'invalid-parent':
       return "A category inside another can't hold its own categories."
     case 'invalid-name':

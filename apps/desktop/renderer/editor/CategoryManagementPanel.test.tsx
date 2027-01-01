@@ -195,12 +195,13 @@ test('pressing Create again after a lost answer sends the same command, then onl
 test('after a refused name, Create sends a new command', async () => {
   // Arrange
   const { sent, done, user } = openForm(
-    { kind: 'create', initialName: 'Work' },
+    // Another window has just made this one, and the list here does not show it yet.
+    { kind: 'create', initialName: 'Garden' },
     { refusals: { categoryCreate: 'name-taken-local' } },
   )
   await user.click(screen.getByRole('button', { name: 'Create' }))
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'There\'s already a category called "Work" here.',
+    'There is a category called Garden at the top level already.',
   )
   await user.type(screen.getByRole('textbox', { name: 'Name' }), ' 2')
   // It was about the name before.
@@ -211,10 +212,97 @@ test('after a refused name, Create sends a new command', async () => {
 
   // Assert
   expect(sent).toMatchObject([
-    { type: 'categoryCreate', name: 'Work' },
-    { type: 'categoryCreate', name: 'Work 2' },
+    { type: 'categoryCreate', name: 'Garden' },
+    { type: 'categoryCreate', name: 'Garden 2' },
   ])
   expect(sent[1]!.commandId).not.toBe(sent[0]!.commandId)
+  expect(done).toHaveBeenCalledOnce()
+})
+
+// Value: protects=telling categories apart; fails_when=“general” stands beside “General”, or the form refuses a name that is free in its place; no_claim=names from a sync or an agent, where capitals count.
+test('a name that is taken is refused whatever its capitals, and names the category that has it', async () => {
+  // Arrange
+  const { sent, user } = openForm({ kind: 'create', initialName: ' general ' })
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'There is a category called General at the top level already.',
+  )
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
+  expect(sent).toEqual([])
+
+  // Act: inside another category the name is free
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Inside' }),
+    'Work',
+  )
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+
+  // Assert
+  expect(sent).toMatchObject([
+    { type: 'categoryCreate', name: ' general ', parentId: WORK.id },
+  ])
+})
+
+test('a category cannot move to a place where its name is taken', async () => {
+  // Arrange: “Books” is in General and in Reading
+  const { sent, user } = openForm({ kind: 'edit', categoryId: LIST[3]!.id })
+
+  // Act
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Inside' }),
+    'Reading',
+  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'There is a category called Books in there already.',
+  )
+  expect(sent).toEqual([])
+})
+
+test('somebody can change only the capitals of a category', async () => {
+  // Arrange
+  const { sent, done, user } = openForm({ kind: 'edit', categoryId: WORK.id })
+  const field = screen.getByRole('textbox', { name: 'Name' })
+
+  // Act
+  await user.clear(field)
+  await user.type(field, 'work')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(sent).toMatchObject([{ type: 'categoryRename', name: 'work' }])
+  expect(done).toHaveBeenCalledOnce()
+})
+
+// Value: protects=a category whose name differs from another one only in its capitals, for example from another Mac; fails_when=its color or its mark cannot be saved any more; no_claim=how the two came to be.
+test('of two categories that differ only in capitals, each still takes a new color and the mark for notes', async () => {
+  // Arrange
+  const { sent, done, change, user } = openForm({
+    kind: 'edit',
+    categoryId: WORK.id,
+  })
+  act(() => change(READING.id, { name: 'WORK' }))
+
+  // Act
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Color' }),
+    'Green',
+  )
+  await user.click(screen.getByRole('checkbox', { name: /^For notes/ }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(sent).toMatchObject([
+    { type: 'categoryRecolor', color: 'green' },
+    { type: 'categorySetNotesOnly', notesOnly: true },
+  ])
   expect(done).toHaveBeenCalledOnce()
 })
 
@@ -406,7 +494,7 @@ test('the old name is sent when an answer was lost, also after another name was 
 test('a first try that was never made does not stop the corrected one', async () => {
   // Arrange — the answer was lost, and on the second try the workspace refuses the old name.
   const { sent, done, user, refusals } = openForm(
-    { kind: 'create', initialName: 'Work' },
+    { kind: 'create', initialName: 'Garden' },
     { refusals: { categoryCreate: 'worker-unavailable' } },
   )
   await user.click(screen.getByRole('button', { name: 'Create' }))
@@ -418,9 +506,9 @@ test('a first try that was never made does not stop the corrected one', async ()
 
   // Assert
   expect(sent).toMatchObject([
-    { type: 'categoryCreate', name: 'Work' },
-    { type: 'categoryCreate', name: 'Work' },
-    { type: 'categoryCreate', name: 'Work 2' },
+    { type: 'categoryCreate', name: 'Garden' },
+    { type: 'categoryCreate', name: 'Garden' },
+    { type: 'categoryCreate', name: 'Garden 2' },
   ])
   expect(done).toHaveBeenCalledOnce()
 })

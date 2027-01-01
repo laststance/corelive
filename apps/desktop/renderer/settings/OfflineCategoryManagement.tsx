@@ -17,6 +17,7 @@ import {
 } from '../editor/CategoryManagementPanel'
 import { ColorDot } from '../editor/ColorDot'
 
+import { describeUnsaved } from './describeUnsaved'
 import { useSettingsSectionSelected } from './SettingsNavigation'
 import { useSettings } from './SettingsProvider'
 
@@ -331,8 +332,7 @@ export function OfflineCategoryManagement({
       >
         {isBlocked && (
           <span className="basis-full">
-            This form has a change that is not saved. Press Save or Cancel
-            first.
+            {describeUnsaved(mode?.kind === 'create' ? 'Create' : 'Save')}
           </span>
         )}
         {made && (
