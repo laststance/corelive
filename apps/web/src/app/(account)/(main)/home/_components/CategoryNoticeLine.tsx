@@ -3,14 +3,14 @@ import { match } from 'ts-pattern'
 
 import { Button } from '@/components/ui/button'
 import { useCategoryMutations } from '@/hooks/useCategoryMutations'
-import { cn } from '@/lib/utils'
-
-import { categoryFormError } from './categoryFormError'
 import {
   setCategoryNotice,
   useCategoryNotice,
   type CategoryUndo,
-} from './categoryNotice'
+} from '@/lib/categoryNotice'
+import { cn } from '@/lib/utils'
+
+import { categoryFormError } from './categoryFormError'
 import { describeDayCount } from './describeDayCount'
 import { followCategory } from './journalLink'
 

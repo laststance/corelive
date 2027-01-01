@@ -29,13 +29,13 @@ import {
   createCategoryHierarchy,
   getCategoryPath,
 } from '@/lib/categoryHierarchy'
+import { setCategoryNotice } from '@/lib/categoryNotice'
 import {
   CATEGORY_DELETE_NOT_FOUND_REASON,
   type CategoryWithCount,
 } from '@/server/schemas/category'
 
 import { categoryFormError } from './categoryFormError'
-import { setCategoryNotice } from './categoryNotice'
 import { describeDayCount } from './describeDayCount'
 import { followCategory } from './journalLink'
 

@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 
+import { setCategoryNotice } from '@/lib/categoryNotice'
 import { PERSISTED_QUERY_STORAGE_KEY } from '@/lib/constants/query'
 import { tellTabsToForget } from '@/lib/forgottenQueries'
 import { forgetKeptUndos } from '@/lib/keptUndo'
@@ -21,6 +22,8 @@ export function useForgetQueries(): () => void {
     queryClient.clear()
     openStorage()?.removeItem(PERSISTED_QUERY_STORAGE_KEY)
     forgetKeptUndos()
+    // The name of a category and its Undo belong to the account too.
+    setCategoryNotice(null)
     tellTabsToForget()
   }
 }

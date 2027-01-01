@@ -20,13 +20,13 @@ import {
   createCategoryHierarchy,
   getCategoryPath,
 } from '@/lib/categoryHierarchy'
+import { forgetPlainNotice, setCategoryNotice } from '@/lib/categoryNotice'
 import { orpc } from '@/lib/orpc/client-query'
 import type { CategoryWithCount } from '@/server/schemas/category'
 
 import { CategoryCreationForm } from './CategoryCreationForm'
 import { CategoryDeletion } from './CategoryDeletion'
 import { CategoryEditor } from './CategoryEditor'
-import { forgetPlainNotice, setCategoryNotice } from './categoryNotice'
 import { CategoryNoticeLine } from './CategoryNoticeLine'
 import { useReturnFocus } from './useReturnFocus'
 

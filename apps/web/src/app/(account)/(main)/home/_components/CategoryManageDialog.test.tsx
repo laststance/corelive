@@ -25,6 +25,7 @@ import {
 } from 'vitest'
 
 import type * as CategorySyncModule from '@/lib/category-sync-channel'
+import { setCategoryNotice } from '@/lib/categoryNotice'
 import { orpc } from '@/lib/orpc/client-query'
 import type { CategoryWithCount } from '@/server/schemas/category'
 import {
@@ -36,7 +37,6 @@ import {
 } from '@/test/orpcServer'
 
 import { CategoryManageDialog } from './CategoryManageDialog'
-import { setCategoryNotice } from './categoryNotice'
 
 // Clerk is the auth boundary, not the API: without this the dialog's query
 // never enables and MSW is never reached.

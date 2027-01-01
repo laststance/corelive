@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { setCategoryNotice, useCategoryNotice } from '@/lib/categoryNotice'
 import { keepUndo, readKeptUndo } from '@/lib/keptUndo'
 
 import { useLogout } from './useLogout'
@@ -56,6 +57,22 @@ test('after logging out the undo of the Skill Tree is not kept', async () => {
 
   // Assert
   expect(readKeptUndo(7)).toEqual([])
+})
+
+// Value: protects=the next person in this tab sees no category of the one before; fails_when=the message of a deletion and its Undo outlive the sign-out; no_claim=what the server answers to such an Undo, which categoryRestore.test.ts has.
+test('after logging out the message about a category is gone', async () => {
+  // Arrange
+  signOut.mockResolvedValue(undefined)
+  const { result: notice } = renderHook(useCategoryNotice)
+  act(() => setCategoryNotice({ text: 'Work is deleted.' }))
+  expect(notice.current).toEqual({ text: 'Work is deleted.' })
+  const { result } = openSignedInPage()
+
+  // Act
+  await act(async () => result.current.logOut())
+
+  // Assert
+  expect(notice.current).toBeNull()
 })
 
 test('when logging out fails, the person still sees their lines and learns it', async () => {

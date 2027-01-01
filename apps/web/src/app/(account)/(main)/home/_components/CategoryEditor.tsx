@@ -6,6 +6,7 @@ import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
 import { useCategoryMutations } from '@/hooks/useCategoryMutations'
 import { getCategoryPath } from '@/lib/categoryHierarchy'
+import { setCategoryNotice } from '@/lib/categoryNotice'
 import { isFocusFree } from '@/lib/isFocusFree'
 import type { CategoryWithCount } from '@/server/schemas/category'
 
@@ -18,7 +19,6 @@ import {
   isNameRefusal,
 } from './CategoryCreationForm'
 import { categoryFormError } from './categoryFormError'
-import { setCategoryNotice } from './categoryNotice'
 
 /**
  * Everything about one category, opened in the place of its row: name, color, parent, a new subcategory and

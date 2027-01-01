@@ -24,6 +24,7 @@ import {
 import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { useCategoryMutations } from '@/hooks/useCategoryMutations'
 import { getColorDotClass } from '@/lib/category-colors'
+import { setCategoryNotice } from '@/lib/categoryNotice'
 import { pickUnusedCategoryColor } from '@/lib/pickUnusedCategoryColor'
 import { cn } from '@/lib/utils'
 import {
@@ -33,7 +34,6 @@ import {
 } from '@/server/schemas/category'
 
 import { categoryFormError } from './categoryFormError'
-import { setCategoryNotice } from './categoryNotice'
 
 /**
  * Blocks composition control keys before forms or cmdk treat them as commands.
