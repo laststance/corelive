@@ -1,12 +1,14 @@
 import { ORPCError } from '@orpc/client'
 import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { match } from 'ts-pattern'
 
 import { Button } from '@/components/ui/button'
 import { useCategoryMutations } from '@/hooks/useCategoryMutations'
 import {
+  beginCategoryUndo,
   finishCategoryUndo,
+  refuseCategoryUndo,
   useCategoryNews,
   type CategoryUndo,
 } from '@/lib/categoryNotice'
@@ -26,20 +28,15 @@ import { leaveCategory, returnToCategory } from './journalLink'
  * there with its own, so a person can go back step by step.
  *
  * "Manage categories" has it above its list. The sidebar has it at its end, outside of what scrolls, so it is
- * always in view. An undo that is refused says why, and can be pressed again.
+ * always in view, and EXP+ below its circles. An undo that is refused says why, and can be pressed again.
  * @example <CategoryNoticeLine />
  */
 export function CategoryNoticeLine({ className }: { className?: string }) {
   const queryClient = useQueryClient()
-  const { text, steps } = useCategoryNews()
+  const { text, steps, undoing, refusal } = useCategoryNews()
   const step = steps.at(-1)
   const textRef = useRef<HTMLParagraphElement>(null)
-  const [isUndoing, setIsUndoing] = useState(false)
-  /** Why the undo of this very step did not work. */
-  const [refusal, setRefusal] = useState<{
-    step: typeof step
-    reason: string
-  } | null>(null)
+  const isUndoing = undoing !== null
   const { deleteMutation, updateMutation, restoreMutation } =
     useCategoryMutations({ isExplaining: () => true })
 
@@ -74,8 +71,7 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
   const undoLast = async (): Promise<void> => {
     // A second press would send it again.
     if (isUndoing || !step) return
-    setIsUndoing(true)
-    setRefusal(null)
+    beginCategoryUndo(queryClient, step)
     try {
       const { text: news, restored } = await takeBack(step.undo)
       finishCategoryUndo(queryClient, step, news, restored)
@@ -90,9 +86,7 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
           describeLateUndo(step.undo, failure),
         )
         textRef.current?.focus()
-      } else setRefusal({ step, reason: categoryFormError(failure) })
-    } finally {
-      setIsUndoing(false)
+      } else refuseCategoryUndo(queryClient, step, categoryFormError(failure))
     }
   }
 
@@ -110,7 +104,7 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
         data-category-notice
         role="status"
         tabIndex={-1}
-        className="wrap-anywhere min-w-0 flex-1 basis-40 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-w-0 flex-1 basis-40 rounded-sm wrap-anywhere outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {text ? <p>{text}</p> : null}
         {step ? (

@@ -242,11 +242,11 @@ function holdAnswers(): () => void {
   return release
 }
 
-/** Gives the window the room that the lines need beside a category; without it they open in a dialog. */
-function openWideWindow(): void {
+/** Gives the window the room that the lines need beside a category, or takes it; without it they open in a dialog. */
+function setRoomBeside(hasRoom: boolean): void {
   vi.stubGlobal('matchMedia', (media: string) => ({
     media,
-    matches: media.includes('min-width: 1024px'),
+    matches: hasRoom && media.includes('min-width: 1024px'),
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }))
@@ -392,7 +392,9 @@ test('when today cannot load, the totals stay, and Retry today brings it', async
   const user = userEvent.setup()
   await openPage()
   const retry = await screen.findByRole('button', { name: 'Retry today' })
-  expect(screen.getByText('What today added could not load.')).toBeVisible()
+  expect(
+    screen.getByText('What today added could not load. The totals are right.'),
+  ).toBeVisible()
   expect(readCircles()).toContain('Work, 4 finished lines')
 
   // Act
@@ -405,6 +407,25 @@ test('when today cannot load, the totals stay, and Retry today brings it', async
   expect(readCircles()).toContain('Work, 4 finished lines, 3 today')
   // The button is gone, and the keyboard goes on at what took its place.
   await vi.waitFor(() => expect(today.closest('p')).toHaveFocus())
+})
+
+test('when the totals cannot refresh either, the page does not say that they are right', async () => {
+  // Arrange
+  server.isTodayFailing = true
+  const { client } = await openPage()
+  await screen.findByText(
+    'What today added could not load. The totals are right.',
+  )
+
+  // Act
+  server.isListFailing = true
+  await act(async () => client.invalidateQueries())
+
+  // Assert
+  expect(
+    await screen.findByText('What today added could not load.'),
+  ).toBeVisible()
+  expect(screen.queryByText(/The totals are right/)).not.toBeInTheDocument()
 })
 
 test('while today is asked for again, the page still says what is missing', async () => {
@@ -420,12 +441,16 @@ test('while today is asked for again, the page still says what is missing', asyn
 
   // Assert
   expect(await screen.findByRole('button', { name: 'Retrying…' })).toHaveFocus()
-  expect(screen.getByText('What today added could not load.')).toBeVisible()
+  expect(
+    screen.getByText('What today added could not load. The totals are right.'),
+  ).toBeVisible()
 
   // Act: the next answer is no better, and the page asks again by itself.
   answer()
   expect(
-    await screen.findByText(/^What today added could not load\. Last try: /),
+    await screen.findByText(
+      /^What today added could not load\. The totals are right\. Last try: /,
+    ),
   ).toBeVisible()
   void client.invalidateQueries()
 
@@ -616,7 +641,7 @@ test.each([
   'in $window the list closes with its cross and with Escape, and the focus goes back to the category',
   async ({ matches }) => {
     // Arrange
-    if (matches) openWideWindow()
+    setRoomBeside(matches)
     const user = userEvent.setup()
     await openPage()
     const work = await screen.findByRole('button', { name: /^Work, / })
@@ -886,6 +911,31 @@ test('a category gets a new name in the form of Manage categories, and the focus
   ])
 })
 
+// Value: protects=the way back near the change; fails_when=the message with Undo is missing below the circles while the sidebar is open; no_claim=that the sidebar leaves it to the page, which AppSidebar.test.tsx has.
+test('with the sidebar open, the message with Undo stands below the circles too', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <SidebarProvider defaultOpen>
+        <ExpView />
+      </SidebarProvider>
+    </QueryClientProvider>,
+  )
+  await user.click(await screen.findByRole('button', { name: 'Add category' }))
+
+  // Act
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Garden')
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+
+  // Assert
+  expect(await screen.findByText('Garden is added.')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible()
+})
+
 test('a deleted category gives its lines to the chosen one, and Undo is the next stop', async () => {
   // Arrange
   const user = userEvent.setup()
@@ -954,7 +1004,7 @@ test('a late answer does not close the form of another category, and its typed n
 
 test('lists and forms leave the history of the browser alone, and a press on another category opens it', async () => {
   // Arrange
-  openWideWindow()
+  setRoomBeside(true)
   const back = vi.spyOn(window.history, 'back')
   const steps = window.history.length
   const user = userEvent.setup()

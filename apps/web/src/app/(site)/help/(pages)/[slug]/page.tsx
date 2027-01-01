@@ -27,7 +27,7 @@ import type { Article, Way } from '../../_content/types'
 /** A line of its own, so it has room for a finger. */
 const FURTHER_LINK_CLASS = cn(
   TEXT_LINK_CLASS,
-  'pointer-coarse:py-3 inline-block py-1',
+  'inline-block py-1 pointer-coarse:py-3',
 )
 
 /** The title of a part. The one that a link led to gets the quiet fill of the rows in the reference. */
@@ -104,10 +104,10 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
     >
       <div>
         <BackToHelp topic={topic.title} />
-        <h1 className="type-h1 mt-2 text-balance leading-tight tracking-tight">
+        <h1 className="mt-2 type-h1 leading-tight tracking-tight text-balance">
           {question}
         </h1>
-        <p className="type-lead mt-4 max-w-[36rem] text-pretty">
+        <p className="mt-4 max-w-[36rem] type-lead text-pretty">
           <InlineText text={answer} />
         </p>
 
@@ -140,7 +140,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           <h2 id="also-useful" className="type-h3">
             Also useful
           </h2>
-          <ul className="type-body mt-2 flex flex-wrap gap-x-8">
+          <ul className="mt-2 flex flex-wrap gap-x-8 type-body">
             {further.map((target) => (
               <li key={target}>
                 {/* An address with a row in it is for the browser, which gives that row the focus. */}
@@ -264,7 +264,7 @@ function ArticleBody({ article }: { article: Article }) {
             </h2>
             <ul className="mt-3 list-disc space-y-3 pl-5 marker:text-muted-foreground">
               {notes.map((note) => (
-                <li key={note} className="type-body text-pretty leading-6">
+                <li key={note} className="type-body leading-6 text-pretty">
                   <InlineText text={note} />
                 </li>
               ))}
@@ -303,13 +303,13 @@ function Ways({ ways }: { ways: readonly Way[] }) {
               <a
                 href={`#${anchorFor(title)}`}
                 aria-label={`Link to ${plainText(title)}`}
-                className="pointer-coarse:hidden shrink-0 rounded-sm px-1 text-muted-foreground opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/title:opacity-100"
+                className="shrink-0 rounded-sm px-1 text-muted-foreground opacity-0 outline-none group-hover/title:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:hidden"
               >
                 #
               </a>
             </div>
             {text && (
-              <p className="text-pretty text-base leading-7">
+              <p className="text-base leading-7 text-pretty">
                 <InlineText text={text} />
               </p>
             )}
@@ -320,10 +320,10 @@ function Ways({ ways }: { ways: readonly Way[] }) {
               <dl className="space-y-4">
                 {terms.map(({ name, text: meaning }) => (
                   <div key={name}>
-                    <dt className="font-medium leading-7">
+                    <dt className="leading-7 font-medium">
                       <InlineText text={name} />
                     </dt>
-                    <dd className="text-pretty leading-6">
+                    <dd className="leading-6 text-pretty">
                       <InlineText text={meaning} />
                     </dd>
                   </div>
@@ -347,7 +347,7 @@ function Ways({ ways }: { ways: readonly Way[] }) {
 function Worked({ text }: { text: string }) {
   return (
     <p className="grid grid-cols-[2.25rem_minmax(0,1fr)] text-base leading-7">
-      <Check aria-hidden="true" className="ml-0.5 mt-1 size-5" />
+      <Check aria-hidden="true" className="mt-1 ml-0.5 size-5" />
       <span className="text-pretty">
         <strong className="font-semibold">It worked when:</strong>{' '}
         <InlineText text={text} />
@@ -367,7 +367,7 @@ function Signs({ article: { worked, stuck = [] } }: { article: Article }) {
           key={sign}
           className="grid grid-cols-[2.25rem_minmax(0,1fr)] text-base leading-7"
         >
-          <CircleHelp aria-hidden="true" className="ml-0.5 mt-1 size-5" />
+          <CircleHelp aria-hidden="true" className="mt-1 ml-0.5 size-5" />
           <span className="text-pretty">
             <strong className="font-semibold">
               <InlineText text={sign} />
@@ -392,7 +392,7 @@ function BeforeYouStart({ text }: { text: string }) {
         <h2 id="before-you-start" className="font-semibold">
           Before you start
         </h2>
-        <p className="mt-1 text-pretty leading-6">
+        <p className="mt-1 leading-6 text-pretty">
           <InlineText text={text} />
         </p>
       </div>

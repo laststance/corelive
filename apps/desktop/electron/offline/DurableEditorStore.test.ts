@@ -1109,6 +1109,323 @@ test('Undo names the note of the category when an agent gave the old line other 
   ])
 })
 
+/** Does what an agent does in the open app: it changes the workspace, and main tells the window.
+ * @example await asAgent(fixture, { type: 'correctTime', commandId, completionId, completedAt })
+ */
+async function asAgent(
+  { worker, publish }: Awaited<ReturnType<typeof createFixture>>,
+  command: WorkspaceCommand,
+): Promise<void> {
+  const { writtenDraft: _, ...workspace } = await worker.call(
+    'command',
+    command,
+  )
+  publish({ phase: 'ready', generation: 0, sync: LOCAL_ONLY_SYNC, workspace })
+}
+
+/** Lists the finished lines as Details does, each with the row that it has.
+ * @example const [run] = await readRecords(worker)
+ */
+async function readRecords(worker: WorkspaceWorkerClient) {
+  const { completions } = await worker.call('undoHistory', {
+    offset: 0,
+    limit: 20,
+  })
+  return completions
+}
+
+// Value: protects=the time of a finished line; fails_when=Shift+Command+Z comes before the answer to Command+Z and takes the next line with the same words; no_claim=how long an answer takes.
+test('Shift+Command+Z before the answer to Command+Z finishes nothing, and the next press finishes the same line', async () => {
+  // Arrange
+  const fixture = await createFixture('Run\nRun')
+  const { store, worker } = fixture
+  await store.completeAt(0)
+  const [before] = await readRecords(worker)
+  const answer = fixture.hold('undo')
+  const undoing = store.undo(store.lastFinish()!.id)
+  await answer.ready()
+
+  // Act
+  const isTaken = store.redoFinish()
+  answer.release()
+  await undoing
+  await store.flush()
+
+  // Assert
+  expect(isTaken).toBe(true)
+  expect(store.getSnapshot().text).toBe('Run\nRun')
+  expect(await readRecords(worker)).toEqual([])
+
+  // Act
+  store.redoFinish()
+  await store.flush()
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('- [x] Run\nRun')
+  expect(await readRecords(worker)).toMatchObject([
+    { lineId: before!.lineId, completedAt: before!.completedAt },
+  ])
+})
+
+/** Finishes Tea and Run and takes both back, so that Shift+Command+Z finishes Tea first and then Run.
+ * @example const { fixture, times } = await undoTwoLines()
+ */
+async function undoTwoLines() {
+  const fixture = await createFixture('Tea\nRun')
+  const { store, worker } = fixture
+  await store.completeAt(0)
+  await store.completeAt(10)
+  const times = Object.fromEntries(
+    (await readRecords(worker)).map((line) => [line.title, line.completedAt]),
+  )
+  await store.undo(store.lastFinish()!.id)
+  await store.undo(store.lastFinish()!.id)
+  return { fixture, times }
+}
+
+// Value: protects=the time of a line that is finished again; fails_when=its row is free until the line before it is done, and Command+Enter takes it with the time of now; no_claim=none beyond protects.
+test('Command+Enter on a line that Shift+Command+Z finishes already changes nothing', async () => {
+  // Arrange
+  const { fixture, times } = await undoTwoLines()
+  const { store, worker } = fixture
+  const answer = fixture.hold('complete')
+  store.redoFinish()
+  await answer.ready()
+  store.redoFinish()
+
+  // Act
+  const finishing = store.completeAt(5)
+  answer.release()
+  await store.flush()
+
+  // Assert
+  await expect(finishing).resolves.toBe(false)
+  expect(store.getSnapshot().text).toBe('- [x] Tea\n- [x] Run')
+  const records = await readRecords(worker)
+  expect(
+    Object.fromEntries(records.map((line) => [line.title, line.completedAt])),
+  ).toEqual(times)
+})
+
+// Value: protects=a file that has what somebody did before Command+S; fails_when=the second of two lines is finished only after the file was written; no_claim=the file itself, see NoteFiles.test.ts.
+test('a file save has both lines that Shift+Command+Z finished before it', async () => {
+  // Arrange: main reads the note for the file as soon as the window answers.
+  const { fixture } = await undoTwoLines()
+  const { store, replyFlush } = fixture
+  const confirmed: string[] = []
+  replyFlush.mockImplementation(async () => {
+    confirmed.push(store.getSnapshot().text)
+    return true
+  })
+  const answer = fixture.hold('complete')
+  store.redoFinish()
+  await answer.ready()
+  store.redoFinish()
+
+  // Act
+  fixture.requestFileFlush()
+  answer.release()
+
+  // Assert
+  await vi.waitFor(() => expect(confirmed).toHaveLength(1))
+  expect(confirmed).toEqual(['- [x] Tea\n- [x] Run'])
+})
+
+// Value: protects=a line that somebody finishes again on the way to another category; fails_when=the other note is open before the line is looked for, and nothing can finish it any more; no_claim=none beyond protects.
+test('Shift+Command+Z just before another category opens finishes the line in its note', async () => {
+  // Arrange
+  const fixture = await createFixture('Tea')
+  const { store, worker } = fixture
+  await store.completeAt(0)
+  const [before] = await readRecords(worker)
+  await store.undo(store.lastFinish()!.id)
+  const answer = fixture.hold('select')
+  const selecting = store.command({
+    type: 'select',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_TWO,
+  })
+  await answer.ready()
+
+  // Act
+  store.redoFinish()
+  answer.release()
+  await selecting
+  await store.flush()
+
+  // Assert
+  await vi.waitFor(async () =>
+    expect(await readRecords(worker)).toMatchObject([
+      { title: 'Tea', completedAt: before!.completedAt },
+    ]),
+  )
+  const { draft } = await worker.call('draft', { categoryId: CATEGORY_ONE })
+  expect(draft.rows.map(({ text }) => text)).toEqual(['- [x] Tea'])
+})
+
+// Value: protects=words that an agent wrote; fails_when=they stand in the row of the undone line and get its time; no_claim=what the agent sees.
+test('Shift+Command+Z finishes nothing when an agent gave the row other words', async () => {
+  // Arrange
+  const fixture = await createFixture('Tea')
+  const { store, worker } = fixture
+  await store.completeAt(0)
+  await store.undo(store.lastFinish()!.id)
+  const { draft } = await worker.call('draft', { categoryId: CATEGORY_ONE })
+  await asAgent(fixture, {
+    type: 'save',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_ONE,
+    baseRevision: draft.revision,
+    rows: [{ id: draft.rows[0]!.id, text: 'Coffee' }],
+  })
+
+  // Act
+  store.redoFinish()
+  await store.flush()
+
+  // Assert
+  expect(store.getSnapshot()).toMatchObject({ text: 'Coffee', error: null })
+  expect(await readRecords(worker)).toEqual([])
+})
+
+// Value: protects=a corrected time and category; fails_when=Undo and Shift+Command+Z bring back those from before the correction; no_claim=a correction after the Undo.
+test('Shift+Command+Z keeps the time and the category that an agent gave the line', async () => {
+  // Arrange
+  const fixture = await createFixture('Tea')
+  const { store, worker } = fixture
+  await store.completeAt(0)
+  const completionId = store.lastFinish()!.id
+  await asAgent(fixture, {
+    type: 'correctTime',
+    commandId: randomUUID(),
+    completionId,
+    completedAt: 1_767_225_600_000,
+  })
+  await asAgent(fixture, {
+    type: 'moveCompletion',
+    commandId: randomUUID(),
+    completionId,
+    categoryId: CATEGORY_TWO,
+  })
+  await store.undo(completionId)
+
+  // Act
+  store.redoFinish()
+
+  // Assert
+  await vi.waitFor(async () =>
+    expect(await readRecords(worker)).toMatchObject([
+      {
+        title: 'Tea',
+        completedAt: 1_767_225_600_000,
+        categoryId: '00000000-0000-4000-8000-000000000002',
+      },
+    ]),
+  )
+  expect(store.getSnapshot().text).toBe('- [x] Tea')
+})
+
+// Value: protects=words that an agent wrote; fails_when=Command+Enter waits for a save, the agent changes the row meanwhile, and the new words are finished; no_claim=a change after the line was finished.
+test('Command+Enter that waits finishes nothing when an agent gave the row other words meanwhile', async () => {
+  // Arrange
+  const fixture = await createFixture('Tea\nRead')
+  const { store, worker } = fixture
+  const save = fixture.hold('save')
+  store.edit('Tea\nReading', { start: 8, end: 8 })
+  const saving = store.flush()
+  await save.ready()
+  const finishing = store.completeAt(0)
+
+  // Act
+  const { draft } = await worker.call('draft', { categoryId: CATEGORY_ONE })
+  await asAgent(fixture, {
+    type: 'save',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_ONE,
+    baseRevision: draft.revision,
+    rows: draft.rows.map((row) =>
+      row.text === 'Tea' ? { ...row, text: 'Coffee' } : row,
+    ),
+  })
+  save.release()
+  await saving
+
+  // Assert
+  await expect(finishing).resolves.toBe(false)
+  expect(store.getSnapshot()).toMatchObject({
+    text: 'Coffee\nReading',
+    error: 'The line changed before it could be completed. Try again.',
+  })
+  expect(await readRecords(worker)).toEqual([])
+})
+
+// Value: protects=one line for one finished thing, and its record; fails_when=Undo adds the words of a line that was cut and pasted, or opens that row by its words; no_claim=what the writer does about it.
+test.each([
+  ['the same note', CATEGORY_ONE, 'Read\n- [x] Tea'],
+  ['another note', CATEGORY_TWO, 'Destination writing\n- [x] Tea'],
+])(
+  'Undo changes nothing after the finished line was cut and pasted into %s',
+  async (_where, categoryId, text) => {
+    // Arrange
+    const { store, worker } = await createFixture('Tea\nRead')
+    await store.completeAt(0)
+    const [record] = await readRecords(worker)
+    store.edit('Read', { start: 0, end: 10 })
+    await store.command({
+      type: 'select',
+      commandId: randomUUID(),
+      categoryId,
+    })
+    const end = text.length - '\n- [x] Tea'.length
+    store.edit(text, { start: end, end })
+    await store.flush()
+
+    // Act
+    const noteId = await store.undo(record!.id)
+
+    // Assert
+    expect(noteId).toBeNull()
+    expect(store.getSnapshot()).toMatchObject({
+      text,
+      error: 'That change could not be applied. Your writing is still saved.',
+    })
+    expect(await readRecords(worker)).toEqual([record])
+  },
+)
+
+// Value: protects=a word that an input method still holds open; fails_when=the mark of the finished line is written above it, and Chromium ends the word in the middle; no_claim=what an input method sends, which was tried in Chromium.
+test('the mark of a finished line waits for the end of a word that was started before it came', async () => {
+  // Arrange
+  const fixture = await createFixture('Tea')
+  const { store, worker } = fixture
+  const answer = fixture.hold('complete')
+  const finishing = store.completeAt(3)
+  await answer.ready()
+  store.setComposing(true)
+  store.edit('Tea\n', { start: 3, end: 3 })
+  store.edit('Tea\nｋ', { start: 4, end: 4 })
+
+  // Act
+  answer.release()
+  await finishing
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('Tea\nｋ')
+
+  // Act
+  store.edit('Tea\n川', { start: 5, end: 5 })
+  store.setComposing(false)
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('- [x] Tea\n川')
+  await store.flush()
+  const { draft } = await worker.call('open', null)
+  expect(draft.rows.map(({ text }) => text)).toEqual(['- [x] Tea', '川'])
+  expect(await readRecords(worker)).toMatchObject([
+    { title: 'Tea', lineId: draft.rows[0]!.id },
+  ])
+})
+
 // Value: protects=all later writing after one command that main refuses by its form; fails_when=the command is kept as "maybe saved" and sent again before every save, so nothing is saved until a restart; no_claim=which commands the schema refuses.
 test('writing is saved after main refused a command by its form', async () => {
   // Arrange
@@ -1306,14 +1623,12 @@ test('"Finish again" finds its own row when the title ends with half an emoji', 
 test('a line that was archived and then corrected keeps its words and its time', async () => {
   // Arrange
   const { store, worker } = await createFixture('Coffee\nTea')
-  await store.completeAt(7)
-  const first = await worker.call('undoHistory', { offset: 0, limit: 20 })
   const line = {
-    ...first.completions[0]!,
-    completedAt: first.completions[0]!.completedAt - 72 * 60 * 60 * 1000,
+    completionId: randomUUID(),
+    completedAt: Date.now() - 72 * 60 * 60 * 1000,
+    timezone: 'Asia/Tokyo',
   }
-  const noteId = await store.undo(line.id)
-  await store.finishAgain(line, noteId!)
+  await store.completeAt(7, line)
   await worker.call('archive', null)
 
   // Act: the words get replaced, and the caret goes to the first line.

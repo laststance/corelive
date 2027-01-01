@@ -57,7 +57,7 @@ export function SaveImageButton({
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       {/* The choice comes first, because the press already makes the picture. */}
       {detailLabel ? (
-        <div className="pointer-coarse:min-h-11 flex items-center gap-2">
+        <div className="flex items-center gap-2 pointer-coarse:min-h-11">
           <Checkbox
             id={detailId}
             checked={withDetails}
@@ -87,7 +87,7 @@ export function SaveImageButton({
       <p
         ref={newsRef}
         role="status"
-        className="type-small scroll-mb-6 text-muted-foreground"
+        className="scroll-mb-6 type-small text-muted-foreground"
       >
         {step === 'saved' ? 'Saved to your downloads.' : null}
         {step === 'failed'

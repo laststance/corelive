@@ -1,0 +1,105 @@
+# Sends the Chrome extension to the Chrome Web Store, which reviews and then publishes it.
+#
+#   1. Raise "version" in apps/desktop/chrome-extension/manifest.json. The store takes only a higher
+#      one.
+#   2. Merge, and push the tag `chrome-v<version>` on that commit of main.
+#
+# By hand it is a dry run until you say otherwise: it signs in, reads the state of the item, and
+# changes nothing. Run it after a change of the secrets:
+#   gh workflow run release-chrome-extension.yml
+#
+# Secrets of the environment `chrome-web-store`, which opens only for `main` and for `chrome-v*`:
+#   - CHROME_EXTENSION_ID: the id of the item, on its page in the dashboard of the store
+#   - CHROME_PUBLISHER_ID: in the dashboard under Settings
+#   - CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL and CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: from a JSON key of
+#     the service account. A publisher has one, and laststance/clean-url uses it too, so each
+#     repository has a key of its own.
+#
+# The texts and pictures of the item stand in apps/desktop/chrome-extension/store. The store takes
+# them by hand only. A tag `v*` of the Mac app does not start this, and this makes no GitHub release,
+# because the app and the download page look for the newest one.
+name: Release Chrome extension
+
+on:
+  push:
+    tags:
+      - 'chrome-v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only sign in and read the state of the item'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+# One submission after the other, and none is stopped halfway. A dry run stands outside of this line:
+# GitHub lets only one run wait, and a second one would take the place of a release that waits.
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && format('release-chrome-extension-dry-run-{0}', github.run_id) || 'release-chrome-extension' }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare environment
+        uses: ./.github/actions/prepare
+
+      - name: Match the tag to the extension
+        if: github.ref_type == 'tag'
+        run: node -e "require('node:assert/strict').equal(process.env.GITHUB_REF_NAME, 'chrome-v' + require('./apps/desktop/chrome-extension/manifest.json').version)"
+
+      - name: Build the ZIP for the store
+        run: pnpm build:extension
+
+      - name: Test the extension and its ZIP
+        run: pnpm --filter @corelive/desktop exec vitest run --config vitest.config.electron.ts chrome-extension
+
+      - name: Keep the ZIP for the next job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chrome-extension
+          path: apps/desktop/dist/chrome-store/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  # The only job with the secrets. It installs no package.
+  submit:
+    needs: package
+    environment: chrome-web-store
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '26.12.1'
+
+      - name: Download the ZIP
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: chrome-extension
+          path: ${{ runner.temp }}/chrome-extension
+
+      - name: Read the state of the item, or submit the new version
+        env:
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: node apps/desktop/scripts/submit-chrome.mjs --zip "$RUNNER_TEMP"/chrome-extension/corelive-chrome-*.zip

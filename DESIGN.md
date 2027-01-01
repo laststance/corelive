@@ -350,6 +350,12 @@ A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border,
 
 **Settings â–¸ AI agents** has one line for each agent: its name, its state in words below the name, and one outlined button at the right, in the same row as every other setting. No agent has a logo or a filled button. The next step and a failure stand in the row itself, and stay until the state changes. A command there stands in `CodeLine` too.
 
+### The small window in Chrome
+
+One filled button, and the message below it in one sentence. **Help** stands last, underlined and in ink, and only while something keeps the page from being added. It is not there while nobody knows whether the page was added, because its new tab closes the window, and the next one would add the page again.
+
+The pictures in the Chrome Web Store show the real windows at twice their size on the quiet fill, each with one sentence. The two promo pictures have the icon of the app, one finished line, and days of a year on dark paper.
+
 ### The heatmap
 
 One cell is one day, and the grid shows 365 days in weeks that start on Monday. A cell is a button that opens its day. The arrow keys move by day and by week. The fullest day of each month has a thin ring. The legend gives the numbers of each level.
@@ -366,13 +372,15 @@ The circle has the color of the heatmap, because it counts the same lines: 0, 1â
 
 "+2 today" stands in ink beside the total, because it is the news of the page, and the circle gets the ink ring that today has in the heatmap. It is never "+0": a category without a line from today says nothing. In a column of less than 20rem it stands below the total, so that the name keeps its room. The line above the circles gives the sum of the day, in H3, and opens the day with these lines, as on the Dashboard. On a day without a line it says "No finished line from today yet.", which is also true when a Mac has not sent its lines. One message stands there at a time, and when today cannot load, it says so, because a missing number would look like a day without work.
 
+The page shows each name and total already, so the list of the sidebar is folded behind **Categories** here. One press opens it, and it stays open on this page. On every other page it is always open.
+
 A press on a category opens its lines beside it, under their days, with the check mark that a finished line has everywhere. A window under 1024px of width or 540px of height has no room beside a row, so they open in a dialog there, like a day. **Edit category** opens the form of this category from "Manage categories", alone in its window, so a category has one editor.
 
 ### Categories
 
 "Manage categories" is one list. A press on a category opens everything about it in its place, in words: name, color, **Inside**, **Add subcategory**, **Delete**. One form is open at a time, and only Save and Cancel close one with a change in it.
 
-Every change says what it did, with **Undo** beside it: in the window, and at the end of the sidebar, outside of what scrolls. After an Undo, the change before it stands there with its own. **Delete** asks where the lines go, and its Undo brings the category back with its lines, its place and its subcategories. A failure stands beside its control, once, and says what is safe. Without a connection nothing waits: the change is refused at once.
+Every change says what it did, with **Undo** beside it: in the window, and at the end of the sidebar, outside of what scrolls. EXP+ has it at the lower edge of the page instead, near the circles that change, with Undo right behind its text. After an Undo, the change before it stands there with its own. **Delete** asks where the lines go, and its Undo brings the category back with its lines, its place and its subcategories. A failure stands beside its control, once, and says what is safe. Without a connection nothing waits: the change is refused at once.
 
 ### Charts
 

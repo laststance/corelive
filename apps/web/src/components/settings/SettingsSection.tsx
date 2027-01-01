@@ -29,7 +29,7 @@ export function SettingsSection({
         <h2 id={headingId} className="type-h3">
           {title}
         </h2>
-        <p className="type-small max-w-prose leading-5 text-muted-foreground">
+        <p className="max-w-prose type-small leading-5 text-muted-foreground">
           {description}
         </p>
       </div>

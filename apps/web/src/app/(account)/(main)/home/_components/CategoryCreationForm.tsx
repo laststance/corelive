@@ -157,7 +157,7 @@ export function CategoryColorPicker({
     <div
       role="group"
       aria-label="Category color"
-      className="pointer-coarse:grid-cols-3 grid grid-cols-6 gap-1"
+      className="grid grid-cols-6 gap-1 pointer-coarse:grid-cols-3"
     >
       {CATEGORY_COLORS.map((color) => (
         <button
@@ -166,7 +166,7 @@ export function CategoryColorPicker({
           disabled={disabled}
           onClick={() => onChange(color)}
           className={cn(
-            'pointer-coarse:h-11 flex h-9 cursor-pointer items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+            'flex h-9 cursor-pointer items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 pointer-coarse:h-11',
             value === color && 'bg-accent',
           )}
           title={color}

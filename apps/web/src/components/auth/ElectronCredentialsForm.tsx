@@ -49,7 +49,7 @@ export function ElectronCredentialsForm({
           Email
         </Label>
         <div className="relative">
-          <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Mail className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="email"
             type="email"
@@ -87,7 +87,7 @@ export function ElectronCredentialsForm({
           <button
             type="button"
             onClick={() => dispatch({ type: 'TOGGLE_PASSWORD_VISIBILITY' })}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute top-1/2 right-3 -translate-y-1/2 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
             {showPassword ? (
@@ -101,7 +101,7 @@ export function ElectronCredentialsForm({
 
       {/* Error Display */}
       {error && (
-        <div className="bg-destructive/10 rounded-md px-3 py-2 text-sm text-destructive">
+        <div className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
         </div>
       )}

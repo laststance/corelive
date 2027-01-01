@@ -299,7 +299,7 @@ export function CategoryEditor({
           onClick={() => void save()}
           // Stays focusable, so that Escape still works after a failed try.
           aria-disabled={!canSave}
-          className="aria-disabled:bg-primary/50 aria-disabled:cursor-not-allowed"
+          className="aria-disabled:cursor-not-allowed aria-disabled:bg-primary/50"
           aria-label="Save changes"
         >
           {updateMutation.isPending ? 'Saving…' : 'Save'}

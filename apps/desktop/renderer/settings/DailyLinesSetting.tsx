@@ -189,7 +189,7 @@ export function DailyLinesSetting({
         placeholder={'Take the vitamins\nPlan the day'}
         spellCheck={false}
         onChange={(event) => edit({ text: event.target.value })}
-        className="border-control-border block w-full resize-y rounded-md border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground"
+        className="block w-full resize-y rounded-md border border-control-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground"
       />
       {/* The list has a row of its own: a category shows with its parent, which needs the width. */}
       <div className="space-y-1">

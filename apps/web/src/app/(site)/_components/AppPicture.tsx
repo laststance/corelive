@@ -30,13 +30,13 @@ export function AppPicture({
         src={light}
         alt={alt}
         {...size}
-        className={`${frame} noscript:[@media(prefers-color-scheme:dark)]:hidden dark:hidden`}
+        className={`${frame} dark:hidden noscript:[@media(prefers-color-scheme:dark)]:hidden`}
       />
       <Image
         src={dark}
         alt={alt}
         {...size}
-        className={`${frame} noscript:[@media(prefers-color-scheme:dark)]:block hidden dark:block`}
+        className={`${frame} hidden dark:block noscript:[@media(prefers-color-scheme:dark)]:block`}
       />
     </>
   )

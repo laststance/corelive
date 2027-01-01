@@ -98,3 +98,11 @@ button:disabled {
 #message[data-kind='error'] {
   color: var(--error);
 }
+
+#help {
+  width: fit-content;
+  min-height: 24px;
+  border-radius: 6px;
+  color: inherit;
+  text-underline-offset: 3px;
+}

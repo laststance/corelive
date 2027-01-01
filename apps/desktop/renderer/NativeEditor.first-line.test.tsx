@@ -23,7 +23,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi, type Mock } from 'vitest'
 
 import { initializeDeviceWorkspace } from '../electron/offline/deviceWorkspaceFixture'
 import {
@@ -48,7 +48,8 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup()
   vi.restoreAllMocks()
-  for (const each of cleanups.splice(0)) await each()
+  // The worker ends before its folder goes, because it can still be saving.
+  for (const each of cleanups.splice(0).reverse()) await each()
 })
 
 /** Opens LiveEditor on a new folder of this test; only main and its windows are replaced.
@@ -1239,6 +1240,248 @@ test('Shift+Command+Z finishes the same line again and not its twin', async () =
 
   // Assert
   await waitFor(() => expect(note).toHaveValue('Ship\n- [x] Ship'))
+})
+
+/** Waits until the storage worker has the note as it stands in the field.
+ * @example await untilSaved(note, command)
+ */
+async function untilSaved(
+  note: HTMLTextAreaElement,
+  command: Mock<OfflineEditorAPI['command']>,
+): Promise<void> {
+  await waitFor(() => {
+    const saves = command.mock.calls.flatMap(([, input]) =>
+      input.type === 'save' ? [input.rows.map(({ text }) => text)] : [],
+    )
+    expect(saves.at(-1)?.join('\n')).toBe(note.value)
+  })
+}
+
+// Value: protects=one line for one finished thing; fails_when=a finished line that was cut in two and joined again has no record, and Undo adds its words a second time; no_claim=that it gets its record back.
+test('Undo in Details writes no second copy of a line that was split and joined again', async () => {
+  // Arrange
+  const { user, host, note, command } = await openEditor({
+    notes: { 1: 'Tea' },
+  })
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea'))
+  act(() => note.setSelectionRange(7, 7))
+  await user.keyboard('{Enter}')
+  expect(note).toHaveValue('- [x] T\nea')
+  await untilSaved(note, command)
+  await user.keyboard('{Backspace}')
+  await untilSaved(note, command)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const details = await screen.findByRole('region', { name: 'Details' })
+  await user.click(await within(details).findByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(
+    await screen.findByTitle(
+      'That change could not be applied. Your writing is still saved.',
+    ),
+  ).toBeVisible()
+  expect(note).toHaveValue('- [x] Tea')
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(1)
+})
+
+// Value: protects=one line for one finished thing; fails_when=a line is cut out, the finished line below it loses its record with it, and Undo adds the words of that one a second time; no_claim=that the line below keeps its record.
+test('Undo in Details writes no second copy of the finished line below one that was cut out', async () => {
+  // Arrange
+  const { user, host, note, command } = await openEditor({
+    notes: { 1: 'Tea\nBread\nRead' },
+  })
+  act(() => note.setSelectionRange(0, 9))
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea\n- [x] Bread\nRead'))
+  act(() => note.setSelectionRange(0, 10))
+  await user.cut()
+  await untilSaved(note, command)
+  act(() => note.setSelectionRange(12, 12))
+  await user.paste()
+  expect(note).toHaveValue('- [x] Bread\n- [x] Tea\nRead')
+  await untilSaved(note, command)
+
+  // Act: Bread was finished last, so it is the first one in the list.
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const details = await screen.findByRole('region', { name: 'Details' })
+  const [undoBread] = await within(details).findAllByRole('button', {
+    name: 'Undo',
+  })
+  await user.click(undoBread!)
+
+  // Assert
+  expect(
+    await screen.findByTitle(
+      'That change could not be applied. Your writing is still saved.',
+    ),
+  ).toBeVisible()
+  expect(note).toHaveValue('- [x] Bread\n- [x] Tea\nRead')
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(2)
+})
+
+/** Gives the document the insert of Chromium, which the test DOM lacks: it keeps to the length of the note and tells the field.
+ * @example letAppInsert()
+ */
+function letAppInsert(): void {
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: (_name: string, _hasUi: boolean, text: string): void => {
+      const field = document.activeElement
+      if (!(field instanceof HTMLTextAreaElement)) return
+      const { selectionStart, selectionEnd, maxLength, value } = field
+      const room = maxLength < 0 ? text.length : maxLength - value.length
+      const data = text.slice(0, Math.max(0, room))
+      if (data === '') return
+      // React overrides the setter of the element, and a change through it would be none for React.
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+      )!.set!.call(
+        field,
+        value.slice(0, selectionStart) + data + value.slice(selectionEnd),
+      )
+      const caret = selectionStart + data.length
+      field.setSelectionRange(caret, caret)
+      field.dispatchEvent(
+        new InputEvent('input', {
+          bubbles: true,
+          inputType: 'insertText',
+          data,
+        }),
+      )
+    },
+  })
+  cleanups.push(async () => {
+    Reflect.deleteProperty(document, 'execCommand')
+  })
+}
+
+/** Types letters as Chromium reports them: just before each one it asks with a `textInput` event.
+ * @example await typeAtOnce(note, 'Call the dentist')
+ */
+function typeAtOnce(note: HTMLTextAreaElement, text: string): void {
+  for (const data of text)
+    act(() => {
+      const event = Object.assign(
+        new Event('textInput', { bubbles: true, cancelable: true }),
+        { data },
+      )
+      if (note.dispatchEvent(event))
+        document.execCommand('insertText', false, data)
+    })
+}
+
+// Value: protects=every letter that somebody writes; fails_when=the letters after Command+Enter go away with a finish that is refused; no_claim=why main refuses it.
+test('words that follow Command+Enter stay on the next line when the finish is refused', async () => {
+  // Arrange
+  letAppInsert()
+  const { user, host, note, command } = await openEditor({
+    notes: { 1: 'Water the plants' },
+  })
+  const answer = command.getMockImplementation()!
+  command.mockImplementation(async (generation, input) => {
+    if (input.type !== 'complete') return answer(generation, input)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    return { ok: false, reason: 'revision-conflict' }
+  })
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}')
+  typeAtOnce(note, 'Call the dentist')
+
+  // Assert
+  await untilSaved(note, command)
+  expect(note).toHaveValue('Water the plants\nCall the dentist')
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(0)
+})
+
+/** Opens a note with one line, and lets the answer to Command+Enter take a moment.
+ * @example const { note, command } = await openWithLateFinish('Tea')
+ */
+async function openWithLateFinish(
+  text: string,
+  settings: Partial<UserSettingsState> = {},
+) {
+  letAppInsert()
+  const editor = await openEditor({ notes: { 1: text }, settings })
+  const answer = editor.command.getMockImplementation()!
+  editor.command.mockImplementation(async (generation, input) => {
+    const result = await answer(generation, input)
+    if (input.type === 'complete')
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    return result
+  })
+  return editor
+}
+
+// Value: protects=a space that somebody types; fails_when=it is taken for the new line although the finish can still be refused; no_claim=a space after the answer, where the new line stands for it.
+test('a space that follows Command+Enter at once stays, behind the new line', async () => {
+  // Arrange
+  const { user, note, command } = await openWithLateFinish('Tea')
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}')
+  typeAtOnce(note, ' X')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea\n X'))
+  await untilSaved(note, command)
+})
+
+// Value: protects=the rows that somebody pastes; fails_when=a text with a line break of its own gets another one before it; no_claim=a paste after the answer.
+test('a text that begins with a line break gets no second one when it follows Command+Enter at once', async () => {
+  // Arrange
+  const { user, note, command } = await openWithLateFinish('Tea')
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  act(() => {
+    fireEvent.paste(note, { clipboardData: { getData: () => '\nCoffee' } })
+    document.execCommand('insertText', false, '\nCoffee')
+  })
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea\nCoffee'))
+  await untilSaved(note, command)
+})
+
+// Value: protects=the next thing below a line that has its mark already; fails_when=the room for a mark that is still to come is asked of it too, and in a long note the letters join the line; no_claim=a line without a mark, see finished-lines.test.ts.
+test('in a long note, words that follow Command+Enter on a line with a mark stand on the next line', async () => {
+  // Arrange: a pasted mark has no record yet, and the line clears away when it is finished.
+  const above = 'p'.repeat(50_926)
+  const { user, note, command } = await openWithLateFinish(
+    `${above}\n- [x] Tea`,
+    { liveEditorClearOnComplete: true, liveEditorClearDelayMs: 0 },
+  )
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}')
+  typeAtOnce(note, 'X')
+
+  // Assert
+  await waitFor(() => expect(note.value.slice(50_926)).toBe('\nX'))
+  await untilSaved(note, command)
+})
+
+// Value: protects=the same words as before in every other place; fails_when=a letter in the middle of the line that is being finished starts a new line; no_claim=none beyond protects.
+test('a letter in the middle of the line that is being finished stays there', async () => {
+  // Arrange
+  letAppInsert()
+  const { user, note, command } = await openEditor({
+    notes: { 1: 'Water the plants' },
+  })
+  act(() => note.setSelectionRange(5, 5))
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}')
+  typeAtOnce(note, 's')
+
+  // Assert
+  expect(note).toHaveValue('Waters the plants')
+  await untilSaved(note, command)
 })
 
 // Value: protects=knowing where a line is; fails_when="Finish again" says that all is as before although the category was refused; no_claim=why main refuses.

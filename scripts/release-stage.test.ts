@@ -119,3 +119,14 @@ test('the README says in its first lines that CoreLive is an alpha, PRODUCT.md n
   )
   expect(read('PRODUCT.md')).toMatch(/^## Stage\n\nCoreLive is an alpha\./m)
 })
+
+// Value: protects=whoever finds CoreLive in the Chrome Web Store first; fails_when=its description does not say what the stage means, or the promo pictures show the name without it; no_claim=that the pictures in the store are the newest ones.
+test('the listing in the Chrome Web Store says that CoreLive is an alpha', () => {
+  const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8')
+  expect(read('apps/desktop/chrome-extension/store/listing.md')).toContain(
+    'CoreLive is in alpha: it changes often, and a new version can work differently.',
+  )
+  expect(read('apps/desktop/scripts/store-pictures.mjs')).toContain(
+    'CoreLive <small>${RELEASE_STAGE}</small>',
+  )
+})

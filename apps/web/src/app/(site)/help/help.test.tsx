@@ -522,7 +522,7 @@ test('once the list of parts has scrolled away, a bar names the part and leads t
     within(
       screen.getByRole('navigation', { name: 'On this page' }),
     ).getAllByRole('link'),
-  ).toHaveLength(6)
+  ).toHaveLength(7)
 })
 
 // Value: protects=a person without a GitHub account; fails_when=the article sends them only to a page where they
@@ -843,8 +843,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 49 questions, 6 lists, 268 names of screens and menus, 98 tools and 28 keys.
-  expect(entries).toHaveLength(449)
+  // 49 questions, 6 lists, 269 names of screens and menus, 98 tools and 28 keys.
+  expect(entries).toHaveLength(450)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',

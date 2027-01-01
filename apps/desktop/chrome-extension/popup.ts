@@ -42,20 +42,42 @@ export interface PopupChrome {
 
 const OPEN_CORELIVE = 'Open CoreLive and try again.'
 /** Only the switch in CoreLive registers the helper, and it takes the helper away again. */
-const TURN_ON = 'Turn on “Chrome extension” in CoreLive → Settings → Chrome.'
+const TURN_ON =
+  'Turn on “Chrome extension” in the settings of CoreLive for Mac.'
+/** The helper of an older app names only the extensions that it knew. */
+const UPDATE = 'Update CoreLive for Mac, then try again.'
 /** What the popup says when it gets no categories; for any other reason it is {@link OPEN_CORELIVE}. */
 const LIST_MESSAGES: Record<string, string> = {
   'helper-missing': TURN_ON,
+  'helper-too-old': UPDATE,
   // CoreLive is open here: it answered.
   refused: 'CoreLive could not list your categories. Try again.',
 }
 /** What the popup says when the page was not added. */
 const MESSAGES: Record<string, string> = {
   'helper-missing': TURN_ON,
+  'helper-too-old': UPDATE,
   'app-unavailable': OPEN_CORELIVE,
   'category-unavailable': 'This category is gone. Choose another one.',
   'result-unknown':
     'CoreLive did not answer. Press again; the page is added only once.',
+}
+
+/**
+ * Finds out why Chrome gave no answer of the helper.
+ *
+ * Three errors come before the helper starts. After any other one it may have added the page.
+ * https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging
+ * @param error - What `sendNativeMessage` threw.
+ * @returns A key of {@link MESSAGES}.
+ * @example reasonOf(new Error('Specified native messaging host not found.')) // => 'helper-missing'
+ */
+function reasonOf(error: unknown): string {
+  if (/not found/i.test(String(error))) return 'helper-missing'
+  if (/forbidden/i.test(String(error))) return 'helper-too-old'
+  // CoreLive writes the place of its helper again when it opens.
+  if (/failed to start/i.test(String(error))) return 'app-unavailable'
+  return 'result-unknown'
 }
 
 /**
@@ -77,6 +99,7 @@ export async function startPopup(
   const button = document.querySelector<HTMLButtonElement>('#submit')!
   const message = document.querySelector<HTMLElement>('#message')!
   const limit = document.querySelector<HTMLElement>('#limit')!
+  const help = document.querySelector<HTMLAnchorElement>('#help')!
   const requestId = crypto.randomUUID()
   /** The page may have been added, so only the same page may be sent until CoreLive tells. */
   let isInDoubt = false
@@ -85,15 +108,13 @@ export async function startPopup(
     message.textContent = text
     message.dataset.kind = kind
     message.setAttribute('role', kind === 'error' ? 'alert' : 'status')
+    // A link closes the popup, and with it goes the id that keeps the page from being added twice.
+    help.hidden = kind !== 'error' || isInDoubt
   }
   const ask = async (request: Request): Promise<Answer> =>
     chrome.runtime.sendNativeMessage(HOST, request).catch((error: unknown) => ({
       ok: false as const,
-      // Chrome says "not found" when no helper is registered. Any other error came after the
-      // helper started, so the page may have been added.
-      reason: /not found/i.test(String(error))
-        ? 'helper-missing'
-        : 'result-unknown',
+      reason: reasonOf(error),
     }))
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })

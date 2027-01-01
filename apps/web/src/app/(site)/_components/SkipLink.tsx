@@ -18,7 +18,7 @@ export function SkipLink({ target }: { target?: string }) {
   return (
     <a
       href={`#${target ?? (isBesideList ? TEXT_ID : 'content')}`}
-      className="focus:not-sr-only! focus:fixed! focus:px-4! focus:py-2! sr-only z-50 rounded-md bg-primary text-sm font-medium text-primary-foreground focus:left-4 focus:top-4"
+      className="sr-only z-50 rounded-md bg-primary text-sm font-medium text-primary-foreground focus:not-sr-only! focus:fixed! focus:top-4 focus:left-4 focus:px-4! focus:py-2!"
     >
       Skip to the text
     </a>

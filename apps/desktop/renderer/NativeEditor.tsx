@@ -72,7 +72,7 @@ function BackToNote({ onBack }: { onBack: () => void }) {
   return (
     <Button
       variant="ghost"
-      className="gap-1 pl-1.5 pr-3"
+      className="gap-1 pr-3 pl-1.5"
       aria-label="Back to note"
       title="Back to note"
       onClick={onBack}
@@ -408,6 +408,7 @@ function PreparedEditor({
     value: state.text,
     isNotesOnly,
     isAfterFinish: () => store.isAfterFinish(),
+    isFinishingAt: (caret) => store.isFinishingAt(caret),
     hasCheckMarks: !isNotesOnly && !settings.liveEditorClearOnComplete,
     onChange: (text, range) => {
       // Whoever writes has read the answer to the last key.

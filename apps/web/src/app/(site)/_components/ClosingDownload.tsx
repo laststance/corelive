@@ -38,7 +38,7 @@ export function ClosingDownload({
         <DownloadButton release={release} />
       </div>
       {hasStepsLink && (
-        <p className="type-body mt-4">
+        <p className="mt-4 type-body">
           <Link href="/download#steps" className={STANDALONE_LINK_CLASS}>
             How to install it
           </Link>

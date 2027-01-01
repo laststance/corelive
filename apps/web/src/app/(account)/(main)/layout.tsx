@@ -29,7 +29,7 @@ export default function MainLayout({
         {/* First Tab stop: jumps past the sidebar links. Visible only while focused. */}
         <a
           href={`#${MAIN_CONTENT_ID}`}
-          className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:px-4 focus:py-2"
+          className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:px-4 focus:py-2"
         >
           Skip to content
         </a>

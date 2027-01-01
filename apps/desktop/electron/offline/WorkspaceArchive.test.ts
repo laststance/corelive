@@ -2481,3 +2481,67 @@ describe('A finished task can move to another category', () => {
     expect(noteText(await file.read())).toEqual(['Buy milk'])
   })
 })
+
+// Value: protects=one line for one finished thing, also when its record is short or old; fails_when=the record does not say whether the line is still there, and Undo adds the words again; no_claim="Clear finished lines", which takes lines out by itself.
+test.each(['in the archive', 'confirmed by the dashboard'] as const)(
+  '%s: Undo changes nothing after the line was split and joined again',
+  async (kind) => {
+    // Arrange
+    const old = completion({ title: 'Tea', rawText: 'Tea' })
+    const { file, service } = await createFixture((workspace) => {
+      workspace.drafts[categoryUuid(1)]!.rows = [
+        // The joined line is a new row, and no row has the record.
+        { id: randomUUID(), text: '- [x] Tea' },
+        { id: randomUUID(), text: 'Read' },
+      ]
+      if (kind === 'in the archive') workspace.completions[old.id] = old
+      else
+        workspace.retiredCompletions[old.id] = {
+          completedAt: now,
+          originalCompletedAt: now,
+          originalCategoryId: categoryUuid(1),
+          timezone: 'Asia/Tokyo',
+          cancelled: false,
+          revision: 1,
+          remoteRevision: 1,
+          title: 'Tea',
+          rawText: 'Tea',
+        }
+    })
+    await service.archiveSettled()
+
+    // Act
+    const undo = service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: old.id,
+    })
+
+    // Assert
+    await expect(undo).rejects.toMatchObject({ reason: 'invalid-row' })
+    expect(noteText(await file.read())).toEqual(['- [x] Tea', 'Read'])
+    expect((await service.undoable({ offset: 0, limit: 10 })).total).toBe(1)
+  },
+)
+
+// Value: protects=a line that an agent cleared away; fails_when=the same words in another note, such as a list from a file, count as its line, and Undo refuses; no_claim=a line that somebody cut out.
+test('Undo writes a cleared line back although another note has a finished row with the same words', async () => {
+  // Arrange
+  const cleared = completion({ title: 'Tea', rawText: 'Tea', cleared: true })
+  const { file, service } = await createFixture((workspace) => {
+    workspace.completions[cleared.id] = cleared
+    workspace.drafts[categoryUuid(2)]!.rows = [
+      { id: randomUUID(), text: '- [x] Tea' },
+    ]
+  })
+
+  // Act
+  await service.execute({
+    type: 'undo',
+    commandId: randomUUID(),
+    completionId: cleared.id,
+  })
+
+  // Assert
+  expect(noteText(await file.read())).toEqual(['Tea'])
+})

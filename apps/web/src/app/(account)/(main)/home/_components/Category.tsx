@@ -5,11 +5,12 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query'
-import { Plus, Tags } from 'lucide-react'
+import { ChevronRight, Plus, Tags } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import {
   Suspense,
+  useId,
   useRef,
   useState,
   type MouseEvent,
@@ -48,10 +49,12 @@ import { forgetPlainNotice, useCategoryDraft } from '@/lib/categoryNotice'
 import { isPlainLinkClick } from '@/lib/isPlainLinkClick'
 import { orpc } from '@/lib/orpc/client-query'
 import { showJournal } from '@/lib/showJournal'
+import { cn } from '@/lib/utils'
 import type { CategoryWithCount } from '@/server/schemas/category'
 
 import { CategoryCreationForm } from './CategoryCreationForm'
 import { describeDayCount } from './describeDayCount'
+import { useUnfoldedOnExp } from './useUnfoldedOnExp'
 
 interface CategoryProps {
   onOpenManageAction: () => void
@@ -87,6 +90,12 @@ function CategoryContent({
     pathname === '/home' ? searchParams.get('category') : null
   const [selectedCategoryId, setSelectedCategoryId] = useSelectedCategory()
   const isClerkQueryReady = useClerkQueryReady()
+
+  // EXP+ shows the same names and totals in the page, so the list beside it waits behind its heading.
+  const isOnExp = pathname === '/exp'
+  const [isUnfolded, setUnfolded] = useUnfoldedOnExp()
+  const isFolded = isOnExp && !isUnfolded
+  const listId = useId()
 
   const [addOpen, setAddOpen] = useState(false)
   const draftRef = useCategoryDraft()
@@ -131,52 +140,80 @@ function CategoryContent({
     if (pathname === '/home') showJournal()
   }
 
-  return (
-    <SidebarGroup>
-      <SidebarGroupLabel>
-        Categories
-        {/* Activity beside it counts 365 days, so the sums differ. */}
-        <span className="ml-1.5 font-normal text-muted-foreground">
+  const heading = (
+    <>
+      Categories{' '}
+      {/* It is about the numbers below. Activity beside them counts 365 days, so the sums differ. */}
+      {isFolded ? null : (
+        <span className="ml-1 font-normal text-muted-foreground">
           all years
         </span>
-      </SidebarGroupLabel>
-      <Popover open={addOpen} onOpenChange={setAddOpen}>
-        <PopoverTrigger asChild>
-          <SidebarGroupAction
-            ref={addButtonRef}
-            className="text-sidebar-foreground/70 pointer-coarse:after:-inset-3 md:pointer-coarse:after:block hover:text-sidebar-foreground"
-            aria-label="Add category"
-            title="Add category"
+      )}
+    </>
+  )
+  return (
+    <SidebarGroup>
+      {isOnExp ? (
+        <SidebarGroupLabel asChild>
+          <button
+            type="button"
+            aria-expanded={isUnfolded}
+            aria-controls={listId}
+            className="cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-foreground pointer-coarse:h-11"
+            onClick={() => setUnfolded(!isUnfolded)}
           >
-            <Plus />
-          </SidebarGroupAction>
-        </PopoverTrigger>
-        <PopoverContent
-          ref={formRef}
-          aria-label="New category"
-          className="w-72"
-          side="bottom"
-          align="start"
-          // A press beside it keeps it open with its name. Escape and "+" close it, and the name waits for
-          // the next time.
-          onInteractOutside={(event) => {
-            const name = formRef.current?.querySelector('input')?.value
-            if (name?.trim()) event.preventDefault()
-          }}
-        >
-          <CategoryCreationForm
-            categories={categories}
-            autoFocus
-            draftRef={draftRef}
-            onCreated={() => setAddOpen(false)}
-            onCancel={() => {
-              draftRef.current = null
-              setAddOpen(false)
+            {heading}
+            <ChevronRight
+              aria-hidden="true"
+              className={cn(
+                'ml-1 transition-transform motion-reduce:transition-none',
+                isUnfolded && 'rotate-90',
+              )}
+            />
+          </button>
+        </SidebarGroupLabel>
+      ) : (
+        <SidebarGroupLabel>{heading}</SidebarGroupLabel>
+      )}
+      {isFolded ? null : (
+        <Popover open={addOpen} onOpenChange={setAddOpen}>
+          <PopoverTrigger asChild>
+            <SidebarGroupAction
+              ref={addButtonRef}
+              className="text-sidebar-foreground/70 hover:text-sidebar-foreground pointer-coarse:after:-inset-3 md:pointer-coarse:after:block"
+              aria-label="Add category"
+              title="Add category"
+            >
+              <Plus />
+            </SidebarGroupAction>
+          </PopoverTrigger>
+          <PopoverContent
+            ref={formRef}
+            aria-label="New category"
+            className="w-72"
+            side="bottom"
+            align="start"
+            // A press beside it keeps it open with its name. Escape and "+" close it, and the name waits for
+            // the next time.
+            onInteractOutside={(event) => {
+              const name = formRef.current?.querySelector('input')?.value
+              if (name?.trim()) event.preventDefault()
             }}
-          />
-        </PopoverContent>
-      </Popover>
-      <SidebarGroupContent>
+          >
+            <CategoryCreationForm
+              categories={categories}
+              autoFocus
+              draftRef={draftRef}
+              onCreated={() => setAddOpen(false)}
+              onCancel={() => {
+                draftRef.current = null
+                setAddOpen(false)
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+      )}
+      <SidebarGroupContent id={listId} hidden={isFolded}>
         {isMounted && !data ? (
           <CategoryListStatus
             query={query}
@@ -259,7 +296,7 @@ function CategoryListStatus({
 }) {
   if (isPaused)
     return (
-      <p role="status" className="text-sidebar-foreground/70 px-2 py-1 text-sm">
+      <p role="status" className="px-2 py-1 text-sm text-sidebar-foreground/70">
         Categories show up when you are back online.
       </p>
     )

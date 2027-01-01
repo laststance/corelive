@@ -189,7 +189,7 @@ export function YourYear({
         id="your-year"
         aria-labelledby="your-year-title"
         // The room of a scroll bar stays reserved. A bar that comes and goes would change the width, and the cells with it, without end.
-        className="min-h-12 min-w-0 flex-1 overflow-y-auto px-6 py-4 text-sm [scrollbar-gutter:stable]"
+        className="min-h-12 min-w-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto px-6 py-4 text-sm"
       >
         <div ref={content} className="space-y-3">
           <div className="flex items-start justify-between gap-2">
@@ -211,7 +211,7 @@ export function YourYear({
                     // Only a slow read says so; the usual one is done before anyone could read this.
                     <span
                       role="status"
-                      className="animate-in fade-in fill-mode-both font-normal text-muted-foreground delay-300"
+                      className="animate-in font-normal text-muted-foreground delay-300 fill-mode-both fade-in"
                     >
                       Loading your year…
                     </span>
@@ -346,7 +346,7 @@ export function YourYear({
               message?.focus({ preventScroll: true })
           }}
           tabIndex={-1}
-          className="shrink-0 border-t border-border outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="shrink-0 border-t border-border outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           <ActionMessage
             error={error}
@@ -397,7 +397,7 @@ function DayHeader({
             : formatCalendarDay(day, 'longWithWeekday')}
         </h3>
         {count > 0 && (
-          <p className="type-small tabular-nums text-muted-foreground">
+          <p className="type-small text-muted-foreground tabular-nums">
             {countLines(count)}
           </p>
         )}

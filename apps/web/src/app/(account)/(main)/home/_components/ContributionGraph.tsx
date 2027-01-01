@@ -314,7 +314,7 @@ export const ContributionGraph = function ContributionGraph({
                   'flex flex-wrap items-center gap-2',
                   // The buttons stand in a row of their own, so it is there before them.
                   isLoading &&
-                    'pointer-coarse:min-h-[50px] max-[360px]:pointer-coarse:min-h-[102px] min-h-9 min-w-72',
+                    'min-h-9 min-w-72 pointer-coarse:min-h-[50px] max-[360px]:pointer-coarse:min-h-[102px]',
                 )}
               >
                 {/* It stays while an earlier year loads, or the arrows would move under the pointer. */}
@@ -585,7 +585,7 @@ export function HeatmapPlaceholder() {
       {/* As high as the bands of layOutBands; see layout.css. */}
       <Skeleton className="heatmap-room w-full" />
       {/* The legend: one, two or three rows. */}
-      <Skeleton className="@min-[500px]:h-10 @min-[700px]:h-4 mt-3 h-[60px] w-full" />
+      <Skeleton className="mt-3 h-[60px] w-full @min-[500px]:h-10 @min-[700px]:h-4" />
     </div>
   )
 }

@@ -214,7 +214,7 @@ export function SettingsNavigation({
           // free corner above them, and in a low window the sections scroll away under it.
           style={DRAG_REGION_STYLE}
           // A narrow window has only the menu here, and Sync details its own way back.
-          className="data-covered:max-[519px]:hidden sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background py-2 pl-[84px] pr-4 text-sm font-medium min-[520px]:h-dvh min-[520px]:scroll-pt-10 min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-b-0 min-[520px]:border-r min-[520px]:p-2 min-[520px]:pt-0 min-[520px]:before:sticky min-[520px]:before:top-0 min-[520px]:before:z-10 min-[520px]:before:-mx-2 min-[520px]:before:h-[38px] min-[520px]:before:shrink-0 min-[520px]:before:bg-background"
+          className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background py-2 pr-4 pl-[84px] text-sm font-medium data-covered:max-[519px]:hidden min-[520px]:h-dvh min-[520px]:scroll-pt-10 min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-r min-[520px]:border-b-0 min-[520px]:p-2 min-[520px]:pt-0 min-[520px]:before:sticky min-[520px]:before:top-0 min-[520px]:before:z-10 min-[520px]:before:-mx-2 min-[520px]:before:h-[38px] min-[520px]:before:shrink-0 min-[520px]:before:bg-background"
         >
           <h1 className="font-semibold min-[520px]:sr-only">Settings</h1>
           <div
@@ -223,7 +223,7 @@ export function SettingsNavigation({
           >
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
             />
             <input
               ref={searchField}
@@ -244,13 +244,13 @@ export function SettingsNavigation({
                 event.preventDefault()
                 search('')
               }}
-              className="border-control-border block h-8 w-full rounded-md border bg-background pl-8 pr-2 text-sm font-normal outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+              className="block h-8 w-full rounded-md border border-control-border bg-background pr-2 pl-8 text-sm font-normal outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
           {listed.length === 0 && (
             <p
               role="status"
-              className="type-small px-2.5 pt-1 font-normal text-muted-foreground max-[519px]:hidden"
+              className="px-2.5 pt-1 type-small font-normal text-muted-foreground max-[519px]:hidden"
             >
               No setting has “{query.trim()}” in it.
             </p>
@@ -261,7 +261,7 @@ export function SettingsNavigation({
                 <p
                   // The names of the sections say enough to a screen reader, which reads them in one list.
                   aria-hidden="true"
-                  className="type-small px-2.5 pb-0.5 pt-3 font-normal text-muted-foreground first-of-type:pt-1 max-[519px]:hidden"
+                  className="px-2.5 pt-3 pb-0.5 type-small font-normal text-muted-foreground first-of-type:pt-1 max-[519px]:hidden"
                 >
                   {caption}
                 </p>
@@ -276,7 +276,7 @@ export function SettingsNavigation({
                     ? 0
                     : -1
                 }
-                className="pointer-coarse:h-11 h-8 justify-start gap-2 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden"
+                className="h-8 justify-start gap-2 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden pointer-coarse:h-11"
                 style={NO_DRAG_REGION_STYLE}
                 onClick={() => select(name)}
               >
@@ -304,7 +304,7 @@ export function SettingsNavigation({
             />
             <select
               aria-label="Current settings section"
-              className="pointer-coarse:min-h-11 min-h-9 min-w-0 cursor-pointer appearance-none rounded-lg bg-transparent pl-9 pr-8 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
+              className="min-h-9 min-w-0 cursor-pointer appearance-none rounded-lg bg-transparent pr-8 pl-9 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
               value={selected.name}
               onChange={(event) => {
                 const next = sections[event.currentTarget.selectedIndex]
@@ -326,7 +326,7 @@ export function SettingsNavigation({
         {cover && <div className="min-w-0">{cover}</div>}
         <div
           hidden={section === null}
-          className="mx-auto w-full max-w-2xl px-4 pb-10 pt-5 min-[520px]:px-6"
+          className="mx-auto w-full max-w-2xl px-4 pt-5 pb-10 min-[520px]:px-6"
         >
           {children}
         </div>
