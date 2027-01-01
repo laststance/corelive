@@ -232,10 +232,11 @@ async function runEditorAction(
           type: 'save',
           requireActiveCategory: true,
           ...args,
-          // The editor joins rows with a line feed; a carriage return would shift every place after it.
-          rows: args.rows.map((row) => ({
-            ...row,
-            text: row.text.replaceAll('\r', ''),
+          rows: args.rows.map(({ id, text }) => ({
+            // Without the record: a finished line that an agent gives other words is another line for Undo.
+            id,
+            // The editor joins rows with a line feed; a carriage return would shift every place after it.
+            text: text.replaceAll('\r', ''),
           })),
           categoryId: requireCategory(args.categoryId),
         },

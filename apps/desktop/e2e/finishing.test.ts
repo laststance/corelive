@@ -88,6 +88,40 @@ test('Command+Z opens the finished line again, and Shift+Command+Z finishes it a
     .toEqual([{ words: 'Water the plants', category: 'General' }])
 })
 
+test('Undo in Details opens a finished line that was corrected with its new words, also after a restart', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+  await app.type('Email the landlort')
+  await app.press('Meta+Enter')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Email the landlort')
+  await app.type('Later')
+  await app.press('ArrowUp')
+  await app.press('Meta+ArrowRight')
+  await app.press('Backspace')
+  await app.type('d')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Email the landlord\nLater')
+  await app.quit()
+
+  // Act
+  const again = await mac.openCoreLive()
+  await expect
+    .poll(async () => again.readFinishedLines())
+    .toEqual([{ words: 'Email the landlort', category: 'General' }])
+  await again.takeBackInDetails('Email the landlort')
+
+  // Assert
+  await expect
+    .poll(async () => again.note.inputValue())
+    .toBe('Email the landlord\nLater')
+  await expect.poll(async () => again.readFinishedLines()).toEqual([])
+})
+
 test('Undo in Details opens the line in its note, once, and leaves the other lines', async ({
   mac,
 }) => {

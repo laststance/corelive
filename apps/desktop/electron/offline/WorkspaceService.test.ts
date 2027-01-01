@@ -32,6 +32,33 @@ const category2 = categoryUuid(2)
 const category3 = categoryUuid(3)
 const accountId = 'account-a'
 
+/** Finishes the first line of a note, and saves it with other words as the text field does: with its record.
+ * @example await finishAndCorrect(fixture, '- [x] Originals')
+ */
+async function finishAndCorrect(
+  {
+    file,
+    service,
+  }: Pick<Awaited<ReturnType<typeof createWorkspace>>, 'file' | 'service'>,
+  text: string,
+): Promise<OfflineWorkspace> {
+  const state = await service.execute(completionCommand(await file.read()))
+  const { rows, revision } = state.drafts[category1]!
+  return service.execute({
+    type: 'save',
+    commandId: randomUUID(),
+    categoryId: category1,
+    baseRevision: revision,
+    rows: rows.map((row, index) => (index === 0 ? { ...row, text } : row)),
+  })
+}
+
+/** Reads the lines of the first note.
+ * @example linesOf(state) // => ['Original', 'Later']
+ */
+const linesOf = (state: OfflineWorkspace): string[] =>
+  state.drafts[category1]!.rows.map(({ text }) => text)
+
 /**
  * Freezes the next derivable keeps the way one sync pass does.
  * @example const [first] = await freeze(service)
@@ -2352,6 +2379,254 @@ describe('keep mode leaves finished lines in place', () => {
       '- [x] Write notes',
       'Later',
     ])
+  })
+})
+
+// Value: protects=the words that somebody corrected in a finished line; fails_when=something that works on its record overwrites, clears or doubles the line, or Undo does not find it any more; no_claim=which edits are a correction, which finished-lines.test.ts has with real keys.
+describe('a finished line that somebody corrected stands in the note once', () => {
+  type Fixture = Awaited<ReturnType<typeof createWorkspace>>
+  const projection = {
+    completionId: completionA,
+    revision: 1,
+    cancelled: false,
+    categoryId: 1,
+    title: 'Original',
+    completedAt: instant,
+  }
+  /** The website answers that it has the record. */
+  const confirm = async ({ service }: Fixture): Promise<OfflineWorkspace> => {
+    const [sent] = await freeze(service)
+    return service.acceptReceipts(accountId, [
+      {
+        operationId: sent!.operation.operationId,
+        completionId: completionA,
+        revision: 1,
+        status: 'applied',
+        projection,
+      },
+    ])
+  }
+
+  test.each<[what: string, act: (fixture: Fixture) => Promise<unknown>]>([
+    ['nothing else happened', async (): Promise<void> => undefined],
+    [
+      'an agent cleared it',
+      async ({ service }): Promise<unknown> =>
+        service.execute({
+          type: 'clear',
+          commandId: randomUUID(),
+          completionId: completionA,
+        }),
+    ],
+    [
+      'its record went to another category',
+      async ({ service }): Promise<unknown> =>
+        service.execute({
+          type: 'moveCompletion',
+          commandId: randomUUID(),
+          completionId: completionA,
+          categoryId: category2,
+        }),
+    ],
+    [
+      'its time was corrected',
+      async ({ service }): Promise<unknown> =>
+        service.execute({
+          type: 'correctTime',
+          commandId: randomUUID(),
+          completionId: completionA,
+          completedAt: instant - 3_600_000,
+        }),
+    ],
+    ['the website has its record', confirm],
+    [
+      'the website has its record, and only the short form is left here',
+      async (fixture): Promise<void> => {
+        const { revision } = await confirm(fixture)
+        fixture.setNow(instant + 6000)
+        const state = await fixture.service.checkpoint(accountId, revision, {
+          day: '2026-10-21',
+          timezone: 'Asia/Tokyo',
+          total: 1,
+          fetchedAt: instant + 6000,
+          identities: { [completionA]: projection },
+        })
+        expect(state.retiredCompletions[completionA]).toBeDefined()
+      },
+    ],
+    [
+      'the title of the website was chosen for its record',
+      async ({ service }): Promise<void> => {
+        const [sent] = await freeze(service)
+        await service.acceptReceipts(accountId, [
+          {
+            operationId: sent!.operation.operationId,
+            completionId: completionA,
+            revision: 1,
+            status: 'rejected',
+            reason: 'conflict',
+            projection: { ...projection, revision: 3, title: 'From elsewhere' },
+          },
+        ])
+        const state = await service.execute({
+          type: 'resolveConflict',
+          commandId: randomUUID(),
+          completionId: completionA,
+          choice: 'server',
+          expectedRemoteRevision: 3,
+          expectedLocalRevision: 1,
+        })
+        expect(state.completions[completionA]!.title).toBe('From elsewhere')
+      },
+    ],
+  ])('when %s, and Undo opens it there', async (_what, act) => {
+    // Arrange
+    const fixture = await createWorkspace()
+    await finishAndCorrect(fixture, '- [x] Originals')
+
+    // Act
+    await act(fixture)
+
+    // Assert
+    expect(linesOf(await fixture.file.read())).toEqual([
+      '- [x] Originals',
+      'Later',
+    ])
+
+    // Act
+    const opened = await fixture.service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(linesOf(opened)).toEqual(['Originals', 'Later'])
+    expect(opened.drafts[category1]!.rows[0]!.completionId).toBeUndefined()
+  })
+
+  test('when the time to clear finished lines is over, and Undo opens it there', async () => {
+    // Arrange
+    const fixture = await createWorkspace()
+    await fixture.service.execute({
+      type: 'preferences',
+      commandId: randomUUID(),
+      expectedRevision: 0,
+      patch: { liveEditorClearOnComplete: true, liveEditorClearDelayMs: 1000 },
+    })
+    await finishAndCorrect(fixture, '- [x] Originals')
+
+    // Act
+    fixture.setNow(instant + 2000)
+    const cleared = await fixture.service.clearDue()
+    const opened = await fixture.service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(linesOf(cleared)).toEqual(['- [x] Originals', 'Later'])
+    expect(linesOf(opened)).toEqual(['Originals', 'Later'])
+  })
+
+  test('when Undo comes while its record is on its way, and the website takes the record back', async () => {
+    // Arrange
+    const fixture = await createWorkspace()
+    const { service } = fixture
+    await service.execute(completionCommand(await fixture.file.read()))
+    const [sent] = await freeze(service)
+    const { rows, revision } = (await fixture.file.read()).drafts[category1]!
+    await service.execute({
+      type: 'save',
+      commandId: randomUUID(),
+      categoryId: category1,
+      baseRevision: revision,
+      rows: [{ ...rows[0]!, text: '- [x] Originals' }, rows[1]!],
+    })
+    await service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Act
+    const state = await service.acceptReceipts(accountId, [
+      {
+        operationId: sent!.operation.operationId,
+        completionId: completionA,
+        revision: 1,
+        status: 'applied',
+        projection,
+      },
+    ])
+
+    // Assert
+    expect(linesOf(state)).toEqual(['Originals', 'Later'])
+    expect((await freeze(service)).map(({ operation }) => operation)).toEqual([
+      expect.objectContaining({
+        kind: 'cancel',
+        completionId: completionA,
+        title: 'Original',
+      }),
+    ])
+  })
+
+  test.each([
+    ['- [ ] Email the landlort', '- [ ] Email the landlord'],
+    ['  Email the landlort', '  Email the landlord'],
+    ['  - [ ] Email the landlort', '  - [ ] Email the landlord'],
+  ])('and %j opens with what stood before its words', async (line, opened) => {
+    // Arrange
+    const fixture = await createWorkspace(line)
+    const finished = linesOf(
+      await fixture.service.execute(
+        completionCommand(await fixture.file.read()),
+      ),
+    )[0]!
+    const { rows, revision } = (await fixture.file.read()).drafts[category1]!
+    await fixture.service.execute({
+      type: 'save',
+      commandId: randomUUID(),
+      categoryId: category1,
+      baseRevision: revision,
+      rows: [{ ...rows[0]!, text: finished.replace('landlort', 'landlord') }],
+    })
+
+    // Act
+    const state = await fixture.service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(linesOf(state)).toEqual([opened])
+  })
+
+  test('but one that an agent gave other words is another line, and Undo writes the finished words above it', async () => {
+    // Arrange
+    const { file, service } = await createWorkspace()
+    const state = await service.execute(completionCommand(await file.read()))
+    const { rows, revision } = state.drafts[category1]!
+    await service.execute({
+      type: 'save',
+      commandId: randomUUID(),
+      categoryId: category1,
+      baseRevision: revision,
+      // The tools of an agent send no record with a row.
+      rows: [{ id: rows[0]!.id, text: '- [x] Originals' }, rows[1]!],
+    })
+
+    // Act
+    const opened = await service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(linesOf(opened)).toEqual(['Original', '- [x] Originals', 'Later'])
   })
 })
 

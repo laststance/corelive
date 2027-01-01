@@ -1,4 +1,8 @@
 import type { DraftRow } from '@corelive/desktop-contract/offline-workspace'
+import {
+  finishedMark,
+  lineStartOffset,
+} from '@corelive/live-editor/checkbox-lines'
 
 import type { EditorSelection } from './editorInput'
 import { createLineRemapper, type TextEditRange } from './rowIdentity'
@@ -48,6 +52,39 @@ export function diffDraftRows(
   return edits
 }
 
+/** Finds the finished line whose words somebody corrects in its place, while every other line stays where it is.
+ *
+ * It stays the line of its record, so {@link editDraftRows} keeps its identity. Whoever splits, joins or replaces
+ * a line, or breaks its mark, makes another one.
+ * @returns Its index, or null for every other edit.
+ * @example findCorrectedLine(rows, oldText, ['- [x] Team'], { start: 9, end: 9 }) // => 0 for "- [x] Tea"
+ */
+function findCorrectedLine(
+  previous: DraftRow[],
+  oldText: string,
+  lines: string[],
+  range: TextEditRange | undefined,
+): number | null {
+  const isChanged = (row: DraftRow, index: number): boolean =>
+    row.text !== lines[index]
+  const index = previous.findIndex(isChanged)
+  const row = previous[index]
+  if (
+    !row?.completionId ||
+    lines.length !== previous.length ||
+    previous.some((other, place) => place !== index && isChanged(other, place))
+  )
+    return null
+  const mark = finishedMark(row.text)
+  if (mark === null || finishedMark(lines[index]!) !== mark) return null
+  if (!range) return index
+  // An edit that began before the words, or went on behind them, puts another line there.
+  const start = lineStartOffset(oldText, index)
+  const isInWords =
+    range.start >= start + mark.length && range.end <= start + row.text.length
+  return isInWords ? index : null
+}
+
 /** Gives unchanged occurrences their existing identities and ambiguous edited rows fresh identities.
  * Uses the same exact browser-splice remapping as the web completion controller.
  * @example const change = editDraftRows(rows, nextText, selection, version)
@@ -62,11 +99,17 @@ export function editDraftRows(
   const oldText = previous.map((row) => row.text).join('\n')
   const lines = text.split('\n')
   const kept = new Map<number, DraftRow>()
-  const remap = createLineRemapper(oldText, text, range)
+  const corrected = findCorrectedLine(previous, oldText, lines, range)
+  const remap =
+    corrected === null
+      ? createLineRemapper(oldText, text, range)
+      : (index: number): number => index
   for (const [index, row] of previous.entries()) {
     const next = remap(index)
-    if (next !== null && lines[next] === row.text && !kept.has(next))
-      kept.set(next, row)
+    if (next === null || kept.has(next)) continue
+    if (lines[next] === row.text) kept.set(next, row)
+    else if (index === corrected)
+      kept.set(index, { ...row, text: lines[index]! })
   }
   const rows = lines.map(
     (line, index) => kept.get(index) ?? { id: nextId(), text: line },
@@ -75,15 +118,15 @@ export function editDraftRows(
   while (
     prefix < previous.length &&
     prefix < rows.length &&
-    previous[prefix]!.id === rows[prefix]!.id
+    // A corrected line has its id too, and its new words belong to the edit.
+    previous[prefix] === rows[prefix]
   )
     prefix++
   let suffix = 0
   while (
     suffix < previous.length - prefix &&
     suffix < rows.length - prefix &&
-    previous[previous.length - suffix - 1]!.id ===
-      rows[rows.length - suffix - 1]!.id
+    previous[previous.length - suffix - 1] === rows[rows.length - suffix - 1]
   )
     suffix++
   const edit: DraftEdit = {

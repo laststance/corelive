@@ -302,7 +302,12 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       await undoInDetails(0)
 
       // Assert
-      expect(await editor.text()).toBe('One\nEmail the landlord\nLast')
+      // Details covers the note, so this reads what is saved.
+      expect((await editor.rows()).map(({ text }) => text)).toEqual([
+        'One',
+        'Email the landlord',
+        'Last',
+      ])
       await editor.page
         .getByText(
           '“Email the landlord” is open again in General. You finished it as “Email the landlort”.',

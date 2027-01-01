@@ -1,7 +1,7 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
-import { rowAt } from '@corelive/live-editor/checkbox-lines'
+import { getTaskKey, rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
 import { Button } from '@corelive/live-editor/ui/button'
@@ -450,15 +450,16 @@ function PreparedEditor({
       }
       const intent = getKeepLineIntent(value, caret)
       if (!intent) answerKey('Write a line first.')
-      else if (
-        intent.kind === 'checked' &&
-        !settings.liveEditorClearOnComplete
-      ) {
+      else if (intent.kind === 'checked') {
         const completionId = store.completionAt(caret)
-        answerKey(
-          'This line is finished already.',
-          completionId ? () => void undoTogether([completionId]) : undefined,
-        )
+        // With "Clear finished lines", only a line with a record is finished already. Any other one goes now.
+        if (completionId || !settings.liveEditorClearOnComplete)
+          answerKey(
+            'This line is finished already.',
+            completionId
+              ? () => void undo({ id: completionId, title: null })
+              : undefined,
+          )
       }
       void store.completeAt(caret)
     },
@@ -571,11 +572,20 @@ function PreparedEditor({
     const note = categories.find((entry) => entry.id === noteId)
     const isInNote = view === 'note'
     const isHere = noteId === selectedCategoryId
+    const record = store.openedRecord(completion.id)
+    const finishedTitle = record?.title ?? completion.title
+    const finishedName = lineName(finishedTitle)
+    const name = record ? lineName(getTaskKey(record.rawText)) : finishedName
+    const opened =
+      isInNote && isHere
+        ? 'The line is open again.'
+        : `${name} is open again in ${note ? getCategoryPath(note, categories) : 'its category'}.`
     setFeedback({
+      // Nobody has to look for the words that they read in the list, when the note has corrected ones.
       text:
-        isInNote && isHere
-          ? 'The line is open again.'
-          : `${lineName(completion.title)} is open again in ${note ? getCategoryPath(note, categories) : 'its category'}.`,
+        finishedTitle === null || name === finishedName
+          ? opened
+          : `${opened} You finished it as ${finishedName}.`,
       origin: view,
       ...(isHere ? {} : { categoryId: noteId }),
       // Beside the note, a message only stays for a moment: the save status has its place there.

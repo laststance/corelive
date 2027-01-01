@@ -284,7 +284,7 @@ One line of text, the save line, stands at the lower edge of the window, 40px hi
 
 Details and Your year stand in the quiet color until a line is finished, because both are empty before. The empty note says until then what belongs there and why; afterwards it only names the key. An answer to what somebody just did stands in ink, and the state of saving in the quiet color. Under 400px the state loses the words that the button beside it says too.
 
-A finished line is closed. Someone who goes on typing at its end gets a new line, and so does text that comes without a key, such as dictated words or a paste. **Finish again** after Undo gives a line its old time, because a line belongs to its day. Somebody can still change the words of a finished line in the note. Its record keeps the words that were finished.
+A finished line is closed. Someone who goes on typing at its end gets a new line, and so does text that comes without a key, such as dictated words or a paste. **Finish again** after Undo gives a line its old time, because a line belongs to its day. Somebody can still change the words of a finished line in the note. Its record keeps the words that were finished. **Undo** opens that line with the words it has now, as long as at least half of the finished letters still stand at its start and its end, and the answer names both. With fewer, it is another line: the finished words come back in a row of their own, and the other line stays as it is.
 
 Command+Z right after a finish opens the line again, and Shift+Command+Z finishes it again. Whoever has typed since then means the typing, which belongs to the browser as in every text field. These keys do nothing in Details.
 

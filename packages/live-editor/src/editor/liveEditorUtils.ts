@@ -173,6 +173,15 @@ export function splitFinishedLine(line: string): FinishedLineParts | null {
   }
 }
 
+/** Reads the mark at the start of a finished line, also when no words are left behind it.
+ * The note and the workspace tell with it whether an edit left the line finished.
+ * @returns The indentation and `- [x] `, or null for every other line.
+ * @example finishedMark('  - [x] Ship it') // => '  - [x] '
+ */
+export function finishedMark(line: string): string | null {
+  return /^[ \t]*- \[x\] /.exec(line)?.[0] ?? null
+}
+
 /**
  * Walk the full document and collect every checkbox line.
  *

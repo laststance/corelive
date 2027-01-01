@@ -25,6 +25,7 @@ import {
   type WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import {
+  finishedMark,
   getTaskKey,
   markPlainLineCompleted,
   normalizeCompletedTitle,
@@ -65,6 +66,7 @@ import {
   settledCategory,
 } from './effectiveCategory'
 import { forgetInArchive, forgetInWorkspace } from './forgetAccount'
+import { isCorrection } from './isCorrection'
 import { keepRows } from './keepRows'
 import { fromRetired, isUndoable, toRetired } from './retiredCompletion'
 import { applySyncDetailAction, buildSyncDetails } from './syncDetails'
@@ -1720,7 +1722,10 @@ export class WorkspaceService {
     const previous = new Map(draft.rows.map((row) => [row.id, row]))
     const replacements = new Map(
       diffDraftRows(draft.rows, command.rows, draft.revision).flatMap((edit) =>
-        edit.removedIds.length === 1 && edit.inserted.length === 1
+        edit.removedIds.length === 1 &&
+        edit.inserted.length === 1 &&
+        // A row that keeps its id is no replacement of itself.
+        edit.removedIds[0] !== edit.inserted[0]!.id
           ? [[edit.removedIds[0]!, edit.inserted[0]!.id] as const]
           : [],
       ),
@@ -1752,7 +1757,8 @@ export class WorkspaceService {
       return {
         id: row.id,
         text: row.text,
-        ...(old?.text === row.text && old.completionId
+        ...(old?.completionId &&
+        (old.text === row.text || isCorrectedInPlace(old, row))
           ? { completionId: old.completionId }
           : {}),
       }
@@ -1930,13 +1936,15 @@ export class WorkspaceService {
       (item) => item.id === completion.lineId,
     )
     const row = draft.rows[occurrence]
+    const isShown = row?.completionId === completion.id
+    const opened = isShown ? openedText(row.text, completion.rawText) : null
 
-    if (
-      row?.completionId === completion.id &&
-      row.text === checkedText(completion.rawText)
-    ) {
-      row.text = completion.rawText
-      delete row.completionId
+    // The struck line no longer belongs to the record, also when it shows another line by now and stays as it is.
+    if (isShown) delete row.completionId
+    if (row && opened !== null) {
+      row.text = opened
+      // "Finish again" looks for the words that stand there now. The title keeps the ones that were finished.
+      completion.rawText = opened
     } else if (
       // The writer opened it again already, so nothing is missing.
       row === undefined ||
@@ -2713,6 +2721,35 @@ function checkedText(raw: string): string {
   const parsed = parseCheckboxLine(raw, 0)
   if (parsed) return setCheckboxStateAtLine(raw, 0, true)
   return markPlainLineCompleted(raw, 0)?.text ?? raw
+}
+
+/** Tells whether a save comes from a text field where somebody corrected the words of a finished line in its place.
+ * Only the field sends the record with other words; an agent gives a row new words without it.
+ * @example isCorrectedInPlace(old, row) // => true for "- [x] Tea" that is "- [x] Team" now
+ */
+function isCorrectedInPlace(old: DraftRow, row: DraftRow): boolean {
+  const mark = finishedMark(old.text)
+  return (
+    row.completionId === old.completionId &&
+    mark !== null &&
+    finishedMark(row.text) === mark
+  )
+}
+
+/** Opens a finished line with the words that it has now.
+ * @param shown - The row as it stands in the note.
+ * @param captured - The row as it stood before it was finished.
+ * @returns The text of the open row, or null when the note shows another line by now.
+ * @example openedText('- [x] Email the landlord', '- [ ] Email the landlort') // => '- [ ] Email the landlord'
+ */
+function openedText(shown: string, captured: string): string | null {
+  const finished = checkedText(captured)
+  if (shown === finished) return captured
+  const title = parseCheckboxLine(captured, 0)?.title ?? captured.trim()
+  const words = shown.slice(finishedMark(shown)?.length ?? 0)
+  if (!isCorrection(title, words)) return null
+  // What stood before the words, such as an open box or an indentation.
+  return captured.slice(0, captured.trimEnd().length - title.length) + words
 }
 
 /** Hashes command bytes and preserved migration inputs without storing credentials.

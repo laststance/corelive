@@ -201,6 +201,7 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Bring back a line from earlier',
         notes: [
           `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ Finished lines**.`,
+          'If you corrected the line in the note, **Undo** opens it with the corrected words.',
           'If a line is only in the wrong category, click **Change category** instead. Its time stays.',
           'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or click **Finish again** in **Details**. The line has its old time.',
           'If **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',
@@ -237,12 +238,11 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Change its words',
-            text: '**Details** and **Your year** keep the words that you finished. So bring the line back, and finish it again. It gets a new time then, and the old one is lost.',
+            text: '**Details** and **Your year** keep the words that you finished, until you finish the line again. This way it keeps its time.',
             steps: [
-              'Click **Details**, and **Undo** beside the line. The line is open again in its note.',
-              'Click **Back to note**. If the line went back into another note, click **Open note** instead.',
-              'Change the words.',
-              'Press [[⌘ Enter]]. The line now has the time of this moment.',
+              'Correct the words in the note, where the finished line stands.',
+              'Click **Details**, and **Undo** beside the line. The line is open again, with the words that you corrected.',
+              'Click **Finish again**. The line has its new words and its old time.',
             ],
           },
           {
@@ -256,6 +256,14 @@ export const TOPICS: readonly Topic[] = [
           {
             sign: 'You do not see the line?',
             text: 'Scroll down in **Details**, or [find it another way](/help/find-a-line).',
+          },
+          {
+            sign: 'The line is not in the note any more?',
+            text: 'Click **Undo** first, change the words in the note, and press [[⌘ Enter]]. The line has the time of this moment then.',
+          },
+          {
+            sign: '**Undo** wrote the old words as a second line?',
+            text: 'Most of its words were new, so CoreLive took it for another line. Change the line that is open again, and press [[⌘ Enter]].',
           },
         ],
         explains: ['live-editor#details-change-category'],

@@ -2561,6 +2561,53 @@ function deviceMcpFixture(directory: string) {
 }
 
 describe('MCP operations in the device workspace', () => {
+  // Value: protects=the words that somebody finished, after an agent changed the line; fails_when=the agent sends the record back with the row, and Undo opens the agent's words in place of the finished ones; no_claim=words that somebody corrects in the note.
+  test('a finished line that an agent corrects comes back with the words that were finished', async () => {
+    // Arrange
+    const { controller } = await createFixture()
+    await controller.initialize()
+    const snapshot = controller.getSnapshot()
+    if (snapshot.phase !== 'ready')
+      throw new Error('Expected an editable workspace')
+    const categoryId = snapshot.workspace.selectedCategoryId
+    const dispatch = createEditorDispatcher(controller, {
+      flush: async () => true,
+      shown: () => {},
+    })
+    const rowId = snapshot.workspace.draft.rows[0]!.id
+    const written = await dispatch(
+      parseMcpCall('edit_draft', {
+        categoryId,
+        baseRevision: 0,
+        rows: [{ id: rowId, text: 'Email the landlort' }],
+      }),
+    )
+    const { completionId } = await dispatch(
+      parseMcpCall('complete_draft_line', {
+        categoryId,
+        rowId,
+        baseRevision: written.revision,
+      }),
+    )
+    const read = await dispatch(parseMcpCall('read_draft', { categoryId }))
+    const [row] = DraftRowSchema.array().parse(read.rows)
+    expect(row!.completionId).toBe(completionId)
+
+    // Act
+    await dispatch(
+      parseMcpCall('edit_draft', {
+        categoryId,
+        baseRevision: read.revision,
+        rows: [{ ...row!, text: '- [x] Email the landlord' }],
+      }),
+    )
+    await dispatch(parseMcpCall('undo_completion', { completionId }))
+
+    // Assert
+    const after = await dispatch(parseMcpCall('read_draft', { categoryId }))
+    expect(after.text).toBe('Email the landlort\n- [x] Email the landlord')
+  })
+
   test('editing another line preserves the completed row returned by read_draft', async () => {
     // Arrange
     const { controller } = await createFixture()

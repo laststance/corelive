@@ -778,6 +778,14 @@ export class DurableEditorStore {
     return accepted ? (this.written?.categoryId ?? null) : null
   }
 
+  /** Finds the record that Undo opened, to name its line: `rawText` is what stands in the note now, and `title`
+   * what was finished. They differ when somebody corrected the line in between.
+   * @example const record = store.openedRecord(completion.id)
+   */
+  openedRecord(completionId: string): OfflineCompletion | undefined {
+    return this.undone.get(completionId)
+  }
+
   /**
    * Runs a category command and reports its definite outcome (C5).
    * A refusal (`name-taken-local`, `default-locked`, ...) is returned for inline copy and never

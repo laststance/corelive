@@ -1619,6 +1619,72 @@ test('"Finish again" finds its own row when the title ends with half an emoji', 
   expect(store.getSnapshot().text).toBe(`${words}\n- [x] ${words}`)
 })
 
+// Value: protects=each letter of a correction; fails_when=a letter that comes while the one before it is being saved belongs to no edit, because its line keeps its identity, and the answer takes it away; no_claim=letters in an open line.
+test('letters that correct a finished line while it is being saved stay in the note', async () => {
+  // Arrange
+  const { store, host, worker } = await createFixture('Call Ada\nLater')
+  await store.completeAt(8)
+  const apply = host.command
+  let answer = (): void => undefined
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  const command = vi.fn(apply).mockImplementationOnce(async (...sent) => {
+    await answered
+    return apply(...sent)
+  })
+  host.command = command
+  store.edit('- [x] Call Adam\nLater', { start: 14, end: 14 })
+  const saving = store.flush()
+  await vi.waitFor(() => expect(command).toHaveBeenCalledOnce())
+
+  // Act
+  store.edit('- [x] Call Adams\nLater', { start: 15, end: 15 })
+  store.edit('- [x] Call Adams!\nLater', { start: 16, end: 16 })
+  answer()
+
+  // Assert
+  await expect(saving).resolves.toBe(true)
+  expect(store.getSnapshot().text).toBe('- [x] Call Adams!\nLater')
+  await store.flush()
+  const { draft } = await worker.call('draft', { categoryId: CATEGORY_ONE })
+  expect(draft.rows.map((row) => row.text)).toEqual([
+    '- [x] Call Adams!',
+    'Later',
+  ])
+})
+
+// Value: protects=the corrected words of an old line; fails_when=its record comes back from the archive without its row, and Undo adds the old words; no_claim=when lines are archived, see WorkspaceArchive.test.ts.
+test('a line that was corrected after it was archived opens with its corrected words, and gets its old time back', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Coffee\nEmail the landlort')
+  const line = {
+    completionId: randomUUID(),
+    completedAt: Date.now() - 72 * 60 * 60 * 1000,
+    timezone: 'Asia/Tokyo',
+  }
+  await store.completeAt(7, line)
+  await worker.call('archive', null)
+  store.edit('Coffee\n- [x] Email the landlord', { start: 30, end: 31 })
+
+  // Act
+  const noteId = await store.undo(line.completionId)
+  const opened = store.getSnapshot().text
+  const result = await store.finishAgain({ id: line.completionId }, noteId!)
+
+  // Assert
+  expect(opened).toBe('Coffee\nEmail the landlord')
+  expect(result).toBe('finished')
+  expect(store.getSnapshot().text).toBe('Coffee\n- [x] Email the landlord')
+  const { completions } = await worker.call('undoHistory', {
+    offset: 0,
+    limit: 20,
+  })
+  expect(completions).toMatchObject([
+    { title: 'Email the landlord', completedAt: line.completedAt },
+  ])
+})
+
 // Value: protects=an old line and its time; fails_when=new words in its row reach the record after it went into the archive, and "Finish again" gives the time to an equal line; no_claim=when lines are archived, see WorkspaceArchive.test.ts.
 test('a line that was archived and then corrected keeps its words and its time', async () => {
   // Arrange
