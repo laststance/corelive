@@ -82,6 +82,16 @@ function findPullProblems(pull, required, now) {
   const missing = needed.filter(({ status }) => !status)
   if (missing.length > 0 && age > 10)
     add('missing', `waits for checks that never came: ${names(missing)}`)
+  // The slowest one takes 10 minutes, so this one hangs.
+  const stuck = needed.filter(
+    ({ status, startedAt }) =>
+      status === 'IN_PROGRESS' && now - Date.parse(startedAt) > 20 * MINUTE,
+  )
+  if (stuck.length > 0)
+    add(
+      'stuck',
+      `has checks that run for more than 20 minutes, cancel them and start them again: ${names(stuck)}`,
+    )
   if (pull.mergeable === 'CONFLICTING')
     add('conflict', 'has a conflict with main')
   const last = Math.max(

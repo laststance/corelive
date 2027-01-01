@@ -116,6 +116,20 @@ test.each([
     '#7 (fix/x) waits for checks that never came: build',
   ],
   [
+    'a check hangs',
+    {
+      checks: checks({
+        'E2E of the website': {
+          status: 'IN_PROGRESS',
+          result: null,
+          startedAt: at(21),
+          completedAt: null,
+        },
+      }),
+    },
+    '#7 (fix/x) has checks that run for more than 20 minutes, cancel them and start them again: E2E of the website',
+  ],
+  [
     'it has a conflict',
     { mergeable: 'CONFLICTING' },
     '#7 (fix/x) has a conflict with main',
@@ -127,6 +141,23 @@ test.each([
   ],
 ])('a pull request is a problem when %s', (_, changes, text) => {
   expect(find({ pulls: [pull(changes)] })).toEqual([text])
+})
+
+test('a check that runs for 19 minutes is no problem yet', () => {
+  // Arrange
+  const running = {
+    status: 'IN_PROGRESS',
+    result: null,
+    startedAt: at(19),
+    completedAt: null,
+  }
+
+  // Act / Assert
+  expect(
+    find({
+      pulls: [pull({ checks: checks({ 'E2E of the website': running }) })],
+    }),
+  ).toEqual([])
 })
 
 test('a check that was started again counts with its last result', () => {
