@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./journal-search": "./src/journal-search.ts",
     "./app-place": "./src/app-place.ts",
+    "./app-update": "./src/app-update.ts",
     "./ipc": "./src/ipc.ts",
     "./release-stage": "./src/release-stage.ts",
     "./agents": "./src/agents.ts",

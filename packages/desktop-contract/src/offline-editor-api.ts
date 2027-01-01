@@ -214,6 +214,8 @@ export interface SettingsWindowAPI {
   onChanged: (listener: () => void) => () => void
   /** Fires when the native Settings window is hidden and its next presentation should start at Application. */
   onHidden: (listener: () => void) => () => void
+  /** Main shows a section by its name, for example Updates from the menu. */
+  onOpenSection: (listener: (section: string) => void) => () => void
   preferences: {
     /** Applies one revisioned preferences command to the device workspace. */
     patch: (

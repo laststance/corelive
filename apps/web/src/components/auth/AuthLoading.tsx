@@ -9,6 +9,7 @@ import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { cn } from '@/lib/utils'
 
 import type { AuthFlow } from './authFlow'
+import { useTabTitle } from './useTabTitle'
 
 /** After this time a person wonders whether anything happens. */
 const SLOW_AFTER_MS = 3_000
@@ -30,6 +31,7 @@ export function AuthLoading({
   isLeaving: boolean
 }) {
   const [progress, setProgress] = useState<'new' | 'slow' | 'failed'>('new')
+  useTabTitle(isLeaving ? 'You are signed in' : null)
   useInitialEffect(() => {
     const timers = [
       setTimeout(

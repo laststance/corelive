@@ -843,8 +843,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 49 questions, 6 lists, 264 names of screens and menus, 98 tools and 28 keys.
-  expect(entries).toHaveLength(445)
+  // 49 questions, 6 lists, 269 names of screens and menus, 98 tools and 28 keys.
+  expect(entries).toHaveLength(450)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',

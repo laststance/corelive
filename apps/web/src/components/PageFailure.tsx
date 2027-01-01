@@ -17,6 +17,7 @@ import {
 } from '@/hooks/useRecovery'
 import { createReportUrl } from '@/lib/createReportUrl'
 import { isConnectionError } from '@/lib/isConnectionError'
+import { keepTitle } from '@/lib/keepTitle'
 import { forgetTry, isAfterTry, noteTry } from '@/lib/lastTry'
 import { log } from '@/lib/logger'
 import {
@@ -130,32 +131,6 @@ export function usePageFailure(
         : 'unknown',
   }
   return { pageRef, failure }
-}
-
-/** Keeps the name of the failure in the browser tab while the error page stands there. Next.js writes the title of
- * the lost page late, over ours, and the one of the next page a moment before ours goes away.
- * @returns Gives the last title that was not ours back.
- * @example keepTitle('This page could not open | CoreLive')
- */
-function keepTitle(title: string): () => void {
-  let other = document.title
-  const write = (): void => {
-    if (document.title === title) return
-    other = document.title
-    document.title = title
-  }
-  write()
-  const observer = new MutationObserver(write)
-  observer.observe(document.head, {
-    childList: true,
-    characterData: true,
-    subtree: true,
-  })
-  return (): void => {
-    write()
-    observer.disconnect()
-    document.title = other
-  }
 }
 
 /** Puts the keyboard at the page that came back, when it stands nowhere.

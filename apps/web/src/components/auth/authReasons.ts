@@ -38,6 +38,13 @@ export const STILL_NOT_LOADED: AuthReason = {
   text: 'The sign-in service did not load. Press “Reload the page” first.',
 }
 
+/** What Clerk says about a password for an account that has none. We say it after "Forgot password?" too. */
+export const NO_PASSWORD: AuthReason = {
+  field: null,
+  code: 'strategy_for_user_invalid',
+  text: 'This account has no password, because it was made with Google.',
+}
+
 /** Clerk's names of the fields, as they come from its server. */
 const FIELD_OF: Readonly<Record<string, AuthFieldName>> = {
   identifier: 'identifier',
@@ -47,15 +54,15 @@ const FIELD_OF: Readonly<Record<string, AuthFieldName>> = {
   code: 'code',
 }
 
-/** Sentences for mistakes that Clerk's own form words badly or not at all. {@link CLERK_TEXTS} has the others. */
+/** Sentences for mistakes that Clerk's own form words badly or not at all. {@link CLERK_TEXTS} has the others. Where
+ * another way in helps, {@link SignInForm} puts its button behind the sentence. */
 const OUR_TEXTS: Readonly<Record<string, string>> = {
   // Short enough for one line, so that the button stays where it is.
   form_password_incorrect: 'Wrong password. Try again, or set a new one.',
   form_password_pwned: 'This password is known as stolen. Choose another.',
-  strategy_for_user_invalid:
-    'This account has no password, because it was made with Google. Press “Continue with Google”, or get a code by email.',
+  [NO_PASSWORD.code]: NO_PASSWORD.text,
   form_password_compromised:
-    'This password is in a public list of stolen passwords. Press “Forgot password?” to set a new one.',
+    'This password is in a public list of stolen passwords.',
   verification_expired: 'This code is too old. Send a new one.',
   verification_failed: 'These were too many wrong codes. Send a new one.',
   oauth_access_denied:
@@ -81,7 +88,7 @@ function describeLocalError(error: unknown): AuthReason {
     return {
       field: null,
       code,
-      text: 'This account cannot use a code here. Use the password, or press “Continue with Google”.',
+      text: 'This account cannot use a code here.',
     }
   // A request that got lost is a `TypeError` of the browser, one of these two of Clerk, or noticed by us.
   if (

@@ -257,6 +257,22 @@ describe('LoginShell', () => {
     expect(screen.queryByText(/your year/i)).toBeNull()
   })
 
+  // Value: protects=somebody without an account knows that this button is for them too; fails_when=the window only speaks of signing in; no_claim=what the browser shows.
+  test('says that an account can be created in the browser', () => {
+    // Arrange
+    exposeElectronAPI({ oauth: {} })
+
+    // Act
+    render(<LoginShell />)
+
+    // Assert
+    expect(
+      screen.getByText(
+        /in the browser too\. Sign in or create an account there\./,
+      ),
+    ).toBeVisible()
+  })
+
   // Value: protects=the way out of a choice; fails_when=the window can only be closed with the red button; no_claim=that macOS closes it, which a hidden window of Electron showed in QA.
   test.each([
     [

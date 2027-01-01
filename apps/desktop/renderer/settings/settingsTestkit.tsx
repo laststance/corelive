@@ -96,6 +96,7 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
   let syncDetails = options.syncDetails ?? EMPTY_SYNC_DETAILS
   const listeners = new Set<() => void>()
   const hiddenListeners = new Set<() => void>()
+  const sectionListeners = new Set<(section: string) => void>()
   const placeListeners = new Set<(place: AppPlace) => void>()
   const snapshot = (): SettingsSnapshot =>
     options.phase === 'opening'
@@ -122,6 +123,12 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
       hiddenListeners.add(listener)
       return (): void => {
         hiddenListeners.delete(listener)
+      }
+    },
+    onOpenSection: (listener: (section: string) => void) => {
+      sectionListeners.add(listener)
+      return (): void => {
+        sectionListeners.delete(listener)
       }
     },
     preferences: {
@@ -198,6 +205,7 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
     },
     updater: {
       checkForUpdates: vi.fn(async () => true),
+      download: vi.fn(async () => true),
       quitAndInstall: vi.fn(async () => true),
       getStatus: vi.fn(async () => ({
         updateAvailable: false,
@@ -205,6 +213,7 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
         downloadProgress: null,
         isChecking: false,
         message: null,
+        update: null,
       })),
     },
     settings: {
@@ -261,6 +270,10 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
     api,
     hideWindow(): void {
       for (const listener of hiddenListeners) listener()
+    },
+    /** Leads to a section, like "Check for Updates..." in the menu. */
+    openSection(name: string): void {
+      for (const listener of sectionListeners) listener(name)
     },
     /** Tells the window where the app is now, like main during the move. */
     setPlace(next: AppPlace): void {

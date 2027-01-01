@@ -3,8 +3,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import OAuthCallbackPage from './page'
 
+const link = vi.hoisted(() => {
+  const link: { query: Record<string, string> } = {
+    query: { state: 'qa-flow' },
+  }
+  return link
+})
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams({ state: 'qa-flow' }),
+  useSearchParams: () => new URLSearchParams(link.query),
 }))
 
 vi.mock('@clerk/nextjs', () => ({
@@ -253,4 +259,25 @@ test('refreshes the return ticket after sleep even when the monotonic clock paus
   await screen.findByText('It is ready again. Press Open CoreLive.')
   expect(fetchMock).toHaveBeenCalledTimes(2)
   expect(assign).not.toHaveBeenCalled()
+})
+
+// Value: protects=whoever comes back to the browser finds the tab, and reads there how the sign-in ended; fails_when=the tab is called "Sign in" after the end; no_claim=how a browser shows it.
+test.each([
+  [{ state: 'qa-flow' }, 'You are signed in | CoreLive'],
+  [{ state: 'qa-flow', error: 'access_denied' }, 'Sign-in stopped | CoreLive'],
+])('the browser tab says how the sign-in of %o ended', async (query, title) => {
+  // Arrange
+  vi.useFakeTimers()
+  vi.spyOn(window.location, 'assign').mockImplementation(() => undefined)
+  document.title = 'Sign in | CoreLive'
+  const before = link.query
+  link.query = query
+
+  // Act
+  render(<OAuthCallbackPage />)
+  await act(async () => vi.advanceTimersByTimeAsync(2_100))
+
+  // Assert
+  expect(document.title).toBe(title)
+  link.query = before
 })
