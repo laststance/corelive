@@ -8,6 +8,8 @@ import { openStorage } from '@/lib/openStorage'
 const STORAGE_KEY = 'corelive-exp-sidebar-categories'
 
 const listeners = new Set<() => void>()
+/** The choice of this visit, for a browser whose storage is blocked or full. */
+let unkept: boolean | null = null
 
 /** Hears when the choice changes here or in another tab. */
 function subscribe(onChange: () => void): () => void {
@@ -29,14 +31,20 @@ function subscribe(onChange: () => void): () => void {
 export function useUnfoldedOnExp(): [boolean, (isOpen: boolean) => void] {
   const isOpen = useSyncExternalStore(
     subscribe,
-    () => openStorage()?.getItem(STORAGE_KEY) === 'open',
+    () => unkept ?? openStorage()?.getItem(STORAGE_KEY) === 'open',
     () => false,
   )
   return [
     isOpen,
     (next): void => {
-      if (next) openStorage()?.setItem(STORAGE_KEY, 'open')
-      else openStorage()?.removeItem(STORAGE_KEY)
+      try {
+        const storage = openStorage()
+        if (next) storage?.setItem(STORAGE_KEY, 'open')
+        else storage?.removeItem(STORAGE_KEY)
+        unkept = storage ? null : next
+      } catch {
+        unkept = next
+      }
       for (const listener of listeners) listener()
     },
   ]

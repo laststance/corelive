@@ -152,7 +152,8 @@ export function ExpView() {
                   </Button>
                 }
               >
-                What today added could not load. The totals are right.
+                What today added could not load.
+                {numbers.areTotalsCurrent ? ' The totals are right.' : ''}
                 {describeTry(lastTry)}
               </DayLine>
             ))

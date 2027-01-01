@@ -209,6 +209,34 @@ test('the categories are folded on EXP+ until somebody opens them, and open on e
   ).not.toBeInTheDocument()
 })
 
+test('the folded categories also open in a browser that keeps nothing', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/exp')
+  const refuse = vi
+    .spyOn(window, 'localStorage', 'get')
+    .mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+    </SidebarProvider>,
+  )
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Categories' }))
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'Work' })).toBeVisible()
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: /^Categories/ }))
+
+  // Assert
+  expect(screen.queryByRole('link', { name: 'Work' })).not.toBeInTheDocument()
+  refuse.mockRestore()
+})
+
 test('sidebar highlights the category from the current journal URL and clears the highlight when it is removed', () => {
   // Arrange
   window.history.replaceState(null, '', '/home?category=2#journal')

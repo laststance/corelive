@@ -410,6 +410,25 @@ test('when today cannot load, the totals stay, and Retry today brings it', async
   await vi.waitFor(() => expect(today.closest('p')).toHaveFocus())
 })
 
+test('when the totals cannot refresh either, the page does not say that they are right', async () => {
+  // Arrange
+  server.isTodayFailing = true
+  const { client } = await openPage()
+  await screen.findByText(
+    'What today added could not load. The totals are right.',
+  )
+
+  // Act
+  server.isListFailing = true
+  await act(async () => client.invalidateQueries())
+
+  // Assert
+  expect(
+    await screen.findByText('What today added could not load.'),
+  ).toBeVisible()
+  expect(screen.queryByText(/The totals are right/)).not.toBeInTheDocument()
+})
+
 test('while today is asked for again, the page still says what is missing', async () => {
   // Arrange
   server.isTodayFailing = true
