@@ -26,13 +26,17 @@ import { useLocalDayKey } from '@/hooks/useLocalDayKey'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { orpc } from '@/lib/orpc/client-query'
 import { useSingleKeysOn } from '@/lib/singleKeys'
+import { cn } from '@/lib/utils'
+import type { DayDetailTask } from '@/server/schemas/completed'
 
 import { CategoryTotals } from './CategoryTotals'
 import { CopyLinesButton } from './CopyLinesButton'
 import { describeDayCount } from './describeDayCount'
 import { FinishedLineRow } from './FinishedLineRow'
-import { getDayState } from './getDayState'
+import { describeActivityDay, getDayState } from './getDayState'
+import { INLINE_BUTTON_CLASS } from './inlineButton'
 import { SaveImageButton } from './SaveImageButton'
+import type { ShownCategory } from './shownCategory'
 
 interface DayDetailDialogProps {
   date: string | null
@@ -40,6 +44,14 @@ interface DayDetailDialogProps {
   knownCount?: number
   /** Day of the first finished line of the account; nobody rested before it. */
   startDay?: string | null
+  /** The category that the page shows. The day then begins with the lines of this category. */
+  category?: ShownCategory | null
+  /** How many lines of the day the year counts in it. */
+  knownCategoryCount?: number
+  /** Shows every line all the same. */
+  isWhole?: boolean
+  /** Hears the button that shows the other lines, or hides them again. */
+  onWholeChange?: (isWhole: boolean) => void
   onOpenChange: (open: boolean) => void
   /** Dashboard heading to focus when the opening control is unavailable. */
   fallbackFocusRef?: RefObject<HTMLElement | null>
@@ -59,6 +71,7 @@ interface DayDetailDialogProps {
  * {@link ContributionGraph} opens it for the day in the address, from a cell, from Today, from the
  * chart and from the journal. The arrow keys, J and K go to the day before and after, up to today.
  * @param date - YYYY-MM-DD day; null keeps the dialog closed.
+ * @param category - Without it, and on a day that has no other line, the day is shown as it was.
  * @param onOpenChange - Reports a close.
  * @param onNavigate - Moves by one day; without it there are no day buttons and no keys for them.
  * @param fallbackFocusRef - Takes the focus when the opener is gone.
@@ -69,6 +82,10 @@ export const DayDetailDialog = function DayDetailDialog({
   date,
   knownCount,
   startDay = null,
+  category = null,
+  knownCategoryCount,
+  isWhole = false,
+  onWholeChange,
   onOpenChange,
   onNavigate,
   fallbackFocusRef,
@@ -99,40 +116,47 @@ export const DayDetailDialog = function DayDetailDialog({
     enabled: isClerkQueryReady && date !== null,
   })
 
+  const { tasks, count, dayCount, hasOthers, isNarrowed } = chooseLines(data, {
+    category,
+    isWhole,
+    knownCount,
+    knownCategoryCount,
+  })
   const shareCard =
     date && !isPlaceholderData ? getActivityCardInput(date, data) : null
   const isOpen = date !== null
-  // Only a response for the selected query key can establish a rest day.
-  const state = data ? getDayState(data.count, date === today) : null
-  // It is wrong only for the moment after a line was undone, until the lines are there.
-  const shownState =
-    state ?? (knownCount ? getDayState(knownCount, date === today) : null)
+  const isToday = date === today
+  const shownState = describeShownDay(count, {
+    isToday,
+    isLoaded: data !== undefined,
+    categoryName: isNarrowed ? category?.name : undefined,
+  })
   /** A day without lines that is no rest day: nobody had a line yet, or it is still to come. */
   const otherDay = describeOtherDay(date, {
     today,
     startDay,
     isEmpty: data?.count === 0,
   })
-  const description = match({ isPaused, isError })
-    .with({ isPaused: true }, () =>
-      data
-        ? 'Offline. Showing the last loaded lines.'
-        : 'Connect to the internet to load this day.',
+  const description = match({ isPaused, isError, hasDay: data !== undefined })
+    .with(
+      { isPaused: true, hasDay: true },
+      () => 'Offline. Showing the last loaded lines.',
     )
-    .with({ isError: true }, () =>
-      data
-        ? 'Day details could not refresh. Showing the last loaded lines.'
-        : 'Day details could not load.',
+    .with({ isPaused: true }, () => 'Connect to the internet to load this day.')
+    .with(
+      { isError: true, hasDay: true },
+      () => 'Day details could not refresh. Showing the last loaded lines.',
     )
-    .otherwise(
-      () =>
-        otherDay?.voice ??
-        state?.voice ??
-        (isClerkQueryReady
-          ? 'Loading day details…'
-          : 'Waiting for your session…'),
+    .with({ isError: true }, () => 'Day details could not load.')
+    // Not before the lines are there, or nobody would hear that they are on their way.
+    .with({ hasDay: false }, () =>
+      isClerkQueryReady ? 'Loading day details…' : 'Waiting for your session…',
     )
-  const isToday = date === today
+    .otherwise(() =>
+      isNarrowed
+        ? `${describeDayCount(dayCount)} on this day.`
+        : (otherDay?.voice ?? getDayState(dayCount, isToday).voice),
+    )
 
   // Nobody can have finished a line tomorrow.
   const hasNextDay = date !== null && date < today
@@ -156,7 +180,7 @@ export const DayDetailDialog = function DayDetailDialog({
     hasLetters: areSingleKeysOn,
   })
 
-  const categoryTotals = getDayCategoryTotals(data?.tasks ?? [])
+  const categoryTotals = getDayCategoryTotals(tasks)
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent
@@ -198,14 +222,14 @@ export const DayDetailDialog = function DayDetailDialog({
           <>
             {/* Close and the days beside this one stay in view at the end of a long day. The box scrolls inside
                 its padding, so the edge that it stands at is as far up as its own margin. */}
-            <DialogHeader className="sticky -top-6 z-10 -mx-6 -mt-6 bg-background px-6 pt-6 pb-1">
+            <DialogHeader className="sticky -top-6 z-10 -mx-6 -mt-6 min-w-0 bg-background px-6 pt-6 pb-1">
               <DialogTitle className="flex items-center gap-3 pr-8 type-h2 font-semibold first-letter:uppercase">
                 <span
                   aria-hidden="true"
                   className="size-6 shrink-0 rounded-[5px] border bg-muted"
                   style={{ backgroundColor: shownState?.bandToken }}
                 />
-                <span className="first-letter:uppercase">
+                <span className="min-w-0 wrap-anywhere first-letter:uppercase">
                   {otherDay?.name ?? shownState?.name ?? 'Day details'}
                 </span>
               </DialogTitle>
@@ -214,7 +238,7 @@ export const DayDetailDialog = function DayDetailDialog({
                   <time dateTime={date}>
                     {formatCalendarDay(date, 'longWithWeekday')}
                   </time>
-                  {data && data.count > 0
+                  {data && data.count > 0 && !isNarrowed
                     ? ` · ${describeDayCount(data.count)}`
                     : null}
                 </p>
@@ -250,12 +274,22 @@ export const DayDetailDialog = function DayDetailDialog({
                   </>
                 ) : null}
               </div>
-              <DialogDescription
-                aria-live="polite"
-                className="text-sm text-muted-foreground"
-              >
-                {description}
-              </DialogDescription>
+              <div className="flex min-h-6 items-baseline justify-between gap-3">
+                <DialogDescription
+                  aria-live="polite"
+                  className="text-sm text-muted-foreground"
+                >
+                  {description}
+                </DialogDescription>
+                {hasOthers && category ? (
+                  <OtherLinesButton
+                    dayCount={dayCount}
+                    categoryName={category.name}
+                    isWhole={isWhole}
+                    onWholeChange={onWholeChange}
+                  />
+                ) : null}
+              </div>
               {/* Last, so that the keyboard starts at the days. */}
               <Button
                 type="button"
@@ -287,11 +321,12 @@ export const DayDetailDialog = function DayDetailDialog({
                 Lines from your Mac show up here by themselves.
               </p>
             ) : null}
-            {isLoading ? <ComingLines count={knownCount ?? 0} /> : null}
-            {data && data.count > 0 && (
+            {isLoading ? <ComingLines count={count} /> : null}
+            {tasks.length > 0 && (
               <div className="space-y-3">
-                {/* With one line each, the rows below say the same. */}
-                {categoryTotals.some(({ count }) => count > 1) ? (
+                {/* With one line each, the rows below say the same. Beside one category, the title does. */}
+                {!isNarrowed &&
+                categoryTotals.some(({ count }) => count > 1) ? (
                   <CategoryTotals
                     key={date}
                     categories={categoryTotals}
@@ -302,7 +337,7 @@ export const DayDetailDialog = function DayDetailDialog({
                   aria-label="Finished lines of this day"
                   className="divide-y border-t"
                 >
-                  {data.tasks.map((task) => (
+                  {tasks.map((task) => (
                     <li key={`${task.source}-${task.id}`}>
                       <FinishedLineRow entry={task} />
                     </li>
@@ -310,12 +345,13 @@ export const DayDetailDialog = function DayDetailDialog({
                 </ul>
                 <CopyLinesButton
                   // "Copied." belongs to these lines; a new one can arrive meanwhile.
-                  key={[date, data.count].join()}
-                  tasks={data.tasks}
+                  key={[date, tasks.length].join()}
+                  tasks={tasks}
                 />
               </div>
             )}
-            {data?.count === 0 ? null : (
+            {/* The picture is one of the whole day. */}
+            {data?.count === 0 || isNarrowed ? null : (
               <SaveImageButton
                 key={date}
                 detailLabel={nameImageLines(data?.count ?? 0)}
@@ -339,6 +375,110 @@ export const DayDetailDialog = function DayDetailDialog({
       </DialogContent>
     </Dialog>
   )
+}
+
+/**
+ * Chooses the lines that an open day shows: beside one category only its own, until somebody asks for the whole day.
+ * {@link DayDetailDialog} calls it. What the year counted stands in until the lines are there.
+ * @returns The shown lines and their number, the number of the whole day, whether it has lines beside those of the
+ * category, and whether these are hidden now. Without any, nothing is hidden, and the day is shown like any other.
+ * @example chooseLines(day, { category: reading, isWhole: false }) // => { count: 1, dayCount: 5, isNarrowed: true, … }
+ */
+function chooseLines(
+  day: { count: number; tasks: DayDetailTask[] } | undefined,
+  {
+    category,
+    isWhole,
+    knownCount = 0,
+    knownCategoryCount = 0,
+  }: {
+    category: ShownCategory | null
+    isWhole: boolean
+    knownCount?: number
+    knownCategoryCount?: number
+  },
+) {
+  const all = day?.tasks ?? []
+  const dayCount = day?.count ?? knownCount
+  if (category === null)
+    return {
+      tasks: all,
+      count: dayCount,
+      dayCount,
+      hasOthers: false,
+      isNarrowed: false,
+    }
+  const own = all.filter((task) => category.ids.has(task.category?.id ?? 0))
+  const ownCount = day ? own.length : knownCategoryCount
+  const hasOthers = ownCount < dayCount
+  const isNarrowed = hasOthers && !isWhole
+  return {
+    tasks: isNarrowed ? own : all,
+    count: isNarrowed ? ownCount : dayCount,
+    dayCount,
+    hasOthers,
+    isNarrowed,
+  }
+}
+
+/** Gives the open day its color and its name. Beside one category they are the ones of its square in Activity.
+ * @param count - The shown lines.
+ * @param isLoaded - Only an answer of the server can establish a rest day. Until then the number of the year counts. It
+ * is wrong only for the moment after a line was undone.
+ * @param categoryName - The category whose lines stand there alone.
+ * @returns Nothing while nobody knows the day.
+ * @example describeShownDay(1, { isToday: false, isLoaded: true, categoryName: 'Reading' })?.name // => '1 finished line in Reading'
+ */
+function describeShownDay(
+  count: number,
+  {
+    isToday,
+    isLoaded,
+    categoryName,
+  }: { isToday: boolean; isLoaded: boolean; categoryName?: string },
+): Pick<ReturnType<typeof getDayState>, 'bandToken' | 'name'> | null {
+  if (categoryName !== undefined)
+    return {
+      bandToken: getDayState(count).bandToken,
+      name: describeActivityDay(count, { categoryName }),
+    }
+  return isLoaded || count > 0 ? getDayState(count, isToday) : null
+}
+
+/** Shows the other lines of a day, or only those of the category again. It is one button with two names, so that it
+ * keeps the focus.
+ * @example <OtherLinesButton dayCount={7} categoryName="Reading" isWhole={false} onWholeChange={setIsWhole} />
+ */
+function OtherLinesButton({
+  dayCount,
+  categoryName,
+  isWhole,
+  onWholeChange,
+}: {
+  dayCount: number
+  categoryName: string
+  isWhole: boolean
+  onWholeChange?: (isWhole: boolean) => void
+}) {
+  return (
+    <Button
+      type="button"
+      variant="link"
+      className={cn(INLINE_BUTTON_CLASS, 'max-w-1/2 shrink-0 justify-end')}
+      onClick={() => onWholeChange?.(!isWhole)}
+    >
+      <span className="truncate">
+        {isWhole ? `Only ${categoryName}` : nameWholeDay(dayCount)}
+      </span>
+    </Button>
+  )
+}
+
+/** Names the button that shows every line of a day.
+ * @example nameWholeDay(7) // => 'Show all 7'
+ */
+function nameWholeDay(count: number): string {
+  return count === 1 ? 'Show it' : `Show all ${count}`
 }
 
 /** Names the choice that puts the lines on the picture; it has room for the first ones only.

@@ -16,6 +16,8 @@ import {
   AuthMessage,
   AuthStep,
   GoogleChoice,
+  isAskedFor,
+  ProofPlace,
   ServiceTrouble,
 } from './AuthParts'
 import {
@@ -34,7 +36,12 @@ import { CodeStep, noteSending, type SentCode } from './CodeStep'
 import { FinishStep } from './FinishStep'
 import { stopMacSignIn } from './macSignIn'
 import { suggestUsername } from './suggestUsername'
-import { forgetNames, handOverNames, type TypedNames } from './typedNames'
+import {
+  forgetNames,
+  handOverAddress,
+  handOverNames,
+  type TypedNames,
+} from './typedNames'
 import { useAsk } from './useAsk'
 import { useFormSteps } from './useFormSteps'
 import { useReasons } from './useReasons'
@@ -45,6 +52,9 @@ type Step =
   | { name: 'finish'; reason?: AuthReason }
 
 const FIELDS = ['emailAddress', 'username', 'password'] as const
+
+/** What belongs to a press on "Continue": the account, the code, and the way in when no code is needed. */
+const CONTINUE: readonly string[] = ['sign-up', 'send', 'finish']
 
 /** What is said about an empty field. */
 const MISSING: Readonly<Record<(typeof FIELDS)[number], string>> = {
@@ -113,6 +123,8 @@ export function SignUpForm({
     isOwn: names.username !== undefined,
   })
   const formRef = useRef<HTMLFormElement>(null)
+  const continueRef = useRef<HTMLButtonElement>(null)
+  const googleRef = useRef<HTMLButtonElement>(null)
 
   useCycleEffect(() => {
     if (!isLoaded) return
@@ -177,6 +189,7 @@ export function SignUpForm({
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault()
     if (asking !== null) return
+    asks.forgetStop()
     const fields = readFields()
     setTyped(fields)
     setGoogleReason(undefined)
@@ -278,8 +291,16 @@ export function SignUpForm({
         reason={step.reason}
         asks={asks}
         onFinish={() => void finishUp()}
-        onBack={goBack}
-      />
+      >
+        {/* The form would only refuse the address now. */}
+        <Link
+          href={signInHref}
+          className={AUTH_LINK_CLASS}
+          onClick={() => handOverAddress(signUp.emailAddress)}
+        >
+          Go to the sign-in
+        </Link>
+      </FinishStep>
     )
 
   const refusedName = reasonFor('username')
@@ -304,7 +325,7 @@ export function SignUpForm({
             <span className="font-medium text-foreground">
               {(isLoaded ? signUp.emailAddress : null) ?? 'your address'}
             </span>
-            . Only a username is missing.
+            . It has no CoreLive account yet. Choose a username to create one.
           </p>
         ) : macState === null ? (
           'See your finished lines in the browser too. CoreLive for Mac works without an account.'
@@ -316,7 +337,8 @@ export function SignUpForm({
       <ServiceTrouble />
       {isAfterGoogle ? null : (
         <GoogleChoice
-          asking={asking}
+          asks={asks}
+          buttonRef={googleRef}
           reason={googleReason?.text}
           onPress={() => void goToGoogle()}
         />
@@ -405,17 +427,24 @@ export function SignUpForm({
           />
         )}
         <div>
-          {/* Clerk puts its check for a person here, when it needs one. It can come after somebody has stopped. */}
-          <div id="clerk-captcha" hidden={asking === null} />
+          <ProofPlace isHere={asks.pressed !== 'google'} asks={asks} />
           <AuthButton
+            ref={continueRef}
             // Before the scripts run, Enter would send the form as the browser does, and without an answer.
             type={isMounted ? 'submit' : 'button'}
-            isWaiting={['sign-up', 'send', 'finish'].includes(asking ?? '')}
+            isWaiting={CONTINUE.includes(asking ?? '')}
+            isAsked={isAskedFor(CONTINUE, asks)}
             isBlocked={asking !== null}
           >
             {isAfterGoogle ? 'Create account' : 'Continue'}
           </AuthButton>
-          <AuthMessage reason={reasonFor(null)?.text} asks={asks} />
+          <AuthMessage
+            presses={CONTINUE}
+            label={isAfterGoogle ? 'Create account' : 'Continue'}
+            buttonRef={continueRef}
+            reason={reasonFor(null)?.text}
+            asks={asks}
+          />
         </div>
       </form>
       <div className="mt-3 space-y-2 type-small text-muted-foreground pointer-coarse:space-y-0">

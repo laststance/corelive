@@ -21,21 +21,32 @@ import {
   subscribeToWaitingPress,
 } from '@/lib/waitingPress'
 
-/** Finds the page of this website that a click asks for in this tab.
- * @example findPressedPage(event) // => the link "EXP+", or null for a link to another website
+/** Finds the link to a page of this website that a click follows in this tab. A jump on the open page, such as "Skip to
+ * content", asks nobody for a page.
+ * @example findPressedLink(event) // => the link "EXP+", or null for a link to another website
  */
-function findPressedPage(event: MouseEvent): HTMLAnchorElement | null {
+function findPressedLink(event: MouseEvent): HTMLAnchorElement | null {
   const link =
     event.target instanceof Element
       ? event.target.closest<HTMLAnchorElement>('a[href]')
       : null
-  const isElsewhere =
+  const isNoPage =
     link?.origin !== window.location.origin ||
+    link.getAttribute('href')?.startsWith('#') ||
     link.target === '_blank' ||
     event.metaKey ||
     event.ctrlKey ||
     event.shiftKey
-  return isElsewhere || link.pathname === window.location.pathname ? null : link
+  return isNoPage ? null : link
+}
+
+/** Gives one name to a view of a page, in whatever order and spelling its address has it.
+ * @example nameView('?search=buy%20milk&category=2') // => 'category=2&search=buy+milk'
+ */
+function nameView(search: string): string {
+  const names = new URLSearchParams(search)
+  names.sort()
+  return names.toString()
 }
 
 /**
@@ -47,9 +58,11 @@ function findPressedPage(event: MouseEvent): HTMLAnchorElement | null {
  * layouts of the Dashboard, of the public pages and of the two forms render it, and {@link SiteMessage}. A failed
  * page says in its own words that there is no connection, so there only a press is worth the notice. It also steps back
  * while EXP+ has a message with Undo at the same edge, and EXP+ says itself that its numbers are the last ones.
+ * @param view - The search of the address, on pages where a link can lead to another view of the same page. Without it,
+ * such a link is left out, because nobody would hear that its view has opened.
  * @example <OfflineNotice />
  */
-export function OfflineNotice() {
+export function OfflineNotice({ view }: { view?: string }) {
   const hasNoNetwork = useIsOffline()
   const isOffline = useOffline() || hasNoNetwork
   const pathname = usePathname()
@@ -66,8 +79,21 @@ export function OfflineNotice() {
   const pressed = useRef<string | null>(null)
   const pressedLink = useRef<HTMLElement | null>(null)
   const notePress = useEffectEvent((event: MouseEvent): void => {
-    const link = findPressedPage(event)
+    const link = findPressedLink(event)
     if (!link) return
+    if (link.pathname === window.location.pathname) {
+      if (view === undefined) return
+      const opensView =
+        nameView(link.search) !== nameView(window.location.search) &&
+        // A page that has failed opens its views no more, and comes back by itself when nothing waits.
+        document.querySelector('[data-page-failure]') === null
+      if (!opensView) {
+        // Somebody stays here after all, and Next.js drops the press before this one.
+        pressed.current = null
+        giveUpWaitingPress()
+        return
+      }
+    }
     pressed.current = `“${link.textContent?.trim()}”`
     pressedLink.current = link
     if (isOffline) setWaitingPress(pressed.current)
@@ -88,13 +114,14 @@ export function OfflineNotice() {
     pressed.current = null
     pressedLink.current = null
   }, [waiting])
-  // The page has opened: now, or at once because the browser had it already.
+  // The page has opened: now, or at once because the browser had it already. Or somebody has chosen another view
+  // meanwhile, and Next.js gives a press up with every new address.
   useCycleEffect(
     () => (): void => {
       pressed.current = null
       setWaitingPress(null)
     },
-    [pathname],
+    [pathname, view],
   )
 
   return (

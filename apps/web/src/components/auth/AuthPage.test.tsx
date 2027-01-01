@@ -106,6 +106,21 @@ function leaveSignUp(): void {
   page.unmount()
 }
 
+// Value: protects=Help answers what the page is about; fails_when=somebody who makes an account gets the article about signing in; no_claim=what the article says.
+test.each([
+  ['sign-in', '/help/sign-in'],
+  ['sign-up', '/help/account'],
+] as const)('Help on the %s page leads to its article', (flow, article) => {
+  // Act
+  open(flow)
+
+  // Assert
+  expect(screen.getByRole('link', { name: /^Help/ })).toHaveAttribute(
+    'href',
+    article,
+  )
+})
+
 // Value: protects=an address typed once is not typed twice; fails_when=sign-up starts empty after its link; no_claim=what Clerk does with the value.
 test.each([
   ['hana@example.com', 'Email address'],

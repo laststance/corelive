@@ -62,7 +62,7 @@ export function AuthPage({ flow }: { flow: AuthFlow }) {
   if (isBackFromGoogle && USES_OUR_FORMS)
     return isMounted ? <GoogleReturn nextPath={nextPath} /> : <SignInProgress />
   return (
-    <AuthFrame>
+    <AuthFrame article={flow === 'sign-up' ? '/help/account' : undefined}>
       <NeedsStorage>
         <AuthForm flow={flow} nextPath={nextPath} query={query} />
       </NeedsStorage>

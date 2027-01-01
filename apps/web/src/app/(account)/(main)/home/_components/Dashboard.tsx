@@ -219,7 +219,8 @@ export const Dashboard = function Dashboard() {
         <>
           <TodaySection
             today={today}
-            onOpenDay={openDay}
+            categories={categoryData?.categories}
+            onOpenDay={(day) => openDay(day, { isWhole: true })}
             onRetryAll={
               isUnreachable
                 ? () =>
