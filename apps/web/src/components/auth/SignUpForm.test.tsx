@@ -650,6 +650,13 @@ test('another suggested username loses the refusal of the one before', async () 
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
   expect(screen.getByLabelText('Username')).toBeInvalid()
 
+  // Act: the same name stands there after it.
+  await userEvent.type(address, '.au')
+
+  // Assert
+  expect(screen.getByLabelText('Username')).toHaveValue('hana_k')
+  expect(screen.getByLabelText('Username')).toBeInvalid()
+
   // Act
   await userEvent.clear(address)
   await userEvent.type(address, 'another.name@example.com')
@@ -912,9 +919,6 @@ test('a new code that is on its way when somebody goes back to the address count
 
   // Assert
   expect(screen.getByText('in 30 s')).toBeVisible()
-  expect(
-    screen.getByText('We sent a new code. Only the newest one works.'),
-  ).toBeVisible()
 })
 
 // Value: protects=whoever goes back stays there; fails_when=Back is undone while the last step of a sign-up is under way; no_claim=whether the session is made.

@@ -31,10 +31,9 @@ import {
   PASSWORD_REMARK,
   SIGN_UP_NOTES,
 } from './checkSignUpField'
-import { CodeStep } from './CodeStep'
+import { CodeStep, noteResending, noteSending, type SentCode } from './CodeStep'
 import { FinishStep } from './FinishStep'
 import { stopMacSignIn } from './macSignIn'
-import { noteSending, type SentCode } from './sentCode'
 import { forgetNames, handOverNames, type TypedNames } from './typedNames'
 import { useAsk } from './useAsk'
 import { useFormSteps } from './useFormSteps'
@@ -158,16 +157,15 @@ export function SignInForm({
   const { ask, asking } = asks
   const { reasonFor, show, correct, checkLeft } = useReasons(['identifier'])
   const [googleReason, setGoogleReason] = useState<AuthReason>()
-  const { step, goTo, goBack, sending, markUsedUp, resume } =
-    useFormSteps<Step>(
-      { name: 'start' },
-      {
-        isAsking: asking !== null,
-        onLeave: asks.leave,
-        readPlace: () => `${signIn.id} ${signIn.status}`,
-        findStep: () => readOpenStep(signIn),
-      },
-    )
+  const { step, goTo, goBack, keep, resume } = useFormSteps<Step>(
+    { name: 'start' },
+    {
+      isAsking: asking !== null,
+      onLeave: asks.leave,
+      readAttempt: () => signIn.id,
+      findStep: () => readOpenStep(signIn),
+    },
+  )
   /** What stood in the first field, for the way back to it. */
   const [identifier, setIdentifier] = useState(
     names.emailAddress ?? names.username ?? '',
@@ -199,8 +197,11 @@ export function SignInForm({
         hasTask ? onLeave('/login/tasks') : onDone(url),
       ),
     )
-    // Without a reason somebody has gone back meanwhile. Forward then finds the last step at Clerk.
-    if (reasons?.length) goTo({ name: 'finish', title, reason: reasons[0] })
+    if (reasons === null) return
+    const last: Step = { name: 'finish', title, reason: reasons[0] }
+    // Without a reason somebody has gone back meanwhile.
+    if (reasons.length > 0) goTo(last)
+    else keep(last)
   }
   /** Goes on after a step that worked: to the next page, to a code, or to Clerk's form.
    * @param done - What is done by now, as a title.
@@ -222,7 +223,7 @@ export function SignInForm({
         }
         const lost = await ask(
           'send',
-          sending(answeredSignIn(signIn, async () => resend('new-browser'))),
+          answeredSignIn(signIn, async () => resend('new-browser')),
         )
         // Who stopped the waiting stays here, because nobody knows whether the code left.
         if (lost?.length === 0) return lost
@@ -380,13 +381,19 @@ export function SignInForm({
             answeredSignIn(signIn, async () => verify(codeFor, code)),
           )) ?? (await goOn('Your code is right'))
         }
-        onSend={async () =>
-          ask(
+        onSend={async () => {
+          const pressedAt = Date.now()
+          const reasons = await ask(
             'send',
-            sending(answeredSignIn(signIn, async () => resend(codeFor))),
+            answeredSignIn(signIn, async () => resend(codeFor)),
           )
-        }
-        onRefused={markUsedUp}
+          keep({ ...step, sent: noteResending(reasons, step.sent, pressedAt) })
+          return reasons
+        }}
+        onUsedUp={() => {
+          if ('at' in step.sent)
+            keep({ ...step, sent: { ...step.sent, at: 0 } })
+        }}
         backLabel="Back to the sign-in"
         onBack={goBack}
       />

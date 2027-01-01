@@ -28,10 +28,9 @@ import {
   PASSWORD_REMARK,
   SIGN_UP_NOTES,
 } from './checkSignUpField'
-import { CodeStep } from './CodeStep'
+import { CodeStep, noteResending, noteSending, type SentCode } from './CodeStep'
 import { FinishStep } from './FinishStep'
 import { stopMacSignIn } from './macSignIn'
-import { noteSending, type SentCode } from './sentCode'
 import { suggestUsername } from './suggestUsername'
 import { forgetNames, handOverNames, type TypedNames } from './typedNames'
 import { useAsk } from './useAsk'
@@ -95,16 +94,15 @@ export function SignUpForm({
   const { ask, asking } = asks
   const { reasonFor, show, correct, forget, checkLeft } = useReasons(FIELDS)
   const [googleReason, setGoogleReason] = useState<AuthReason>()
-  const { step, goTo, goBack, sending, markUsedUp, resume } =
-    useFormSteps<Step>(
-      { name: 'start' },
-      {
-        isAsking: asking !== null,
-        onLeave: asks.leave,
-        readPlace: () => `${signUp.id} ${signUp.status}`,
-        findStep: () => readOpenStep(signUp),
-      },
-    )
+  const { step, goTo, goBack, keep, resume } = useFormSteps<Step>(
+    { name: 'start' },
+    {
+      isAsking: asking !== null,
+      onLeave: asks.leave,
+      readAttempt: () => signUp.id,
+      findStep: () => readOpenStep(signUp),
+    },
+  )
   /** What stands in the fields, for their check marks and for the way back from the code. It is never kept outside
    * of this page. */
   const [typed, setTyped] = useState<Readonly<Record<string, string>>>(names)
@@ -154,8 +152,11 @@ export function SignUpForm({
         hasTask ? onLeave('/sign-up/tasks') : onDone(url),
       ),
     )
-    // Without a reason somebody has gone back meanwhile. Forward then finds the last step at Clerk.
-    if (reasons?.length) goTo({ name: 'finish', reason: reasons[0] })
+    if (reasons === null) return
+    const last: Step = { name: 'finish', reason: reasons[0] }
+    // Without a reason somebody has gone back meanwhile.
+    if (reasons.length > 0) goTo(last)
+    else keep(last)
   }
   /** Goes on after a step that worked. */
   const goOn = async (): Promise<AuthReason[] | null> => {
@@ -168,8 +169,8 @@ export function SignUpForm({
     onLeave('/sign-up/continue?form=service')
     return null
   }
-  const sendCode = sending(
-    answeredSignUp(signUp, async () => signUp.verifications.sendEmailCode()),
+  const sendCode = answeredSignUp(signUp, async () =>
+    signUp.verifications.sendEmailCode(),
   )
 
   const submit = async (event: FormEvent): Promise<void> => {
@@ -261,8 +262,16 @@ export function SignUpForm({
             ),
           )) ?? (await goOn())
         }
-        onSend={async () => ask('send', sendCode)}
-        onRefused={markUsedUp}
+        onSend={async () => {
+          const pressedAt = Date.now()
+          const reasons = await ask('send', sendCode)
+          keep({ ...step, sent: noteResending(reasons, step.sent, pressedAt) })
+          return reasons
+        }}
+        onUsedUp={() => {
+          if ('at' in step.sent)
+            keep({ ...step, sent: { ...step.sent, at: 0 } })
+        }}
         backLabel="Change the address"
         onBack={goBack}
       />
@@ -343,11 +352,9 @@ export function SignUpForm({
             note={SIGN_UP_NOTES.emailAddress}
             defaultValue={typed.emailAddress}
             onChange={({ target }) => {
-              if (username.isOwn) return
-              setUsername({
-                value: suggestUsername(target.value, 'first'),
-                isOwn: false,
-              })
+              const value = suggestUsername(target.value, 'first')
+              if (username.isOwn || value === username.value) return
+              setUsername({ value, isOwn: false })
               forget('username')
             }}
             reason={

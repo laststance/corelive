@@ -6,7 +6,7 @@ type SignIn = ReturnType<typeof useSignIn>['signIn']
 type SignUp = ReturnType<typeof useSignUp>['signUp']
 
 /** What a method of Clerk returns: no error means that nothing was refused, and not that somebody answered. */
-export type ClerkCall = () => Promise<{ error: unknown }>
+type ClerkCall = () => Promise<{ error: unknown }>
 
 /** Stands for a request that got lost. {@link describeAuthError} has the words for it. */
 export class LostAnswer extends Error {

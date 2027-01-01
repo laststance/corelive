@@ -99,7 +99,6 @@ async function runInOrder(
  * - `hasStopped`: the last press was stopped, and nothing else has happened since
  * - `stop`: gives up waiting. An answer that comes later changes nothing any more
  * - `leave`: the same without a word, for somebody who has gone to another step
- * - `forgetStop`: takes `hasStopped` back, because the answer has come after all
  * @example
  * const { ask, asking } = useAsk()
  * const reasons = await ask('sign-in', answeredSignIn(signIn, async () => signIn.password({ identifier, password })))
@@ -111,7 +110,6 @@ export function useAsk(): {
   hasStopped: boolean
   stop: () => void
   leave: () => void
-  forgetStop: () => void
 } {
   const clerk = useClerk()
   const { isLoaded } = useUser()
@@ -166,7 +164,6 @@ export function useAsk(): {
       giveUp.current([])
     },
     leave: (): void => giveUp.current([]),
-    forgetStop: (): void => setHasStopped(false),
     ask: async (button, ...calls): Promise<AuthReason[] | null> => {
       if (clock.current !== null) return []
       setHasStopped(false)

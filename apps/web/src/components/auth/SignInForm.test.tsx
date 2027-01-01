@@ -1475,9 +1475,6 @@ test('a new code that is on its way when somebody goes back counts as sent', asy
 
   // Assert
   expect(screen.getByText('in 30 s')).toBeVisible()
-  expect(
-    screen.getByText('We sent a new code. Only the newest one works.'),
-  ).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
   expect(signIn.emailCode.sendCode).toHaveBeenCalledTimes(2)
 })
@@ -1714,49 +1711,29 @@ test('a code that is typed while the new one is being sent stays', async () => {
   expect(field).toHaveValue('424242')
 })
 
-// Value: protects=the code that somebody reads in the mail is the one that works; fails_when=a code that left after "Stop waiting", or after the page gave up, is forgotten or denied; no_claim=which code the service takes.
-test.each([
-  ['“Stop waiting”', 5_000, 'Stopped. Press the button to try again.'],
-  [
-    'half a minute',
-    30_000,
-    'There was no answer. Check your connection, then try again.',
-  ],
-])(
-  'a new code that leaves after %s counts as sent',
-  async (_, waited, said) => {
-    // Arrange: a refused code lets the next one come at once.
-    signIn.emailCode.verifyCode.mockResolvedValue(
-      refuse('form_code_incorrect', 'code'),
-    )
-    show()
-    await askForCode()
-    await userEvent.type(screen.getByLabelText('Code with 6 digits'), '111111')
-    const late = Promise.withResolvers<undefined>()
-    signIn.emailCode.sendCode.mockImplementation(async () => {
-      await late.promise
-      return work()
-    })
-    vi.useFakeTimers()
-    fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
-    await act(async () => vi.advanceTimersByTimeAsync(waited))
-    const stop = screen.queryByRole('button', { name: 'Stop waiting' })
-    if (stop) fireEvent.click(stop)
-    await act(async () => vi.advanceTimersByTimeAsync(0))
-    expect(screen.getByText(said)).toBeVisible()
+// Value: protects=the code that somebody reads in the mail is the one that works; fails_when=after "Stop waiting" one more code can be sent at once, and the one that is on its way stops working; no_claim=which code the service takes.
+test('after “Stop waiting” the next code can come half a minute after the press', async () => {
+  // Arrange: a refused code lets the next one come at once.
+  signIn.emailCode.verifyCode.mockResolvedValue(
+    refuse('form_code_incorrect', 'code'),
+  )
+  show()
+  await askForCode()
+  await userEvent.type(screen.getByLabelText('Code with 6 digits'), '111111')
+  signIn.emailCode.sendCode.mockReturnValue(new Promise(() => undefined))
+  vi.useFakeTimers()
+  fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
 
-    // Act
-    late.resolve(undefined)
-    await act(async () => vi.advanceTimersByTimeAsync(0))
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  // The page looks at the clock again as soon as it is drawn.
+  await act(async () => vi.advanceTimersByTimeAsync(0))
 
-    // Assert
-    expect(
-      screen.getByText('We sent a new code. Only the newest one works.'),
-    ).toBeVisible()
-    expect(screen.getByText('in 30 s')).toBeVisible()
-    expect(screen.queryByText(said)).toBeNull()
-  },
-)
+  // Assert
+  expect(screen.getByText('in 25 s')).toBeVisible()
+})
 
 // Value: protects=the page never says that a code left for an address that got none; fails_when=the late answer about one sign-in changes the step of the next one; no_claim=an answer that comes in time.
 test('a late answer about one address says nothing about the code of the next one', async () => {
@@ -1814,7 +1791,7 @@ test('Forward goes on where the sign-in has got to, and not to a code that is us
 
   // Assert
   expect(
-    screen.getByRole('heading', { name: 'You are almost in' }),
+    screen.getByRole('heading', { name: 'Your code is right' }),
   ).toBeVisible()
   expect(screen.queryByLabelText('Code with 6 digits')).toBeNull()
 })
@@ -2097,71 +2074,7 @@ test('a late answer to a stopped sending leaves the message of a later press', a
       'There was no answer. Check your connection, then try again.',
     ),
   ).toBeVisible()
-  expect(screen.getByText('in 30 s')).toBeVisible()
-})
-
-// Value: protects=the code that somebody reads in the mail is the one that works; fails_when=of two sendings under way only the first answer counts, so that a third code can be sent a moment after the second; no_claim=which code the service takes.
-test('of two sendings under way the last one that leaves starts the wait', async () => {
-  // Arrange
-  const late = Promise.withResolvers<undefined>()
-  await askForNewCode(late)
-  await act(async () => vi.advanceTimersByTimeAsync(31_000))
-  const second = Promise.withResolvers<undefined>()
-  signIn.emailCode.sendCode.mockImplementationOnce(async () => {
-    await second.promise
-    return work()
-  })
-  fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
-  late.resolve(undefined)
-  for (let seconds = 0; seconds < 20; seconds += 1)
-    await act(async () => vi.advanceTimersByTimeAsync(1_000))
-
-  // Act
-  second.resolve(undefined)
-  await act(async () => vi.advanceTimersByTimeAsync(0))
-
-  // Assert
-  expect(screen.getByText('in 30 s')).toBeVisible()
-})
-
-// Value: protects=a code that arrives can be typed; fails_when=the first code leaves after the page has given up, and there is no field for it; no_claim=how long a mail takes.
-test('a first code that leaves late gets its field', async () => {
-  // Arrange
-  const late = Promise.withResolvers<undefined>()
-  signIn.password.mockImplementation(async () => {
-    signIn.status = 'needs_client_trust'
-    return begin()
-  })
-  signIn.mfa.sendEmailCode.mockImplementation(async () => {
-    await late.promise
-    return work()
-  })
-  show()
-  vi.useFakeTimers()
-  fireEvent.input(screen.getByLabelText('Email address or username'), {
-    target: { value: 'hana@example.com' },
-  })
-  fireEvent.input(screen.getByLabelText('Password'), {
-    target: { value: 'my secret words' },
-  })
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-  await act(async () => vi.advanceTimersByTimeAsync(0))
-  await act(async () => vi.advanceTimersByTimeAsync(31_000))
-  expect(
-    screen.getByRole('heading', {
-      name: 'We cannot tell whether a code was sent',
-    }),
-  ).toBeVisible()
-
-  // Act
-  late.resolve(undefined)
-  await act(async () => vi.advanceTimersByTimeAsync(0))
-
-  // Assert
-  expect(screen.getByLabelText('Code with 6 digits')).toBeVisible()
-  expect(
-    screen.queryByText('We sent a new code. Only the newest one works.'),
-  ).toBeNull()
+  expect(screen.getByText('in 25 s')).toBeVisible()
 })
 
 // Value: protects=somebody whose code was refused gets the next one; fails_when=Back and Forward bring the half minute back; no_claim=how often the service allows it.
@@ -2222,4 +2135,60 @@ test('a click into the code marks nothing', async () => {
   expect(signIn.emailCode.verifyCode).toHaveBeenCalledExactlyOnceWith({
     code: '123456',
   })
+})
+
+// Value: protects=a mail that is pasted once more is read as before; fails_when=the year or the minutes in it are taken for the code, because the refused one is skipped; no_claim=whether the code works by now.
+test('a mail with a refused code still gives that code', async () => {
+  // Arrange
+  signIn.emailCode.verifyCode.mockResolvedValue(
+    refuse('form_code_incorrect', 'code'),
+  )
+  show()
+  await askForCode()
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('Code with 6 digits'), '123456')
+
+  // Act
+  await user.paste('123456 expires in 10 minutes')
+
+  // Assert
+  expect(signIn.emailCode.verifyCode).toHaveBeenLastCalledWith({
+    code: '123456',
+  })
+  expect(screen.getByLabelText('Code with 6 digits')).toHaveValue('123456')
+})
+
+// Value: protects=a code that was taken is not asked for again; fails_when=a late answer to an older request makes Clerk's own object look as if the code were still missing, and Forward believes it; no_claim=what Clerk shows after a reload.
+test('Forward returns to the new password, also when an older answer came late', async () => {
+  // Arrange
+  signIn.resetPasswordEmailCode.verifyCode.mockImplementation(async () => {
+    signIn.status = 'needs_new_password'
+    return work()
+  })
+  show()
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Forgot password?' }),
+  )
+  await userEvent.type(
+    await screen.findByLabelText('Code with 6 digits'),
+    '424242',
+  )
+  await screen.findByLabelText('New password')
+  signIn.status = 'needs_first_factor'
+  signIn.firstFactorVerification = {
+    error: null,
+    strategy: 'reset_password_email_code',
+    status: 'unverified',
+  }
+
+  // Act
+  travel('Back')
+  travel('Forward')
+
+  // Assert
+  expect(screen.getByLabelText('New password')).toBeVisible()
 })
