@@ -2,6 +2,8 @@ name: Build and Release Electron App
 
 on:
   push:
+    # What skipped the Mac on its pull request gets it on main.
+    branches: [main]
     tags:
       - 'v*'
   pull_request:
@@ -18,14 +20,41 @@ permissions:
 
 concurrency:
   group: build-and-release-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    outputs:
+      needs-mac: ${{ steps.mac.outputs.needed }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      # GitHub gives us 5 Macs at a time, and one run takes about 8 minutes.
+      - name: See whether the change needs a Mac
+        id: mac
+        run: |
+          # A pull request is checked out as its merge, so the first parent is main. An error counts as a change.
+          changed() { ! git diff --quiet HEAD^1 HEAD -- "$@"; }
+          # What Linux tests alone. Every other file needs the Mac, also a new one that nobody has named here.
+          without_mac=(
+            ':!*.md' ':!.github' ':!apps/web'
+            ':!apps/desktop/chrome-extension/store' ':!apps/desktop/scripts/store-listing.test.ts'
+            ':!apps/desktop/scripts/check-help*' ':!apps/desktop/scripts/help*'
+          )
+          # What the Mac app talks to, the tests of that way, and this file
+          still_mac=(
+            apps/web/drizzle apps/web/e2e apps/web/package.json apps/web/src/app/api apps/web/src/db apps/web/src/server
+            .github/actions .github/workflows/build-and-release.yml
+          )
+          needed=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && ! changed . "${without_mac[@]}" && ! changed "${still_mac[@]}"; then
+            needed=false
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
 
       - name: Prepare environment
         uses: ./.github/actions/prepare
@@ -42,9 +71,42 @@ jobs:
       - name: Run Electron tests
         run: pnpm test:electron --run
 
+  website:
+    name: Use the website as a person does
+    # A tag has the commit that passed this on its pull request.
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Prepare environment
+        uses: ./.github/actions/prepare
+
+      - name: Start PostgreSQL and install the browsers
+        run: |
+          docker compose -p corelive up -d postgres --wait
+          pnpm exec playwright-core install --with-deps --only-shell chromium webkit
+
+      - name: Use the website
+        timeout-minutes: 90
+        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:web; done
+        env:
+          RUNS: ${{ inputs.e2e-runs || '1' }}
+
+      - name: Keep the pictures and the log of a failed test
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-failures-website
+          path: apps/web/e2e/failures
+          if-no-files-found: ignore
+
   build:
     name: Build and verify Apple Silicon package
     needs: test
+    # The rule of main counts a skipped job as passed.
+    if: needs.test.outputs.needs-mac != 'false'
     runs-on: macos-26
 
     steps:
@@ -94,7 +156,7 @@ jobs:
           RUNS: ${{ inputs.e2e-runs || '1' }}
 
       # A tag has the commit that passed this on its pull request. The job with the certificates installs nothing for it.
-      - name: Start PostgreSQL and install the browsers
+      - name: Start PostgreSQL and install the browser
         if: github.ref_type != 'tag'
         # As in compose.yml, which needs Docker
         run: |
@@ -102,12 +164,12 @@ jobs:
           PATH="$(brew --prefix postgresql@17)/bin:$PATH"
           initdb -D "$RUNNER_TEMP/postgres" -U postgres --pwfile=<(echo password) -A scram-sha-256 -E UTF8
           pg_ctl -D "$RUNNER_TEMP/postgres" -l "$RUNNER_TEMP/postgres.log" -o '-p 5491' -w start
-          pnpm exec playwright-core install --only-shell chromium webkit
+          pnpm exec playwright-core install --only-shell chromium
 
-      - name: Use the website as a person does
+      - name: Use the app and the website together
         if: github.ref_type != 'tag'
         timeout-minutes: 90
-        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:web; done
+        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:web --project mac; done
         env:
           RUNS: ${{ inputs.e2e-runs || '1' }}
 
@@ -125,7 +187,8 @@ jobs:
         run: pnpm --filter @corelive/desktop qa:mcp-package
 
       - name: Verify the background cold start on Apple Silicon
-        if: github.event_name == 'pull_request'
+        # A tag checks it with the signed app.
+        if: github.ref_type != 'tag'
         run: pnpm --filter @corelive/desktop qa:mcp-package dist/mac-arm64/CoreLive.app --hosted-cold-start
 
       - name: Check finished lines in Chromium
