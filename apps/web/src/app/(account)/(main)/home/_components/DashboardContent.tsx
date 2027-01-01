@@ -50,9 +50,10 @@ export const DashboardContent = function DashboardContent() {
               bars, with their categories.
             </HelpTopic>
             <HelpTopic question="What does Search look at?">
-              The words of your finished lines. To see one category or some
-              weeks, use the lists beside the search field. Copy as text takes
-              all lines of the view along.
+              The words of your finished lines. Type several words, in any
+              order, to find the lines that have all of them. To see one
+              category or some weeks, use the lists beside the search field.
+              Copy as text takes all lines of the view along.
             </HelpTopic>
             <HelpTopic question="What is EXP+?">
               A page that shows your categories as circles. Each finished line

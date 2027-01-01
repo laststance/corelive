@@ -159,6 +159,10 @@ export const DASHBOARD: ReferencePage = {
           text: 'Shows how many lines you finished in the year, on how many days, and your largest categories. It is beside “Activity” in December, and in January for the year before. “New” stands before it until you open it once.',
         },
         {
+          name: 'Why do my lines not arrive?',
+          text: 'Appears when your Mac has sent no line for more than 7 days. It opens the answer in **Help**.',
+        },
+        {
           name: 'Open that day',
           text: 'Opens the last day with a finished line, or the fullest day in **Year in review**.',
         },
@@ -251,7 +255,7 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'The search field',
           covers: ['Search finished lines'],
-          text: 'Finds finished lines by a word in them. Click **Search** to start, or choose a period or a category.',
+          text: 'Finds finished lines by the words in them. If you type several words, it finds the lines that have all of them, in any order. Click **Search** to start, or choose a period or a category.',
         },
         {
           name: 'All time',

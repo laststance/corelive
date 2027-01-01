@@ -2,6 +2,7 @@ import { stripJournalSearchLineBreaks } from '@corelive/desktop-contract/journal
 import { ORPCError, os } from '@orpc/server'
 
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
+import { splitSearchWords } from '@/lib/splitSearchWords'
 import { toLocalDayKey } from '@/lib/toLocalDayKey'
 import type { CategoryWithCount } from '@/server/schemas/category'
 import {
@@ -167,7 +168,7 @@ export function createActivityFixture(
     journal: os.input(CompletedJournalInputSchema).handler(({ input }) => {
       const fold = (value: string) =>
         stripJournalSearchLineBreaks(value).toLowerCase().replaceAll('ς', 'σ')
-      const search = fold(input.search ?? '')
+      const words = splitSearchWords(fold(input.search ?? ''))
       const entries = datedEntries.filter(
         ({ categoryId, completedAt, title }) =>
           (!input.categoryId ||
@@ -176,7 +177,7 @@ export function createActivityFixture(
               categories.get(categoryId)?.parentId === input.categoryId)) &&
           (!input.completedFrom || completedAt >= input.completedFrom) &&
           (!input.completedBefore || completedAt < input.completedBefore) &&
-          (!search || fold(title).includes(search)),
+          words.every((word) => fold(title).includes(word)),
       )
       const end = input.offset + input.limit
       const hasMore = end < entries.length
