@@ -5,6 +5,9 @@ import { OfflineNotice } from './OfflineNotice'
 
 const address = vi.hoisted(() => ({ pathname: '/help' }))
 vi.mock('next/navigation', () => ({ usePathname: () => address.pathname }))
+/** What Next.js has found out with a request of its own. */
+const website = vi.hoisted(() => ({ isSilent: false }))
+vi.mock('next/offline', () => ({ useOffline: () => website.isSilent }))
 
 /** Plays a connection that goes or comes back. */
 function setOnline(isOnline: boolean): void {
@@ -14,6 +17,7 @@ function setOnline(isOnline: boolean): void {
 
 beforeEach(() => {
   address.pathname = '/help'
+  website.isSilent = false
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -100,4 +104,35 @@ test.each([
   // Assert
   expect(screen.queryByText(/opens when/)).toBeNull()
   window.history.replaceState(null, '', '/')
+})
+
+// Value: protects=the notice says what a pressed link waits for; fails_when=a silent website is blamed on a connection that is there; no_claim=how Next.js finds out.
+test('a link that waits for a silent website does not blame the connection', () => {
+  // Arrange
+  const show = () => (
+    <>
+      <a href="/privacy" onClick={(event) => event.preventDefault()}>
+        Privacy
+      </a>
+      <OfflineNotice />
+    </>
+  )
+  website.isSilent = true
+  const { rerender } = render(show())
+
+  // Act
+  fireEvent.click(screen.getByRole('link', { name: 'Privacy' }))
+
+  // Assert
+  expect(
+    screen.getByText('“Privacy” opens when this website answers.'),
+  ).toBeVisible()
+
+  // Act
+  website.isSilent = false
+  rerender(show())
+
+  // Assert
+  expect(screen.getByText('“Privacy” opens now.')).toBeVisible()
+  expect(screen.queryByText(/connection/)).toBeNull()
 })

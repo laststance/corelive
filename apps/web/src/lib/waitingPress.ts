@@ -37,6 +37,16 @@ export function subscribeToWaitingPress(onChange: () => void): () => void {
   return (): void => void listeners.delete(onChange)
 }
 
+/** Gives up the link that waits, because somebody has chosen something else since.
+ * Next.js holds a page for it, and lets go as soon as the address is written anew, also when it is the same one.
+ * @example giveUpWaitingPress() // "Try again" on a failed page
+ */
+export function giveUpWaitingPress(): void {
+  if (waiting === null) return
+  setWaitingPress(null)
+  window.history.replaceState(null, '', window.location.href)
+}
+
 /** Opens a page in a new document as soon as the website answers, and says meanwhile that it waits.
  * The search of the help uses it, which needs a new document so that a row can take the focus.
  * @example openWhenThere('“How do I undo a line?”', '/help/undo')
