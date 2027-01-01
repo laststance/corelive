@@ -1,5 +1,6 @@
 'use client'
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query'
+import type * as React from 'react'
 import { Suspense, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -17,14 +18,14 @@ import { orpc } from '@/lib/orpc/client-query'
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
 import { cn } from '@/lib/utils'
 
-import { CompletedTodos } from './CompletedTodos'
+import { useActivityRange } from './activityRange'
+import { getJournalRowId } from './CompletedJournalRow'
+import { CompletedTodos, NewJournal } from './CompletedTodos'
 import { ContributionGraph, HeatmapPlaceholder } from './ContributionGraph'
 import { HomeSection } from './HomeSection'
+import { INLINE_BUTTON_CLASS } from './inlineButton'
 import { openDay } from './openDay'
-import {
-  RecentActivityCard,
-  RecentActivityPlaceholder,
-} from './RecentActivityCard'
+import { RecentActivityCard } from './RecentActivityCard'
 import { SundayDigestCard } from './SundayDigestCard'
 import { TodayPlaceholder, TodaySection, useToday } from './TodaySection'
 import { useDashboardFreshness } from './useDashboardFreshness'
@@ -42,24 +43,57 @@ function DashboardPlaceholder() {
         Loading your Dashboard…
       </p>
       <div aria-hidden="true">
-        <HomeSection>
-          <HeadingPlaceholder sentenceClass="h-9 max-sm:h-19" />
-          <TodayPlaceholder />
-        </HomeSection>
-        <HomeSection>
-          <HeadingPlaceholder sentenceClass="max-sm:h-9" hasActions />
-          <HeatmapPlaceholder />
-        </HomeSection>
-        <HomeSection>
-          <HeadingPlaceholder hasActions />
-          <RecentActivityPlaceholder />
-        </HomeSection>
-        <HomeSection>
-          <HeadingPlaceholder />
-          <Skeleton className="h-96" />
-        </HomeSection>
+        <DashboardColumns
+          today={
+            <HomeSection>
+              <HeadingPlaceholder sentenceClass="max-sm:h-9" />
+              <TodayPlaceholder />
+            </HomeSection>
+          }
+          activity={
+            <HomeSection>
+              <HeadingPlaceholder hasActions />
+              <HeatmapPlaceholder />
+            </HomeSection>
+          }
+          journal={
+            <HomeSection>
+              <HeadingPlaceholder />
+              <Skeleton className="h-96" />
+            </HomeSection>
+          }
+        />
       </div>
     </>
+  )
+}
+
+/**
+ * The places of the Dashboard. What a person finished is one record at the left: today, and below it the days
+ * before. The year stays beside it while they read. Where both have no room, the year stands between today
+ * and the journal, and the order for a keyboard and a screen reader is the same everywhere.
+ * @example <DashboardColumns today={<TodaySection … />} activity={<ContributionGraph … />} journal={<CompletedTodos … />} />
+ */
+function DashboardColumns({
+  today,
+  activity,
+  journal,
+}: {
+  today: React.ReactNode
+  activity: React.ReactNode
+  journal: React.ReactNode
+}) {
+  return (
+    <div className="@container/dashboard min-w-0">
+      <div className="@min-[56rem]/dashboard:grid-cols-[minmax(0,1fr)_22.75rem] @min-[56rem]/dashboard:grid-rows-[auto_1fr] @min-[56rem]/dashboard:gap-x-12 grid grid-cols-[minmax(0,1fr)]">
+        <div className="min-w-0">{today}</div>
+        <div className="@min-[56rem]/dashboard:col-start-2 @min-[56rem]/dashboard:row-span-2 @min-[56rem]/dashboard:row-start-1 @min-[56rem]/dashboard:border-t-0 min-w-0 border-t">
+          {/* A low window has no room for all of it, so there it goes up with the page. */}
+          <div className="activity-column">{activity}</div>
+        </div>
+        <div className="min-w-0">{journal}</div>
+      </div>
+    </div>
   )
 }
 
@@ -89,9 +123,9 @@ function HeadingPlaceholder({
 }
 
 /**
- * Answers three questions from top to bottom: what the person finished today, what the year looks
- * like, and where a line from before is. {@link DashboardContent} renders it below the page header.
- * Today, the year and the last days share one snapshot.
+ * Answers three questions: what the person finished today, what the year looks like, and where a line from
+ * before is. {@link DashboardContent} renders it below the page header. Today, the year and the last days
+ * share one snapshot. An account without any line has the first steps and the empty year, and nothing to filter.
  *
  * @returns The dashboard or a loading state while Clerk and query restoration settle.
  * @example
@@ -103,6 +137,8 @@ export const Dashboard = function Dashboard() {
   const isMounted = useMounted()
   const queryClient = useQueryClient()
   const [isYearReviewOpen, setIsYearReviewOpen] = useState(false)
+  /** December has a year to read that this person has not opened yet. */
+  const [isYearReady, setIsYearReady] = useState(false)
   const yearReviewButtonRef = useRef<HTMLButtonElement>(null)
 
   const { data: categoryData } = useQuery({
@@ -112,12 +148,15 @@ export const Dashboard = function Dashboard() {
 
   const activity = useHeatmapData()
   const today = useToday(activity)
+  const range = useActivityRange()
   const [yearsBack, setYearsBack] = useState(0)
   const earlierActivity = useHeatmapData({
     through: shiftIsoDate(today.day, -yearsBack * HOME_HEATMAP_DAYS),
     isEnabled: yearsBack > 0,
   })
-  const shownActivity = yearsBack > 0 ? earlierActivity : activity
+  // The last days always end today, also when the year stood on an earlier one before.
+  const shownActivity =
+    yearsBack > 0 && range === 'year' ? earlierActivity : activity
   const reviewDay = getReviewDay(today.day)
   // In January, and on the last day of a leap year, the last 365 days miss the start of the reviewed year.
   const needsWholeYear =
@@ -155,113 +194,120 @@ export const Dashboard = function Dashboard() {
     activity.isError &&
     !activity.hasData
 
-  return (
-    <div className="min-w-0">
-      <TodaySection
-        today={today}
-        onOpenDay={openDay}
-        onRetryAll={
-          isUnreachable
-            ? () =>
-                void queryClient.refetchQueries({
-                  type: 'active',
-                  predicate: ({ state }) => state.status === 'error',
-                })
-            : undefined
-        }
-      />
-      <Suspense
-        fallback={
-          <HomeSection aria-busy>
-            <h2 className="type-h3">Activity</h2>
-            <HeatmapPlaceholder />
-          </HomeSection>
-        }
+  const { isNewAccount } = today
+  const yearReviewButton =
+    // Beside an earlier year, it would open another one than the one on screen.
+    showsYearReviewButton && shownActivity === activity ? (
+      <Button
+        ref={yearReviewButtonRef}
+        type="button"
+        variant="link"
+        className={INLINE_BUTTON_CLASS}
+        onClick={() => {
+          setIsYearReady(false)
+          setIsYearReviewOpen(true)
+        }}
       >
-        <ContributionGraph
-          activity={shownActivity}
-          isRetriedAbove={isUnreachable}
-          years={{
-            back: yearsBack,
-            hasEarlier:
-              activity.firstDay !== null &&
-              activity.firstDay <=
-                shiftIsoDate(today.day, -(yearsBack + 1) * HOME_HEATMAP_DAYS),
-            onChange: setYearsBack,
-          }}
-          headerAction={
-            showsYearReviewButton ? (
-              <Button
-                ref={yearReviewButtonRef}
-                type="button"
-                variant="outline"
-                // Beside an earlier year, it would open another one than the one on screen. It keeps its
-                // room, so that the arrows stay below the pointer.
-                className={cn(yearsBack > 0 && 'invisible')}
-                onClick={() => setIsYearReviewOpen(true)}
-              >
-                Year in review
-              </Button>
-            ) : null
-          }
-        />
-        {activity.hasData ? (
-          <YearInReviewModal
-            open={isYearReviewOpen}
-            onOpenChange={setIsYearReviewOpen}
-            dataByDate={review.dataByDate}
-            isLoading={!review.hasData}
-            onRetry={
-              !review.hasData && (review.isError || review.isPaused)
-                ? () => void review.refetch()
+        {isYearReady ? 'New: ' : null}Year in review
+      </Button>
+    ) : null
+  const showsLastDays = range !== 'year' && !isNewAccount
+
+  return (
+    <DashboardColumns
+      today={
+        <>
+          <TodaySection
+            today={today}
+            onOpenDay={openDay}
+            onRetryAll={
+              isUnreachable
+                ? () =>
+                    void queryClient.refetchQueries({
+                      type: 'active',
+                      predicate: ({ state }) => state.status === 'error',
+                    })
                 : undefined
             }
-            fallbackFocusRef={yearReviewButtonRef}
           />
-        ) : null}
-        {activity.throughDate ? (
-          <RecentActivityCard
+          <SundayDigestCard
             dataByDate={activity.dataByDate}
-            throughDate={activity.throughDate}
-            isRefreshUnavailable={activityRefreshUnavailable}
+            hidden={activityRefreshUnavailable || isNewAccount}
           />
+        </>
+      }
+      activity={
+        <Suspense
+          fallback={
+            <HomeSection aria-busy>
+              <h2 className="type-h3">Activity</h2>
+              <HeatmapPlaceholder />
+            </HomeSection>
+          }
+        >
+          <ContributionGraph
+            activity={shownActivity}
+            isRetriedAbove={isUnreachable}
+            isNewAccount={isNewAccount}
+            categories={categoryData?.categories}
+            renderRecentDays={
+              showsLastDays && activity.throughDate
+                ? (dataByDate, categoryName) => (
+                    <RecentActivityCard
+                      dataByDate={dataByDate}
+                      throughDate={activity.throughDate!}
+                      isRefreshUnavailable={activityRefreshUnavailable}
+                      categoryName={categoryName}
+                      titleAction={yearReviewButton}
+                    />
+                  )
+                : undefined
+            }
+            years={{
+              back: yearsBack,
+              hasEarlier:
+                activity.firstDay !== null &&
+                activity.firstDay <=
+                  shiftIsoDate(today.day, -(yearsBack + 1) * HOME_HEATMAP_DAYS),
+              onChange: setYearsBack,
+            }}
+            titleAction={yearReviewButton}
+          />
+          {activity.hasData ? (
+            <YearInReviewModal
+              open={isYearReviewOpen}
+              onOpenChange={setIsYearReviewOpen}
+              onReady={() => setIsYearReady(true)}
+              dataByDate={review.dataByDate}
+              isLoading={!review.hasData}
+              onRetry={
+                !review.hasData && (review.isError || review.isPaused)
+                  ? () => void review.refetch()
+                  : undefined
+              }
+              fallbackFocusRef={yearReviewButtonRef}
+            />
+          ) : null}
+        </Suspense>
+      }
+      journal={
+        isNewAccount ? (
+          <NewJournal />
         ) : (
-          <HomeSection aria-labelledby="recent-heading">
-            <div className="space-y-1">
-              <h2 id="recent-heading" className="type-h3">
-                Last 7 days
-              </h2>
-              {activity.isLoading ? (
-                // The dates of the period.
-                <Skeleton aria-hidden="true" className="h-5 w-64" />
-              ) : null}
-            </div>
-            {activity.isLoading ? (
-              <RecentActivityPlaceholder />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                These days could not load either.
-              </p>
-            )}
-          </HomeSection>
-        )}
-        <SundayDigestCard
-          dataByDate={activity.dataByDate}
-          hidden={activityRefreshUnavailable}
-        />
-      </Suspense>
-
-      <CompletedTodos
-        categories={categoryData?.categories}
-        hasActivityData={activity.hasData}
-        firstDay={activity.firstDay}
-        isRetriedAbove={isUnreachable}
-        countByDay={
-          activity.isCurrentDay
-            ? (day) => activity.dataByDate.get(day)?.count
-            : undefined
-        }
-      />
-    </div>
+          <CompletedTodos
+            categories={categoryData?.categories}
+            hasActivityData={activity.hasData}
+            firstDay={activity.firstDay}
+            isRetriedAbove={isUnreachable}
+            rowsAbove={new Set(today.shownLines.map(getJournalRowId))}
+            countByDay={
+              activity.isCurrentDay
+                ? (day) => activity.dataByDate.get(day)?.count
+                : undefined
+            }
+          />
+        )
+      }
+    />
   )
 }

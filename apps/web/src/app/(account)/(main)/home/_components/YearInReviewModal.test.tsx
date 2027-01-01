@@ -107,14 +107,14 @@ test('closing the review returns focus to the button that opened it', async () =
   await waitFor(() => expect(button).toHaveFocus())
 })
 
-// Value: protects=a link lands on what it promises; fails_when=the yearly review covers the journal or the day that a link asked for; no_claim=when the review comes instead.
+// Value: protects=a link lands on what it promises; fails_when=the yearly review covers today, the journal or the day that a link asked for; no_claim=how December offers it, which the last test has.
 test.each([
-  ['the journal', '/home#journal', false],
-  ['one day', '/home?date=2026-12-30', false],
-  ['the Dashboard', '/home', true],
+  ['the journal', '/home#journal'],
+  ['one day', '/home?date=2026-12-30'],
+  ['the Dashboard', '/home'],
 ])(
-  'in December, a link to %s decides whether the review opens by itself',
-  async (_, address, opens) => {
+  'in December, a link to %s does not open the review by itself',
+  async (_, address) => {
     // Arrange: 31 days with a line, on December 31.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 31, 20) })
     window.localStorage.clear()
@@ -131,9 +131,7 @@ test.each([
     render(<ReviewHost data={data} />)
 
     // Assert
-    expect(
-      screen.queryByRole('dialog', { name: 'Your year 2026' }) !== null,
-    ).toBe(opens)
+    expect(screen.queryByRole('dialog', { name: 'Your year 2026' })).toBeNull()
     window.history.replaceState(null, '', '/')
     window.localStorage.clear()
     vi.useRealTimers()
@@ -255,6 +253,46 @@ test('a review opened by hand does not come back by itself after it is closed', 
 
   // Assert
   expect(screen.queryByRole('dialog', { name: 'Your year 2026' })).toBeNull()
+  window.localStorage.clear()
+  vi.useRealTimers()
+})
+
+// Value: protects=December offers the year and never pushes it; fails_when=the review opens by itself, or the offer comes back after the review was read; no_claim=the sentence beside the button, which the Dashboard has.
+test('in December a year that nobody has read is offered, and not any more after it was opened', () => {
+  // Arrange
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 31, 20) })
+  window.localStorage.clear()
+  search.current = ''
+  const data = new Map<string, HeatmapDay>(
+    Array.from({ length: 31 }, (_day, index) => {
+      const date = `2026-12-${String(index + 1).padStart(2, '0')}`
+      return [date, { date, count: 1, categories: [] }]
+    }),
+  )
+  const onReady = vi.fn()
+  const show = (open: boolean) => (
+    <YearInReviewModal
+      open={open}
+      onOpenChange={vi.fn()}
+      onReady={onReady}
+      dataByDate={new Map(data)}
+    />
+  )
+
+  // Act
+  const { rerender } = render(show(false))
+
+  // Assert
+  expect(onReady).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('dialog', { name: 'Your year 2026' })).toBeNull()
+
+  // Act
+  rerender(show(true))
+  expect(screen.getByRole('dialog', { name: 'Your year 2026' })).toBeVisible()
+  rerender(show(false))
+
+  // Assert
+  expect(onReady).toHaveBeenCalledTimes(1)
   window.localStorage.clear()
   vi.useRealTimers()
 })

@@ -429,6 +429,21 @@ describeIfDb(
         success: true,
         movedToCategoryId: general.id,
         promotedCategoryIds: [corelive.id, client.id],
+        deleted: {
+          receiptId: expect.any(Number),
+          id: work.id,
+          name: 'Work',
+          color: 'rose',
+          parentId: null,
+          createdAt: work.createdAt,
+          destinationId: general.id,
+          childIds: [corelive.id, client.id],
+          skillIds: [],
+          todoIds: [legacy!.id],
+          lines: [[direct!.id, null]],
+          // The direct line is archived, so the Journal shows only the old task.
+          lineCount: 1,
+        },
       })
       const [storedTodo] = await db
         .select()
@@ -516,6 +531,20 @@ describeIfDb(
           success: true,
           movedToCategoryId: targetId,
           promotedCategoryIds: [corelive.id, client.id, sameNamedChild.id],
+          deleted: {
+            receiptId: expect.any(Number),
+            id: work.id,
+            name: 'Work',
+            color: 'rose',
+            parentId: null,
+            createdAt: work.createdAt,
+            destinationId: targetId,
+            childIds: [corelive.id, client.id, sameNamedChild.id],
+            skillIds: [],
+            todoIds: [],
+            lines: [[direct!.id, null]],
+            lineCount: 1,
+          },
         })
         const { categories } = await call(listCategories, undefined, options)
         expect(categories.some((category) => category.id === work.id)).toBe(

@@ -5,6 +5,7 @@ import {
   updateCategory,
   deleteCategory,
 } from './procedures/category'
+import { restoreCategory } from './procedures/categoryRestore'
 import {
   syncCategoryApply,
   syncCategoryReceipts,
@@ -61,6 +62,7 @@ export const router = {
     create: createCategory,
     update: updateCategory,
     delete: deleteCategory,
+    restore: restoreCategory,
     syncApply: syncCategoryApply,
     syncReceipts: syncCategoryReceipts,
   },

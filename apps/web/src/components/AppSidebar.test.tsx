@@ -23,6 +23,9 @@ vi.mock('@/app/(account)/(main)/home/_components/Category', () => ({
 vi.mock('@/app/(account)/(main)/home/_components/CategoryManageDialog', () => ({
   CategoryManageDialog: () => null,
 }))
+vi.mock('@/app/(account)/(main)/home/_components/CategoryNoticeLine', () => ({
+  CategoryNoticeLine: () => <p>Work is deleted.</p>,
+}))
 vi.mock('@/app/(account)/(main)/home/_components/LogoutButton', () => ({
   LogoutButton: () => null,
 }))
@@ -140,6 +143,26 @@ describe('AppSidebar', () => {
       'aria-current',
     )
   })
+
+  // Value: protects=the way back stays after "Manage categories" is closed, on every page of the account; fails_when=the news about categories only stand in that window; no_claim=Undo itself, which CategoryManageDialog.test.tsx has.
+  test.each(['/home', '/skill-tree'])(
+    'the news about categories stand in the sidebar on %s',
+    (pathname) => {
+      // Arrange
+      navigation.usePathname.mockReturnValue(pathname)
+      navigation.useSearchParams.mockReturnValue(new URLSearchParams())
+
+      // Act
+      render(
+        <SidebarProvider>
+          <AppSidebar />
+        </SidebarProvider>,
+      )
+
+      // Assert
+      expect(screen.getByText('Work is deleted.')).toBeVisible()
+    },
+  )
 
   test('links to Dashboard, Journal, Skill Tree and Settings', () => {
     // Arrange

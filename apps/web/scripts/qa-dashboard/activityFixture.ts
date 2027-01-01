@@ -195,13 +195,25 @@ export function createActivityFixture(
     countCategoryRecords(id: number) {
       return datedEntries.filter((entry) => entry.categoryId === id).length
     },
-    /** Reassigns completion categories after the delete handler validates the destination.
-     * @example activity.moveCategoryRecords(2, 1)
+    /** Moves the lines of a deleted category.
+     * @returns The ids of the moved lines, for the way back.
+     * @example activity.moveCategoryRecords(2, 1) // => [5, 9]
      */
-    moveCategoryRecords(sourceId: number, destinationId: number): void {
-      for (const entry of datedEntries) {
-        if (entry.categoryId === sourceId) entry.categoryId = destinationId
-      }
+    moveCategoryRecords(sourceId: number, destinationId: number): number[] {
+      const moved = datedEntries.filter(
+        (entry) => entry.categoryId === sourceId,
+      )
+      for (const entry of moved) entry.categoryId = destinationId
+      return moved.map(({ id }) => id)
+    },
+    /** Puts lines back into a category that came back.
+     * @returns How many there are.
+     * @example activity.putLinesInto(2, new Set([5, 9])) // => 2
+     */
+    putLinesInto(categoryId: number, lineIds: ReadonlySet<number>): number {
+      const lines = datedEntries.filter(({ id }) => lineIds.has(id))
+      for (const line of lines) line.categoryId = categoryId
+      return lines.length
     },
   }
 }

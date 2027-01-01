@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, type ReactNode } from 'react'
+import { useRef, type ComponentProps, type ReactNode } from 'react'
 
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
@@ -19,6 +19,8 @@ interface PageHeaderProps {
   mainAction?: ReactNode
   /** Questions about this page, which Help answers first. */
   help?: ReactNode
+  /** More of them, under a title of their own. */
+  helpGroup?: ComponentProps<typeof PageHelp>['group']
   /** What the page shows, so Help explains its colors and keys and not the ones of the heatmap. */
   helpAbout?: HelpSubject
 }
@@ -38,6 +40,7 @@ export function PageHeader({
   mainAction,
   isWide,
   help,
+  helpGroup,
   helpAbout,
 }: PageHeaderProps) {
   const { isMobile, state } = useSidebar()
@@ -80,7 +83,9 @@ export function PageHeader({
           )}
         >
           {actions}
-          <PageHelp about={helpAbout}>{help}</PageHelp>
+          <PageHelp about={helpAbout} group={helpGroup}>
+            {help}
+          </PageHelp>
           {mainAction}
         </div>
       </div>

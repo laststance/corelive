@@ -1914,9 +1914,10 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           '[Connect this Mac with an account](/help/account), if you have not done it yet.',
           'Open [CoreLive Dashboard](/home). In CoreLive it is in the menu of the icon at the top right: **Open Dashboard in browser ↗**.',
-          'Click a day below “Activity” to see what you finished.',
+          'Click a day in “Activity” to see what you finished.',
         ],
-        worked: 'You see today at the top, and your year below it.',
+        worked:
+          'You see today at the top, and your year beside it. On a phone the year is below.',
         stuck: [
           {
             sign: 'You see a sign-in page?',
@@ -1930,7 +1931,7 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           'To save a day as a picture, click the day, and click **Save as image**.',
           'Each cell of the year is one day. If you have older lines, the arrow to the left above the year (**Earlier year**) shows the 365 days before. [Your year in CoreLive for Mac](/help/your-year) shows the same without an account.',
-          'The **Journal** lists all finished lines. You can search it, or choose a period and a category.',
+          'The **Journal** lists all finished lines. You can search it, or choose a period and a category. “Activity” then shows only the lines of that category.',
           '**Download as text** in its Settings saves all of your finished lines in one file.',
           '[Skill Tree](/help/skill-tree) shows your finished lines by skill.',
         ],

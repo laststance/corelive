@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { setCategoryNotice, useCategoryNews } from '@/lib/categoryNotice'
 import { keepUndo, readKeptUndo } from '@/lib/keptUndo'
 
 import { useLogout } from './useLogout'
@@ -56,6 +57,47 @@ test('after logging out the undo of the Skill Tree is not kept', async () => {
 
   // Assert
   expect(readKeptUndo(7)).toEqual([])
+})
+
+// Value: protects=the next person in this tab sees no category of the one before; fails_when=the message of a deletion and its Undo outlive the sign-out; no_claim=what the server answers to such an Undo, which categoryRestore.test.ts has.
+test('after logging out the message about a category is gone', async () => {
+  // Arrange
+  signOut.mockResolvedValue(undefined)
+  const { result, queryClient } = openSignedInPage()
+  const { result: notice } = renderHook(useCategoryNews, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  })
+  act(() =>
+    setCategoryNotice(queryClient, {
+      text: 'Work is added.',
+      undo: { kind: 'create', id: 7, after: { name: 'Work' } },
+    }),
+  )
+  expect(notice.current.steps).toHaveLength(1)
+
+  // Act
+  await act(async () => result.current.logOut())
+
+  // Assert
+  expect(notice.current).toEqual({ text: null, steps: [] })
+})
+
+test('an answer that comes after the sign-out says nothing to the next account', () => {
+  // Arrange: each account has a query client of its own.
+  const [lastAccount, nextAccount] = [new QueryClient(), new QueryClient()]
+  const { result: notice } = renderHook(useCategoryNews, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={nextAccount}>{children}</QueryClientProvider>
+    ),
+  })
+
+  // Act
+  act(() => setCategoryNotice(lastAccount, { text: 'Work is deleted.' }))
+
+  // Assert
+  expect(notice.current).toEqual({ text: null, steps: [] })
 })
 
 test('when logging out fails, the person still sees their lines and learns it', async () => {

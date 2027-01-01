@@ -6,7 +6,7 @@ import {
   aggregateYearInReview,
   canReopenYearInReview,
   parseForceDate,
-  shouldAutoOpenYir,
+  isYearReadyForReview,
   YIR_MIN_ACTIVE_DAYS,
 } from './aggregate-year-in-review'
 import { shiftIsoDate } from './shiftIsoDate'
@@ -151,7 +151,7 @@ describe('aggregateYearInReview', () => {
   })
 })
 
-describe('shouldAutoOpenYir', () => {
+describe('isYearReadyForReview', () => {
   test('opens in December when summary is eligible', () => {
     const eligibleSummary = {
       totalCompleted: 100,
@@ -160,7 +160,7 @@ describe('shouldAutoOpenYir', () => {
       year: 2026,
       eligible: true,
     }
-    expect(shouldAutoOpenYir('2026-12-15', eligibleSummary)).toBe(true)
+    expect(isYearReadyForReview('2026-12-15', eligibleSummary)).toBe(true)
   })
 
   test('does NOT open outside December even if eligible', () => {
@@ -171,8 +171,8 @@ describe('shouldAutoOpenYir', () => {
       year: 2026,
       eligible: true,
     }
-    expect(shouldAutoOpenYir('2026-11-30', eligibleSummary)).toBe(false)
-    expect(shouldAutoOpenYir('2026-05-12', eligibleSummary)).toBe(false)
+    expect(isYearReadyForReview('2026-11-30', eligibleSummary)).toBe(false)
+    expect(isYearReadyForReview('2026-05-12', eligibleSummary)).toBe(false)
   })
 
   test('does NOT open in December when summary is ineligible (<30 days)', () => {
@@ -183,11 +183,11 @@ describe('shouldAutoOpenYir', () => {
       year: 2026,
       eligible: false,
     }
-    expect(shouldAutoOpenYir('2026-12-15', ineligibleSummary)).toBe(false)
+    expect(isYearReadyForReview('2026-12-15', ineligibleSummary)).toBe(false)
   })
 })
 
-describe('shouldAutoOpenYir (with fake timers — guards against real-clock leaks)', () => {
+describe('isYearReadyForReview (with fake timers — guards against real-clock leaks)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })
@@ -209,7 +209,7 @@ describe('shouldAutoOpenYir (with fake timers — guards against real-clock leak
     }
     // Pass an explicit December date — even though wall clock says May,
     // the gate should respect the argument and return true.
-    expect(shouldAutoOpenYir('2026-12-15', eligible)).toBe(true)
+    expect(isYearReadyForReview('2026-12-15', eligible)).toBe(true)
   })
 })
 

@@ -5,7 +5,13 @@ import { shiftIsoDate } from '@/lib/shiftIsoDate'
 export type ActivityPeriod = 7 | 30
 export type ActivityDay = Pick<HeatmapDay, 'date' | 'count'>
 
-const UNASSIGNED = { id: 0, name: 'Unassigned', color: 'neutral' }
+/** Stands for lines whose category the heatmap does not know. */
+export const UNASSIGNED_CATEGORY_ID = 0
+const UNASSIGNED = {
+  id: UNASSIGNED_CATEGORY_ID,
+  name: 'Unassigned',
+  color: 'neutral',
+}
 
 /**
  * Builds the recent activity card's inclusive calendar window from the annual heatmap.
