@@ -779,12 +779,17 @@ export class WorkspaceService {
       const row = Object.values(state.drafts)
         .flatMap((draft) => draft.rows)
         .find((candidate) => candidate.completionId === completionId)
+      const category = settledCategory(state, record)
+      const known = record.categoryId ?? record.originalCategoryId
+      // The deletion of its category still waits here, so the dashboard has the line in that one.
+      const isStillThere = state.binding?.serverCategoryIds[known] !== undefined
       state.completions[completionId] = fromRetired(
         completionId,
         record,
         row?.id ?? this.nextId(),
-        settledCategory(state, record),
+        category,
         row !== undefined,
+        isStillThere ? known : category,
       )
     } else return
     delete state.retiredCompletions[completionId]
@@ -2396,10 +2401,18 @@ export class WorkspaceService {
         operation.completionId === completion.id &&
         failure === 'category-removed',
     )
+    // It can stand there only because the deletion of its category waits here, and that one can come back. Then this is
+    // a choice, and the dashboard has to hear of it.
+    const { remote } = completion
+    const isThereForNow =
+      remote !== null &&
+      remote.revision === completion.revision &&
+      remote.categoryId !== command.categoryId
     // Choosing the category it is in now sends a refused task again.
     if (
       effectiveCategory(state, completion.categoryId) === command.categoryId &&
-      !isRefused
+      !isRefused &&
+      !isThereForNow
     )
       return
     this.requireNoConflict(state, completion)

@@ -44,6 +44,7 @@ export function toRetired(
  * @param lineId - The row that still shows the completion, or a fresh id.
  * @param categoryId - Its category today, see `settledCategory`.
  * @param isLineVisible - Whether a note still shows it as a finished line.
+ * @param dashboardCategoryId - Where the dashboard has it, when that is another one than `categoryId`.
  * @returns A completion the dashboard already knows.
  * @example const completion = fromRetired(id, retired, row?.id ?? this.nextId(), settledCategory(state, retired))
  */
@@ -53,6 +54,7 @@ export function fromRetired(
   lineId: string,
   categoryId: string,
   isLineVisible = false,
+  dashboardCategoryId = categoryId,
 ): OfflineCompletion {
   const title = retired.title ?? ''
   return {
@@ -77,7 +79,7 @@ export function fromRetired(
       completionId: id,
       revision: retired.remoteRevision,
       cancelled: retired.cancelled,
-      categoryId,
+      categoryId: dashboardCategoryId,
       title,
       completedAt: retired.completedAt,
     },

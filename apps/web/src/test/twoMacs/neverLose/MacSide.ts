@@ -107,6 +107,9 @@ export class MacSide {
   readonly madeHere = new Set<string>()
   /** The numbers on the website of the categories that the person has deleted here, as long as the website has them. */
   readonly deletedHere = new Set<number>()
+  /** The numbers on the website of those whose place a new category of the person has taken. For the person the old one
+   * is deleted, so its subcategories go to the top as with each deletion. */
+  readonly replacedHere = new Set<number>()
   /** The numbers on the website of the categories that got another name or place elsewhere since the last sync. */
   readonly changedElsewhere = new Set<number>()
   /** The line that the last Undo opened, for Redo. */

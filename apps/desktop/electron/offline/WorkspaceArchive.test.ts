@@ -1042,7 +1042,8 @@ describe('A finished task can move to another category', () => {
       const sent = await service.markSentBatch('account-a', 16)
       expect(
         sent.map(({ operation }) => [operation.kind, operation.categoryId]),
-      ).toEqual(isSynced ? [] : [['create', categoryUuid(1)]])
+        // The deletion still waits, and "Work" can come back. So the choice is sent, and the task stays in "General".
+      ).toEqual([[isSynced ? 'relocate' : 'create', categoryUuid(1)]])
     },
   )
 
@@ -1206,6 +1207,36 @@ describe('A finished task can move to another category', () => {
       expect(await service.markSentBatch('account-a', 16)).toEqual([])
     },
   )
+
+  // Value: protects=the category that somebody chooses for an older task; fails_when=the choice counts as made already, because the task stands there only until the deletion of its category is through; no_claim=the server, whose answers are written by hand here.
+  test('a task that stands in a category only because its own one is deleted goes there for good when somebody chooses it', async () => {
+    // Arrange — "Work" goes into "General" here, and the Dashboard does not know that yet.
+    const { service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.retiredCompletions[id] = retired({
+        originalCategoryId: categoryUuid(2),
+        categoryId: categoryUuid(2),
+      })
+    })
+    await service.execute({
+      type: 'categoryDelete',
+      commandId: randomUUID(),
+      categoryId: categoryUuid(2),
+      destinationId: categoryUuid(1),
+    })
+
+    // Act
+    await service.execute(move(categoryUuid(1)))
+
+    // Assert
+    const sent = await service.markSentBatch('account-a', 16)
+    expect(sent).toMatchObject([
+      {
+        operation: { kind: 'relocate', completionId: id },
+        wire: { categoryId: 1 },
+      },
+    ])
+  })
 
   // Value: protects=the question about a conflict; fails_when=a newer edit is sent over the refused one; no_claim=the server, whose answers are written by hand here.
   test('a second move made while the first is under way does not skip the question about a conflict', async () => {

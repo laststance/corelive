@@ -214,6 +214,7 @@ export class World {
     for (const mark of old.madeMain) side.madeMain.add(mark)
     for (const id of old.madeHere) side.madeHere.add(id)
     for (const id of old.deletedHere) side.deletedHere.add(id)
+    for (const id of old.replacedHere) side.replacedHere.add(id)
     for (const id of old.changedElsewhere) side.changedElsewhere.add(id)
   }
 
@@ -462,7 +463,11 @@ export class World {
     if (isComplete) {
       side.seenStep = this.step
       side.changedHere.clear()
-      side.changedCategories.clear()
+      // What waits for an answer has not been sent yet.
+      if (!side.look.questions) {
+        side.changedCategories.clear()
+        side.replacedHere.clear()
+      }
       side.changedElsewhere.clear()
       checkAgreement(side, this.website)
     }
@@ -534,13 +539,15 @@ export class World {
       const now = after.categories.find(({ id }) => id === old.id)
       const isOld = (mark: number): boolean =>
         this.kinship.isSame(mark, this.websiteMark(old.id))
-      // Its main category is gone. Or the person has made it a main one here, by putting another one into it.
+      // Its main category is gone, or a new one of the person has taken its place. Or the person has made it a main
+      // one here, by putting another one into it.
       const isMadeMain =
         [...side.madeMain].some(isOld) &&
         after.categories.some(({ parentId }) => parentId === old.id)
-      const hasMovedUp =
-        now?.parentId === null &&
-        (isMadeMain || !after.categories.some(({ id }) => id === old.parentId))
+      const isMainGone =
+        !after.categories.some(({ id }) => id === old.parentId) ||
+        side.replacedHere.has(old.parentId ?? -1)
+      const hasMovedUp = now?.parentId === null && (isMadeMain || isMainGone)
       const isSame =
         now?.name === old.name && (now.parentId === old.parentId || hasMovedUp)
       const isChangedHere = [...side.changedCategories].some(isOld)
@@ -588,6 +595,7 @@ export class World {
       side.deletedHere.delete(there)
       // A new category of the person can have taken its place.
       const isTheirs = here && side.madeHere.has(here.id)
+      if (isTheirs) side.replacedHere.add(there)
       if (here && !isTheirs && !side.changedElsewhere.has(there))
         throw new Violation(
           'nothing comes back by itself',
@@ -609,8 +617,8 @@ export class World {
     if (side) {
       await side.refresh()
       this.linkCategories(side)
-      this.checkCategories(before, after, side)
       this.checkReturns(side)
+      this.checkCategories(before, after, side)
     }
     for (const { look, name } of this.macs.values())
       if (
@@ -634,6 +642,9 @@ export class World {
       this.met.add('a deletion that was given up')
       side.deletedHere.clear()
     }
+    // A category that the person keeps has a new number here.
+    await side.refresh()
+    this.linkCategories(side)
     for (const { id } of side.look.categories)
       side.changedCategories.add(side.markOf(id))
     for (const words of answeredLines) {
