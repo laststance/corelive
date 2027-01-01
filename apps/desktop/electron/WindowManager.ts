@@ -73,7 +73,7 @@ const RELOAD_AGAIN_AFTER_MS = 60_000
 /** How long macOS may take to give the keyboard from one window to the next. */
 const FOCUS_CHANGE_MS = 100
 /** How long macOS may take to make another app active after the Dock icon went away. It took 6 to 14 ms. */
-const DOCK_ICON_GONE_MS = 500
+const DOCK_ICON_GONE_MS = 250
 
 /** How a panel that failed to load is retried, dismissed and parented by {@link WindowManager.recoverPanelFromLoadFailure}. */
 interface PanelLoadRecoveryOptions {
@@ -566,18 +566,19 @@ export class WindowManager {
    *
    * macOS makes another app active some milliseconds after that. `main.ts` calls this right before it hides
    * the icon. Without the keyboard there is nothing to keep.
-   * @example windowManager.keepKeyboardWithoutDockIcon()
+   * @param wasHidden - The icon is gone already, so macOS takes nothing. The answer of `app.dock` lags behind.
+   * @example windowManager.keepKeyboardWithoutDockIcon(false)
    */
-  keepKeyboardWithoutDockIcon(): void {
+  keepKeyboardWithoutDockIcon(wasHidden: boolean): void {
     const inUse = BrowserWindow.getFocusedWindow()
-    if (!inUse) return
+    if (!inUse || wasHidden) return
     const takeBack = (): void => {
       // The windows of the other app came up too, and can cover LiveEditor.
       app.once('did-become-active', () => {
         if (this.liveEditorWindow?.isVisible()) this.liveEditorWindow.moveTop()
       })
-      // `focus` would not make CoreLive active again.
-      if (!inUse.isDestroyed()) inUse.show()
+      // `focus` would not make CoreLive active again. A window that was closed since stays closed.
+      if (!inUse.isDestroyed() && inUse.isVisible()) inUse.show()
     }
     app.once('did-resign-active', takeBack)
     // What comes later is somebody who goes to another app.

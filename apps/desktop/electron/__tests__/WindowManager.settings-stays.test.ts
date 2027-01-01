@@ -121,7 +121,7 @@ test('turning Show in Dock off leaves the keyboard in Settings', async () => {
   const { windows, liveEditor, settings } = await openBoth()
 
   // Act: macOS makes another app active a moment after the icon is gone
-  windows.keepKeyboardWithoutDockIcon()
+  windows.keepKeyboardWithoutDockIcon(false)
   clickOtherApp()
   await settle()
 
@@ -137,7 +137,7 @@ test('turning Show in Dock off does not put LiveEditor behind the browser', asyn
   mac.stack = [browser, ...mac.stack]
 
   // Act
-  windows.keepKeyboardWithoutDockIcon()
+  windows.keepKeyboardWithoutDockIcon(false)
   clickOtherApp()
   await settle()
 
@@ -148,7 +148,7 @@ test('turning Show in Dock off does not put LiveEditor behind the browser', asyn
 test('a click on another app after Show in Dock went off leads there', async () => {
   // Arrange
   const { windows, settings } = await openBoth()
-  windows.keepKeyboardWithoutDockIcon()
+  windows.keepKeyboardWithoutDockIcon(false)
   clickOtherApp()
   await settle()
 
@@ -163,8 +163,8 @@ test('a click on another app after Show in Dock went off leads there', async () 
 test('a click on another app leads there when macOS left the keyboard alone after Show in Dock went off', async () => {
   // Arrange
   const { windows } = await openBoth()
-  windows.keepKeyboardWithoutDockIcon()
-  vi.advanceTimersByTime(500)
+  windows.keepKeyboardWithoutDockIcon(false)
+  vi.advanceTimersByTime(250)
 
   // Act
   clickOtherApp()
@@ -173,13 +173,39 @@ test('a click on another app leads there when macOS left the keyboard alone afte
   expect(mac.isCoreLiveInFront).toBe(false)
 })
 
+test('a click on another app leads there when the Dock icon was gone already', async () => {
+  // Arrange: an agent asks a second time, so macOS takes nothing away
+  const { windows } = await openBoth()
+  windows.keepKeyboardWithoutDockIcon(true)
+
+  // Act
+  clickOtherApp()
+
+  // Assert
+  expect(mac.isCoreLiveInFront).toBe(false)
+})
+
+test('Settings that is closed right after Show in Dock went off stays closed', async () => {
+  // Arrange
+  const { windows, settings } = await openBoth()
+  windows.keepKeyboardWithoutDockIcon(false)
+  settings.hide()
+
+  // Act
+  clickOtherApp()
+  await settle()
+
+  // Assert
+  expect(settings.isVisible()).toBe(false)
+})
+
 test('hiding the Dock icon while another app is in front does not bring CoreLive there', async () => {
   // Arrange
   const { windows } = await openBoth()
   clickOtherApp()
 
   // Act
-  windows.keepKeyboardWithoutDockIcon()
+  windows.keepKeyboardWithoutDockIcon(false)
   clickOtherApp()
 
   // Assert
