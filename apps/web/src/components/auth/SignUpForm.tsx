@@ -28,7 +28,7 @@ import {
   PASSWORD_REMARK,
   SIGN_UP_NOTES,
 } from './checkSignUpField'
-import { CodeStep, noteSending } from './CodeStep'
+import { CodeStep, noteSending, type SentCode } from './CodeStep'
 import { FinishStep } from './FinishStep'
 import { stopMacSignIn } from './macSignIn'
 import { suggestUsername } from './suggestUsername'
@@ -39,7 +39,7 @@ import { useReasons } from './useReasons'
 
 type Step =
   | { name: 'start' }
-  | { name: 'code'; address: string; sent: number | AuthReason }
+  | { name: 'code'; address: string; sent: SentCode }
   | { name: 'finish'; reason?: AuthReason }
 
 const FIELDS = ['emailAddress', 'username', 'password'] as const
@@ -92,11 +92,16 @@ export function SignUpForm({
   const isMounted = useMounted()
   const asks = useAsk()
   const { ask, asking } = asks
-  const { reasonFor, show, correct, checkLeft } = useReasons(FIELDS)
+  const { reasonFor, show, correct, forget, checkLeft } = useReasons(FIELDS)
   const [googleReason, setGoogleReason] = useState<AuthReason>()
-  const { step, goTo, goBack, resume } = useFormSteps<Step>(
+  const { step, goTo, goBack, keep, resume } = useFormSteps<Step>(
     { name: 'start' },
-    asks.leave,
+    {
+      isAsking: asking !== null,
+      onLeave: asks.leave,
+      readAttempt: () => signUp.id,
+      findStep: () => readOpenStep(signUp),
+    },
   )
   /** What stands in the fields, for their check marks and for the way back from the code. It is never kept outside
    * of this page. */
@@ -109,14 +114,7 @@ export function SignUpForm({
 
   useCycleEffect(() => {
     if (!isLoaded) return
-    resume(() => {
-      if (signUp.status === 'complete') return { name: 'finish' }
-      return signUp.missingFields.length === 0 &&
-        signUp.emailAddress !== null &&
-        signUp.verifications.emailAddress.status === 'unverified'
-        ? { name: 'code', address: signUp.emailAddress, sent: Date.now() }
-        : null
-    })
+    resume()
     // Google sends somebody who says no back to this page, and only Clerk knows why.
     const error = signUp.verifications.externalAccount.error
     if (error) setGoogleReason(describeGoogleError(error))
@@ -153,7 +151,11 @@ export function SignUpForm({
         hasTask ? onLeave('/sign-up/tasks') : onDone(url),
       ),
     )
-    if (reasons) goTo({ name: 'finish', reason: reasons[0] })
+    if (reasons === null) return
+    const last: Step = { name: 'finish', reason: reasons[0] }
+    // Without a reason somebody has gone back meanwhile.
+    if (reasons.length > 0) goTo(last)
+    else keep(last)
   }
   /** Goes on after a step that worked. */
   const goOn = async (): Promise<AuthReason[] | null> => {
@@ -194,7 +196,7 @@ export function SignUpForm({
           'sign-up',
           answeredSignUp(signUp, async () => signUp.update({ username: name })),
         )) ?? (await goOn())
-      if (reasons) show(reasons, formRef.current)
+      if (reasons) show(reasons, formRef.current, fields)
       return
     }
     const { password = '' } = fields
@@ -212,7 +214,7 @@ export function SignUpForm({
       ),
     )
     if (reasons) {
-      show(reasons, formRef.current)
+      show(reasons, formRef.current, fields)
       return
     }
     const lost = await ask('send', sendCode)
@@ -235,12 +237,7 @@ export function SignUpForm({
   /** Puts another name into the field, and the keyboard with it. */
   const takeUsername = (value: string): void => {
     setUsername({ value, isOwn: true })
-    show(
-      (['emailAddress', 'password'] as const).flatMap(
-        (field) => reasonFor(field) ?? [],
-      ),
-      null,
-    )
+    forget('username')
     formRef.current
       ?.querySelector<HTMLInputElement>('input[name="username"]')
       ?.focus()
@@ -264,12 +261,8 @@ export function SignUpForm({
             ),
           )) ?? (await goOn())
         }
-        onSend={async () => {
-          const reasons = await ask('send', sendCode)
-          // Forward comes back to this step, and the code has left by now.
-          if (reasons === null) goTo({ ...step, sent: noteSending(reasons) })
-          return reasons
-        }}
+        onSend={async () => ask('send', sendCode)}
+        onSentChange={(sent) => keep({ ...step, sent })}
         backLabel="Change the address"
         onBack={goBack}
       />
@@ -349,11 +342,10 @@ export function SignUpForm({
             note={SIGN_UP_NOTES.emailAddress}
             defaultValue={typed.emailAddress}
             onChange={({ target }) => {
-              if (!username.isOwn)
-                setUsername({
-                  value: suggestUsername(target.value, 'first'),
-                  isOwn: false,
-                })
+              const value = suggestUsername(target.value, 'first')
+              if (username.isOwn || value === username.value) return
+              setUsername({ value, isOwn: false })
+              forget('username')
             }}
             reason={
               addressReason?.code === 'form_identifier_exists' ? (
@@ -410,8 +402,8 @@ export function SignUpForm({
           />
         )}
         <div>
-          {/* Clerk puts its check for a person here, when it needs one. */}
-          <div id="clerk-captcha" />
+          {/* Clerk puts its check for a person here, when it needs one. It can come after somebody has stopped. */}
+          <div id="clerk-captcha" hidden={asking === null} />
           <AuthButton
             // Before the scripts run, Enter would send the form as the browser does, and without an answer.
             type={isMounted ? 'submit' : 'button'}
@@ -448,6 +440,21 @@ export function SignUpForm({
       </div>
     </AuthStep>
   )
+}
+
+/** Finds the step that is open, in what Clerk knows of the sign-up.
+ * @returns Null when the sign-up has to begin anew.
+ * @example readOpenStep(signUp) // => { name: 'code', address: 'hana@example.com' }
+ */
+function readOpenStep(
+  signUp: ReturnType<typeof useSignUp>['signUp'],
+): Step | null {
+  if (signUp.status === 'complete') return { name: 'finish' }
+  return signUp.missingFields.length === 0 &&
+    signUp.emailAddress !== null &&
+    signUp.verifications.emailAddress.status === 'unverified'
+    ? { name: 'code', address: signUp.emailAddress, sent: noteSending(null) }
+    : null
 }
 
 /** The link to the sign-in, which takes the typed names along.
