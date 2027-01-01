@@ -111,7 +111,7 @@ function renderSplitSettings(): void {
         <>
           <section aria-label="LiveEditor">{controls.opacity}</section>
           <section aria-label="Shortcuts & sound">{controls.shortcuts}</section>
-          <section aria-label="Application">{controls.config}</section>
+          <section aria-label="General">{controls.config}</section>
         </>
       )}
     </LiveEditorSettings>,
@@ -229,7 +229,14 @@ describe('LiveEditorSettings', () => {
       // Assert
       expect(await screen.findByRole('alert')).toHaveTextContent(reason)
       expect(setShortcutSecondaryMock).not.toHaveBeenCalled()
+      expect(secondBox).toHaveTextContent('Press keys…')
+
+      // Act
+      fireEvent.keyDown(secondBox, { code: 'Escape' })
+
+      // Assert
       expect(secondBox).toHaveTextContent('Click to set')
+      expect(screen.queryByRole('alert')).toBeNull()
     },
   )
 
@@ -284,10 +291,15 @@ describe('LiveEditorSettings', () => {
       ),
     ).toBeNull()
     expect(
-      within(screen.getByRole('region', { name: 'Application' })).queryByRole(
+      within(screen.getByRole('region', { name: 'General' })).queryByRole(
         'alert',
       ),
     ).toBeNull()
+
+    // Act: nobody wants other keys.
+    fireEvent.keyDown(box, { code: 'Escape' })
+
+    // Assert
     expect(box).toHaveTextContent('⌥ space')
   })
 
@@ -309,6 +321,11 @@ describe('LiveEditorSettings', () => {
       ),
     ).toBeVisible()
     expect(setShortcutMock).not.toHaveBeenCalled()
+
+    // Act
+    fireEvent.keyDown(box, { code: 'Escape' })
+
+    // Assert
     expect(box).toHaveAccessibleDescription(/⌥ space/)
   })
 
@@ -447,14 +464,14 @@ describe('LiveEditorSettings', () => {
     fireEvent.click(openButton)
 
     // Assert
-    const application = screen.getByRole('region', { name: 'Application' })
-    expect(await within(application).findByRole('alert')).toHaveTextContent(
+    const general = screen.getByRole('region', { name: 'General' })
+    expect(await within(general).findByRole('alert')).toHaveTextContent(
       'Could not open the file. Please try again.',
     )
     const box = screen.getByLabelText('Shortcut')
     fireEvent.click(box)
     fireEvent.keyDown(box, { code: 'Digit3', metaKey: true })
-    expect(await within(application).findByRole('alert')).toBeVisible()
+    expect(await within(general).findByRole('alert')).toBeVisible()
     expect(
       within(screen.getByRole('region', { name: 'LiveEditor' })).queryByRole(
         'alert',

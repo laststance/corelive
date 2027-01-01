@@ -236,7 +236,7 @@ const PICTURES: Readonly<
   'settings-chrome': {
     light: settingsChromeLight,
     dark: settingsChromeDark,
-    alt: 'Chrome in Settings. How to add it to Chrome is open and shows the first step, with the button Show extension folder. The switch Chrome extension is above it.',
+    alt: 'Connections in Settings, at Chrome. How to add it to Chrome is open and shows the first step, with the button Show extension folder. The switch Chrome extension is above it.',
     says: 'The steps are also in Settings.',
   },
   'category-form': {
@@ -320,7 +320,7 @@ const PICTURES: Readonly<
   'settings-agent-states': {
     light: settingsAgentStatesLight,
     dark: settingsAgentStatesDark,
-    alt: 'AI agents in Settings. Below the name of each agent stands a state: Connected, Connected to another copy of CoreLive, CoreLive cannot read a file, Not installed, and Not connected.',
+    alt: 'Connections in Settings. Below the name of each agent stands a state: Connected, Connected to another copy of CoreLive, CoreLive cannot read a file, Not installed, and Not connected.',
     says: 'The state stands below the name of each agent.',
   },
   'settings-account': {
@@ -332,31 +332,31 @@ const PICTURES: Readonly<
   'settings-agents': {
     light: settingsAgentsLight,
     dark: settingsAgentsDark,
-    alt: 'AI agents in Settings. Claude Code says Connected and has the button Disconnect. Codex says Not connected and has the button Connect. The others say Not installed and have the link Install page.',
+    alt: 'Connections in Settings. Claude Code says Connected and has the button Disconnect. Codex says Not connected and has the button Connect. The others say Not installed and have the link Install page.',
     says: 'Each agent has its state and its own button.',
   },
   'settings-appearance': {
     light: settingsAppearanceLight,
     dark: settingsAppearanceDark,
-    alt: 'Appearance in Settings with the modes Light, Dark and System, and cards for the palettes.',
-    says: 'Each card shows the colors of a palette.',
+    alt: 'Appearance in Settings with the modes Light, Dark and System, and the list of the palettes.',
+    says: 'Each palette shows its colors before its name.',
   },
   'settings-application': {
     light: settingsApplicationLight,
     dark: settingsApplicationDark,
-    alt: 'Application in Settings with the switches Show in Dock, Show in menu bar and Start at login.',
+    alt: 'General in Settings with the switches Show in Dock, Show in menu bar and Start at login.',
     says: 'The sections of Settings are on the left.',
   },
   'settings-clear': {
     light: settingsClearLight,
     dark: settingsClearDark,
-    alt: 'Finished lines in Settings with the switch Clear finished lines, which is on, and the sliders Clear delay and Show Undo for.',
+    alt: 'LiveEditor in Settings with the switch Clear finished lines, which is on, and the sliders Clear delay and Show Undo for.',
     says: 'Clear delay works when Clear finished lines is on.',
   },
   'settings-daily-lines': {
     light: settingsDailyLinesLight,
     dark: settingsDailyLinesDark,
-    alt: 'Daily lines in Settings with two rows, the category General below them, and the button Save.',
+    alt: 'Daily lines in Settings with two rows, the category General below them, and the buttons Save and Cancel.',
     says: 'One line in each row.',
   },
   'settings-shortcuts': {
@@ -380,7 +380,7 @@ const PICTURES: Readonly<
   'settings-updates': {
     light: settingsUpdatesLight,
     dark: settingsUpdatesDark,
-    alt: 'Updates in Settings with the version of CoreLive and the button Check for updates.',
+    alt: 'General in Settings with the version of CoreLive and the button Check for updates.',
     says: 'The version you have, and the button that looks for a new one.',
   },
   'search-lines': {
@@ -392,7 +392,7 @@ const PICTURES: Readonly<
   'settings-text': {
     light: settingsTextLight,
     dark: settingsTextDark,
-    alt: 'LiveEditor in Settings with the choices for Font, the slider Font size and the choices for Text color.',
+    alt: 'Appearance in Settings with the choices for Font, the slider Font size and the dots for Text color.',
     says: 'The font, the size and the color of your writing.',
   },
   'window-options': {
@@ -404,7 +404,7 @@ const PICTURES: Readonly<
   'settings-window': {
     light: settingsWindowLight,
     dark: settingsWindowDark,
-    alt: 'LiveEditor in Settings with the slider Window opacity, and the switches Show on all desktops, Keep on top and Hide when switching apps.',
+    alt: 'LiveEditor in Settings with the switches Show on all desktops, Keep on top and Hide when switching apps.',
     says: 'All switches for the window are here, too.',
   },
   year: {

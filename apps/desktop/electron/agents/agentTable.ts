@@ -1,5 +1,5 @@
 /**
- * The agents that Settings ▸ AI agents can connect. A new agent is one more entry here.
+ * The agents that Settings ▸ Connections can connect. A new agent is one more entry here.
  *
  * Each entry was tried with the agent's own command in an empty home folder. CoreLive changes an
  * agent only through that command, and reads its settings only to show the state.

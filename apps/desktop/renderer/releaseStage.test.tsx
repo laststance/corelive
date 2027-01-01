@@ -98,7 +98,7 @@ test('the first window says "CoreLive Alpha"', () => {
   expect(screen.getByText('CoreLive')).toHaveTextContent(/^CoreLive Alpha$/)
 })
 
-test('Settings ▸ Updates names the running version with the stage', async () => {
+test('Settings ▸ General names the running version with the stage', async () => {
   // Arrange
   vi.stubGlobal('settingsAPI', {
     app: { getVersion: async () => '0.37.0' },
