@@ -448,4 +448,32 @@ export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
       syncMacBook,
     ],
   },
+  {
+    what: 'one Mac deletes the category of a line, moves the line, takes it back and finishes it again (#364)',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'make', name: 'Books', inside: null },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'Books' },
+      { on: 'MacBook', do: 'move the line', words: 'Tea', to: 'General' },
+      { on: 'MacBook', do: 'undo', words: 'Tea' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+    ],
+  },
+  {
+    what: 'a line is taken back and finished again while the website takes the deletion of its category back (#364)',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'website', do: 'delete', category: 'Work', into: 'General' },
+      syncMacBook,
+      { on: 'MacBook', do: 'undo', words: 'Tea' },
+      { on: 'website', do: 'take the deletion back' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+    ],
+  },
 ]
