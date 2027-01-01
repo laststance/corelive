@@ -488,6 +488,8 @@ export type DeviceRegistry = z.infer<typeof DeviceRegistrySchema>
 export interface OfflineDraftRecord {
   categoryId: string
   draft: OfflineDraft
+  /** The record that an Undo opened. Its `lineId` is the row that has the words now. */
+  undone?: OfflineCompletion
 }
 
 const commandIdentity = z.object({ commandId: identity })

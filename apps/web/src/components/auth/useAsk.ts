@@ -12,7 +12,7 @@ import {
   STILL_NOT_LOADED,
   type AuthReason,
 } from './authReasons'
-import { isProofAsked } from './isProofAsked'
+import { dropProof, isProofAsked, PROOF } from './isProofAsked'
 import { useIsScriptBlocked } from './useIsScriptBlocked'
 
 /** After this time a person wonders whether anything happens. */
@@ -94,7 +94,7 @@ async function runInOrder(
  * @returns
  * - `ask`: null when all calls worked, and the reasons when one did not. An empty list means that there is nothing
  * to say: the person stopped it, or pressed while another press was under way, so no code is sent twice
- * - `asking`: the name of the button that waits, or null
+ * - `asking`: the name of the button that waits, `PROOF` while the person is asked and no button may turn, or null
  * - `isSlow`: the answer takes longer than usual
  * - `hasStopped`: the last press was stopped, and nothing else has happened since
  * - `stop`: gives up waiting. An answer that comes later changes nothing any more
@@ -140,12 +140,14 @@ export function useAsk(): {
   })
 
   /** Ends the waiting when nobody answers, or when the person has waited enough. */
-  const waitForNobody = async (): Promise<AuthReason[]> =>
+  const waitForNobody = async (button: string): Promise<AuthReason[]> =>
     new Promise((resolve) => {
       giveUp.current = resolve
       let waited = 0
       clock.current = setInterval(() => {
-        if (isProofAsked()) return
+        const isPersonAsked = isProofAsked()
+        setAsking(isPersonAsked ? PROOF : button)
+        if (isPersonAsked) return
         waited += 1
         if (waited === SLOW_AFTER_S) setIsSlow(true)
         if (waited === GIVES_UP_AFTER_S)
@@ -168,17 +170,20 @@ export function useAsk(): {
       // The page says so already, and a press that turns for half a minute would promise something.
       if (!isLoaded && (isBlocked || clerk.status === 'error'))
         return [STILL_NOT_LOADED]
+      // A question that came after somebody stopped belongs to the press before.
+      dropProof()
       setAsking(button)
       newest.current += 1
       const own = newest.current
       const run = async (): Promise<AuthReason[] | null> =>
         runInOrder(calls, () => newest.current !== own)
       const answer = isLoaded ? run() : script.hasArrived.then(run)
-      const reasons = await Promise.race([answer, waitForNobody()])
+      const reasons = await Promise.race([answer, waitForNobody(button)])
       // The form has left the page, most often because somebody is signed in. Nothing may follow here any more.
       if (isGone.current) return new Promise(() => undefined)
       newest.current += 1
       stopClock()
+      dropProof()
       setIsSlow(false)
       setAsking(null)
       return reasons

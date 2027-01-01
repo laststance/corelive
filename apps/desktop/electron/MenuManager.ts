@@ -58,11 +58,15 @@ export class MenuManager {
   /** Platform is macOS */
   private isMac: boolean
 
+  /** The newer version that {@link showUpdate} brought in, or null. */
+  private updateVersion: string | null = null
+
   constructor(
-    private readonly getUpdater: () => Pick<
+    /** Waits while CoreLive still starts; null where it cannot update itself. */
+    private readonly getUpdater: () => Promise<Pick<
       AutoUpdater,
-      'manualCheckForUpdates' | 'getUpdateStatus' | 'showUpdateDownloadedDialog'
-    > | null = () => null,
+      'manualCheckForUpdates'
+    > | null> = async () => null,
     private readonly getNoteFiles: () => Pick<
       NoteFiles,
       'open' | 'save' | 'saveAs'
@@ -71,6 +75,8 @@ export class MenuManager {
     /** Asks for the move to the Applications folder; false when CoreLive is there already. */
     private readonly offerMove: () => boolean = () => false,
     private readonly openDetails: () => void = () => undefined,
+    /** Opens Settings ▸ Updates, which has the answer of a check and the buttons of an update. */
+    private readonly openUpdates: () => void = () => undefined,
   ) {
     this.windowManager = null
     this._configManager = null
@@ -120,6 +126,15 @@ export class MenuManager {
     log.info('[MenuManager] Application menu set successfully')
   }
 
+  /** Names a newer version in the app menu, for a person without an open LiveEditor. Main calls it when one was found.
+   * @example menuManager.showUpdate('0.38.0') // => "Update to CoreLive 0.38.0 Alpha..."
+   */
+  showUpdate(version: string | null): void {
+    if (version === this.updateVersion) return
+    this.updateVersion = version
+    this.createApplicationMenu()
+  }
+
   /**
    * Builds the complete menu template based on platform.
    *
@@ -158,10 +173,15 @@ export class MenuManager {
           accelerator: 'Command+,',
           click: (): void => this.openSettings(),
         },
-        {
-          label: 'Check for Updates...',
-          click: async (): Promise<void> => this.checkForUpdates(),
-        },
+        this.updateVersion === null
+          ? {
+              label: 'Check for Updates...',
+              click: async (): Promise<void> => this.checkForUpdates(),
+            }
+          : {
+              label: `Update to CoreLive ${withStage(this.updateVersion)}...`,
+              click: (): void => this.openUpdates(),
+            },
         { type: 'separator' },
         {
           label: 'Services',
@@ -426,37 +446,19 @@ export class MenuManager {
     }
   }
 
-  /** Checks through the shared updater when the native menu action runs.
-   * The getter resolves deferred startup without bypassing {@link AutoUpdater}'s download guards.
-   * @returns Resolves after the check or its error dialog is requested.
+  /** Looks for an update when somebody chose it in the menu.
+   * The answer stands in Settings ▸ Updates: a dialog could come seconds later, over somebody who writes again.
+   * @returns Resolves after the check.
    * @example await menuManager.checkForUpdates()
    */
   async checkForUpdates(): Promise<void> {
     // From the DMG or from Downloads, CoreLive could not install what it finds.
     if (this.offerMove()) return
+    this.openUpdates()
     try {
-      const updater = this.getUpdater()
-      // Development and incomplete startup have no installed-app updater.
-      if (!updater)
-        throw new Error('Update checks are available in the installed app.')
-      // A completed download already has a useful action; preserve it and reopen its prompt.
-      if (updater.getUpdateStatus().updateDownloaded) {
-        await updater.showUpdateDownloadedDialog()
-      } else {
-        await updater.manualCheckForUpdates()
-      }
+      await (await this.getUpdater())?.manualCheckForUpdates()
     } catch (error) {
       log.error('Failed to check for updates:', error)
-
-      const errorMessage =
-        error instanceof Error ? error.message : 'Please try again later.'
-      this.showMenuMessageBox({
-        type: 'error',
-        title: 'Update Check Failed',
-        message: 'Failed to check for updates.',
-        detail: errorMessage,
-        buttons: ['OK'],
-      })
     }
   }
 

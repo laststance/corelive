@@ -836,6 +836,22 @@ test('a new Settings window starts in the section that was open last', async () 
 })
 
 // Value: protects=the key that closes every small window of a Mac; fails_when=Escape does nothing, or in Sync details closes the window too; no_claim=what main does with the window, see WindowManager.settings-resize.test.ts.
+// Value: protects="Check for Updates..." in the menu while Settings is open; fails_when=the window comes to the front with another page, so nobody sees the answer, or the focus lands on Download or Restart; no_claim=the event of main, which the hidden app shows.
+test('the menu leads to Updates, also while Settings shows another section', async () => {
+  // Arrange
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+
+  // Act
+  act(() => fake.openSection('Updates'))
+
+  // Assert
+  expect(screen.getByRole('heading', { name: 'Updates' })).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Updates', current: 'page' }),
+  ).toBeVisible()
+  expect(document.body).toHaveFocus()
+})
+
 test('Escape puts Settings away, and in Sync details it only goes back', async () => {
   // Arrange
   const user = userEvent.setup()

@@ -88,6 +88,8 @@ export function useExpNumbers() {
     /** Finished lines of today, each one once. It is the number of lines that the day itself shows. */
     todayCount: today.data?.count ?? 0,
     isOffline: list.isPaused,
+    /** The last answer about the categories came, so their totals are not old ones. */
+    areTotalsCurrent: !list.isError,
     hasFailed: isMounted && (hasNoAnswer(list) || list.isPaused),
     isServerError: isServerFailure(failure),
     isRetrying,
