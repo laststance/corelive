@@ -639,6 +639,7 @@ export async function removeCategoryInTransaction(
       createdAt: existing.createdAt,
       destinationId: targetId,
       childIds: children.map((child) => child.id),
+      skillIds: [],
       todoIds: movedTodos.map((todo) => todo.id),
       lines: movedLines.map((line): [number, number | null] => [
         line.id,

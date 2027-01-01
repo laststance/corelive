@@ -55,8 +55,24 @@ BEGIN
 	FROM "SkillTree"
 	WHERE name NOT IN ('Skill Tree', 'Backend Developer Core');
 
+	-- A skill that a person put under another one. The program did that only where the categories do it too, and in the
+	-- ready-made trees, which became ordinary ones before their first change.
+	SELECT skills_of_a_person + count(*) INTO skills_of_a_person
+	FROM "NodeEdge" edge
+	JOIN "SkillTree" tree ON tree.id = edge."skillTreeId"
+	JOIN "SkillNode" upper_skill ON upper_skill.id = edge."fromNodeId"
+	JOIN "SkillNode" lower_skill ON lower_skill.id = edge."toNodeId"
+	WHERE tree."templateKey" IS DISTINCT FROM 'backend-developer-core'
+		AND NOT EXISTS (
+			SELECT 1 FROM "Category" lower_category
+			JOIN "Category" upper_category ON upper_category.id = lower_category."parentId"
+			WHERE lower_category."userId" = tree."userId"
+				AND (lower_category.id = lower_skill."categoryId" OR lower_category.name = lower_skill.name)
+				AND (upper_category.id = upper_skill."categoryId" OR upper_category.name = upper_skill.name)
+		);
+
 	IF texts_of_lines > 0 OR skills_of_a_person > 0 THEN
-		RAISE EXCEPTION 'Nothing was dropped. Only in these tables: % texts of finished lines, % skills and names of trees that a person wrote',
+		RAISE EXCEPTION 'Nothing was dropped. Only in these tables: % texts of finished lines, % skills, names of trees and places that a person made',
 			texts_of_lines, skills_of_a_person;
 	END IF;
 END $$;--> statement-breakpoint

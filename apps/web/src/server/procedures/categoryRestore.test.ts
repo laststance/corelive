@@ -5,9 +5,11 @@ import type { CompletionSyncOperation } from '@corelive/desktop-contract/offline
 import { call } from '@orpc/server'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { afterEach, expect, test, vi } from 'vitest'
+import { z } from 'zod'
 
 import { db } from '@/db'
 import { categoryTable, completedTable, userTable } from '@/db/schema'
+import { DeletedCategorySchema } from '@/server/schemas/category'
 
 import {
   createCategory,
@@ -538,5 +540,27 @@ describeIfDb('the way back for a deleted category', () => {
     await expect(attempt).rejects.toMatchObject({ code: 'CONFLICT' })
     expect(await readSidebar(stranger.options)).toHaveLength(1)
     expect(await readSidebar(owner.options)).toHaveLength(1)
+  })
+
+  // Value: protects=the way back of a deletion while the website changes its version; fails_when=the server from before migration 0011 refuses the Undo, and the browser throws it away; no_claim=any older server.
+  test('the server of the version before also takes what a deletion gives to its Undo', async () => {
+    // Arrange: until then an Undo had to name the skills of the category.
+    const earlierInput = DeletedCategorySchema.extend({
+      skillIds: z.array(z.number().int().positive()),
+    })
+    const { options } = await createAccount()
+    const work = await call(createCategory, { name: 'Work' }, options)
+
+    // Act
+    const { deleted } = await call(deleteCategory, { id: work.id }, options)
+
+    // Assert
+    expect(earlierInput.safeParse(deleted)).toMatchObject({
+      success: true,
+      data: { name: 'Work', skillIds: [] },
+    })
+    expect(await call(restoreCategory, deleted, options)).toMatchObject({
+      name: 'Work',
+    })
   })
 })

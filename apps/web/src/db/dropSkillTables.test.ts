@@ -83,6 +83,12 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
     return rows[0]!.id
   }
 
+  /** Puts one skill under another one of the account. */
+  const putUnder = async (parentId: number, childId: number): Promise<void> => {
+    await scratch.db.execute(
+      sql`INSERT INTO "NodeEdge" ("skillTreeId", "fromNodeId", "toNodeId") SELECT "skillTreeId", id, ${childId} FROM "SkillNode" WHERE id = ${parentId}`,
+    )
+  }
   /** Gives another account a tree of the first version, with these skills. */
   const addReadyMadeTree = async (names: readonly string[]): Promise<void> => {
     const [owner] = await scratch.db
@@ -96,6 +102,10 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
       await scratch.db.execute(
         sql`INSERT INTO "SkillNode" ("skillTreeId", name, icon, x, y) SELECT id, ${name}, 'box', 0, 0 FROM "SkillTree" WHERE "userId" = ${owner!.id}`,
       )
+    // The program drew lines in it too.
+    await scratch.db.execute(
+      sql`INSERT INTO "NodeEdge" ("skillTreeId", "fromNodeId", "toNodeId") SELECT tree.id, internet.id, http.id FROM "SkillTree" tree JOIN "SkillNode" internet ON internet."skillTreeId" = tree.id AND internet.name = 'Internet' JOIN "SkillNode" http ON http."skillTreeId" = tree.id AND http.name = 'HTTP' WHERE tree."userId" = ${owner!.id}`,
+    )
   }
 
   beforeEach(async () => {
@@ -126,7 +136,11 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
       .insert(completedTable)
       .values({ userId, categoryId, title: 'Fix the menu' })
       .returning({ id: completedTable.id })
+    await scratch.db
+      .insert(categoryTable)
+      .values({ userId, name: 'Client site', parentId: categoryId })
     const work = await addSkill('Work')
+    await putUnder(work, await addSkill('Client site'))
     await addReadyMadeTree(READY_MADE)
     await scratch.db.execute(
       sql`INSERT INTO "NodeAssignment" ("nodeId", "completedId", "todoText") VALUES (${work}, ${line!.id}, 'Fix the menu')`,
@@ -163,7 +177,7 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
           sql`INSERT INTO "NodeAssignment" ("nodeId", "todoText") VALUES (${work}, 'Only here')`,
         )
       },
-      '1 texts of finished lines, 0 skills and names of trees that a person wrote',
+      '1 texts of finished lines, 0 skills, names of trees and places that a person made',
     ],
     [
       'the earlier words of a line that a person has changed since',
@@ -177,7 +191,7 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
           sql`INSERT INTO "NodeAssignment" ("nodeId", "completedId", "todoText") VALUES (${work}, ${line!.id}, 'First words')`,
         )
       },
-      '1 texts of finished lines, 0 skills and names of trees that a person wrote',
+      '1 texts of finished lines, 0 skills, names of trees and places that a person made',
     ],
     [
       'the name of a category that only another account has',
@@ -191,26 +205,26 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
           .values({ userId: other!.id, name: 'Garden' })
         await addSkill('Garden')
       },
-      '0 texts of finished lines, 1 skills and names of trees that a person wrote',
+      '0 texts of finished lines, 1 skills, names of trees and places that a person made',
     ],
     [
       'a skill with a name of its own',
       async (): Promise<void> => {
         await addSkill('Patience')
       },
-      '0 texts of finished lines, 1 skills and names of trees that a person wrote',
+      '0 texts of finished lines, 1 skills, names of trees and places that a person made',
     ],
     [
       'a ready-made name that a person chose in a tree of their own',
       async (): Promise<void> => {
         await addSkill('Docker')
       },
-      '0 texts of finished lines, 1 skills and names of trees that a person wrote',
+      '0 texts of finished lines, 1 skills, names of trees and places that a person made',
     ],
     [
       'a skill that somebody added to a ready-made tree, with a ready-made name',
       async (): Promise<void> => addReadyMadeTree([...READY_MADE, 'Docker']),
-      '0 texts of finished lines, 29 skills and names of trees that a person wrote',
+      '0 texts of finished lines, 29 skills, names of trees and places that a person made',
     ],
     [
       'a ready-made skill that got the name of another one',
@@ -218,21 +232,29 @@ describeIfDb('the migration that drops the tables of Skill Tree', () => {
         addReadyMadeTree(
           READY_MADE.map((name) => (name === 'Git' ? 'Docker' : name)),
         ),
-      '0 texts of finished lines, 28 skills and names of trees that a person wrote',
+      '0 texts of finished lines, 28 skills, names of trees and places that a person made',
     ],
     [
       'the name of a tree',
       async (): Promise<void> => {
         await addSkill('Work', { tree: 'My apprenticeship' })
       },
-      '0 texts of finished lines, 1 skills and names of trees that a person wrote',
+      '0 texts of finished lines, 1 skills, names of trees and places that a person made',
+    ],
+    [
+      'the place of a skill that a person put under another one',
+      async (): Promise<void> => {
+        await scratch.db.insert(categoryTable).values({ userId, name: 'Home' })
+        await putUnder(await addSkill('Work'), await addSkill('Home'))
+      },
+      '0 texts of finished lines, 1 skills, names of trees and places that a person made',
     ],
     [
       'a description',
       async (): Promise<void> => {
         await addSkill('Work', { description: 'Everything for the shop' })
       },
-      '0 texts of finished lines, 1 skills and names of trees that a person wrote',
+      '0 texts of finished lines, 1 skills, names of trees and places that a person made',
     ],
   ])(
     'stops with the numbers, and drops nothing, when %s stands only there',
