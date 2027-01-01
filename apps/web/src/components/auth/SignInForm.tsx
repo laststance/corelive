@@ -249,6 +249,11 @@ export function SignInForm({
   const readField = (name: string): string =>
     new FormData(formRef.current ?? undefined).get(name)?.toString() ?? ''
   const readIdentifier = (): string => readField('identifier').trim()
+  /** What stands in the form at a press, so that its answer is not said about something else. */
+  const readFields = (): { identifier: string; password: string } => ({
+    identifier: readField('identifier'),
+    password: readField('password'),
+  })
 
   /** Finds what is missing before anything is sent.
    * @param isForCode - A code needs no password.
@@ -299,8 +304,8 @@ export function SignInForm({
     event.preventDefault()
     const typed = start(false)
     if (typed === null) return
-    const password = readField('password')
-    const fields = { identifier: readField('identifier'), password }
+    const fields = readFields()
+    const { password } = fields
     const reasons =
       (await ask(
         'sign-in',
@@ -315,7 +320,7 @@ export function SignInForm({
   const sendCode = async (codeFor: keyof typeof SENDS): Promise<void> => {
     const typed = start(true)
     if (typed === null) return
-    const fields = { identifier: readField('identifier') }
+    const fields = readFields()
     const reasons = await ask(
       SENDS[codeFor],
       answeredSignIn(signIn, async () => signIn.create({ identifier: typed })),

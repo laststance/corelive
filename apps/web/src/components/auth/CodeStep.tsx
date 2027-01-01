@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { useUpdateEffect } from '@/hooks/use-update-effect'
 
 import { AuthField } from './AuthField'
 import { AUTH_LINK_CLASS, AuthButton, AuthMessage, AuthStep } from './AuthParts'
@@ -52,7 +53,7 @@ export const noteSending = (lost: AuthReason[] | null): SentCode =>
  * @param before - What became of the code before.
  * @param pressedAt - When somebody asked for the new one.
  * @returns After a refusal nothing has changed.
- * @example noteResending([], { at: 1798784450441, isNew: false }, 1798784490000) // => { at: 1798784490000, isNew: false }
+ * @example noteResending([], { at: 1798784450441, isNew: true }, 1798784490000) // => { at: 1798784490000, isNew: false }
  */
 function noteResending(
   lost: AuthReason[] | null,
@@ -61,7 +62,7 @@ function noteResending(
 ): SentCode {
   if (lost === null) return { at: Date.now(), isNew: 'at' in before }
   return lost.length === 0 && 'at' in before
-    ? { ...before, at: pressedAt }
+    ? { at: pressedAt, isNew: false }
     : before
 }
 
@@ -322,11 +323,12 @@ function useSecondsLeft(sentAt: number): number {
     0,
     Math.ceil(NEXT_CODE_AFTER_S - Math.max(0, now - sentAt) / 1_000),
   )
+  // The time can change to one that is some seconds old already, see `noteResending`.
+  useUpdateEffect(() => setNow(Date.now()), [sentAt])
   useCycleEffect(() => {
     if (left === 0) return
-    // A time that is newer than the last look at the clock can be some seconds old all the same.
-    const timer = setTimeout(() => setNow(Date.now()), now < sentAt ? 0 : 1_000)
+    const timer = setTimeout(() => setNow(Date.now()), 1_000)
     return (): void => clearTimeout(timer)
-  }, [left, now, sentAt])
+  }, [left, now])
   return left
 }

@@ -3,9 +3,9 @@ import { useState, type FocusEvent } from 'react'
 import { isOutdated, type AuthFieldName, type AuthReason } from './authReasons'
 import { checkSignUpField } from './checkSignUpField'
 
-/** Whether a field holds something else than what was sent. Spaces around a name are never sent, and in a password
- * they are characters.
- * @example isOther('identifier', 'hana_k', 'hana_k ') // => false
+/** Whether a field holds something else than what was sent. Spaces around a name are never sent, and Clerk keeps names
+ * in small letters. In a password every character counts.
+ * @example isOther('identifier', 'hana_k', 'Hana_k ') // => false
  */
 const isOther = (
   name: string,
@@ -13,7 +13,9 @@ const isOther = (
   value: string,
 ): boolean =>
   sent !== undefined &&
-  (name === 'password' ? sent !== value : sent.trim() !== value.trim())
+  (name === 'password'
+    ? sent !== value
+    : sent.trim().toLowerCase() !== value.trim().toLowerCase())
 
 /**
  * Keeps the reasons of one form, and takes each one away as soon as somebody corrects its field.

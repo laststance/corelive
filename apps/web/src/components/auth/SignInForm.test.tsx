@@ -49,11 +49,16 @@ const signIn = vi.hoisted(() => ({
 const service = vi.hoisted(() => ({
   isLoaded: true,
   next: null as object | null,
+  /** Reads anew which sign-in is open. */
+  reload: vi.fn(),
 }))
 vi.mock('@clerk/nextjs', () => ({
   useSignIn: () => ({ signIn: service.next ?? signIn }),
   useUser: () => ({ isLoaded: service.isLoaded, user: null }),
-  useClerk: () => ({ loaded: service.isLoaded, client: { signIn } }),
+  useClerk: () => ({
+    loaded: service.isLoaded,
+    client: { signIn, reload: service.reload },
+  }),
   ClerkFailed: () => null,
 }))
 vi.mock('@/lib/logger', () => ({ log: { error: vi.fn(), warn: vi.fn() } }))
@@ -123,6 +128,7 @@ async function enter(identifier: string, password: string): Promise<void> {
 beforeEach(() => {
   service.isLoaded = true
   service.next = null
+  service.reload.mockReset().mockResolvedValue(undefined)
   signIn.status = 'needs_identifier'
   signIn.firstFactorVerification = { error: null, strategy: null, status: null }
   for (const call of [
@@ -1728,8 +1734,6 @@ test('after “Stop waiting” the next code can come half a minute after the pr
   // Act
   fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
   await act(async () => vi.advanceTimersByTimeAsync(0))
-  // The page looks at the clock again as soon as it is drawn.
-  await act(async () => vi.advanceTimersByTimeAsync(0))
 
   // Assert
   expect(screen.getByText('in 25 s')).toBeVisible()
@@ -1868,6 +1872,14 @@ test.each([
     'a space after the address',
     'Email address or username',
     ' ',
+    refuse('form_password_incorrect', 'password'),
+    'Wrong password. Try again, or set a new one',
+  ],
+  // Clerk keeps addresses in small letters.
+  [
+    'a capital letter in the address',
+    'Email address or username',
+    '{Backspace}M',
     refuse('form_password_incorrect', 'password'),
     'Wrong password. Try again, or set a new one',
   ],
@@ -2191,4 +2203,128 @@ test('Forward returns to the new password, also when an older answer came late',
 
   // Assert
   expect(screen.getByLabelText('New password')).toBeVisible()
+})
+
+// Value: protects=the right code is taken; fails_when=Clerk puts the sign-in of a late answer in the place of the open one, and the next code goes to the wrong one; no_claim=a late answer after which nobody has pressed anything.
+test('a late answer about an earlier sign-in does not take the place of the open one', async () => {
+  // Arrange: the answer about a new code for the first sign-in is on its way.
+  signIn.emailCode.verifyCode.mockResolvedValue(
+    refuse('form_code_incorrect', 'code'),
+  )
+  show()
+  await askForCode()
+  await userEvent.type(screen.getByLabelText('Code with 6 digits'), '111111')
+  const first = signIn.id
+  const late = Promise.withResolvers<undefined>()
+  signIn.emailCode.sendCode.mockImplementation(async () => {
+    await late.promise
+    signIn.id = first
+    signIn.status = 'needs_first_factor'
+    return work()
+  })
+  await userEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
+  travel('Back')
+  signIn.password.mockImplementation(async () => {
+    signIn.status = 'needs_client_trust'
+    return begin()
+  })
+  await userEvent.type(screen.getByLabelText('Password'), 'my secret words')
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  await screen.findByText(/This browser is new for your account/)
+  const open = signIn.id
+  service.reload.mockImplementation(async () => {
+    signIn.id = open
+    signIn.status = 'needs_client_trust'
+    return Promise.resolve()
+  })
+
+  // Act
+  await act(async () => Promise.resolve(late.resolve(undefined)))
+  travel('Back')
+  travel('Forward')
+
+  // Assert
+  expect(screen.getByText(/This browser is new for your account/)).toBeVisible()
+})
+
+// Value: protects=a press never ends in silence; fails_when=Clerk arrives while a sign-in waits for it, and the page goes to the code of an earlier one; no_claim=how long the script takes.
+test('a sign-in that waits for the service is not left for an earlier code', async () => {
+  // Arrange: after a reload Clerk still knows a code.
+  service.isLoaded = false
+  signIn.identifier = 'hana@example.com'
+  signIn.status = 'needs_first_factor'
+  signIn.firstFactorVerification = {
+    error: null,
+    strategy: 'email_code',
+    status: 'unverified',
+  }
+  signIn.password.mockResolvedValue(
+    refuse('form_password_incorrect', 'password'),
+  )
+  const { rerender } = show()
+  await enter('hana@example.com', 'wrong words')
+  travel('Forward')
+
+  // Act
+  service.isLoaded = true
+  await act(async () => Promise.resolve(rerender(form())))
+
+  // Assert
+  await vi.waitFor(() =>
+    expect(screen.getByLabelText('Password')).toBeInvalid(),
+  )
+  signIn.identifier = null
+})
+
+// Value: protects=the page says only what it knows; fails_when=a new code whose answer nobody has waited for is called sent; no_claim=whether it arrives.
+test('a new code that nobody has waited for is not called sent', async () => {
+  // Arrange: one new code is there, and another one is asked for.
+  show()
+  await askForCode()
+  vi.useFakeTimers()
+  travel('Back')
+  vi.setSystemTime(Date.now() + 60_000)
+  travel('Forward')
+  fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  const said = 'We sent a new code. Only the newest one works.'
+  expect(screen.getByText(said)).toBeVisible()
+  for (let second = 1; second <= 30; second += 1)
+    await act(async () => vi.advanceTimersByTimeAsync(1_000))
+  signIn.emailCode.sendCode.mockReturnValue(new Promise(() => undefined))
+  fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
+
+  // Act
+  travel('Back')
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  travel('Forward')
+
+  // Assert
+  expect(screen.queryByText(said)).toBeNull()
+  expect(screen.getByText(/^The code works for ten minutes/)).toBeVisible()
+})
+
+// Value: protects=letters go where somebody types them; fails_when=the refusal of an address takes the keyboard out of the password that is being typed; no_claim=an answer that comes before.
+test('a refused address is named without taking the keyboard from the password', async () => {
+  // Arrange
+  const late = Promise.withResolvers<unknown>()
+  signIn.create.mockReturnValue(late.promise)
+  show()
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+  await userEvent.type(screen.getByLabelText('Password'), 'my')
+
+  // Act
+  await act(async () =>
+    Promise.resolve(
+      late.resolve(refuse('form_identifier_not_found', 'identifier')),
+    ),
+  )
+
+  // Assert
+  expect(screen.getByLabelText('Email address or username')).toBeInvalid()
+  expect(screen.getByLabelText('Password')).toHaveFocus()
 })

@@ -27,8 +27,7 @@ const isLater = (): boolean => window.location.hash === LATER_STEP
  * - `step`, `goTo` and `goBack`: the step, the way to another one, and the way to the first
  * - `keep`: puts a step in the place of the later one, and leaves somebody who has gone back where they are. Forward
  * then leads to it
- * - `resume`: called when Clerk is there; the first time it opens the step that a reload has closed. It says whether a
- * later step is open
+ * - `resume`: called when Clerk is there; the first time it opens the step that a reload has closed
  * @example
  * const { step, goTo, goBack, resume } = useFormSteps<Step>({ name: 'start' }, {
  *   isAsking: asks.asking !== null,
@@ -55,7 +54,7 @@ export function useFormSteps<Step extends { name: string }>(
   goTo: (step: Step) => void
   goBack: () => void
   keep: (step: Step) => void
-  resume: () => boolean
+  resume: () => void
 } {
   const [step, setStep] = useState(first)
   /** The step that Forward returns to, and the sign-in that it belongs to. */
@@ -114,12 +113,10 @@ export function useFormSteps<Step extends { name: string }>(
       later.current = { step: next, attempt: readAttempt() }
       setStep((shown) => (shown.name === first.name ? shown : next))
     },
-    resume: (): boolean => {
-      if (!hasResumed.current) {
-        hasResumed.current = true
-        if (isLater()) showLater()
-      }
-      return isLater() && later.current !== null
+    resume: (): void => {
+      if (hasResumed.current) return
+      hasResumed.current = true
+      if (isLater() && !isAsking) showLater()
     },
   }
 }

@@ -114,12 +114,16 @@ export function SignUpForm({
 
   useCycleEffect(() => {
     if (!isLoaded) return
-    const isLaterOpen = resume()
+    resume()
     // Google sends somebody who says no back to this page, and only Clerk knows why.
     const error = signUp.verifications.externalAccount.error
     if (error) setGoogleReason(describeGoogleError(error))
-    // A step after the username tells by itself what is missing.
-    if (!isAfterGoogle || isLaterOpen) return
+    if (!isAfterGoogle) return
+    // The account is made, and only the last step got lost.
+    if (signUp.status === 'complete') {
+      goTo({ name: 'finish' })
+      return
+    }
     // Somebody who opens this address without having been at Google has nothing to finish here.
     if (!signUp.missingFields.includes('username'))
       onLeave(
