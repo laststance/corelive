@@ -156,10 +156,23 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
     // Assert
     expect(await box('Finish the line')).toEqual(finish)
     expect((await view()).top).toBe(0)
-    await editor.press('Tab')
-    expect(
-      await editor.page.evaluate(() => document.activeElement?.textContent),
-    ).toContain('Finish the line')
+    const stops: (string | null | undefined)[] = []
+    for (let stop = 0; stop < 4; stop++) {
+      await editor.press('Tab')
+      stops.push(
+        await editor.page.evaluate(
+          () =>
+            document.activeElement?.ariaLabel ??
+            document.activeElement?.firstChild?.textContent,
+        ),
+      )
+    }
+    expect(stops).toEqual([
+      'Finish the line',
+      'Update',
+      'Download',
+      'Dismiss update message',
+    ])
   }, 20_000)
 
   // Value: protects=a letter after Tab, which leaves the note; fails_when=Chromium gives the letter to the element that had the focus when the key went down.
@@ -321,6 +334,38 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
     expect((await editor.updateCalls()).slice(calls)).toEqual(['download'])
     expect(await editor.text()).toBe('Call the dentist!')
   }, 20_000)
+
+  // Value: protects=a restart or a sentence that nobody decided about; fails_when=the next step comes between the two ends of a press, and the release counts for the button that stands there by now.
+  test.each([
+    { name: 'Download', more: 'with a Return on it meanwhile', key: 'Enter' },
+    { name: 'Download', more: 'and nothing else', key: null },
+  ])(
+    'a press that began on "$name" ends nowhere after the next step, $more',
+    async ({ name, key }) => {
+      // Arrange
+      await editor.write('Call the dentist')
+      await showLine()
+      const calls = (await editor.updateCalls()).length
+      const pressed = editor.page.getByRole('button', { name })
+      await pressed.focus()
+      await pressed.hover()
+
+      // Act
+      await editor.page.mouse.down()
+      if (key) await editor.press(key)
+      await editor.sendUpdate('ready')
+      await editor.page
+        .getByRole('button', { name: 'Restart' })
+        .waitFor({ timeout: 2000 })
+      await editor.page.mouse.up()
+
+      // Assert
+      expect((await editor.updateCalls()).slice(calls)).toEqual(
+        key ? ['download'] : [],
+      )
+    },
+    20_000,
+  )
 
   // Value: protects=a narrow window; fails_when=a sentence needs a third row or a button leaves the window; no_claim=the colors, which the design review looks at.
   test.each([

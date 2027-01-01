@@ -936,6 +936,7 @@ async function createWindow(background = false): Promise<void> {
     } catch (error) {
       // A failed tray startup must let waiting requests report the refusal.
       finishTrayStartup()
+      if (!autoUpdater) updaterProblem ??= 'Error in auto-updater'
       finishUpdaterStartup()
       log.error('❌ Deferred initialization failed:', error)
       // Continue without non-critical components

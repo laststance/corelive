@@ -13,9 +13,9 @@ import {
 
 import { Line, useAppPlace } from './MoveToApplications'
 import { DismissButton } from './NativeFooter'
+import { pressOnce } from './pressOnce'
 import { UpdateButton } from './UpdateButton'
 import { useMainValue } from './useMainValue'
-import { useSteadyPress } from './useSteadyPress'
 
 /** How long nobody has to use LiveEditor before the line of an update may take its place. */
 const REST_TO_COME_MS = 5_000
@@ -134,11 +134,12 @@ export function UpdateLine({
   const line = useRef<HTMLDivElement>(null)
   /** The focus is in the line, or was there when its button went away. */
   const hasFocus = useRef(false)
+  /** The sentence that stood beside × when the pointer went down on it. */
+  const pressedMessage = useRef<string | null>(null)
   const found = useMainValue(api.update)
   const place = useAppPlace(api.place)
   const update = hasStatusLine && place?.message ? null : found
   const hasPlace = usePlaceAtRest(update !== null)
-  const dismissal = useSteadyPress(update?.message ?? '')
   const isEmpty = update === null || isUnsaved
 
   useLayoutEffect(() => {
@@ -207,11 +208,15 @@ export function UpdateLine({
             onLeave={() => line.current?.focus()}
           />
           <DismissButton
-            {...dismissal.begin}
             label="Dismiss update message"
-            onDismiss={(event) => {
-              if (dismissal.isMeant(event))
-                void api.update.dismiss(update.message)
+            onKeyDown={pressOnce}
+            // A press that began before the next sentence does not put that one away.
+            onPointerDown={() => {
+              pressedMessage.current = update.message
+            }}
+            onDismiss={() => {
+              void api.update.dismiss(pressedMessage.current ?? update.message)
+              pressedMessage.current = null
             }}
           />
         </>

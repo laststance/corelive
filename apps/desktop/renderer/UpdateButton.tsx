@@ -3,7 +3,11 @@ import { cn } from '@corelive/live-editor/cn'
 import { Button } from '@corelive/live-editor/ui/button'
 import { useEffectEvent, useLayoutEffect, useRef } from 'react'
 
-import { useSteadyPress } from './useSteadyPress'
+import { pressOnce } from './pressOnce'
+
+/** Two buttons, of which one can be seen: a press that began on Download ends nowhere when Restart takes its place.
+ * Both stay in the page, because Chromium ends a step of Command+Z when an element leaves it between two letters. */
+const LABELS = ['Download', 'Restart'] as const
 
 /**
  * The one button for the next step of an update: **Download**, and **Restart** once it is ready.
@@ -14,7 +18,7 @@ import { useSteadyPress } from './useSteadyPress'
  * @example <UpdateButton update={update} onDownload={download} onRestart={restart} onLeave={leave} />
  */
 export function UpdateButton({
-  update: { step, message },
+  update: { step },
   className,
   onDownload,
   onRestart,
@@ -26,32 +30,41 @@ export function UpdateButton({
   onRestart: () => void
   onLeave: () => void
 }) {
-  const button = useRef<HTMLButtonElement>(null)
-  const { begin, isMeant } = useSteadyPress(message)
   const isBusy = step === 'downloading' || step === 'restarting'
   const label =
     step === 'ready' || step === 'restarting' ? 'Restart' : 'Download'
+  const hasFocus = useRef(false)
   const leave = useEffectEvent((): void => {
-    if (button.current === document.activeElement) onLeave()
+    if (!hasFocus.current) return
+    hasFocus.current = false
+    onLeave()
   })
   useLayoutEffect(() => leave(), [label])
-  return (
+  return LABELS.map((name) => (
     <Button
-      ref={button}
+      key={name}
       type="button"
       variant="outline"
       size="sm"
+      hidden={name !== label}
       className={cn('shrink-0 aria-disabled:opacity-50', className)}
       // Turned off, it would lose the focus to the page.
       aria-disabled={isBusy}
-      {...begin}
-      onClick={(event) => {
-        if (!isMeant(event) || isBusy) return
-        if (step === 'ready') onRestart()
+      onFocus={() => {
+        hasFocus.current = true
+      }}
+      onBlur={() => {
+        hasFocus.current = false
+      }}
+      onKeyDown={pressOnce}
+      onClick={({ detail }) => {
+        // The second half of a double-click lands on whatever is there by now.
+        if (detail > 1 || isBusy) return
+        if (name === 'Restart') onRestart()
         else onDownload()
       }}
     >
-      {label}
+      {name}
     </Button>
-  )
+  ))
 }

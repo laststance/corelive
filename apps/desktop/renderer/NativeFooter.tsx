@@ -12,7 +12,6 @@ import {
   useRef,
   useState,
   type ComponentProps,
-  type MouseEvent,
   type ReactNode,
   type RefObject,
   useSyncExternalStore,
@@ -831,7 +830,7 @@ export function DismissButton({
   ...props
 }: ComponentProps<'button'> & {
   label?: string
-  onDismiss: (event: MouseEvent) => void
+  onDismiss: () => void
 }) {
   return (
     <Button
