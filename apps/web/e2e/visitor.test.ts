@@ -89,6 +89,24 @@ test('the list of today scrolls to the newest finished line', async ({
   expect(newest!.y + newest!.height).toBeLessThanOrEqual(room!.y + room!.height)
 })
 
+test('a finished line that is longer than the list of today shows its beginning there', async ({
+  person,
+}) => {
+  // Arrange
+  const page = await person.openSignedOut('/')
+  const note = page.getByRole('textbox', { name: 'Note to try' })
+  await note.fill('Call Ada about Friday. '.repeat(20).trim())
+
+  // Act
+  await note.press('Meta+Enter')
+
+  // Assert
+  const list = page.getByRole('list', { name: 'Finished today' })
+  const room = await list.boundingBox()
+  const time = await list.getByText(/^\d+:\d\d [AP]M$/).boundingBox()
+  expect(time!.y).toBeGreaterThanOrEqual(room!.y)
+})
+
 test('the start page names the newest release, and its button leads to the file', async ({
   person,
 }) => {

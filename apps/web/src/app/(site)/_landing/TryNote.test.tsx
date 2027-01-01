@@ -494,6 +494,16 @@ test('fast clicks on Undo go back one step each', async () => {
   expect(field).toHaveValue(EXAMPLE_TEXT)
 })
 
+test('whoever hears the page learns before the first letter that a reload takes the writing away', () => {
+  // Arrange / Act
+  render(<TryNote />)
+
+  // Assert
+  expect(screen.getByRole('textbox')).toHaveAccessibleDescription(
+    /^Try it\..* A reload brings the example back\. CoreLive keeps what you write\.$/,
+  )
+})
+
 test('the keys also work while the button of the note has the focus', async () => {
   // Arrange
   const user = userEvent.setup()

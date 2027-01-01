@@ -172,7 +172,8 @@ const goOnBelow = (
 }
 
 /**
- * Scrolls the list of today to the newest line, and nothing else.
+ * Scrolls the list of today to the newest line, and nothing else. A line that is longer than the list
+ * shows its beginning, with its time.
  *
  * `scrollIntoView` scrolls the page too. On a phone the list stands below the note, so the button
  * left the finger that had just pressed it.
@@ -183,7 +184,8 @@ function bringIntoList(list: HTMLUListElement | null): void {
   if (!list || !row) return
   const room = list.getBoundingClientRect()
   const { top, bottom } = row.getBoundingClientRect()
-  if (top < room.top) list.scrollTop -= room.top - top
+  if (top < room.top || bottom - top > room.height)
+    list.scrollTop += top - room.top
   else if (bottom > room.bottom) list.scrollTop += bottom - room.bottom
 }
 
@@ -357,6 +359,7 @@ export function TryNote() {
   /** Where the caret stands since the last finish, Undo or Redo, when that is behind a finished line. */
   const nextLineAtRef = useRef(nextLineAt(note.text, history.present.caret))
   const hintId = useId()
+  const reloadId = useId()
   /** The button names what the keys do now, so it follows the line with the caret. */
   const canFinish = finishAt(note, labelCaret, 0) !== null
 
@@ -541,7 +544,7 @@ export function TryNote() {
                   <textarea
                     ref={fieldRef}
                     aria-label="Note to try"
-                    aria-describedby={hintId}
+                    aria-describedby={`${hintId} ${reloadId}`}
                     rows={NOTE_ROWS}
                     placeholder="Write one thing."
                     spellCheck={false}
@@ -866,7 +869,7 @@ export function TryNote() {
           </figcaption>
         </figure>
       </div>
-      <p className="mt-4 type-small text-muted-foreground">
+      <p id={reloadId} className="mt-4 type-small text-muted-foreground">
         {/* Without a keyboard the first sentence explains nothing. */}
         <span className="pointer-coarse:hidden">
           Enter is the return key of a Mac.{' '}
