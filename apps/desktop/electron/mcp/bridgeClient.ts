@@ -54,6 +54,7 @@ function localFailure(
   next: string,
 ): McpResult {
   const reference = randomUUID()
+  // eslint-disable-next-line no-restricted-syntax -- a log of the agent, not a screen
   process.stderr.write(`CoreLive MCP ${version} ${code} (${reference})\n`)
   return mcpFailure(call.name, code, effect, next, {
     version,

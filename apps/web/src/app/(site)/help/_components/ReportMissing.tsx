@@ -1,3 +1,4 @@
+import { withStage } from '@corelive/desktop-contract/release-stage'
 import Link from 'next/link'
 
 import { cn } from '@/lib/utils'
@@ -33,8 +34,8 @@ export function ReportMissing({
         .
       </p>
       <p className="type-small mt-1 text-muted-foreground">
-        These pages are for CoreLive {HELP_VERSION} and later. In an older one,
-        some names are different.{' '}
+        These pages are for CoreLive {withStage(HELP_VERSION)} and later. In an
+        older one, some names are different.{' '}
         <Link
           href="/help/updates#good-to-know"
           className={cn(TEXT_LINK_CLASS, FINGER_ROOM_CLASS)}

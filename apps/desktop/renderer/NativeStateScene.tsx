@@ -6,6 +6,7 @@ import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-w
 import { toLocalDayKey } from '@corelive/live-editor/day'
 import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { Button } from '@corelive/live-editor/ui/button'
+import { StageLabel } from '@corelive/live-editor/ui/StageLabel'
 import { X } from 'lucide-react'
 import { useState } from 'react'
 
@@ -92,7 +93,9 @@ export function NativeStateScene({
         className="-mr-4 flex items-center justify-between gap-2"
         style={DRAG_REGION_STYLE}
       >
-        <span className="font-semibold">CoreLive</span>
+        <span className="font-semibold">
+          CoreLive <StageLabel />
+        </span>
         <Button
           variant="ghost"
           size="icon"
