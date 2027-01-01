@@ -244,7 +244,11 @@ async function installV1(
       parse: (value) => value as OfflineWorkspaceV1,
     }).initialize({
       ...workspace,
-      preferences: { ...workspace.preferences, settings },
+      preferences: {
+        ...workspace.preferences,
+        // It also wrote the time of "Show Undo for", a setting that is gone.
+        settings: { ...settings, liveEditorToastDurationMs: 5000 },
+      },
     } as OfflineWorkspaceV1)
     await registry.activateVerified(account.id)
   }
