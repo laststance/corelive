@@ -33,12 +33,12 @@ export const DAY_LEVELS = [
 const OPEN_HELP_EVENT = 'corelive-open-help'
 
 /** What the page shows that is open; `failure` is a page that did not open. */
-export type HelpSubject = 'days' | 'skills' | 'settings' | 'failure'
+export type HelpSubject = 'days' | 'exp' | 'settings' | 'failure'
 
 /** The article of the full help about each page. */
 const ARTICLES: Record<HelpSubject, { href: string; name: string }> = {
   days: { href: '/help/dashboard', name: 'More about the Dashboard' },
-  skills: { href: '/help/skill-tree', name: 'More about Skill Tree' },
+  exp: { href: '/help/exp', name: 'More about EXP+' },
   settings: { href: '/help/account', name: 'More about your account' },
   failure: {
     href: '/help/page-does-not-open',
@@ -86,21 +86,6 @@ const KEYS = [
     isSingle: true,
     isAboutDays: true,
   },
-  {
-    keys: ['↑', '↓'],
-    action: 'Go from line to line in a list',
-    isAboutSkills: true,
-  },
-  {
-    keys: ['Shift'],
-    action: 'Hold it to check all lines in between',
-    isAboutSkills: true,
-  },
-  {
-    keys: ['⌘', 'Enter'],
-    action: 'Add the checked lines to the skill',
-    isAboutSkills: true,
-  },
   { keys: ['?'], action: 'Open Help', isSingle: true },
   { keys: ['⌘', 'B'], action: 'Show or hide the sidebar' },
   {
@@ -145,7 +130,7 @@ export function HelpTopic({
     <details className="group border-b">
       <summary
         ref={ref}
-        className="pointer-coarse:min-h-11 -mx-2 flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-2 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+        className="-mx-2 flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-2 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden"
       >
         <h4>{question}</h4>
         <ChevronDown
@@ -171,13 +156,9 @@ function KeyList({ about }: { about: HelpSubject }) {
     <dl className="divide-y">
       {KEYS.filter((entry) =>
         match(about)
-          .with('days', () => !('isAboutSkills' in entry))
-          .with('skills', () => !('isAboutDays' in entry))
-          .with('settings', () => true)
-          .with(
-            'failure',
-            () => !('isAboutDays' in entry) && !('isAboutSkills' in entry),
-          )
+          .with('days', 'settings', () => true)
+          // EXP+ and a page that did not open have no heatmap and no search.
+          .with('exp', 'failure', () => !('isAboutDays' in entry))
           .exhaustive(),
       ).map(({ keys, action, ...rest }) => (
         <div
@@ -186,9 +167,6 @@ function KeyList({ about }: { about: HelpSubject }) {
         >
           <dt>
             {action}
-            {about === 'settings' && 'isAboutSkills' in rest
-              ? ', in Skill Tree'
-              : null}
             {'isSingle' in rest && !areSingleKeysOn ? (
               <span className="text-muted-foreground"> (off)</span>
             ) : null}
@@ -256,7 +234,7 @@ export function PageHelp({
                     className="size-3.5 rounded-[3px] border"
                     style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[level] }}
                   />
-                  <span className="w-8 font-mono text-xs tabular-nums text-foreground">
+                  <span className="w-8 font-mono text-xs text-foreground tabular-nums">
                     {count}
                   </span>
                   {name}
@@ -275,7 +253,7 @@ export function PageHelp({
         type="button"
         variant="ghost"
         // A phone has room for the word, a very narrow one has not.
-        className="max-[389px]:pointer-coarse:w-11 max-sm:px-2 max-[389px]:w-9 max-[389px]:px-0"
+        className="max-[389px]:w-9 max-[389px]:px-0 max-sm:px-2 max-[389px]:pointer-coarse:w-11"
         onClick={() => setIsOpen(true)}
       >
         <CircleHelp aria-hidden="true" />
@@ -359,7 +337,7 @@ export function PageHelp({
             ) : null}
             {/* A phone has no keys; a tablet with a keyboard is no touch screen first. */}
             {isTouch ? null : (
-              <section className="space-y-1.5 border-b pb-4 pt-5">
+              <section className="space-y-1.5 border-b pt-5 pb-4">
                 <h3
                   ref={keysRef}
                   tabIndex={-1}

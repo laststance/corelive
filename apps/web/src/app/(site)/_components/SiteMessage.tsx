@@ -45,23 +45,23 @@ export function SiteMessage({
         tabIndex={-1}
         className={cn(
           SITE_WIDTH_CLASS,
-          'flex-1 pb-16 pt-12 outline-none sm:pt-[14svh]',
+          'flex-1 pt-12 pb-16 outline-none sm:pt-[14svh]',
         )}
       >
         <div className="max-w-xl">
           <h1
             data-message-title
             tabIndex={-1}
-            className="type-h1 text-balance leading-tight tracking-tight outline-none max-sm:text-[1.75rem]"
+            className="type-h1 leading-tight tracking-tight text-balance outline-none max-sm:text-[1.75rem]"
           >
             {title}
           </h1>
-          <div className="type-lead mt-3 space-y-3 text-pretty text-muted-foreground">
+          <div className="mt-3 space-y-3 type-lead text-pretty text-muted-foreground">
             {children}
           </div>
           {actions ? <div className="mt-6">{actions}</div> : null}
           {note ? (
-            <div className="type-small mt-10 border-t pt-4 text-muted-foreground">
+            <div className="mt-10 border-t pt-4 type-small text-muted-foreground">
               {note}
             </div>
           ) : null}

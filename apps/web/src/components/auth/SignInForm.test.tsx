@@ -1,9 +1,10 @@
-import { ClerkAPIResponseError } from '@clerk/nextjs/errors'
+import { ClerkAPIResponseError, ClerkRuntimeError } from '@clerk/nextjs/errors'
 import {
   act,
   fireEvent,
   render,
   screen,
+  within,
   type RenderResult,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -189,7 +190,7 @@ test('an address and a password sign in with one press, and lead to the page tha
     signIn.status = 'complete'
     return work()
   })
-  show('/skill-tree')
+  show('/exp')
 
   // Act
   await enter('  hana@example.com ', 'my secret words')
@@ -199,7 +200,7 @@ test('an address and a password sign in with one press, and lead to the page tha
     identifier: 'hana@example.com',
     password: 'my secret words',
   })
-  expect(onDone).toHaveBeenCalledExactlyOnceWith('/skill-tree')
+  expect(onDone).toHaveBeenCalledExactlyOnceWith('/exp')
 })
 
 // Value: protects=each mistake stands below its field, and the keyboard is there; fails_when=a mistake is silent, in words of the server, or at the wrong place; no_claim=every code of the service.
@@ -245,7 +246,7 @@ test.each([
   [
     'an account without a password',
     refuse('strategy_for_user_invalid', ''),
-    'This account has no password, because it was made with Google. Press “Continue with Google”, or get a code by email.',
+    'This account has no password, because it was made with Google. Continue with Google, or get a code by email',
   ],
   [
     'a mistake that nobody expected',
@@ -457,7 +458,7 @@ test('Google gets the page to return to, and a no at Google is explained once', 
   }
 
   // Act
-  show('/skill-tree')
+  show('/exp')
 
   // Assert
   expect(screen.getByRole('alert')).toHaveTextContent(
@@ -474,7 +475,7 @@ test('Google gets the page to return to, and a no at Google is explained once', 
   expect(signIn.authenticateWithRedirect).toHaveBeenCalledExactlyOnceWith({
     strategy: 'oauth_google',
     redirectUrl: '/login/sso-callback?redirect_url=%2Fhome',
-    redirectUrlComplete: '/skill-tree',
+    redirectUrlComplete: '/exp',
   })
 })
 
@@ -879,24 +880,203 @@ test('Google opens with a sign-in of its own after another way was tried', async
   signIn.password.mockResolvedValue(
     refuse('strategy_for_user_invalid', 'password'),
   )
-  show('/skill-tree')
+  show('/exp')
   await enter('hana@example.com', 'some words')
-  expect(
-    await screen.findByText(/Press “Continue with Google”, or get a code/),
-  ).toBeVisible()
+  expect(await screen.findByText(/This account has no password/)).toBeVisible()
 
-  // Act
+  // Act: the button in the message, where the advice stands.
   await userEvent.click(
-    screen.getByRole('button', { name: 'Continue with Google' }),
+    within(screen.getByRole('alert')).getByRole('button', {
+      name: 'Continue with Google',
+    }),
   )
 
   // Assert
   expect(signIn.authenticateWithRedirect).toHaveBeenCalledExactlyOnceWith({
     strategy: 'oauth_google',
     redirectUrl: '/login/sso-callback?redirect_url=%2Fhome',
-    redirectUrlComplete: '/skill-tree',
+    redirectUrlComplete: '/exp',
   })
   expect(screen.queryByText(/There was no answer/)).toBeNull()
+  // The message is gone, and the big button says what happens.
+  expect(
+    screen.getByRole('button', { name: 'Continue with Google' }),
+  ).toHaveFocus()
+})
+
+// Value: protects=somebody whose account was made with Google is not sent back to a password that never was; fails_when=“Forgot password?” names the password, or only names the other ways in; no_claim=for which accounts the service offers a new password.
+test('“Forgot password?” offers the other ways in to an account without a password', async () => {
+  // Arrange
+  const before = signIn.supportedFirstFactors
+  signIn.supportedFirstFactors = [
+    { strategy: 'oauth_google', safeIdentifier: '' },
+    ...before,
+  ]
+  signIn.resetPasswordEmailCode.sendCode.mockResolvedValue({
+    error: new ClerkRuntimeError('No such factor', {
+      code: 'factor_not_found',
+    }),
+  })
+  show()
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+
+  // Act
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Forgot password?' }),
+  )
+
+  // Assert
+  const message = await screen.findByRole('alert')
+  expect(message).toHaveTextContent(
+    /^This account has no password, because it was made with Google\. Continue with Google, or get a code by email$/,
+  )
+  expect(
+    within(message).getByRole('button', { name: 'Continue with Google' }),
+  ).toBeVisible()
+
+  // Act
+  await userEvent.click(
+    within(message).getByRole('button', { name: 'get a code by email' }),
+  )
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'Check your email' }),
+  ).toBeVisible()
+  expect(signIn.emailCode.sendCode).toHaveBeenCalledTimes(1)
+  signIn.supportedFirstFactors = before
+})
+
+// Value: protects=no advice leads in a circle; fails_when=somebody who asked for a code is told to use a password that the account may not have; no_claim=which accounts get no code.
+test('an account that cannot use a code hears of Google first', async () => {
+  // Arrange
+  signIn.emailCode.sendCode.mockResolvedValue({
+    error: new ClerkRuntimeError('No such factor', {
+      code: 'factor_not_found',
+    }),
+  })
+  show()
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+
+  // Assert
+  const message = await screen.findByRole('alert')
+  expect(message).toHaveTextContent(
+    /^This account cannot use a code here\. Continue with Google, or use the password if you have one\.$/,
+  )
+  expect(
+    within(message).getByRole('button', { name: 'Continue with Google' }),
+  ).toBeVisible()
+})
+
+// Value: protects=whoever has a stolen password gets a new one with one press; fails_when=the message only names a button that stands elsewhere; no_claim=how the service knows the password.
+test('a stolen password leads to a new one from its message', async () => {
+  // Arrange
+  signIn.password.mockResolvedValue(
+    refuse('form_password_compromised', 'password'),
+  )
+  show()
+  await enter('hana@example.com', 'password1')
+
+  // Act
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Set a new one' }),
+  )
+
+  // Assert
+  expect(
+    await screen.findByText(/After it you set a new password\./),
+  ).toBeVisible()
+  expect(signIn.resetPasswordEmailCode.sendCode).toHaveBeenCalledTimes(1)
+})
+
+// Value: protects=somebody who looks at the sign-in again gets the next code when it was promised; fails_when=Back and Forward start the half minute anew, although no code was sent; no_claim=a reload, after which nobody knows when the code left.
+test('Back and Forward do not make the wait for the next code longer', async () => {
+  // Arrange
+  show()
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2027, 0, 1, 12, 0, 0))
+  fireEvent.input(screen.getByLabelText('Email address or username'), {
+    target: { value: 'hana@example.com' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+  await act(async () => vi.advanceTimersByTimeAsync(20_000))
+  expect(screen.getByText('in 10 s')).toBeVisible()
+
+  // Act
+  window.history.replaceState(null, '', '/login')
+  act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+  expect(screen.getByLabelText('Password')).toBeVisible()
+  window.history.replaceState(null, '', '/login#next')
+  act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+
+  // Assert
+  expect(screen.getByText('in 10 s')).toBeVisible()
+
+  // Act
+  for (let second = 1; second <= 10; second += 1)
+    await act(async () => vi.advanceTimersByTimeAsync(1_000))
+  fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+
+  // Assert: only a code that was sent starts the wait again.
+  expect(signIn.emailCode.sendCode).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('in 30 s')).toBeVisible()
+})
+
+// Value: protects=the tab is found again after a look into the mail; fails_when=every step is called "Sign in", or the late title of Next.js takes the place of ours; no_claim=how a browser shows it.
+test('the browser tab is called like the step that stands there', async () => {
+  // Arrange
+  document.title = 'Sign in | CoreLive Dashboard'
+  signIn.resetPasswordEmailCode.verifyCode.mockImplementation(async () => {
+    signIn.status = 'needs_new_password'
+    return work()
+  })
+  show()
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+  expect(document.title).toBe('Sign in | CoreLive Dashboard')
+
+  // Act
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Forgot password?' }),
+  )
+  const field = await screen.findByLabelText('Code with 6 digits')
+
+  // Assert
+  expect(document.title).toBe('Check your email | CoreLive')
+
+  // Act: Next.js writes the title of the page late.
+  document.title = 'Sign in | CoreLive Dashboard'
+
+  // Assert
+  await vi.waitFor(() =>
+    expect(document.title).toBe('Check your email | CoreLive'),
+  )
+
+  // Act
+  await userEvent.type(field, '424242')
+  await screen.findByLabelText('New password')
+
+  // Assert
+  expect(document.title).toBe('Set a new password | CoreLive')
+
+  // Act
+  window.history.replaceState(null, '', '/login')
+  act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+
+  // Assert
+  expect(document.title).toBe('Sign in | CoreLive Dashboard')
 })
 
 // Value: protects=the code is looked for in the right mailbox; fails_when=the sentence names what stands in the field when the answer comes; no_claim=where the service sends it.
@@ -1109,14 +1289,14 @@ test('Forward finds the code again after a reload of the first step', async () =
 // Value: protects=the Mac app and a shared link get the person where they wanted; fails_when=the sign of a later step takes the place of the next page, which Clerk's links keep behind the `#`; no_claim=who makes such a link.
 test('the next page behind the # survives the later steps', async () => {
   // Arrange
-  window.history.replaceState(null, '', '/login#/?redirect_url=%2Fskill-tree')
-  show('/skill-tree')
+  window.history.replaceState(null, '', '/login#/?redirect_url=%2Fexp')
+  show('/exp')
 
   // Act
   await askForCode()
 
   // Assert
-  expect(window.location.search).toBe('?redirect_url=%2Fskill-tree')
+  expect(window.location.search).toBe('?redirect_url=%2Fexp')
   expect(window.location.hash).toBe('#next')
   window.history.replaceState(null, '', '/login')
 })

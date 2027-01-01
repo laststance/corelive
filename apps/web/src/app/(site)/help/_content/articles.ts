@@ -4,7 +4,7 @@ import { DAILY_LINES_MAX } from '@corelive/desktop-contract/offline-workspace-v2
 import { ALL_RELEASES_URL, REPOSITORY_URL } from '../../download/releasesUrl'
 
 import { AGENT_TOOLS } from './reference/agentTools'
-import type { Topic } from './types'
+import type { Step, Topic } from './types'
 
 /** The helper inside the installed app that AI agents start. */
 const AGENT_COMMAND = '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp'
@@ -29,6 +29,27 @@ const NEW_REPORT_URL = `${REPOSITORY_URL}/issues/new?body=${encodeURIComponent(
 const TOOL_COUNT = AGENT_TOOLS.reduce((sum, { tools }) => sum + tools.length, 0)
 
 const UNDO_SECONDS = DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS / 1000
+
+/** How to copy all writing. The article about copies and the one about the alpha both have it. */
+const COPY_STEPS: readonly Step[] = [
+  'Quit CoreLive with [[⌘Q]]. If you connected an AI agent, end its sessions first, because it can open CoreLive again.',
+  {
+    text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
+    copy: [
+      {
+        what: 'the folder',
+        text: '~/Library/Application Support/CoreLive/',
+      },
+    ],
+  },
+  'Hold [[⌥]], and drag the folder `offline` to another place, such as another disk.',
+]
+
+/** The folder with the writing is there only after the first start. */
+const FOLDER_IS_MISSING = {
+  sign: 'Finder does not find the folder?',
+  text: 'Open CoreLive once. It makes the folder then.',
+}
 
 /**
  * All articles, in the order of the start page.
@@ -819,8 +840,12 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title:
-              '“Turn on “Chrome extension” in CoreLive → Settings → Chrome.”',
-            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Chrome**. Turn it on, close the small window, and click the CoreLive button in the toolbar again.',
+              '“Turn on “Chrome extension” in the settings of CoreLive for Mac.”',
+            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Chrome**, and up to version 0.36.0 in **Settings ▸ Application**. Turn it on, close the small window, and click the CoreLive button in the toolbar again. If you do not have CoreLive yet, [download it](/download).',
+          },
+          {
+            title: '“Update CoreLive for Mac, then try again.”',
+            text: 'Your CoreLive is older than the extension. Open **Settings ▸ Updates**, and click **Check for updates**. After the update, click the CoreLive button in the toolbar again.',
           },
           {
             title: '“Open a web page first.”',
@@ -1409,12 +1434,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         worked: 'Finder shows the folder with your writing.',
-        stuck: [
-          {
-            sign: 'Finder does not find the folder?',
-            text: 'Open CoreLive once. It makes the folder then.',
-          },
-        ],
+        stuck: [FOLDER_IS_MISSING],
         notes: [
           '[Make a copy of all your writing](/help/copy-of-my-writing), or [save one note as a file](/help/files).',
           'Time Machine copies this folder with the rest of your Mac. [Bring your writing back from there](/help/bring-writing-back).',
@@ -1433,19 +1453,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'A copy that CoreLive can open again',
-            steps: [
-              'Quit CoreLive with [[⌘Q]]. If you connected an AI agent, end its sessions first, because it can open CoreLive again.',
-              {
-                text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
-                copy: [
-                  {
-                    what: 'the folder',
-                    text: '~/Library/Application Support/CoreLive/',
-                  },
-                ],
-              },
-              'Hold [[⌥]], and drag the folder `offline` to another place, such as another disk.',
-            ],
+            steps: COPY_STEPS,
             worked:
               'The folder is in the other place, and it is still here too.',
             picture: 'folder',
@@ -1469,12 +1477,7 @@ export const TOPICS: readonly Topic[] = [
             text: 'Turn on Time Machine in __System Settings ▸ General ▸ Time Machine__. It copies the folder `offline` with the rest of your Mac.',
           },
         ],
-        stuck: [
-          {
-            sign: 'Finder does not find the folder?',
-            text: 'Open CoreLive once. It makes the folder then.',
-          },
-        ],
+        stuck: [FOLDER_IS_MISSING],
         notes: [
           '[Bring your writing back from a copy](/help/bring-writing-back).',
         ],
@@ -2022,7 +2025,7 @@ export const TOPICS: readonly Topic[] = [
           'Each cell of the year is one day. If you have older lines, the arrow to the left above the year (**Earlier year**) shows the 365 days before. [Your year in CoreLive for Mac](/help/your-year) shows the same without an account.',
           'The **Journal** lists all finished lines. You can search it, or choose a period and a category. “Activity” then shows only the lines of that category.',
           '**Download as text** in its Settings saves all of your finished lines in one file.',
-          '[Skill Tree](/help/skill-tree) shows your finished lines by skill.',
+          '[EXP+](/help/exp) shows the same lines by category, and what today added.',
         ],
         picture: 'dashboard',
         explains: [
@@ -2037,58 +2040,53 @@ export const TOPICS: readonly Topic[] = [
           'reference/dashboard',
         ],
         words:
-          'heatmap picture image share dashboard web browser online journal search skill tree heatmap several macs',
+          'heatmap picture image share dashboard web browser online journal search exp heatmap several macs',
       },
       {
-        slug: 'skill-tree',
-        question: 'What is Skill Tree?',
+        slug: 'exp',
+        question: 'What is EXP+?',
         answer:
-          'A page of CoreLive Dashboard that shows what you practice. It sorts your finished lines into skills, such as Cooking or English, and the color of a skill gets stronger with more lines.',
-        stepsTitle: 'Fill it',
+          'A page of CoreLive Dashboard that shows how many lines you have finished in each category, and what today added. EXP is short for experience points.',
+        stepsTitle: 'Look at it',
         steps: [
-          'Open [Skill Tree](/skill-tree) in CoreLive Dashboard. On your first visit, it has a skill for each category.',
-          'Click **Add all by category**. Each finished line without a skill goes into the skill of its category, also when you gave the skill another name. If there is none, it goes into the skill of the category above.',
+          'Open [EXP+](/exp) in CoreLive Dashboard. Each circle is a category, and a line that you finish counts in it by itself.',
+          'Click a category, such as Work. Its finished lines open, the newest ones first.',
         ],
         ways: [
           {
-            title: 'Make a skill',
-            text: 'Click **Add skill**, for example for a category that is newer than your first visit. If you removed all skills, click **Make a skill for each category**.',
+            title: 'Change a category',
+            text: 'Click the category, and then **Edit category**. There you change its name, its color and its place, or delete it. It changes on your Macs too.',
           },
           {
-            title: 'Add single lines',
-            text: 'Click the button that says how many finished lines have no skill. Tick the lines, choose a skill, and click **Add**. In a wide window, you can also drag a line onto a skill with the mouse.',
-          },
-          {
-            title: 'Take lines out, or move them',
-            text: 'Click the skill, and tick the lines first. Then click **Take out** or **Move to…**. Both buttons also say how many lines you ticked.',
+            title: 'Make a category',
+            text: 'Click **Add category**. On your Mac, it is in the menu at the top left as well.',
           },
         ],
         worked:
-          'The number of a skill grows. Its circle gets a stronger color at 1, 15, 30 and 50 lines.',
+          'You finish a line in CoreLive for Mac, and a moment later its category has one more, with “today” beside the number.',
         stuck: [
           {
-            sign: 'New lines have no skill?',
-            text: 'They do not go into one by themselves. Click **Add all by category** again.',
+            sign: 'Nothing from today beside a category?',
+            text: 'No line of it is from today, or your Mac has not sent it yet. [Why is a finished line missing in CoreLive Dashboard?](/help/missing-in-dashboard)',
           },
           {
-            sign: 'A line still has no skill?',
-            text: 'Its category has no skill, and neither has the one above. Make a skill with the name of the category, and click the button once more, or add the line by hand.',
+            sign: 'A line counts in the wrong category?',
+            text: 'In CoreLive for Mac, click **Details**, and **Change category** beside the line. EXP+ follows by itself.',
           },
         ],
         notes: [
-          'The number of a skill is the number of its lines, with those of the skills inside it.',
-          'A line in a skill stays in the journal and on your Mac as it is.',
-          'Right after a change, **Undo** takes it back.',
-          'When you remove a skill, its lines are not deleted. They have no skill again.',
+          'The number of a category is the one in the list on the left. The lines of the categories inside it count as well.',
+          'The circle gets a stronger color at 1, 20, 100 and 300 lines. A ring around it means that a line is from today.',
+          'When you delete a category, its lines are not deleted. You choose the category that gets them.',
         ],
-        picture: 'skill-tree',
+        picture: 'exp',
         explains: [
-          'dashboard#the-list-on-the-left-skill-tree',
-          'dashboard#skill-tree-add-all-by-category',
-          'dashboard#skill-tree-make-a-skill-for-each-category',
+          'dashboard#the-list-on-the-left-exp',
+          'dashboard#exp-a-category',
         ],
         related: ['dashboard', 'categories', 'reference/dashboard'],
-        words: 'skills tree constellation level talent learn progress sort',
+        words:
+          'exp, experience points skill tree skills constellation level talent progress circles sort',
       },
       {
         slug: 'sign-out',
@@ -2143,7 +2141,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         notes: [
-          'It deletes the finished lines, categories and skills in the account, and then the sign-in.',
+          'It deletes the finished lines, the categories and everything else in the account, and then the sign-in.',
           'The page about [privacy](/privacy) says what stays after that.',
           'A Mac that is signed out learns of the deletion the next time you sign in there.',
           'To use CoreLive Dashboard again, click **Sign in** in **Settings ▸ Account** on your Mac, and sign in with any account. The same email address works again. CoreLive asks before it sends anything. After **Connect this Mac**, a copy of the finished lines on that Mac goes there. Lines that you had undone stay out, and so do lines without their text.',
@@ -2189,6 +2187,35 @@ export const TOPICS: readonly Topic[] = [
         related: ['first-line', 'free', 'updates'],
         words:
           'system requirements intel version compatible windows linux iphone ipad android pc language japanese install mobile phone m1 m2 m3 m4 chip',
+      },
+      {
+        slug: 'alpha',
+        question: 'What does Alpha mean?',
+        answer:
+          'CoreLive is not finished. It changes often, and a new version can work differently from the one you know. Your notes stay in a file on your Mac.',
+        stepsTitle: 'Keep a copy of your notes',
+        steps: COPY_STEPS,
+        worked: 'The folder is in the other place, and it is still here too.',
+        stuck: [FOLDER_IS_MISSING],
+        ways: [
+          {
+            title: 'What can change',
+            text: `Names, buttons, keys and settings, and what an AI agent can do in CoreLive. Something that worked before can break. The list of [all versions](${ALL_RELEASES_URL}) says what each one changed.`,
+          },
+          {
+            title: 'If you stay with an older version',
+            text: 'It goes on working on your Mac, but it can stop sending your finished lines to CoreLive Dashboard. [Get the newest version](/help/updates) then.',
+          },
+        ],
+        notes: [
+          'You see the word beside the name of CoreLive and behind its version, such as 0.37.0 Alpha. It is the same app for everybody.',
+          '[More ways to copy your writing](/help/copy-of-my-writing), and [how to open a copy again](/help/bring-writing-back).',
+          'If something broke, [tell us](/help/report-a-problem).',
+        ],
+        picture: 'folder',
+        related: ['updates', 'where-is-my-writing'],
+        words:
+          'alpha, beta stable finished ready early unstable test preview release risk safe change break changelog new',
       },
       {
         slug: 'free',
@@ -2243,8 +2270,8 @@ export const TOPICS: readonly Topic[] = [
           'CoreLive looks for a new version by itself, and asks before it downloads one.',
         steps: [
           'Open Settings with [[⌘,]] or in the ⋯ menu, choose **Updates** on the left, and click **Check for updates**. It also says if you have the newest version.',
-          'If a new version is there, click **Download Now**.',
-          'When the download is done, click **Restart Now**, or **Restart to update** in **Settings ▸ Updates**. CoreLive saves your writing first.',
+          'If a new version is there, click **Download**.',
+          'When CoreLive says that it is ready, click **Restart**. CoreLive saves your writing first, and opens again with the same text.',
         ],
         worked: '**Settings ▸ Updates** shows the new version.',
         stuck: [
@@ -2255,14 +2282,19 @@ export const TOPICS: readonly Topic[] = [
         ],
         notes: [
           'Which version do you have? Press [[⌘,]] in CoreLive, and choose **Updates**. In an older CoreLive, choose **CoreLive ▸ About CoreLive**.',
-          '**CoreLive ▸ Check for Updates...** does the same, but it says nothing if there is no new version.',
+          'LiveEditor says it too, in a line below the note with the same two buttons. The line comes when you have not typed for a moment, and it never takes a key from you. Click × to put it away. It comes again with its next news, or when CoreLive opens the next time.',
+          '**CoreLive ▸ Check for Updates...** leads to the same page. When a new version is there, this item and the CoreLive icon in the menu bar name it.',
+          'In CoreLive 0.36.0 and older, a window comes up and asks. Its buttons are __Download Now__, __Restart Now__ and __Later__. Look at the screen before you type on: the return key presses the blue button.',
           'If CoreLive is not in the Applications folder yet, it first offers to move there, because it can update itself only there. With **Not Now**, everything stays as it is.',
-          'If you click **Later**, CoreLive asks again another time. After the download, it installs the new version when you quit.',
+          'Nothing is downloaded, and CoreLive never restarts, before you click. After the download, it also installs the new version when you quit. If your account may not change the Applications folder, only **Restart** installs it, and macOS asks for the password of an administrator.',
         ],
         picture: 'settings-updates',
         explains: [
           'mac-settings#updates-check-for-updates',
-          'mac-settings#updates-restart-to-update',
+          'mac-settings#updates-download',
+          'mac-settings#updates-restart',
+          'live-editor#around-your-writing-download',
+          'live-editor#around-your-writing-restart',
           'menus#corelive-check-for-updates',
         ],
         related: [

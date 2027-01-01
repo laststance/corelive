@@ -27,7 +27,7 @@ export interface Picture {
     | 'outside-applications'
     | 'settings'
     | 'dashboard'
-    | 'skill-tree'
+    | 'exp'
     /** The Settings of CoreLive Dashboard. */
     | 'appearance'
     | 'sign-in-window'
@@ -325,12 +325,12 @@ export const PICTURE_SCENES: Readonly<
     steps: [{ press: 'Escape' }],
     marks: { 1: 'Hana', 2: 'Manage categories', 3: 'Search', 4: 'November' },
   },
-  'skill-tree': {
-    window: 'skill-tree',
+  exp: {
+    window: 'exp',
     width: 1000,
     height: 620,
     steps: [],
-    marks: { 1: 'Skill Tree', 2: 'Add all by category' },
+    marks: { 1: 'EXP+', 2: 'Work' },
   },
   'chrome-extensions': {
     window: 'chrome-extensions',

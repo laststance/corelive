@@ -18,7 +18,7 @@ export function Key({
   return (
     <kbd
       className={cn(
-        'inline-flex h-7 min-w-7 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-1.5 align-middle font-sans text-[13px] leading-none text-foreground',
+        'inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-md border px-1.5 align-middle font-sans text-[13px] leading-none whitespace-nowrap text-foreground',
         className,
       )}
     >

@@ -605,7 +605,9 @@ async function executeCommand(
   const categoryId = effectiveCategory(state, affected)
   const draft = state.drafts[categoryId]
   if (!draft) throw new WorkspaceCommandError('category-unavailable')
-  return { ...view(state), writtenDraft: { categoryId, draft } }
+  const undone =
+    command.type === 'undo' && completion ? { undone: completion } : {}
+  return { ...view(state), writtenDraft: { categoryId, draft, ...undone } }
 }
 
 /** Finds what CoreLive Dashboard does not have yet, for the rows of Details, which uses it only with an account.

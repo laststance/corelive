@@ -33,7 +33,7 @@ export function WrongHelpAddress({
         <div className="mt-4 flex flex-wrap gap-2 text-foreground">
           <Button
             asChild
-            className="h-auto min-h-9 max-w-full shrink whitespace-normal py-1.5 text-left"
+            className="h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal"
           >
             <Link href={closest.href}>{closest.title}</Link>
           </Button>
@@ -48,7 +48,7 @@ export function WrongHelpAddress({
         {wrong.length > 0 ? (
           <Button
             type="button"
-            className="h-auto min-h-9 max-w-full shrink whitespace-normal py-1.5 text-left"
+            className="h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal"
             onClick={() => openHelpSearch(wrong.join(' '))}
           >
             Search for “{wrong.join(' ')}”

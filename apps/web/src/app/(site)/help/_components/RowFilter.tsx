@@ -90,8 +90,8 @@ function wordInAddress(list: HTMLElement): string {
  * A field above the rows of a reference page that hides the ones without the typed words.
  *
  * The rows come from the server and are complete without this. The field only sets `hidden` on
- * them, so that a page with 102 rows does not have to be sent and drawn a second time.
- * @param label - What the field filters, for example `Filter 102 tools`.
+ * them, so that a page with 98 rows does not have to be sent and drawn a second time.
+ * @param label - What the field filters, for example `Filter 98 tools`.
  * It stays at the top while a person scrolls, with the list of parts beside it on a narrow screen.
  * The word is in the address too, so a reload or a link shows the same rows.
  * @param suggestions - Words that are worth filtering by, offered as buttons.
@@ -237,10 +237,10 @@ export function RowFilter({
   return (
     <>
       <div className="sticky top-[var(--bar)] z-10 mt-6 flex items-center gap-2 bg-background py-2 max-xl:-mx-4 max-xl:border-b max-xl:px-4">
-        <div className="noscript:hidden relative min-w-0 max-w-md flex-1">
+        <div className="relative max-w-md min-w-0 flex-1 noscript:hidden">
           <ListFilter
             aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
           />
           <Input
             ref={field}
@@ -257,7 +257,7 @@ export function RowFilter({
               if (event.key === 'Escape' && !event.nativeEvent.isComposing)
                 clear()
             }}
-            className="pointer-coarse:h-11 h-10 pl-9 pr-10 [&::-webkit-search-cancel-button]:hidden"
+            className="h-10 pr-10 pl-9 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <Button
@@ -265,7 +265,7 @@ export function RowFilter({
               size="icon"
               aria-label="Clear the filter"
               onClick={clear}
-              className="absolute right-1 top-1/2 size-8 -translate-y-1/2"
+              className="absolute top-1/2 right-1 size-8 -translate-y-1/2"
             >
               <X aria-hidden="true" />
             </Button>
@@ -274,7 +274,7 @@ export function RowFilter({
         <PartMenu parts={parts} />
       </div>
       {suggestions.length > 0 && (
-        <p className="noscript:hidden type-small mt-3 flex flex-wrap items-center gap-2 text-muted-foreground">
+        <p className="mt-3 flex flex-wrap items-center gap-2 type-small text-muted-foreground noscript:hidden">
           Show only:
           {suggestions.map(({ label: name, word }) => (
             <Button
@@ -293,7 +293,7 @@ export function RowFilter({
       <p
         ref={status}
         role="status"
-        className="type-small mt-2 scroll-mt-[calc(var(--bar)+4.5rem)] text-muted-foreground"
+        className="mt-2 scroll-mt-[calc(var(--bar)+4.5rem)] type-small text-muted-foreground"
       >
         {count !== null && `${count} ${count === 1 ? 'result' : 'results'}`}
       </p>
@@ -304,7 +304,7 @@ export function RowFilter({
       )}
       <div
         ref={list}
-        className="[&_::highlight(help-found)]:bg-foreground/15 mt-6 space-y-14"
+        className="mt-6 space-y-14 [&_::highlight(help-found)]:bg-foreground/15"
       >
         {children}
         {count === 0 && (

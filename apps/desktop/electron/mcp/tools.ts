@@ -3,7 +3,6 @@ import { SyncDetailActionSchema } from '@corelive/desktop-contract/category-sync
 import { McpHistoryInputSchema } from '@corelive/desktop-contract/completion-history'
 import { SHORTCUT_OPEN_SOUND_CUES } from '@corelive/desktop-contract/constants'
 import { DashboardThemeChoiceSchema } from '@corelive/desktop-contract/dashboard-appearance'
-import { UnassignedPoolPageInputSchema } from '@corelive/desktop-contract/dashboard-skills'
 import {
   LIVE_EDITOR_FONT_FAMILY_IDS,
   LIVE_EDITOR_FONT_SIZE_MIN_PX,
@@ -60,7 +59,6 @@ const pagination = {
   offset: revision.default(0),
   limit: positiveId.max(100).default(50),
 }
-const assignment = { nodeId: positiveId, todoId: positiveId }
 const flag = { enabled: z.boolean() }
 const target = { window: z.enum(['editor', 'settings']).default('editor') }
 // Electron calculates right and bottom in float32 before converting the rectangle to integers.
@@ -293,26 +291,6 @@ export const coreLiveTools = {
       filename: z.string().min(1).optional(),
       overwrite: z.boolean().default(false),
     }),
-  ),
-  read_skill_tree: tool(
-    'Read the connected account’s skill tree, node assignments and edges. Creates and saves a tree from the account’s categories if it has none.',
-    false,
-    empty,
-  ),
-  list_unassigned_skill_tasks: tool(
-    'List one page of completed, unassigned tasks. The default page has up to 50 tasks, with a maximum pageSize of 100. Pass nextCursor as cursor to continue until it is null.',
-    true,
-    UnassignedPoolPageInputSchema,
-  ),
-  assign_task_to_skill: tool(
-    'Assign an eligible completed task to a skill node.',
-    false,
-    z.strictObject(assignment),
-  ),
-  remove_skill_assignment: tool(
-    'Remove a completed task from a skill node.',
-    false,
-    z.strictObject(assignment),
   ),
   read_dashboard_appearance: tool(
     'Read the theme saved for the connected dashboard account. A null theme means the account has not selected one yet.',
@@ -552,8 +530,8 @@ export const coreLiveTools = {
     false,
     empty,
   ),
-  open_skill_tree: tool(
-    'Open the account skill tree in the browser.',
+  open_exp: tool(
+    'Open EXP+ in the browser: each category with its finished lines, and what today added.',
     false,
     empty,
   ),

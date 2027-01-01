@@ -9,6 +9,7 @@ import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { cn } from '@/lib/utils'
 
 import type { AuthFlow } from './authFlow'
+import { useTabTitle } from './useTabTitle'
 
 /** After this time a person wonders whether anything happens. */
 const SLOW_AFTER_MS = 3_000
@@ -30,6 +31,7 @@ export function AuthLoading({
   isLeaving: boolean
 }) {
   const [progress, setProgress] = useState<'new' | 'slow' | 'failed'>('new')
+  useTabTitle(isLeaving ? 'You are signed in' : null)
   useInitialEffect(() => {
     const timers = [
       setTimeout(
@@ -81,7 +83,7 @@ export function AuthLoading({
         <Skeleton
           className={cn('mt-2 h-10 w-full', flow === 'sign-up' && 'h-14')}
         />
-        <Skeleton className="pointer-coarse:h-11 mt-8 h-9 w-full" />
+        <Skeleton className="mt-8 h-9 w-full pointer-coarse:h-11" />
         <div
           // The fields of the sign-up form have a line below them.
           className={cn('mt-20 space-y-8', flow === 'sign-up' && 'space-y-12')}
@@ -92,13 +94,13 @@ export function AuthLoading({
           ).map((field) => (
             <div key={field} className="space-y-2">
               <Skeleton className="h-4 w-40" />
-              <Skeleton className="pointer-coarse:h-11 h-9 w-full" />
+              <Skeleton className="h-9 w-full pointer-coarse:h-11" />
             </div>
           ))}
-          <Skeleton className="pointer-coarse:h-11 h-9 w-full" />
+          <Skeleton className="h-9 w-full pointer-coarse:h-11" />
         </div>
         {progress === 'slow' ? (
-          <p className="type-small mt-4 text-muted-foreground">
+          <p className="mt-4 type-small text-muted-foreground">
             This takes longer than usual…
           </p>
         ) : null}

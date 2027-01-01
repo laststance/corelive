@@ -1,3 +1,4 @@
+import { StageLabel } from '@corelive/live-editor/ui/StageLabel'
 import Image from 'next/image'
 import Link from 'next/link'
 
@@ -6,6 +7,12 @@ import { cn } from '@/lib/utils'
 import appIcon from './app-icon.png'
 import { NavLink } from './NavLink'
 import { SITE_WIDTH_CLASS } from './siteWidth'
+
+/**
+ * On a phone the links stand closer, so that the name keeps its place beside them. Only their colors
+ * change slowly: a room that shrinks slowly would push the last link out of a window that gets narrow.
+ */
+const LINK_CLASS = 'px-1.5 transition-colors min-[24.375rem]:px-2.5 sm:px-4'
 
 /**
  * Name and main links of the public pages. The site layout renders it above every one of them, and
@@ -19,7 +26,7 @@ export function SiteHeader({ isSignedIn = false }: { isSignedIn?: boolean }) {
       <div
         className={cn(
           SITE_WIDTH_CLASS,
-          'flex h-16 items-center justify-between gap-4',
+          'flex h-16 items-center justify-between gap-2',
         )}
       >
         <Link
@@ -32,22 +39,31 @@ export function SiteHeader({ isSignedIn = false }: { isSignedIn?: boolean }) {
             alt=""
             width={28}
             height={28}
-            className="ring-foreground/10 rounded-[6px] ring-1"
+            // The three links need the room on the narrowest phones.
+            className="rounded-[6px] ring-1 ring-foreground/10 max-[359px]:hidden"
           />
-          {/* The three links need the room on the narrowest phones. */}
-          <span className="max-[359px]:sr-only">CoreLive</span>
+          <span className="whitespace-nowrap">
+            CoreLive <StageLabel />
+          </span>
         </Link>
         {/* The text of the last link ends where the content ends. */}
-        <nav aria-label="Main" className="-mr-2.5 flex items-center sm:-mr-4">
-          <NavLink href="/download" className="max-sm:px-2.5">
+        <nav
+          aria-label="Main"
+          className="-mr-1.5 flex items-center min-[24.375rem]:-mr-2.5 sm:-mr-4"
+        >
+          <NavLink
+            href="/download"
+            // "Dashboard" is longer than "Sign in", and the end of the page has this link too.
+            className={cn(LINK_CLASS, isSignedIn && 'max-sm:hidden')}
+          >
             Download
           </NavLink>
-          <NavLink href="/help" className="max-sm:px-2.5">
+          <NavLink href="/help" className={LINK_CLASS}>
             Help
           </NavLink>
           <NavLink
             href={isSignedIn ? '/home' : '/login'}
-            className="max-sm:px-2.5"
+            className={LINK_CLASS}
           >
             {isSignedIn ? 'Dashboard' : 'Sign in'}
           </NavLink>

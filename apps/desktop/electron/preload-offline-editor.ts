@@ -68,6 +68,14 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
         typedInvoke('offline-editor-flush-result', request, saved),
     },
     place: createAppPlaceBridge(),
+    update: {
+      read: async () => typedInvoke('updater-line'),
+      download: async (version) => typedInvoke('updater-download', version),
+      restart: async () => typedInvoke('updater-quit-and-install'),
+      dismiss: async (message) => typedInvoke('updater-dismiss-line', message),
+      onChanged: (listener) =>
+        subscribeToMain('updater-line-changed', listener),
+    },
     hourCycle: process.argv.includes('--corelive-hour-cycle=h12')
       ? 'h12'
       : 'h23',

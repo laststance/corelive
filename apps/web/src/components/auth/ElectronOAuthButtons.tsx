@@ -70,11 +70,13 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
   useCycleEffect(() => {
     if (!isElectronEnvironment()) return
 
-    const fail = (reason: unknown): void =>
+    const fail = (reason: unknown): void => {
+      log.warn('[OAuth] The sign-in did not work:', reason)
       setStep({
         name: 'failed',
         reason: typeof reason === 'string' ? reason : 'Unknown',
       })
+    }
     const unsubscribeError = window.electronAPI?.oauth?.onError?.((data) => {
       fail(data.error)
       // "Open browser again" leaves an older tab behind, and each tab has a sign-in of its own. A no in one of them
@@ -112,7 +114,7 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
     return (): void => clearTimeout(timer)
   }, [stepName])
 
-  // The pressed button is gone or disabled, so its successor takes the focus.
+  // The pressed button is gone, so its successor takes the focus.
   useCycleEffect(() => {
     if (document.activeElement !== document.body) return
     if (stepName === 'waiting') retryRef.current?.focus()
@@ -132,7 +134,9 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
     }))
     try {
       const result = await window.electronAPI?.oauth?.start('google')
-      if (!result?.success) fail(result?.error ?? BROWSER_DID_NOT_OPEN)
+      if (result?.success) return
+      log.error('[OAuth] The browser did not open:', result?.error)
+      fail(BROWSER_DID_NOT_OPEN)
     } catch (error) {
       log.error('[OAuth] The browser did not open:', error)
       fail(BROWSER_DID_NOT_OPEN)
@@ -166,13 +170,14 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
   if (stepName === 'waiting' || isOpeningAgain)
     return (
       <div className="space-y-3">
-        <p role="status" className="text-pretty text-sm">
+        <p role="status" className="text-sm text-pretty">
           {/* The title of the window says it too, but nobody reads that out. */}
           <span className="sr-only">Finish in your browser.</span> This window
-          closes when you are signed in. The sign-in stays open for ten minutes.
+          closes when you are signed in. The sign-in stays open{' '}
           {step.name === 'waiting'
-            ? ` That is until ${new Date(step.endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
-            : null}
+            ? `until ${new Date(step.endsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+            : 'for ten minutes'}
+          .
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -207,7 +212,7 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
         <p
           role="alert"
           className={cn(
-            'mb-4 text-pretty text-sm',
+            'mb-4 text-sm text-pretty',
             // Waiting on is no mistake, and neither is a no.
             isStillOpen || isStopped
               ? 'text-muted-foreground'
@@ -222,8 +227,11 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
         type="button"
         autoFocus
         className="w-full"
-        onClick={() => void openBrowser()}
-        disabled={isOpening}
+        onClick={() => {
+          if (!isOpening) void openBrowser()
+        }}
+        // A disabled button would lose the keyboard.
+        aria-disabled={isOpening}
         aria-busy={isOpening}
       >
         {isOpening ? (

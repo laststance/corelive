@@ -60,7 +60,7 @@ interface DayDetailDialogProps {
  * chart and from the journal. The arrow keys, J and K go to the day before and after, up to today.
  * @param date - YYYY-MM-DD day; null keeps the dialog closed.
  * @param onOpenChange - Reports a close.
- * @param onNavigate - Moves by one day; without it there are no day buttons.
+ * @param onNavigate - Moves by one day; without it there are no day buttons and no keys for them.
  * @param fallbackFocusRef - Takes the focus when the opener is gone.
  * @example
  * <DayDetailDialog date={selectedDate} onOpenChange={(open) => !open && setSelectedDate(null)} />
@@ -149,7 +149,7 @@ export const DayDetailDialog = function DayDetailDialog({
   // The keys share the handlers of the two buttons, so both stop at today.
   // Esc dismiss is delegated to Radix Dialog natively (don't double-handle).
   useKeyboardNav({
-    isOpen,
+    isOpen: isOpen && onNavigate !== undefined,
     onPrev: handlePreviousDay,
     onNext: handleNextDay,
     // Dictated text would press J and K; the arrow keys stay.
@@ -198,8 +198,8 @@ export const DayDetailDialog = function DayDetailDialog({
           <>
             {/* Close and the days beside this one stay in view at the end of a long day. The box scrolls inside
                 its padding, so the edge that it stands at is as far up as its own margin. */}
-            <DialogHeader className="sticky -top-6 z-10 -mx-6 -mt-6 bg-background px-6 pb-1 pt-6">
-              <DialogTitle className="type-h2 flex items-center gap-3 pr-8 font-semibold first-letter:uppercase">
+            <DialogHeader className="sticky -top-6 z-10 -mx-6 -mt-6 bg-background px-6 pt-6 pb-1">
+              <DialogTitle className="flex items-center gap-3 pr-8 type-h2 font-semibold first-letter:uppercase">
                 <span
                   aria-hidden="true"
                   className="size-6 shrink-0 rounded-[5px] border bg-muted"
@@ -210,7 +210,7 @@ export const DayDetailDialog = function DayDetailDialog({
                 </span>
               </DialogTitle>
               <div className="flex items-center gap-1">
-                <p className="type-body min-w-0 flex-1">
+                <p className="min-w-0 flex-1 type-body">
                   <time dateTime={date}>
                     {formatCalendarDay(date, 'longWithWeekday')}
                   </time>
@@ -236,7 +236,7 @@ export const DayDetailDialog = function DayDetailDialog({
                       size="icon"
                       // Stays focusable, so the keyboard keeps its place on the last day.
                       aria-disabled={!hasNextDay}
-                      className="aria-disabled:text-muted-foreground/60 aria-disabled:cursor-default aria-disabled:hover:bg-background"
+                      className="aria-disabled:cursor-default aria-disabled:text-muted-foreground/60 aria-disabled:hover:bg-background"
                       onClick={handleNextDay}
                       title={
                         hasNextDay
@@ -261,7 +261,7 @@ export const DayDetailDialog = function DayDetailDialog({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="absolute right-2.5 top-2.5"
+                className="absolute top-2.5 right-2.5"
                 aria-label="Close"
                 title="Close (Esc)"
                 onClick={() => onOpenChange(false)}

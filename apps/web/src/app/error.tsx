@@ -30,7 +30,7 @@ const RouteError = function RouteError(props: PageFailureProps) {
   const isMounted = useMounted()
   const isSignedIn = isMounted && mayBeSignedIn(document.cookie)
   /** The frame of the signed-in pages can fail too, and then this page stands in for them. */
-  const isDashboard = /^\/(?:home|settings|skill-tree)\b/.test(pathname)
+  const isDashboard = /^\/(?:exp|home|settings)\b/.test(pathname)
 
   return (
     <div ref={pageRef}>
@@ -59,7 +59,7 @@ const RouteError = function RouteError(props: PageFailureProps) {
         }
       >
         {/* Without a sidebar, nothing else says which page it was. */}
-        <p className="wrap-anywhere font-mono text-base text-foreground">
+        <p className="font-mono text-base wrap-anywhere text-foreground">
           {pathname}
         </p>
         <PageFailureText failure={failure} hasLines={isDashboard} />

@@ -6,6 +6,7 @@ import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-w
 import { toLocalDayKey } from '@corelive/live-editor/day'
 import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { Button } from '@corelive/live-editor/ui/button'
+import { StageLabel } from '@corelive/live-editor/ui/StageLabel'
 import { X } from 'lucide-react'
 import { useState } from 'react'
 
@@ -92,7 +93,9 @@ export function NativeStateScene({
         className="-mr-4 flex items-center justify-between gap-2"
         style={DRAG_REGION_STYLE}
       >
-        <span className="font-semibold">CoreLive</span>
+        <span className="font-semibold">
+          CoreLive <StageLabel />
+        </span>
         <Button
           variant="ghost"
           size="icon"
@@ -276,7 +279,7 @@ function RecoveryPreview({
               <span className="wrap-anywhere">
                 {nameCategory(preview.workspace.categories, categoryId)}
               </span>
-              <span className="type-small shrink-0 text-muted-foreground">
+              <span className="shrink-0 type-small text-muted-foreground">
                 {lineCount === 0
                   ? 'Empty'
                   : `${lineCount} ${lineCount === 1 ? 'line' : 'lines'}`}
@@ -292,7 +295,7 @@ function RecoveryPreview({
         {preview.otherTextCount > 0 && (
           <li className="flex justify-between gap-3 py-3 font-medium">
             Other texts
-            <span className="type-small shrink-0 text-muted-foreground">
+            <span className="shrink-0 type-small text-muted-foreground">
               {preview.otherTextCount}
             </span>
           </li>
@@ -300,7 +303,7 @@ function RecoveryPreview({
         <li className="space-y-0.5 py-3">
           <p className="flex justify-between gap-3 font-medium">
             Finished lines
-            <span className="type-small shrink-0 text-muted-foreground">
+            <span className="shrink-0 type-small text-muted-foreground">
               {preview.finishedLines.count}
             </span>
           </p>

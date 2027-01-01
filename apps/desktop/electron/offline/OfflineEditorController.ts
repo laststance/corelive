@@ -262,7 +262,7 @@ export class OfflineEditorController {
   /** Invokes an account operation only with a broker credential verified against the attached identity.
    * The owner must check the resulting binding again before later file writes or page delivery.
    * @throws {@link McpAccountError} when attachment, authorization or delivery fails.
-   * @example await controller.withMcpAccount((client, signal) => client.skillTree.getMyTree(undefined, {signal}))
+   * @example await controller.withMcpAccount((client, signal) => client.completed.heatmap({ days: 365, timezone: 'Asia/Tokyo' }, { signal }))
    */
   async withMcpAccount<T>(
     work: McpAccountWork<T>,

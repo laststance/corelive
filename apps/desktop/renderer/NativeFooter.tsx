@@ -11,6 +11,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
   type RefObject,
   useSyncExternalStore,
@@ -158,7 +159,7 @@ export function NativeFooter(props: FooterProps) {
   const { text, detail, isStrong, isFailure, isRoutine, actions } =
     describeStatus({ ...props, canFinish, isSaving, isWaitLong })
   return (
-    <footer className="type-small flex h-10 shrink-0 items-center gap-2 border-t border-border pl-6 pr-2">
+    <footer className="flex h-10 shrink-0 items-center gap-2 border-t border-border pr-2 pl-6 type-small">
       {isFailure && (
         <AlertCircle
           className="size-4 shrink-0 text-destructive"
@@ -733,7 +734,7 @@ export function ActionMessage({
 } & Pick<FooterProps, 'feedback' | 'onDismiss' | 'onSelect'>) {
   const lines = error && feedback ? 'truncate' : 'line-clamp-2'
   return (
-    <div className="flex min-h-10 items-center gap-2 pl-6 pr-2">
+    <div className="flex min-h-10 items-center gap-2 pr-2 pl-6">
       {/* The space above and below stands here: on the text it would show the top of a third line. */}
       <div className="min-w-0 flex-1 py-1 text-[13px]">
         {error && (
@@ -820,15 +821,24 @@ function FeedbackActions({
 }
 
 /** Puts a message away that has no time limit.
+ * @param label - For a screen reader, when another message can stand near it.
  * @example <DismissButton onDismiss={dismiss} />
  */
-function DismissButton({ onDismiss }: { onDismiss: () => void }) {
+export function DismissButton({
+  label = 'Dismiss message',
+  onDismiss,
+  ...props
+}: ComponentProps<'button'> & {
+  label?: string
+  onDismiss: () => void
+}) {
   return (
     <Button
+      {...props}
       variant="ghost"
       size="icon"
       className="size-8 shrink-0"
-      aria-label="Dismiss message"
+      aria-label={label}
       title="Dismiss"
       onClick={onDismiss}
     >

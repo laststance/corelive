@@ -106,36 +106,32 @@ test('discovers distinct draft and completion tools over stdio while the isolate
       ?.inputSchema.required,
   ).toEqual(['title', 'operationId'])
   expect(
-    list.tools.find((tool) => tool.name === 'read_skill_tree'),
-  ).toMatchObject({
-    description: expect.stringContaining(
-      'Creates and saves a tree from the account’s categories',
-    ),
-    annotations: { readOnlyHint: false },
-  })
+    list.tools.find((tool) => tool.name === 'set_dashboard_appearance'),
+  ).toMatchObject({ annotations: { readOnlyHint: false } })
   expect(
-    list.tools.find((tool) => tool.name === 'list_unassigned_skill_tasks'),
+    list.tools.find((tool) => tool.name === 'list_recovery_copies'),
   ).toMatchObject({
     annotations: { readOnlyHint: true },
     inputSchema: {
-      properties: { pageSize: { default: 50, maximum: 100 }, cursor: {} },
+      properties: { limit: { default: 50, maximum: 100 } },
     },
   })
 })
 
 test.each([
-  { dispatched: true, effect: 'unknown' },
-  { dispatched: false, effect: 'none' },
-])(
-  'a lost skill-tree response with dispatched=$dispatched reports $effect for default creation',
-  async ({ dispatched, effect }) => {
+  ['whose answer was lost', 'account-unavailable', true, false, 'unknown'],
+  ['that was never sent', 'account-unavailable', false, false, 'none'],
+  ['that the server refused', 'record-unavailable', true, true, 'none'],
+] as const)(
+  'a change of the account %s reports %s, and the effect fits it',
+  async (_case, code, dispatched, isRefused, effect) => {
     // Arrange
     const runtime = {
       controller: {
         getSnapshot: () => ({ generation: 1 }),
         mcpAccountBinding: () => null,
         withMcpAccount: async () => {
-          throw new McpAccountError('account-unavailable', dispatched)
+          throw new McpAccountError(code, dispatched, isRefused)
         },
       },
       ipc: {},
@@ -148,15 +144,92 @@ test.each([
     })
 
     // Act
-    const result = await actions.call('session', 'read_skill_tree', {})
+    const result = await actions.call('session', 'set_dashboard_appearance', {
+      theme: 'system',
+    })
 
     // Assert
     expect(result).toMatchObject({
       isError: true,
-      structuredContent: { code: 'account-unavailable', effect },
+      structuredContent: { code, effect },
     })
   },
 )
+
+/** The tools of the former Skill Tree, which agents can still remember. */
+const SKILL_TOOLS = [
+  'read_skill_tree',
+  'list_unassigned_skill_tasks',
+  'assign_task_to_skill',
+  'remove_skill_assignment',
+  'open_skill_tree',
+]
+
+// Value: protects=an agent that remembers a tool of the former Skill Tree hears that nothing was done; fails_when=the call crashes, hangs, or sounds as if something may have been saved; no_claim=what an older Mac hears from the server (createSyncTransport.test.ts).
+test('an agent that still calls a tool of Skill Tree hears each time that there is no such tool, and stays connected', async () => {
+  // Arrange
+  const { client, transport } = stdioClient(isolatedProfile())
+  await client.connect(transport)
+
+  // Act
+  const answers = []
+  for (const name of SKILL_TOOLS)
+    answers.push(
+      await client.callTool({ name, arguments: { nodeId: 1, todoId: 1 } }),
+    )
+  const { tools } = await client.listTools()
+
+  // Assert
+  expect(answers).toMatchObject(
+    SKILL_TOOLS.map((name) => ({
+      isError: true,
+      structuredContent: {
+        code: 'unknown-tool',
+        effect: 'none',
+        operation: name,
+        nextAction: 'List CoreLive tools and select a supported operation.',
+      },
+    })),
+  )
+  const names = tools.map((tool) => tool.name)
+  expect(names).toHaveLength(98)
+  expect(names).toContain('open_exp')
+  expect(names.filter((name) => SKILL_TOOLS.includes(name))).toEqual([])
+})
+
+// Value: protects=the app itself, which the connection of an older version can still ask after an update; fails_when=an old name reaches an action, or the next call no longer works; no_claim=the list that such a connection shows until the agent starts again.
+test('the app refuses the tools of Skill Tree and still opens EXP+ for the same agent', async () => {
+  // Arrange
+  const native = vi.fn(async () => ({ status: 'opened' }))
+  const actions = createAppActions({
+    profileDirectory: isolatedProfile(),
+    runtime: {
+      controller: {
+        getSnapshot: () => ({ generation: 1 }),
+        mcpAccountBinding: () => null,
+      },
+      ipc: {},
+    } as unknown as EditorRuntime,
+    native,
+    signOutDevice: async (run) => run(),
+  })
+
+  // Act
+  const refused = []
+  for (const name of SKILL_TOOLS)
+    refused.push(await actions.call('session', name, {}))
+  const opened = await actions.call('session', 'open_exp', {})
+
+  // Assert
+  expect(refused).toMatchObject(
+    SKILL_TOOLS.map(() => ({
+      isError: true,
+      structuredContent: { code: 'unknown-tool', effect: 'none' },
+    })),
+  )
+  expect(opened).toMatchObject({ structuredContent: { status: 'opened' } })
+  expect(native).toHaveBeenCalledOnce()
+})
 
 test('an overlong unknown tool name receives a bounded error and the helper stays connected', async () => {
   // Arrange

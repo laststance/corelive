@@ -280,7 +280,7 @@ This is the center of the app, and it is the window: no border and no box. The c
 
 One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window. With **Compact Header** the row uses the small control of 32px and is 37px high in place of 49px.
 
-One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back. It says "Saved" when the writing rests, and not between two words.
+One line of text, the save line, stands at the lower edge of the window, 40px high and in the same place at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back. It says "Saved" when the writing rests, and not between two words.
 
 Details and Your year stand in the quiet color until a line is finished, because both are empty before. The empty note says until then what belongs there and why; afterwards it only names the key. An answer to what somebody just did stands in ink, and the state of saving in the quiet color. Under 400px the state loses the words that the button beside it says too.
 
@@ -302,6 +302,12 @@ Each section has groups with a heading and at most 5 controls. Names have a capi
 
 A visitor can use it without an account. It has the text field and the strike of the app, at 24px and with a 2px strike, in one frame (14px corners, 1px border) with the list of today beside it. The list, the 32px square, and the last square of the year follow the text of the note. The square changes its color in 400ms, and nothing else on the page moves. The headline above it is never struck, because a struck headline reads as deleted text.
 
+### The name and its stage
+
+Where the name is a mark, `StageLabel` stands beside it on the same line: "CoreLive Alpha". The word has the small style, the normal weight and the quiet color, no box, and is never larger than the name. The Dashboard has the name at the end of its sidebar. On a phone the links of the header stand closer, and the icon goes before a word does. In running text the name stays "CoreLive".
+
+A version that a person reads has the word behind it, "0.37.0 Alpha" (`withStage`), and ESLint refuses one without it. Files, addresses and programs get the bare version.
+
 ### Keys
 
 A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". In the app, the menu of a button and the line below the note show the sign bare at the right, as the menus of macOS do. On a touch screen a button shows no keys.
@@ -322,9 +328,9 @@ The first text that names a place in Settings has a quiet line below it that say
 
 A wrong address and a failed page stand in the frame of the website (`SiteMessage`), so the start page, Help and the sign-in are where they always are. A failed page of the Dashboard stands beside the sidebar. `global-error.tsx` draws the name and the message in the same measures by hand, because the styles and the router may be what failed.
 
-The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, so nothing moves. A wrong address offers the page that was probably meant, and the search of the help.
+The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, so nothing moves. An address that is a name we know, such as `/signup` or `/Download`, opens its page at once (`app/known-address`). Any other wrong address offers the page that was probably meant, and the search of the help.
 
-Without a connection every error page waits, and opens by itself when the website answers (`useRecovery`). Once somebody has gone on to another page, nothing opens behind their back. A pressed link of Next.js and a result of the help search wait too, and `OfflineNotice` says at the lower edge of the window which one. A plain link, such as one to a place in another article, still ends on the error page of the browser.
+Without a connection every error page waits, and opens by itself when the website answers (`useRecovery`). Once somebody has gone on to another page, nothing opens behind their back. A pressed link of Next.js and a result of the help search wait too, and `OfflineNotice` says at the lower edge of the window which one. Only one thing opens: while a link waits, the failed page promises nothing, and **Try again** gives the link up. A plain link, such as one to a place in another article, still ends on the error page of the browser.
 
 ### Steps, pictures and troubles in the help
 
@@ -344,6 +350,12 @@ A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border,
 
 **Settings ▸ AI agents** has one line for each agent: its name, its state in words below the name, and one outlined button at the right, in the same row as every other setting. No agent has a logo or a filled button. The next step and a failure stand in the row itself, and stay until the state changes. A command there stands in `CodeLine` too.
 
+### The small window in Chrome
+
+One filled button, and the message below it in one sentence. **Help** stands last, underlined and in ink, and only while something keeps the page from being added. It is not there while nobody knows whether the page was added, because its new tab closes the window, and the next one would add the page again.
+
+The pictures in the Chrome Web Store show the real windows at twice their size on the quiet fill, each with one sentence. The two promo pictures have the icon of the app, one finished line, and days of a year on dark paper.
+
 ### The heatmap
 
 One cell is one day, and the grid shows 365 days in weeks that start on Monday. A cell is a button that opens its day. The arrow keys move by day and by week. The fullest day of each month has a thin ring. The legend gives the numbers of each level.
@@ -352,21 +364,23 @@ Where 53 weeks have no room beside each other, they stand in bands below each ot
 
 **Your year** in LiveEditor draws the same heatmap in a small window. The weeks wrap into bands, so the whole year is there at 320px without sideways scrolling. The legend says how many lines each color stands for, and the lines of the open day stand below the grid. The view shows this Mac only, and says so when an account is connected.
 
-### The Skill Tree
+### EXP+
 
-A skill is one row: a circle, its name, and the number of its finished lines. The skills below another one hang on a branch from its circle. The groups fill the width in columns, one on a phone and three on a wide screen, so no skill is ever outside the screen.
+The page shows the categories with their finished lines. A category is one row: a circle, its name, what today added, and the number of its lines. Its subcategories hang on a branch from its circle, and it counts their lines too, like in the sidebar. The groups fill the width in columns, one on a phone and three on a wide screen, so no category is ever outside the screen.
 
-The circle has the color of the heatmap, because it counts the same lines: 0, 1–14, 15–29, 30–49, and 50 or more. The key below the tree says so. The steps have no names, and nothing happens when a skill reaches one.
+The circle has the color of the heatmap, because it counts the same lines: 0, 1–19, 20–99, 100–299, and 300 or more. The key below the circles says so. The steps have no names, and nothing happens when a category reaches one.
 
-Skills start as a copy of the categories. The page says so in one sentence and invites a person to rename them to what they got better at.
+"+2 today" stands in ink beside the total, because it is the news of the page, and the circle gets the ink ring that today has in the heatmap. It is never "+0": a category without a line from today says nothing. In a column of less than 20rem it stands below the total, so that the name keeps its room. The line above the circles gives the sum of the day, in H3, and opens the day with these lines, as on the Dashboard. On a day without a line it says "No finished line from today yet.", which is also true when a Mac has not sent its lines. One message stands there at a time, and when today cannot load, it says so, because a missing number would look like a day without work.
 
-Every change says what it did, with Undo beside it, in the list where it was made, and on the page once that list is closed. The message takes the place of the sentence that stands there, so nothing moves. Adding all lines by category keeps its Undo after later changes. A skill counts the lines of the skills inside it too, like a category does in the sidebar. A line that leaves a skill goes back to the lines without one, and is never deleted.
+The page shows each name and total already, so the list of the sidebar is folded behind **Categories** here. One press opens it, and it stays open on this page. On every other page it is always open.
+
+A press on a category opens its lines beside it, under their days, with the check mark that a finished line has everywhere. A window under 1024px of width or 540px of height has no room beside a row, so they open in a dialog there, like a day. **Edit category** opens the form of this category from "Manage categories", alone in its window, so a category has one editor.
 
 ### Categories
 
 "Manage categories" is one list. A press on a category opens everything about it in its place, in words: name, color, **Inside**, **Add subcategory**, **Delete**. One form is open at a time, and only Save and Cancel close one with a change in it.
 
-Every change says what it did, with **Undo** beside it: in the window, and at the end of the sidebar, outside of what scrolls. After an Undo, the change before it stands there with its own. **Delete** asks where the lines go, and its Undo brings the category back with its lines, its place and its subcategories. A failure stands beside its control, once, and says what is safe. Without a connection nothing waits: the change is refused at once.
+Every change says what it did, with **Undo** beside it: in the window, and at the end of the sidebar, outside of what scrolls. EXP+ has it at the lower edge of the page instead, near the circles that change, with Undo right behind its text. After an Undo, the change before it stands there with its own. **Delete** asks where the lines go, and its Undo brings the category back with its lines, its place and its subcategories. A failure stands beside its control, once, and says what is safe. Without a connection nothing waits: the change is refused at once.
 
 ### Charts
 
@@ -382,11 +396,28 @@ The forms are ours (`components/auth/`), on the calls that Clerk documents. Only
 
 ### The sign-in window of the Mac app
 
-300 by 400px. The strip at the top moves the window and never scrolls away. The window says what it is for, and that CoreLive works without an account. What comes after the sign-in is said after it. **Not now** and Escape close it. Its help takes the whole window, with **Back** at the top. While it waits for the browser, a ribbon in the color of the theme runs, and with reduced motion it stands still.
+300 by 400px. The strip at the top has the name in its middle, like the title bar of macOS. It moves the window and never scrolls away. The window says what it is for, and that CoreLive works without an account. What comes after the sign-in is said after it. **Not now** and Escape close it. Its help takes the whole window, with **Back** at the top. While it waits for the browser, a ribbon in the color of the theme runs, and with reduced motion it stands still.
+
+### News about the app
+
+What CoreLive has to say about itself stands in one line between the note and the save line, in the quiet color, with one outlined button. It is there only when there is news, and it holds one message at a time. Because the save line keeps its place, no button slides under a pointer that is on its way to **Finish the line**. The Tab key reaches the save line first.
+
+When several things want to be said, this is the order:
+
+1. Writing that is not saved. The save line says it, with **Retry** and **Copy writing**. Until it is saved, the line of an update is empty. It keeps its height, so nothing moves.
+2. The save line: the result of what somebody just did, then **Undo**, then saving and sync. A result of Details or Your year stands in its place, and the news goes away until the save line is back.
+3. The Applications folder, because CoreLive cannot update from any other place.
+4. An update.
+
+Nothing in this line ever takes the focus by itself, and CoreLive never opens a dialog by itself: a dialog that comes while somebody writes takes their letters.
 
 ### The move to Applications
 
-A CoreLive that runs from the DMG or from Downloads says so in one quiet sentence below the save line, with an outlined **Move to Applications** beside it. It comes after the first finished line and never before it. It takes no focus and covers no text, and the button keeps the focus while the app moves. After the move, one sentence says that CoreLive arrived, and it goes away after 30 seconds. In Settings the same sentence and button stand in place of the settings that need the Applications folder.
+A CoreLive that runs from the DMG or from Downloads says so in one quiet sentence above the save line, with an outlined **Move to Applications** beside it. It comes after the first finished line and never before it. It takes no focus and covers no text, and the button keeps the focus while the app moves. After the move, one sentence says that CoreLive arrived, and it goes away after 30 seconds. In Settings the same sentence and button stand in place of the settings that need the Applications folder.
+
+### An update
+
+"CoreLive 0.38.0 Alpha is available" has **Download**, and "CoreLive 0.38.0 Alpha is ready" has **Restart**, each with a × beside it. Settings ▸ Updates has the same sentences and buttons, and the menus name the version and lead there. The line takes its place when nobody has typed, dictated, scrolled or moved the pointer for 5 seconds, and gives it back after 1 second of rest, so the note never changes its height under somebody who writes. The caret stays in sight. × puts a sentence away until the next start; the next sentence is new news. A press with the pointer leaves the caret in the note. The first stop of the Tab key is the line and not a button, and a letter that is typed there goes to the note. **Download** never turns into **Restart** under the focus or under a press. Where macOS needs a password to change the app, it asks after the press on **Restart** and never before. "Show save and sync status" does not hide the line, because an update is neither.
 
 ### The window of the DMG
 

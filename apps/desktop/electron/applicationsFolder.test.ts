@@ -128,12 +128,14 @@ function installApp(
   mkdirSync(join(bundle, 'Contents'), { recursive: true })
   writeFileSync(
     join(bundle, 'Contents/Info.plist'),
+    /* eslint-disable no-restricted-syntax -- a file for macOS, not a text */
     `<plist version="1.0"><dict>
     <key>CFBundleIdentifier</key>
     <string>${id}</string>
     <key>CFBundleShortVersionString</key>
     <string>${version}</string>
   </dict></plist>`,
+    /* eslint-enable no-restricted-syntax */
   )
   // Stands for the mark of a download, which macOS keeps beside the files.
   writeFileSync(join(bundle, 'com.apple.quarantine'), '')
@@ -435,7 +437,7 @@ test.each([
   [
     'an older one',
     '0.32.1',
-    'CoreLive is in your Applications folder now, in place of version 0.32.1.',
+    'CoreLive is in your Applications folder now, in place of version 0.32.1 Alpha.',
   ],
   ['an equal one', '0.34.0', 'CoreLive is in your Applications folder now.'],
 ])(
@@ -612,7 +614,7 @@ test.each([
   [
     'a newer version',
     '0.35.0',
-    'CoreLive was already open. Quit it, then open version 0.35.0.',
+    'CoreLive was already open. Quit it, then open version 0.35.0 Alpha.',
   ],
 ])(
   'opening %s from the DMG while CoreLive runs in Applications says that it was open',
@@ -690,7 +692,7 @@ test('opening a newer DMG while an older CoreLive runs from Downloads says how t
 
   // Assert
   expect(folder.place().message).toBe(
-    'CoreLive was already open. Quit it, then open version 0.35.0.',
+    'CoreLive was already open. Quit it, then open version 0.35.0 Alpha.',
   )
 })
 

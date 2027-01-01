@@ -19,7 +19,7 @@ import { PAGE_WIDTH_CLASS } from './_components/pageWidth'
 /** The pages beside the sidebar, by their address. */
 const PAGE_TITLES: Record<string, string> = {
   '/home': 'Dashboard',
-  '/skill-tree': 'Skill Tree',
+  '/exp': 'EXP+',
   '/settings': 'Settings',
 }
 
@@ -27,7 +27,7 @@ const PAGE_TITLES: Record<string, string> = {
  * Stands in for one page of the Dashboard that failed, while the sidebar and the other pages keep working.
  * Next.js renders it inside the layout.
  * @example
- * // Rendered by Next.js when Skill Tree throws.
+ * // Rendered by Next.js when EXP+ throws.
  */
 export default function MainError(props: PageFailureProps) {
   const pathname = usePathname()
@@ -58,17 +58,17 @@ export default function MainError(props: PageFailureProps) {
           <h2 data-message-title tabIndex={-1} className="type-h3 outline-none">
             {PAGE_FAILURE_TITLE}
           </h2>
-          <div className="type-body mb-6 mt-2 text-pretty text-muted-foreground">
+          <div className="mt-2 mb-6 type-body text-pretty text-muted-foreground">
             <PageFailureText failure={failure} />
           </div>
           <PageFailureActions
             failure={failure}
             exits={[
               { href: '/home', label: 'Go to Dashboard' },
-              { href: '/skill-tree', label: 'Go to Skill Tree' },
+              { href: '/exp', label: 'Go to EXP+' },
             ]}
           />
-          <div className="type-small mt-6 border-t pt-4 text-muted-foreground">
+          <div className="mt-6 border-t pt-4 type-small text-muted-foreground">
             <PageFailureNote
               digest={props.error.digest}
               isOffline={failure.recovery.state !== 'failed'}

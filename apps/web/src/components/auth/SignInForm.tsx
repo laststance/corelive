@@ -22,6 +22,7 @@ import {
   describeAuthError,
   describeGoogleError,
   NO_ANSWER,
+  NO_PASSWORD,
   type AuthReason,
 } from './authReasons'
 import {
@@ -30,7 +31,7 @@ import {
   PASSWORD_REMARK,
   SIGN_UP_NOTES,
 } from './checkSignUpField'
-import { CodeStep } from './CodeStep'
+import { CodeStep, noteSending } from './CodeStep'
 import { FinishStep } from './FinishStep'
 import { stopMacSignIn } from './macSignIn'
 import { forgetNames, handOverNames, type TypedNames } from './typedNames'
@@ -43,7 +44,12 @@ type CodeFor = 'sign-in' | 'new-browser' | 'new-password'
 
 type Step =
   | { name: 'start' }
-  | { name: 'code'; codeFor: CodeFor; address: string; unsent?: AuthReason }
+  | {
+      name: 'code'
+      codeFor: CodeFor
+      address: string
+      sent: number | AuthReason
+    }
   | { name: 'new-password' }
   | { name: 'finish'; title: string; reason?: AuthReason }
   /** The new password is sent, and no answer came. */
@@ -163,6 +169,7 @@ export function SignInForm({
     names.emailAddress ?? names.username ?? '',
   )
   const formRef = useRef<HTMLFormElement>(null)
+  const googleRef = useRef<HTMLButtonElement>(null)
   const lastWay = useLastWay()
 
   useCycleEffect(() => {
@@ -216,7 +223,7 @@ export function SignInForm({
           name: 'code',
           codeFor: 'new-browser',
           address: findMailbox(factors, 'new-browser', typed),
-          unsent: lost?.[0],
+          sent: noteSending(lost),
         })
         return null
       }
@@ -305,13 +312,20 @@ export function SignInForm({
       answeredSignIn(signIn, async () => resend(codeFor)),
     )
     if (reasons) {
-      show(reasons, formRef.current)
+      const isWithoutPassword =
+        codeFor === 'new-password' &&
+        reasons[0]?.code === 'factor_not_found' &&
+        signIn.supportedFirstFactors.every(
+          ({ strategy }) => strategy !== 'password',
+        )
+      show(isWithoutPassword ? [NO_PASSWORD] : reasons, formRef.current)
       return
     }
     goTo({
       name: 'code',
       codeFor,
       address: findMailbox(signIn.supportedFirstFactors, codeFor, typed),
+      sent: noteSending(reasons),
     })
   }
 
@@ -350,7 +364,7 @@ export function SignInForm({
         address={step.address}
         {...CODES[codeFor]}
         asks={asks}
-        unsent={step.unsent}
+        sent={step.sent}
         onVerify={async (code) =>
           (await ask(
             'code',
@@ -363,7 +377,7 @@ export function SignInForm({
             answeredSignIn(signIn, async () => resend(codeFor)),
           )
           // Forward comes back to this step, and the code has left by now.
-          if (reasons === null) goTo({ ...step, unsent: undefined })
+          if (reasons === null) goTo({ ...step, sent: noteSending(reasons) })
           return reasons
         }}
         backLabel="Back to the sign-in"
@@ -419,8 +433,22 @@ export function SignInForm({
       />
     )
 
+  /** Says a reason of a field, or of the whole form for `null`. */
+  const say = (field: 'password' | null): ReactNode => {
+    const reason = reasonFor(field)
+    return reason ? (
+      <Refusal
+        reason={reason}
+        onCode={(codeFor) => void sendCode(codeFor)}
+        onGoogle={() => {
+          // The pressed button goes away, and the big one says what happens.
+          googleRef.current?.focus()
+          void goToGoogle()
+        }}
+      />
+    ) : null
+  }
   const unknown = reasonFor('identifier')
-  const wrongPassword = reasonFor('password')
   const isBlocked = asking !== null
   return (
     <AuthStep
@@ -437,6 +465,7 @@ export function SignInForm({
       <GoogleChoice
         asking={asking}
         reason={googleReason?.text}
+        buttonRef={googleRef}
         onPress={() => void goToGoogle()}
       />
       <form
@@ -478,22 +507,7 @@ export function SignInForm({
             label="Password"
             type="password"
             autoComplete="current-password"
-            reason={
-              wrongPassword?.code === 'form_password_incorrect' ? (
-                <>
-                  Wrong password. Try again, or{' '}
-                  <button
-                    type="button"
-                    className={AUTH_LINK_CLASS}
-                    onClick={() => void sendCode('new-password')}
-                  >
-                    set a new one
-                  </button>
-                </>
-              ) : (
-                wrongPassword?.text
-              )
-            }
+            reason={say('password')}
             action={
               <button
                 type="button"
@@ -517,10 +531,10 @@ export function SignInForm({
           >
             Sign in
           </AuthButton>
-          <AuthMessage reason={reasonFor(null)} asks={asks} />
+          <AuthMessage reason={say(null)} asks={asks} />
         </div>
       </form>
-      <div className="type-small pointer-coarse:space-y-0 mt-3 space-y-2 text-muted-foreground">
+      <div className="mt-3 space-y-2 type-small text-muted-foreground pointer-coarse:space-y-0">
         <p>
           No password at hand?{' '}
           <button
@@ -554,6 +568,77 @@ export function SignInForm({
   )
 }
 
+/**
+ * Why the sign-in was refused, with the buttons for what helps, because those of the page stand far away from it.
+ * @param onCode - Sends a code, for a sign-in or for a new password.
+ * @param onGoogle - Opens Google with a sign-in of its own.
+ * @example <Refusal reason={NO_PASSWORD} onCode={sendCode} onGoogle={goToGoogle} />
+ */
+function Refusal({
+  reason: { code, text },
+  onCode,
+  onGoogle,
+}: {
+  reason: AuthReason
+  onCode: (codeFor: keyof typeof SENDS) => void
+  onGoogle: () => void
+}): ReactNode {
+  const google = (
+    <button type="button" className={AUTH_LINK_CLASS} onClick={onGoogle}>
+      Continue with Google
+    </button>
+  )
+  switch (code) {
+    case 'form_password_incorrect':
+      return (
+        <>
+          Wrong password. Try again, or{' '}
+          <button
+            type="button"
+            className={AUTH_LINK_CLASS}
+            onClick={() => onCode('new-password')}
+          >
+            set a new one
+          </button>
+        </>
+      )
+    case 'form_password_compromised':
+      return (
+        <>
+          {text}{' '}
+          <button
+            type="button"
+            className={AUTH_LINK_CLASS}
+            onClick={() => onCode('new-password')}
+          >
+            Set a new one
+          </button>
+        </>
+      )
+    case NO_PASSWORD.code:
+      return (
+        <>
+          {text} {google}, or{' '}
+          <button
+            type="button"
+            className={AUTH_LINK_CLASS}
+            onClick={() => onCode('sign-in')}
+          >
+            get a code by email
+          </button>
+        </>
+      )
+    case 'factor_not_found':
+      return (
+        <>
+          {text} {google}, or use the password if you have one.
+        </>
+      )
+    default:
+      return text
+  }
+}
+
 /** Finds the step that was open before a reload, in what Clerk still knows of the sign-in.
  * @returns Null when the sign-in has to begin anew.
  * @example readOpenStep(signIn) // => { name: 'code', codeFor: 'sign-in', address: 'hana@example.com' }
@@ -573,6 +658,7 @@ function readOpenStep(
       name: 'code',
       codeFor: 'new-browser',
       address: findMailbox(signIn.supportedSecondFactors, 'new-browser', typed),
+      sent: Date.now(),
     }
   const { strategy, status } = signIn.firstFactorVerification ?? {}
   if (signIn.status !== 'needs_first_factor' || status !== 'unverified')
@@ -584,6 +670,7 @@ function readOpenStep(
     name: 'code',
     codeFor,
     address: findMailbox(signIn.supportedFirstFactors, codeFor, typed),
+    sent: Date.now(),
   }
 }
 
@@ -679,7 +766,7 @@ function NewPasswordStep({
             Save and sign in
           </AuthButton>
           <AuthMessage
-            reason={reasonFor(null)}
+            reason={reasonFor(null)?.text}
             // The service can take the password after somebody has given up.
             canStop={false}
             asks={asks}

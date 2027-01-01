@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "CoreLive",
   "description": "Add the page you just read to your finished lines in CoreLive for Mac.",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "homepage_url": "https://www.corelive.app/help/chrome",
   "minimum_chrome_version": "126",
   "permissions": ["activeTab", "nativeMessaging", "storage"],
   "action": {

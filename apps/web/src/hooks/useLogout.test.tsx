@@ -4,7 +4,6 @@ import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { setCategoryNotice, useCategoryNews } from '@/lib/categoryNotice'
-import { keepUndo, readKeptUndo } from '@/lib/keptUndo'
 
 import { useLogout } from './useLogout'
 
@@ -44,21 +43,6 @@ test('after logging out no finished line stays in the browser', async () => {
   expect(queryClient.getQueryData(['journal'])).toBeUndefined()
 })
 
-// Value: protects=the promise of the privacy page that the browser's copy goes away with a logout; fails_when=the undo of the Skill Tree is offered to the next person in this tab; no_claim=other tabs, which close with their own entry.
-test('after logging out the undo of the Skill Tree is not kept', async () => {
-  // Arrange
-  signOut.mockResolvedValue(undefined)
-  keepUndo(7, [81, 82])
-  expect(readKeptUndo(7)).toEqual([81, 82])
-  const { result } = openSignedInPage()
-
-  // Act
-  await act(async () => result.current.logOut())
-
-  // Assert
-  expect(readKeptUndo(7)).toEqual([])
-})
-
 // Value: protects=the next person in this tab sees no category of the one before; fails_when=the message of a deletion and its Undo outlive the sign-out; no_claim=what the server answers to such an Undo, which categoryRestore.test.ts has.
 test('after logging out the message about a category is gone', async () => {
   // Arrange
@@ -81,7 +65,12 @@ test('after logging out the message about a category is gone', async () => {
   await act(async () => result.current.logOut())
 
   // Assert
-  expect(notice.current).toEqual({ text: null, steps: [] })
+  expect(notice.current).toEqual({
+    text: null,
+    steps: [],
+    undoing: null,
+    refusal: null,
+  })
 })
 
 test('an answer that comes after the sign-out says nothing to the next account', () => {
@@ -97,7 +86,12 @@ test('an answer that comes after the sign-out says nothing to the next account',
   act(() => setCategoryNotice(lastAccount, { text: 'Work is deleted.' }))
 
   // Assert
-  expect(notice.current).toEqual({ text: null, steps: [] })
+  expect(notice.current).toEqual({
+    text: null,
+    steps: [],
+    undoing: null,
+    refusal: null,
+  })
 })
 
 test('when logging out fails, the person still sees their lines and learns it', async () => {

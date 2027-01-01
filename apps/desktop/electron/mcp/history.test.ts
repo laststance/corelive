@@ -91,7 +91,6 @@ function historyFixture(
   const client: McpAccountClient = {
     dashboardAppearance: extra.dashboardAppearance,
     home: extra.home,
-    skillTree: extra.skillTree,
     completed: {
       dayDetail: extra.completed.dayDetail,
       heatmap: extra.completed.heatmap,

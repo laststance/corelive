@@ -223,6 +223,13 @@ function mountEditor(
   } satisfies OfflineEditorAPI
   const api: LiveEditorAPI = {
     workspace: host,
+    update: {
+      read: async () => null,
+      download: async () => true,
+      restart: async () => true,
+      dismiss: async () => undefined,
+      onChanged: () => () => undefined,
+    },
     place: {
       read: async () => ({ needsMove: false, isMoving: false, message: null }),
       move: async () => undefined,

@@ -13,8 +13,6 @@ interface PageHeaderProps {
   title: string
   /** Controls of this page, left of "Help". */
   actions?: ReactNode
-  /** The page uses the whole window, like the Skill Tree, and not the 1180px column. */
-  isWide?: boolean
   /** The one thing to do from this page. It stands at the end, after Help. */
   mainAction?: ReactNode
   /** Questions about this page, which Help answers first. */
@@ -28,7 +26,7 @@ interface PageHeaderProps {
 /**
  * Top bar with the page's `<h1>`, its actions and Help.
  *
- * Dashboard, Skill Tree and Settings render it, so the title keeps one size and place between pages.
+ * Dashboard, EXP+ and Settings render it, so the title keeps one size and place between pages.
  * The sidebar button is here only while the sidebar is closed; the open sidebar has its own.
  * @param title - Page name shown as the heading.
  * @example
@@ -38,7 +36,6 @@ export function PageHeader({
   title,
   actions,
   mainAction,
-  isWide,
   help,
   helpGroup,
   helpAbout,
@@ -60,19 +57,14 @@ export function PageHeader({
 
   return (
     <header className="window-drag-region sticky top-0 z-20 h-16 shrink-0 border-b bg-background">
-      <div
-        className={cn(
-          'flex h-full items-center gap-2',
-          isWide ? 'px-4 sm:px-6' : PAGE_WIDTH_CLASS,
-        )}
-      >
+      <div className={cn('flex h-full items-center gap-2', PAGE_WIDTH_CLASS)}>
         {isSidebarClosed ? (
           <SidebarTrigger
             ref={triggerRef}
-            className="no-drag pointer-coarse:size-11 -ml-2 size-9"
+            className="no-drag -ml-2 size-9 pointer-coarse:size-11"
           />
         ) : null}
-        <h1 className="type-h2 min-w-0 truncate font-semibold max-[360px]:text-lg">
+        <h1 className="min-w-0 truncate type-h2 font-semibold max-[360px]:text-lg">
           {title}
         </h1>
         <div

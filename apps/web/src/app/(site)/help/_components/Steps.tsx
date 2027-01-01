@@ -34,7 +34,7 @@ export function StepNumber({ children }: { children: number }) {
   return (
     <span
       aria-hidden="true"
-      className="type-small mt-0.5 flex size-6 items-center justify-center rounded-full bg-primary font-semibold tabular-nums text-primary-foreground"
+      className="mt-0.5 flex size-6 items-center justify-center rounded-full bg-primary type-small font-semibold text-primary-foreground tabular-nums"
     >
       {children}
     </span>
@@ -52,7 +52,7 @@ export function StepText({ step }: { step: Step }) {
   } = typeof step === 'string' ? { text: step } : step
   return (
     <div className="min-w-0 space-y-4">
-      <p className="text-pretty text-base leading-7">
+      <p className="text-base leading-7 text-pretty">
         <InlineText text={text} />
       </p>
       {copy.map(({ label, what, text: copied }) => (

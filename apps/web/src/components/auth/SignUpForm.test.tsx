@@ -415,6 +415,120 @@ test('a stopped wait for the code stays on the form, and says nothing about a co
   )
 })
 
+/** Fills the form and presses a button. From then on the test moves the time.
+ * @returns The pressed button, and the place of Clerk's check, which a test can fill and empty.
+ */
+function pressAndWait(name: string) {
+  show()
+  fireEvent.input(screen.getByLabelText('Email address'), {
+    target: { value: 'hana.k@example.com' },
+  })
+  fireEvent.input(screen.getByLabelText('Password'), {
+    target: { value: 'my secret words' },
+  })
+  vi.useFakeTimers()
+  const place = document.getElementById('clerk-captcha')!
+  vi.spyOn(place, 'offsetHeight', 'get').mockImplementation(() =>
+    place.firstChild ? 68 : 0,
+  )
+  const remove = vi.fn(() => place.replaceChildren())
+  vi.stubGlobal('turnstile', { remove })
+  const button = screen.getByRole('button', { name })
+  fireEvent.click(button)
+  return {
+    button,
+    place,
+    remove,
+    ask: (): void => {
+      place.append(document.createElement('div'))
+      place.style.minHeight = '68px'
+    },
+  }
+}
+
+// Value: protects=nobody leaves because the page waits for them in silence; fails_when=the check for a person stands there while the button turns, nothing says whose turn it is, or there is no way to stop; no_claim=the check itself.
+test.each(['Continue', 'Continue with Google'])(
+  'while the person is asked whether they are one, "%s" does not turn, the page says whose turn it is, and "Stop" keeps what was typed',
+  async (name) => {
+    // Arrange
+    signUp.create.mockReturnValue(new Promise(() => undefined))
+    signUp.authenticateWithRedirect.mockReturnValue(
+      new Promise(() => undefined),
+    )
+    const { button, place, remove, ask } = pressAndWait(name)
+    expect(button).toHaveAttribute('aria-busy', 'true')
+
+    // Act: the person takes a minute.
+    ask()
+    await act(async () => vi.advanceTimersByTimeAsync(60_000))
+
+    // Assert
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Answer the question above, and it goes on by itself. Stop',
+    )
+    expect(button).toHaveAttribute('aria-busy', 'false')
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+
+    // Assert: the question is gone with the room that Clerk has made for it.
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Stopped. Press the button to try again.',
+    )
+    expect(remove).toHaveBeenCalledExactlyOnceWith('#clerk-captcha')
+    expect(place).not.toHaveAttribute('style')
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus()
+    expect(button).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByLabelText('Email address')).toHaveValue(
+      'hana.k@example.com',
+    )
+    expect(screen.getByLabelText('Username')).toHaveValue('hana_k')
+    expect(screen.getByLabelText('Password')).toHaveValue('my secret words')
+    vi.unstubAllGlobals()
+  },
+)
+
+test('a question that is answered goes on, and the button turns again', async () => {
+  // Arrange
+  signUp.create.mockReturnValue(new Promise(() => undefined))
+  const { button, place, ask } = pressAndWait('Continue')
+  ask()
+  await act(async () => vi.advanceTimersByTimeAsync(2_000))
+  expect(screen.getByText(/Answer the question above/)).toBeVisible()
+
+  // Act
+  place.replaceChildren()
+  await act(async () => vi.advanceTimersByTimeAsync(1_000))
+
+  // Assert
+  expect(button).toHaveAttribute('aria-busy', 'true')
+  expect(screen.queryByText(/Answer the question above/)).toBeNull()
+  vi.unstubAllGlobals()
+})
+
+// Value: protects=the next press works after somebody has stopped; fails_when=the question of the press before still stands there, and Cloudflare refuses to ask a second one; no_claim=the check itself.
+test('a question that came after “Stop waiting” is gone with the next press', async () => {
+  // Arrange
+  signUp.create.mockReturnValue(new Promise(() => undefined))
+  const { button, remove, ask } = pressAndWait('Continue')
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  ask()
+  expect(remove).not.toHaveBeenCalled()
+
+  // Act
+  fireEvent.click(button)
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+
+  // Assert
+  expect(remove).toHaveBeenCalledExactlyOnceWith('#clerk-captcha')
+  expect(signUp.create).toHaveBeenCalledTimes(2)
+  vi.unstubAllGlobals()
+})
+
 // Value: protects=an account that is made can be entered; fails_when=the code is asked for again after it was right, which Clerk refuses for good; no_claim=why the session did not come.
 test('a right code is not asked for again when only the last step got lost', async () => {
   // Arrange

@@ -1,3 +1,8 @@
+import {
+  RELEASE_STAGE,
+  RELEASE_STAGE_NOTE,
+  withStage,
+} from '@corelive/desktop-contract/release-stage'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
@@ -124,7 +129,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
           answer: (
             <>
               {release
-                ? `${release.version}, released on ${formatReleaseDay(release.releasedAt)}. `
+                ? `${withStage(release.version)}, released on ${formatReleaseDay(release.releasedAt)}. `
                 : 'The newest version could not be looked up just now. '}
               <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
                 All versions
@@ -152,7 +157,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
               <div className="pointer-coarse:hidden">
                 <CodeLine label="Copy the command">{INSTALL_COMMAND}</CodeLine>
               </div>
-              <p className="pointer-coarse:block mt-1.5 hidden">
+              <p className="mt-1.5 hidden pointer-coarse:block">
                 Open this page on your Mac to copy it.
               </p>
             </>
@@ -167,11 +172,11 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
 export default async function DownloadPage() {
   const release = await getReleaseForPage()
   return (
-    <div className={cn(SITE_WIDTH_CLASS, 'pb-12 pt-16 md:pb-16 md:pt-24')}>
+    <div className={cn(SITE_WIDTH_CLASS, 'pt-16 pb-12 md:pt-24 md:pb-16')}>
       <div className="grid items-center gap-x-8 gap-y-12 lg:grid-cols-[minmax(0,1fr)_480px]">
         <div>
           <h1 className="type-hero text-balance">CoreLive for Mac</h1>
-          <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
+          <p className="mt-4 max-w-[50ch] type-lead text-pretty text-muted-foreground">
             {CORELIVE_SENTENCE} It is free.{' '}
             <Link
               href="/#done-notepad"
@@ -186,6 +191,20 @@ export default async function DownloadPage() {
           <div className="mt-8">
             <DownloadButton release={release} />
           </div>
+          {RELEASE_STAGE ? (
+            <p className="mt-4 max-w-[48ch] type-small text-pretty text-muted-foreground">
+              {RELEASE_STAGE_NOTE}{' '}
+              <Link
+                href="/help/alpha"
+                className={cn(
+                  STANDALONE_LINK_CLASS,
+                  'pointer-coarse:flex pointer-coarse:w-fit',
+                )}
+              >
+                What does {RELEASE_STAGE} mean?
+              </Link>
+            </p>
+          ) : null}
         </div>
         <figure>
           <AppPicture
@@ -195,7 +214,7 @@ export default async function DownloadPage() {
             height={530}
             alt="Your year in CoreLive for Mac: a square for each of the last 365 days, warmer with more finished lines, and below it today with its lines"
           />
-          <figcaption className="type-small mt-3 text-muted-foreground">
+          <figcaption className="mt-3 type-small text-muted-foreground">
             The real app, with a made-up year.
           </figcaption>
         </figure>
@@ -203,7 +222,7 @@ export default async function DownloadPage() {
 
       <h2
         id="steps"
-        className="type-h1 mt-20 scroll-mt-8 text-balance md:mt-28"
+        className="mt-20 scroll-mt-8 type-h1 text-balance md:mt-28"
       >
         Install it in three steps
       </h2>
@@ -211,7 +230,7 @@ export default async function DownloadPage() {
 
       <h2
         id="questions"
-        className="type-h1 mt-20 scroll-mt-8 text-balance md:mt-28"
+        className="mt-20 scroll-mt-8 type-h1 text-balance md:mt-28"
       >
         Questions
       </h2>

@@ -8,6 +8,7 @@ import { SiteMessage } from '@/app/(site)/_components/SiteMessage'
 import { STANDALONE_LINK_CLASS } from '@/app/(site)/_components/textLink'
 import { HelpSearch } from '@/app/(site)/help/_components/HelpSearch'
 import { findClosest, readWords } from '@/app/(site)/help/_content/findClosest'
+import names from '@/app/known-address/names.json'
 import { Button } from '@/components/ui/button'
 import { useMounted } from '@/hooks/use-mounted'
 import { cameFromThisSite } from '@/lib/cameFromThisSite'
@@ -42,11 +43,12 @@ export function WrongAddress({
   const nearest = isMounted && !isInHelp ? findNearestPage(pathname) : undefined
   const guess =
     nearest ?? (isMounted && !isInHelp ? findPageAbove(pathname) : undefined)
-  // Somebody who is signed in needs neither of the two forms.
-  const page =
-    isSignedIn && (guess?.href === '/login' || guess?.href === '/sign-up')
-      ? undefined
-      : guess
+  const wantsToLeave = guess?.place === '#account'
+  // Somebody who is signed in needs neither of the two forms, and a visitor cannot sign out.
+  const isOfNoUse = isSignedIn
+    ? guess?.href === '/login' || guess?.href === '/sign-up'
+    : wantsToLeave
+  const page = isOfNoUse ? undefined : guess
   const article =
     isMounted && !isInHelp && !guess
       ? findClosest(readWords(pathname), pages)
@@ -88,10 +90,10 @@ export function WrongAddress({
       {/* One prepared page answers every wrong address, and only the browser knows which one it was. Until then
           nothing stands here, so that no press hits a button that is about to change. */}
       <div
-        className={cn('noscript:visible space-y-8', !isMounted && 'invisible')}
+        className={cn('space-y-8 noscript:visible', !isMounted && 'invisible')}
       >
         <div className="space-y-3">
-          <p className="wrap-anywhere font-mono text-base text-foreground">
+          <p className="font-mono text-base wrap-anywhere text-foreground">
             {isMounted ? readAddress(pathname) : null}
           </p>
           {isInHelp ? (
@@ -103,7 +105,7 @@ export function WrongAddress({
                 <Button
                   asChild
                   // A question of the help can be longer than a phone is wide.
-                  className="h-auto min-h-9 max-w-full shrink whitespace-normal py-1.5 text-left"
+                  className="h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal"
                 >
                   <Link href={`${meant.href}${meant.place ?? ''}`}>
                     {meant.needsAccount && !isSignedIn
@@ -119,18 +121,19 @@ export function WrongAddress({
             </div>
           ) : (
             <div>
-              Check it for a typing mistake. If a link brought you here, the
-              link may be old.
+              {wantsToLeave
+                ? 'You are signed out in this browser.'
+                : 'Check it for a typing mistake. If a link brought you here, the link may be old.'}
               <div className="mt-4 flex flex-wrap gap-2 text-foreground">
                 <WrongAddressExits isFirst />
               </div>
             </div>
           )}
         </div>
-        <div className="type-body space-y-2 border-t pt-6">
+        <div className="space-y-2 border-t pt-6 type-body">
           <p className="noscript:hidden">Or look for it in the help:</p>
           <HelpSearch />
-          <p className="noscript:block hidden">
+          <p className="hidden noscript:block">
             <Link href="/help" className={LINK_CLASS}>
               Look for it in the help
             </Link>
@@ -206,45 +209,20 @@ interface NearPage {
 const PAGES: readonly NearPage[] = [
   { href: '/home', label: 'Dashboard', needsAccount: true },
   { href: '/home', place: '#journal', label: 'Journal', needsAccount: true },
-  { href: '/skill-tree', label: 'Skill Tree', needsAccount: true },
+  { href: '/exp', label: 'EXP+', needsAccount: true },
   { href: '/settings', label: 'Settings', needsAccount: true },
+  {
+    href: '/settings',
+    place: '#account',
+    label: 'Sign out in Settings',
+    needsAccount: true,
+  },
   { href: '/login', label: 'Sign in', needsAccount: false },
   { href: '/sign-up', label: 'Create account', needsAccount: false },
   { href: '/download', label: 'Download', needsAccount: false },
   { href: '/help', label: 'Help', needsAccount: false },
   { href: '/privacy', label: 'Privacy', needsAccount: false },
 ]
-
-/** Names that people type, each with the page that they mean. */
-const NAMES: Readonly<Record<string, string>> = {
-  '/home': 'Dashboard',
-  '/dashboard': 'Dashboard',
-  '/journal': 'Journal',
-  '/skill-tree': 'Skill Tree',
-  '/skills': 'Skill Tree',
-  '/settings': 'Settings',
-  '/account': 'Settings',
-  '/login': 'Sign in',
-  '/signin': 'Sign in',
-  '/sign-in': 'Sign in',
-  '/log-in': 'Sign in',
-  '/sign-up': 'Create account',
-  '/signup': 'Create account',
-  '/register': 'Create account',
-  '/download': 'Download',
-  '/app': 'Download',
-  '/mac': 'Download',
-  '/releases': 'Download',
-  '/changelog': 'Download',
-  '/help': 'Help',
-  '/contact': 'Help',
-  '/docs': 'Help',
-  '/faq': 'Help',
-  '/guide': 'Help',
-  '/support': 'Help',
-  '/privacy': 'Privacy',
-  '/privacy-policy': 'Privacy',
-}
 
 /** How many mistakes a name may have. In a short one, a single letter makes another word. */
 function countAllowed(name: string): number {
@@ -259,13 +237,13 @@ function countAllowed(name: string): number {
  * More is another word.
  * @param pathname - The address that has no page.
  * @returns The nearest page, or undefined when none is near or two are as near.
- * @example findNearestPage('/skil-tree') // => { href: '/skill-tree', label: 'Skill Tree', … }
+ * @example findNearestPage('/setings') // => { href: '/settings', label: 'Settings', … }
  */
 export function findNearestPage(pathname: string): NearPage | undefined {
   const typed = pathname.toLowerCase().replace(/\/+$/, '')
-  const near = Object.entries(NAMES)
-    .map(([name, label]) => ({
-      label,
+  const near = Object.entries(names)
+    .map(([name, page]) => ({
+      page,
       mistakes: countMistakes(typed, name),
       allowed: countAllowed(name),
     }))
@@ -273,10 +251,12 @@ export function findNearestPage(pathname: string): NearPage | undefined {
     .sort((left, right) => left.mistakes - right.mistakes)
   const [nearest] = near
   const isTie = near.some(
-    ({ label, mistakes }) =>
-      mistakes === nearest?.mistakes && label !== nearest.label,
+    ({ page, mistakes }) =>
+      mistakes === nearest?.mistakes && page !== nearest.page,
   )
-  return isTie ? undefined : PAGES.find(({ label }) => label === nearest?.label)
+  return isTie
+    ? undefined
+    : PAGES.find(({ href, place = '' }) => `${href}${place}` === nearest?.page)
 }
 
 /** Finds the page whose address stands at the beginning of a longer one.

@@ -55,7 +55,7 @@ function PartLinks({
         href={`#${id}`}
         aria-current={id === current ? 'true' : undefined}
         className={cn(
-          'pointer-coarse:min-h-11 flex min-h-8 items-center justify-between gap-3 rounded-md px-3 py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          'flex min-h-8 items-center justify-between gap-3 rounded-md px-3 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11',
           isInText
             ? // In the text these are links like all others, and the mark has no use: the list scrolls away.
               'underline decoration-border underline-offset-4 hover:decoration-foreground xl:text-muted-foreground xl:no-underline xl:hover:text-foreground xl:aria-[current]:bg-muted xl:aria-[current]:font-medium xl:aria-[current]:text-foreground'
@@ -195,14 +195,14 @@ export function PartList({
         <>
           <h2
             className={cn(
-              'type-small px-3 font-semibold',
+              'px-3 type-small font-semibold',
               isInText && 'max-xl:text-base',
             )}
           >
             {title}
           </h2>
           <ul
-            className={cn('type-small mt-1', isInText && 'max-xl:text-[15px]')}
+            className={cn('mt-1 type-small', isInText && 'max-xl:text-[15px]')}
           >
             <PartLinks
               parts={parts}
@@ -247,7 +247,7 @@ export function PartMenu({
         menu.current.querySelector('summary')?.focus()
       }}
     >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
         {/* On a long page, the button says where a person is. */}
         <span className={cn('truncate', titleClassName)}>
           {parts.find(({ id }) => id === current)?.title ?? 'On this page'}
@@ -263,7 +263,7 @@ export function PartMenu({
         className="absolute inset-x-0 top-full border-b bg-background"
       >
         <ul
-          className="type-small grid max-h-[60dvh] overflow-y-auto overscroll-contain p-1 sm:grid-cols-2"
+          className="grid max-h-[60dvh] overflow-y-auto overscroll-contain p-1 type-small sm:grid-cols-2"
           // A press on a part goes there, so the list has done its work.
           onClick={close}
         >
@@ -304,7 +304,7 @@ export function PartBar({ parts }: { parts: readonly Part[] }) {
   }, [])
 
   return (
-    <div ref={bar} className="top-15 sticky z-10 h-0 lg:top-0 xl:hidden">
+    <div ref={bar} className="sticky top-15 z-10 h-0 lg:top-0 xl:hidden">
       {isListGone && (
         <div className="relative border-b bg-background max-lg:-mx-4 max-lg:px-1">
           <PartMenu parts={parts} titleClassName="max-w-[calc(100vw-5rem)]" />

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 
 import { STANDALONE_LINK_CLASS } from '@/app/(site)/_components/textLink'
 import { Button } from '@/components/ui/button'
@@ -17,9 +17,14 @@ import {
 } from '@/hooks/useRecovery'
 import { createReportUrl } from '@/lib/createReportUrl'
 import { isConnectionError } from '@/lib/isConnectionError'
+import { keepTitle } from '@/lib/keepTitle'
 import { forgetTry, isAfterTry, noteTry } from '@/lib/lastTry'
 import { log } from '@/lib/logger'
-import { readWaitingPress } from '@/lib/waitingPress'
+import {
+  giveUpWaitingPress,
+  readWaitingPress,
+  subscribeToWaitingPress,
+} from '@/lib/waitingPress'
 
 import { PAGE_FAILURE_TITLE } from './failureTitles'
 
@@ -110,7 +115,14 @@ export function usePageFailure(
   useInitialEffect(() => keepTitle(`${PAGE_FAILURE_TITLE} | ${product}`))
 
   const failure: PageFailure = {
-    recovery,
+    recovery: {
+      ...recovery,
+      tryAgain: (): void => {
+        // The last press counts.
+        giveUpWaitingPress()
+        recovery.tryAgain()
+      },
+    },
     cause: isConnectionLost
       ? 'connection'
       : // Only the server gives an error its code.
@@ -119,32 +131,6 @@ export function usePageFailure(
         : 'unknown',
   }
   return { pageRef, failure }
-}
-
-/** Keeps the name of the failure in the browser tab while the error page stands there. Next.js writes the title of
- * the lost page late, over ours, and the one of the next page a moment before ours goes away.
- * @returns Gives the last title that was not ours back.
- * @example keepTitle('This page could not open | CoreLive')
- */
-function keepTitle(title: string): () => void {
-  let other = document.title
-  const write = (): void => {
-    if (document.title === title) return
-    other = document.title
-    document.title = title
-  }
-  write()
-  const observer = new MutationObserver(write)
-  observer.observe(document.head, {
-    childList: true,
-    characterData: true,
-    subtree: true,
-  })
-  return (): void => {
-    write()
-    observer.disconnect()
-    document.title = other
-  }
 }
 
 /** Puts the keyboard at the page that came back, when it stands nowhere.
@@ -168,9 +154,14 @@ export function PageFailureText({
   failure: PageFailure
   hasLines?: boolean
 }) {
+  const isLinkWaiting = useSyncExternalStore(
+    subscribeToWaitingPress,
+    () => readWaitingPress() !== null,
+    () => false,
+  )
   return (
     <div role="alert" data-page-failure className="space-y-2">
-      <p>{describeFailure(recovery, cause)}</p>
+      <p>{describeFailure(recovery, cause, isLinkWaiting)}</p>
       <p>
         {hasLines
           ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'
@@ -231,7 +222,7 @@ export function PageFailureActions({
       <p
         role="status"
         // On a phone the sentence needs two lines.
-        className="type-small mt-3 min-h-5 text-pretty text-muted-foreground max-sm:min-h-10"
+        className="mt-3 min-h-5 type-small text-pretty text-muted-foreground max-sm:min-h-10"
       >
         {describeLastTry(recovery, 'The other pages may still work.')}
       </p>
@@ -286,7 +277,7 @@ export function PageFailureNote({
             <>
               {' '}
               It has this code:{' '}
-              <code className="select-all font-mono">{digest}</code>
+              <code className="font-mono select-all">{digest}</code>
             </>
           ) : null}
         </p>

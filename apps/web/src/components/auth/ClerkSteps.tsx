@@ -25,7 +25,7 @@ const ADDRESSES: Readonly<Record<AuthFlow, string>> = {
  * the settings of the service ask for one day.
  *
  * {@link AuthPage} shows it below `/login/…` and `/sign-up/…`. `forceRedirectUrl` (not fallback) makes
- * `?redirect_url=/skill-tree` beat the env-level NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL (/home)
+ * `?redirect_url=/exp` beat the env-level NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL (/home)
  * deterministically.
  * @param nextPath - Where somebody goes at the end.
  * @param names - What was typed before a reload. Clerk puts it into its fields.
@@ -152,7 +152,7 @@ function FormTroubleText({
       role={trouble === 'slow' ? 'status' : 'alert'}
       className={cn(
         // Clerk's form has a wide gap below its button.
-        'type-small scroll-mb-4 space-y-2 text-pretty text-left [form_&]:-mt-5',
+        'scroll-mb-4 space-y-2 text-left type-small text-pretty [form_&]:-mt-5',
         trouble === 'slow' ? 'text-muted-foreground' : 'text-destructive',
       )}
     >

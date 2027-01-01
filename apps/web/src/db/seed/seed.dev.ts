@@ -1,20 +1,10 @@
 import { and, eq, isNull } from 'drizzle-orm'
 
 // Relative imports (NOT the `@/` alias): tsx does not reliably honor tsconfig
-// `paths`. `skillPlaces` has no imports, and `../index` only pulls in relative
-// modules, so all of these resolve under tsx. `startSkillNodes` has `@/` imports,
-// so the seed inserts its skills itself.
+// `paths`. `../index` only pulls in relative modules, so it resolves under tsx.
 import type { CategoryColor } from '../../server/schemas/category'
-import { placeGroups } from '../../server/skillPlaces'
 import { db } from '../index'
-import {
-  categoryTable,
-  completedTable,
-  nodeAssignmentTable,
-  skillNodeTable,
-  skillTreeTable,
-  todoTable,
-} from '../schema'
+import { categoryTable, completedTable, todoTable } from '../schema'
 
 import { assertLocalDatabase } from './assertLocalDatabase'
 import { ensureSeedAccount } from './ensureSeedAccount'
@@ -67,12 +57,6 @@ const BUSY_DAY_PROBABILITY = 0.22
 
 /** Max completions clustered onto a single busy day (2..this, inclusive). */
 const MAX_COMPLETIONS_PER_DAY = 6
-
-/**
- * How many tasks the first skills get, so the page shows every color of its ramp
- * (none, 1, 15, 30, 50; see `getSkillWarmthColor`). Later skills stay without tasks.
- */
-const TASKS_PER_SKILL: readonly number[] = [2, 10, 22, 40, 60, 90]
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Deterministic PRNG + small helpers
@@ -339,7 +323,7 @@ function buildCompletionCalendar(target: number): Date[] {
 
 /**
  * Seeds a year-deep, realistic dev dataset for the Clerk test user so display /
- * scale bugs (heatmap, journal, skill-tree XP bands, long lists) surface in dev
+ * scale bugs (heatmap, journal, EXP+ colors, long lists) surface in dev
  * rather than production. Idempotent: clean-slates this user's owned rows, then
  * bulk-inserts deterministic data. Run via `pnpm seed:dev`.
  * @returns Resolves once all rows are inserted; throws on any DB error.
@@ -389,12 +373,9 @@ async function seedDev(): Promise<void> {
   }
 
   // ── 3. Idempotent clean-slate of THIS USER's seeded rows (approach (a)) ──
-  // FK-safe order. The only Restrict FK is Category→Todo/Completed, and we
-  // upsert (never delete) categories above, so it never fires. Deleting the
-  // user's SkillTree cascades to SkillNode/NodeEdge/NodeAssignment (ON DELETE
-  // CASCADE), so one delete clears the whole tree. Scoped to this user and already
-  // gated to localhost by `assertLocalDatabase` above.
-  await db.delete(skillTreeTable).where(eq(skillTreeTable.userId, user.id))
+  // The only Restrict FK is Category→Todo/Completed, and we upsert (never delete)
+  // categories above, so it never fires. Scoped to this user and already gated to
+  // localhost by `assertLocalDatabase` above.
   await db.delete(todoTable).where(eq(todoTable.userId, user.id))
   await db.delete(completedTable).where(eq(completedTable.userId, user.id))
 
@@ -465,40 +446,6 @@ async function seedDev(): Promise<void> {
   }
   await db.insert(completedTable).values(completedTableRows)
 
-  // ── 7. Skill tree: one skill per seeded category, as on a first visit ──
-  // One tree per user (unique index on userId).
-  const [tree] = await db
-    .insert(skillTreeTable)
-    .values({ userId: user.id, name: 'Skill Tree', templateKey: null })
-    .returning()
-  if (!tree) throw new Error('[seed:dev] Skill tree missing after insert')
-  const places = placeGroups(categories.map(() => 1))
-  const createdNodes = await db
-    .insert(skillNodeTable)
-    .values(
-      categories.map(({ name }, index) => ({
-        skillTreeId: tree.id,
-        name,
-        ...places[index]!,
-      })),
-    )
-    .returning({ id: skillNodeTable.id, name: skillNodeTable.name })
-
-  // ── 8. Tasks: orphan NodeAssignment rows in different amounts ──
-  // We use ORPHAN assignments (todoId = null) because the unique index on todoId
-  // allows only one assignment per real todo, but treats NULLs as distinct — so we
-  // can stack many onto one node. The read path counts rows where todoId IS NULL OR
-  // the todo is completed (skillTree.ts), so all of them count.
-  const assignmentRows = createdNodes.flatMap(({ id, name }, index) =>
-    Array.from({ length: TASKS_PER_SKILL[index] ?? 0 }, () => ({
-      nodeId: id,
-      todoId: null,
-      // todoText snapshots a plausible task title (VarChar(255)).
-      todoText: pickOne(titlePoolFor(name)),
-    })),
-  )
-  await db.insert(nodeAssignmentTable).values(assignmentRows)
-
   // Lightweight summary so the operator sees what landed. Uses console.warn —
   // the only intentional-stdout channel ESLint's no-console rule allows (the
   // same pattern scripts/generate-tray-icons.js uses for progress output).
@@ -508,9 +455,6 @@ async function seedDev(): Promise<void> {
   )
   console.warn(`   • ${activeTodoRows.length} active Todos`)
   console.warn(`   • ${completedTableRows.length} Completed rows`)
-  console.warn(
-    `   • 1 skill tree · ${createdNodes.length} skills · ${assignmentRows.length} tasks in them`,
-  )
 }
 
 seedDev()

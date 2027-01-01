@@ -116,7 +116,7 @@ function ChromeSwitch({
 function Step({ number, children }: { number: number; children: ReactNode }) {
   return (
     <li className="flex items-baseline gap-2">
-      <span aria-hidden="true" className="tabular-nums text-muted-foreground">
+      <span aria-hidden="true" className="text-muted-foreground tabular-nums">
         {number}.
       </span>
       <div className="min-w-0 flex-1">{children}</div>
@@ -152,6 +152,8 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
   const [view, setView] = useState<SettingsSectionName | 'sync-details'>(
     'Application',
   )
+  /** Counts what the menus asked for. A new look for updates starts without the error of an old one. */
+  const [visit, setVisit] = useState(0)
   const accountHeadingRef = useRef<HTMLHeadingElement>(null)
   const [isInDock, setIsInDock] = useState(true)
   const [hidesOnAppSwitch, setHidesOnAppSwitch] = useState(false)
@@ -170,6 +172,19 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
           current === 'sync-details' ? 'Account' : current,
         ),
       ),
+    [api],
+  )
+
+  // The menus lead to one section, also while this window shows another one.
+  useCycleEffect(
+    () =>
+      api.onOpenSection((name) => {
+        const wanted = findSection(name)
+        if (!wanted) return
+        setView(wanted)
+        setVisit((count) => count + 1)
+        window.scrollTo(0, 0)
+      }),
     [api],
   )
 
@@ -426,7 +441,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                       setAreStepsOpen(event.currentTarget.open)
                     }
                   >
-                    <summary className="type-small -mx-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded px-2 py-1 font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                    <summary className="-mx-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded px-2 py-1 type-small font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
                       How to add it to Chrome
                       <ChevronDown
                         aria-hidden="true"
@@ -475,7 +490,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                 label="Updates"
                 about="CoreLive looks for new versions, and asks before it downloads one."
               >
-                <AppUpdateSettings />
+                <AppUpdateSettings key={visit} />
               </SettingsSection>
 
               <SettingsSection

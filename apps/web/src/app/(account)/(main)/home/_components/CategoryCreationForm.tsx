@@ -59,13 +59,13 @@ export function CategoryParentSelect({
   categories,
   value,
   onChange,
-  id,
+  triggerId,
   disabled = false,
 }: {
   categories: CategoryWithCount[]
   value: number | null
-  /** Connects a visible label; without one the control names itself. */
-  id?: string
+  /** Connects a visible label, so that a press on it opens the control. */
+  triggerId?: string
   onChange: (value: number | null) => void
   disabled?: boolean
 }) {
@@ -77,11 +77,7 @@ export function CategoryParentSelect({
       }
       disabled={disabled}
     >
-      <SelectTrigger
-        id={id}
-        aria-label={id ? undefined : 'Inside'}
-        className="w-full"
-      >
+      <SelectTrigger id={triggerId} aria-label="Inside" className="w-full">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -161,7 +157,7 @@ export function CategoryColorPicker({
     <div
       role="group"
       aria-label="Category color"
-      className="pointer-coarse:grid-cols-3 grid grid-cols-6 gap-1"
+      className="grid grid-cols-6 gap-1 pointer-coarse:grid-cols-3"
     >
       {CATEGORY_COLORS.map((color) => (
         <button
@@ -170,7 +166,7 @@ export function CategoryColorPicker({
           disabled={disabled}
           onClick={() => onChange(color)}
           className={cn(
-            'pointer-coarse:h-11 flex h-9 cursor-pointer items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+            'flex h-9 cursor-pointer items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 pointer-coarse:h-11',
             value === color && 'bg-accent',
           )}
           title={color}
@@ -192,6 +188,18 @@ export function CategoryColorPicker({
         </button>
       ))}
     </div>
+  )
+}
+
+/** Says what the color of a category is for, on the page whose circles have a color of another meaning.
+ * @example <CircleColorNote />
+ */
+export function CircleColorNote() {
+  return (
+    <p className="type-small text-muted-foreground">
+      For the dot beside the name. The color of a circle shows how many lines it
+      has.
+    </p>
   )
 }
 
@@ -243,6 +251,7 @@ export function isNameRefusal(error: unknown): boolean {
  * @param onCreated - The sidebar closes its popover; management goes back to its button.
  * @param onCancel - Throws the typed name away and closes the form.
  * @param isAskedToFinish - Something else was pressed while a name is typed; the form then says what is missing.
+ * @param isAlone - It stands alone in the window of EXP+, and says what its color is for there.
  * @example
  * <CategoryCreationForm categories={categories} onCreated={closePopover} />
  */
@@ -254,6 +263,7 @@ export function CategoryCreationForm({
   onCreated,
   onCancel,
   isAskedToFinish = false,
+  isAlone = false,
 }: {
   categories: CategoryWithCount[]
   initialParentId?: number | null
@@ -262,6 +272,7 @@ export function CategoryCreationForm({
   onCreated: (category: CategoryWithCount) => void
   onCancel?: () => void
   isAskedToFinish?: boolean
+  isAlone?: boolean
 }) {
   const formId = useId()
   const queryClient = useQueryClient()
@@ -431,11 +442,12 @@ export function CategoryCreationForm({
             setForm((current) => ({ ...current, pickedColor }))
           }
         />
+        {isAlone ? <CircleColorNote /> : null}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor={`${formId}-parent`}>Inside</Label>
         <CategoryParentSelect
-          id={`${formId}-parent`}
+          triggerId={`${formId}-parent`}
           categories={categories}
           value={form.parentId}
           disabled={createMutation.isPending}

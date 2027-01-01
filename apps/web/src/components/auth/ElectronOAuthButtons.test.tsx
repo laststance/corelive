@@ -14,10 +14,15 @@
  * @example
  *   pnpm test -- ElectronOAuthButtons
  */
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import { log } from '@/lib/logger'
+
 import { ElectronOAuthButtons } from './ElectronOAuthButtons'
+
+vi.mock('@/lib/logger', () => ({ log: { error: vi.fn(), warn: vi.fn() } }))
 
 // useUser gates the "reset on signed-in" derivation; a signed-out user is the
 // state under test (the card only renders this while signed out).
@@ -77,9 +82,9 @@ describe('ElectronOAuthButtons', () => {
     const openingButton = await screen.findByRole('button', {
       name: /opening browser/i,
     })
-    expect(openingButton).toBeDisabled()
+    expect(openingButton).toHaveAttribute('aria-disabled', 'true')
 
-    // And it can't be double-fired: a second press on the now-disabled button
+    // And it can't be double-fired: a second press on the waiting button
     // starts no second flow (one browser tab, not two).
     fireEvent.click(openingButton)
     expect(start).toHaveBeenCalledTimes(1)
@@ -87,9 +92,8 @@ describe('ElectronOAuthButtons', () => {
 
   test('surfaces a calm error when the native flow fails to start', async () => {
     // Arrange: the main process reports it could not start the flow, with a
-    // specific reason. Using a distinct message (not the generic fallback) pins
-    // that we surface the SERVER's reason verbatim — proving this is the
-    // `result.success === false` branch, not the catch-path's hardcoded string.
+    // specific reason. The distinct message in the log proves that this is the
+    // `result.success === false` branch, not the catch path.
     plantOAuthBridge({
       success: false,
       error: 'No supported browser found',
@@ -103,8 +107,14 @@ describe('ElectronOAuthButtons', () => {
 
     // Assert: the failure is announced (role=alert) rather than swallowed, and
     // the button returns to its idle, re-pressable state.
-    const errorMessage = await screen.findByText(/no supported browser found/i)
-    expect(errorMessage).toHaveAttribute('role', 'alert')
+    const errorMessage = await screen.findByRole('alert')
+    expect(errorMessage).toHaveTextContent(
+      /^Your browser did not open\. Open it yourself, then press the button again\.$/,
+    )
+    expect(log.error).toHaveBeenCalledExactlyOnceWith(
+      '[OAuth] The browser did not open:',
+      'No supported browser found',
+    )
     expect(
       screen.getByRole('button', { name: /continue in your browser/i }),
     ).toBeEnabled()
@@ -113,6 +123,7 @@ describe('ElectronOAuthButtons', () => {
   test('offers to open the browser again or to cancel while the browser has the sign-in', async () => {
     // Arrange: the browser opens, but the person closes its tab, and nothing reports that.
     vi.useFakeTimers()
+    vi.setSystemTime(new Date(2027, 0, 1, 14, 46, 58))
     try {
       const start = plantOAuthBridge({ success: true })
       render(<ElectronOAuthButtons />)
@@ -124,7 +135,7 @@ describe('ElectronOAuthButtons', () => {
       })
       expect(
         screen.getByRole('button', { name: /opening browser/i }),
-      ).toBeDisabled()
+      ).toHaveAttribute('aria-disabled', 'true')
 
       // Act
       act(() => {
@@ -133,7 +144,7 @@ describe('ElectronOAuthButtons', () => {
 
       // Assert: the window says where to go on, and nothing opened a second tab.
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Finish in your browser. This window closes when you are signed in. The sign-in stays open for ten minutes.',
+        /^Finish in your browser\. This window closes when you are signed in\. The sign-in stays open until (2:57 PM|14:57)\.$/,
       )
       expect(
         screen.getByRole('button', { name: 'Open browser again' }),
@@ -214,6 +225,46 @@ describe('ElectronOAuthButtons', () => {
     // Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(sentence)
     expect(screen.queryByText(reason)).toBeNull()
+  })
+
+  // Value: protects=the person reads what to do, and whoever looks into the log reads why; fails_when=the code of a mistake stands in the window, or nowhere at all; no_claim=what the code means.
+  test('a reason that nobody expected stands in the log, and not in the window', async () => {
+    // Arrange
+    plantOAuthBridge({ success: true })
+    render(<ElectronOAuthButtons />)
+
+    // Act
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('electron-oauth-error', { detail: 'ticket_invalid' }),
+      )
+    })
+
+    // Assert
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Something happened that we did not expect\. Press the button to try again\.$/,
+    )
+    expect(log.warn).toHaveBeenCalledExactlyOnceWith(
+      '[OAuth] The sign-in did not work:',
+      'ticket_invalid',
+    )
+  })
+
+  // Value: protects=whoever uses the keyboard keeps their place for the two seconds in which the browser opens; fails_when=the pressed button is disabled; no_claim=where the focus goes in the browser.
+  test('the pressed button keeps the keyboard while the browser opens', async () => {
+    // Arrange
+    plantOAuthBridge({ success: true })
+    render(<ElectronOAuthButtons />)
+
+    // Act
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Continue in your browser' }),
+    )
+
+    // Assert
+    const button = screen.getByRole('button', { name: 'Opening browser…' })
+    expect(button).toHaveFocus()
+    expect(button).toBeEnabled()
   })
 
   // Value: protects=a person who cancelled knows that the open tab can still sign them in; fails_when=the window looks as if the sign-in was gone; no_claim=why the Mac app could not cancel.
@@ -298,8 +349,11 @@ describe('ElectronOAuthButtons', () => {
     await screen.findByRole('alert')
 
     // Assert
-    expect(
-      screen.getByRole('button', { name: /continue in your browser/i }),
-    ).toHaveFocus()
+    // The button takes it a moment after the message has come.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /continue in your browser/i }),
+      ).toHaveFocus(),
+    )
   })
 })

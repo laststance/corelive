@@ -30,8 +30,9 @@ describe('GlobalError (root-layout error boundary)', () => {
         name: 'This site could not open',
       }),
     ).toBeVisible()
+    // Not one page failed, but all of them.
     expect(
-      screen.getByText('CoreLive had a problem on this page.'),
+      screen.getByText('CoreLive had a problem with the whole site.'),
     ).toBeVisible()
   })
 
@@ -112,7 +113,7 @@ describe('GlobalError (root-layout error boundary)', () => {
       'false',
     )
     // No link of this website is there, because each one would end on the error page of the browser.
-    expect(screen.queryByRole('link', { name: 'CoreLive' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /^CoreLive/ })).toBeNull()
   })
 
   test('reloads a fresh bundle when "Try again" is pressed', async () => {
