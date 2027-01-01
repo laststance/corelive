@@ -9,6 +9,7 @@
 import fs from 'fs'
 import path from 'path'
 
+import { withStage } from '@corelive/desktop-contract/release-stage'
 import { app, Menu, nativeImage, Notification, Tray } from 'electron'
 import type { MenuItemConstructorOptions, NativeImage } from 'electron'
 
@@ -510,7 +511,10 @@ export class SystemTrayManager {
     if (!this.update) return []
     const { version, openUpdates } = this.update
     return [
-      { label: `Update to CoreLive ${version}...`, click: openUpdates },
+      {
+        label: `Update to CoreLive ${withStage(version)}...`,
+        click: openUpdates,
+      },
       { type: 'separator' },
     ]
   }

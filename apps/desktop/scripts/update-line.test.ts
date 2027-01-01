@@ -52,7 +52,7 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
   const showLine = async (): Promise<void> => {
     await editor.sendUpdate('available')
     await editor.page
-      .getByText('CoreLive 0.38.0 is available')
+      .getByText('CoreLive 0.38.0 Alpha is available')
       .waitFor({ timeout: 8000 })
   }
   /** Where the note stands in its field, and how high the field is. */
@@ -258,7 +258,7 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
 
     // Assert
     expect(
-      await editor.page.getByText('CoreLive 0.38.0 is available').count(),
+      await editor.page.getByText('CoreLive 0.38.0 Alpha is available').count(),
     ).toBe(0)
 
     // Act

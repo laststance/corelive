@@ -8,7 +8,7 @@ export interface AppUpdate {
   version: string
   /** `downloading` lasts until macOS has checked the package, so a restart in `ready` can install it at once. */
   step: 'available' | 'downloading' | 'ready' | 'restarting'
-  /** One sentence without its full stop, such as "CoreLive 0.38.0 is available", or what just went wrong. */
+  /** One sentence without its full stop, such as "CoreLive 0.38.0 Alpha is available", or what just went wrong. */
   message: string
   /** False when macOS asks for a password to change the app. Then only Restart installs the update. */
   installsAtQuit: boolean

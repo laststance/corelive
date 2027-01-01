@@ -2052,7 +2052,7 @@ test('the update makes room for a result of Details, and comes back with the sav
     {
       version: '0.38.0',
       step: 'ready',
-      message: 'CoreLive 0.38.0 is ready',
+      message: 'CoreLive 0.38.0 Alpha is ready',
       installsAtQuit: true,
     },
   )
@@ -2101,7 +2101,7 @@ test.each([true, false])(
       {
         version: '0.38.0',
         step: 'ready',
-        message: 'CoreLive 0.38.0 is ready',
+        message: 'CoreLive 0.38.0 Alpha is ready',
         installsAtQuit: true,
       },
     )

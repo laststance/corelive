@@ -13,6 +13,7 @@
 import type { AppUpdate } from '@corelive/desktop-contract/app-update'
 import { UPDATE_PROGRESS_PERCENT_MAX as UPDATE_DOWNLOAD_PROGRESS_MAX_PERCENT } from '@corelive/desktop-contract/constants'
 import type { UpdaterStatus } from '@corelive/desktop-contract/ipc'
+import { withStage } from '@corelive/desktop-contract/release-stage'
 import { cn } from '@corelive/live-editor/cn'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { useMounted } from '@corelive/live-editor/hooks/use-mounted'
@@ -55,8 +56,8 @@ function formatUpdaterStatus(rawMessage: string): string {
 
 /** Adds to the sentence of LiveEditor what there is room for here.
  * @param hasFailed - The download that somebody asked for has just stopped.
- * @example describeUpdate({ version: '0.38.0', step: 'ready', message: 'CoreLive 0.38.0 is ready', installsAtQuit: true }, false)
- * // => 'CoreLive 0.38.0 is ready. It also installs when you quit CoreLive.'
+ * @example describeUpdate({ version: '0.38.0', step: 'ready', message: 'CoreLive 0.38.0 Alpha is ready', installsAtQuit: true }, false)
+ * // => 'CoreLive 0.38.0 Alpha is ready. It also installs when you quit CoreLive.'
  */
 function describeUpdate(
   { step, message, installsAtQuit }: AppUpdate,
@@ -252,7 +253,7 @@ export const AppUpdateSettings = function AppUpdateSettings({
     <div className={cn('flex flex-col gap-3', className)}>
       <p className="text-sm text-muted-foreground">
         {appVersion
-          ? `You're running CoreLive ${appVersion}.`
+          ? `You're running CoreLive ${withStage(appVersion)}.`
           : 'Check for the latest CoreLive release.'}
       </p>
       <div className="flex flex-wrap items-center gap-2">

@@ -144,7 +144,7 @@ describe('SystemTrayManager tray menu — LiveEditor toggle + live hotkeys', () 
 
     // Assert
     const first = lastBuiltTemplate()[0]
-    expect(first?.label).toBe('Update to CoreLive 0.38.0...')
+    expect(first?.label).toBe('Update to CoreLive 0.38.0 Alpha...')
     ;(first?.click as () => void)()
     expect(openUpdates).toHaveBeenCalledTimes(1)
 

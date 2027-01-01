@@ -333,7 +333,7 @@ describe('AutoUpdater download progress', () => {
     expect(updater.getUpdateStatus().update).toEqual({
       version: '99.0.0',
       step: 'available',
-      message: 'CoreLive 99.0.0 is available',
+      message: 'CoreLive 99.0.0 Alpha is available',
       installsAtQuit: true,
     })
     expect(electronMocks.mockAutoUpdater.downloadUpdate).not.toHaveBeenCalled()
@@ -521,7 +521,7 @@ describe('AutoUpdater download progress', () => {
     expect(answers).toEqual([true, false])
     expect(electronMocks.mockAutoUpdater.downloadUpdate).toHaveBeenCalledOnce()
     expect(updater.getUpdateStatus().update?.message).toBe(
-      'Downloading CoreLive 99.0.0…',
+      'Downloading CoreLive 99.0.0 Alpha…',
     )
   })
 
@@ -766,7 +766,7 @@ describe('AutoUpdater steps of an update', () => {
     expect(updater.getUpdateStatus()).toMatchObject({
       updateDownloaded: true,
       downloadProgress: null,
-      update: { step: 'ready', message: 'CoreLive 0.38.0 is ready' },
+      update: { step: 'ready', message: 'CoreLive 0.38.0 Alpha is ready' },
     })
     await expect(updater.quitAndInstall()).resolves.toBe(true)
     expect(electronMocks.mockAutoUpdater.quitAndInstall).toHaveBeenCalledOnce()
@@ -810,7 +810,7 @@ describe('AutoUpdater steps of an update', () => {
         downloadProgress: null,
         update: {
           step: 'available',
-          message: 'CoreLive 0.38.0 was not downloaded',
+          message: 'CoreLive 0.38.0 Alpha was not downloaded',
         },
       })
       expect(updater.startAvailableDownload()).toBe(true)
@@ -846,7 +846,7 @@ describe('AutoUpdater steps of an update', () => {
     expect(updater.getUpdateStatus().update).toEqual({
       version: '0.38.0',
       step: 'available',
-      message: 'CoreLive 0.38.0 is available',
+      message: 'CoreLive 0.38.0 Alpha is available',
       installsAtQuit: true,
     })
     expect(onUpdate).not.toHaveBeenCalled()
@@ -870,8 +870,8 @@ describe('AutoUpdater steps of an update', () => {
 
   // Value: protects=the name of what gets installed; fails_when=a check that was still running finds a newer version during a download, and the next press downloads that one under the old name, or a version that the server took back; no_claim=the library, which downloads what its last check found.
   test.each([
-    { answer: '0.39.0', offered: 'CoreLive 0.39.0 is available' },
-    { answer: '0.38.0', offered: 'CoreLive 0.38.0 was not downloaded' },
+    { answer: '0.39.0', offered: 'CoreLive 0.39.0 Alpha is available' },
+    { answer: '0.38.0', offered: 'CoreLive 0.38.0 Alpha was not downloaded' },
     { answer: null, offered: undefined },
   ])(
     'after a failed download CoreLive offers what the server has now: $answer',
@@ -890,7 +890,7 @@ describe('AutoUpdater steps of an update', () => {
         })
       expect(updater.getUpdateStatus()).toMatchObject({
         message: 'Downloading update: 0%',
-        update: { message: 'Downloading CoreLive 0.38.0…' },
+        update: { message: 'Downloading CoreLive 0.38.0 Alpha…' },
       })
       electronMocks.mockSquirrel.emit('error', new Error('code signature'))
       await settle()
@@ -942,7 +942,7 @@ describe('AutoUpdater steps of an update', () => {
     expect(updater.getUpdateStatus().update).toEqual({
       version: '0.38.0',
       step: 'ready',
-      message: 'CoreLive 0.38.0 is ready',
+      message: 'CoreLive 0.38.0 Alpha is ready',
       installsAtQuit: false,
     })
 
@@ -1036,7 +1036,7 @@ describe('AutoUpdater steps of an update', () => {
     findUpdate('0.38.0')
 
     // Act
-    updater.dismissLine('CoreLive 0.38.0 is available')
+    updater.dismissLine('CoreLive 0.38.0 Alpha is available')
     findUpdate('0.38.0')
 
     // Assert
@@ -1048,7 +1048,7 @@ describe('AutoUpdater steps of an update', () => {
     await finishDownload('0.38.0')
 
     // Assert
-    expect(updater.getLine()?.message).toBe('CoreLive 0.38.0 is ready')
+    expect(updater.getLine()?.message).toBe('CoreLive 0.38.0 Alpha is ready')
   })
 
   // Value: protects=a note that is never closed for nothing; fails_when=macOS refuses after the writing was closed, and CoreLive stays open without a note that works.

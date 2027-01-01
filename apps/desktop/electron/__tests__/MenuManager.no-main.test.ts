@@ -387,7 +387,7 @@ test('the app menu names a version that was found and leads to its buttons in Se
   menuManager.showUpdate('0.38.0')
   const item = findItemByLabel(
     lastBuiltTemplate(),
-    'Update to CoreLive 0.38.0...',
+    'Update to CoreLive 0.38.0 Alpha...',
   )
   ;(item?.click as () => void)()
 

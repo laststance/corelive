@@ -19,6 +19,7 @@ import type {
   UpdaterStatus,
 } from '@corelive/desktop-contract/ipc'
 import type { OfflinePreferences } from '@corelive/desktop-contract/offline-workspace'
+import { withStage } from '@corelive/desktop-contract/release-stage'
 import {
   readThemeChoice,
   toStoredTheme,
@@ -212,7 +213,7 @@ export class AutoUpdater {
    */
   private offer(
     version: string,
-    message = `CoreLive ${version} is available`,
+    message = `CoreLive ${withStage(version)} is available`,
   ): void {
     this.setUpdate({
       version,
@@ -352,7 +353,7 @@ export class AutoUpdater {
     this.setUpdate({
       ...this.update,
       step: 'downloading',
-      message: `Downloading CoreLive ${version}…`,
+      message: `Downloading CoreLive ${withStage(version)}…`,
     })
     this.sendDownloadProgress({
       percent: UPDATE_PROGRESS_PERCENT_MIN,
@@ -368,7 +369,7 @@ export class AutoUpdater {
         this.setUpdate({
           version,
           step: 'ready',
-          message: `CoreLive ${version} is ready`,
+          message: `CoreLive ${withStage(version)} is ready`,
           installsAtQuit: autoUpdater.autoInstallOnAppQuit,
         })
       },
@@ -378,7 +379,10 @@ export class AutoUpdater {
         this.logUpdaterStatus('Failed to download update')
         // The next press downloads what the last check found, so the offer has to name that.
         if (this.foundVersion === version)
-          this.offer(version, `CoreLive ${version} was not downloaded`)
+          this.offer(
+            version,
+            `CoreLive ${withStage(version)} was not downloaded`,
+          )
         else if (this.foundVersion) this.offer(this.foundVersion)
         else this.setUpdate(null)
       },
@@ -418,7 +422,7 @@ export class AutoUpdater {
 
   /** Puts a sentence of {@link getLine} away until CoreLive starts again. The next sentence is shown again.
    * @param message - The one that the person saw. Another one may have come since the press.
-   * @example updater.dismissLine('CoreLive 0.38.0 is available')
+   * @example updater.dismissLine('CoreLive 0.38.0 Alpha is available')
    */
   dismissLine(message: string): void {
     this.dismissedMessage = message

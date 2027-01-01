@@ -302,6 +302,12 @@ Each section has groups with a heading and at most 5 controls. Names have a capi
 
 A visitor can use it without an account. It has the text field and the strike of the app, at 24px and with a 2px strike, in one frame (14px corners, 1px border) with the list of today beside it. The list, the 32px square, and the last square of the year follow the text of the note. The square changes its color in 400ms, and nothing else on the page moves. The headline above it is never struck, because a struck headline reads as deleted text.
 
+### The name and its stage
+
+Where the name is a mark, `StageLabel` stands beside it on the same line: "CoreLive Alpha". The word has the small style, the normal weight and the quiet color, no box, and is never larger than the name. The Dashboard has the name at the end of its sidebar. On a phone the links of the header stand closer, and the icon goes before a word does. In running text the name stays "CoreLive".
+
+A version that a person reads has the word behind it, "0.37.0 Alpha" (`withStage`), and ESLint refuses one without it. Files, addresses and programs get the bare version.
+
 ### Keys
 
 A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". In the app, the menu of a button and the line below the note show the sign bare at the right, as the menus of macOS do. On a touch screen a button shows no keys.
@@ -382,7 +388,7 @@ The forms are ours (`components/auth/`), on the calls that Clerk documents. Only
 
 ### The sign-in window of the Mac app
 
-300 by 400px. The strip at the top moves the window and never scrolls away. The window says what it is for, and that CoreLive works without an account. What comes after the sign-in is said after it. **Not now** and Escape close it. Its help takes the whole window, with **Back** at the top. While it waits for the browser, a ribbon in the color of the theme runs, and with reduced motion it stands still.
+300 by 400px. The strip at the top has the name in its middle, like the title bar of macOS. It moves the window and never scrolls away. The window says what it is for, and that CoreLive works without an account. What comes after the sign-in is said after it. **Not now** and Escape close it. Its help takes the whole window, with **Back** at the top. While it waits for the browser, a ribbon in the color of the theme runs, and with reduced motion it stands still.
 
 ### News about the app
 
@@ -403,7 +409,7 @@ A CoreLive that runs from the DMG or from Downloads says so in one quiet sentenc
 
 ### An update
 
-"CoreLive 0.38.0 is available" has **Download**, and "CoreLive 0.38.0 is ready" has **Restart**, each with a × beside it. Settings ▸ Updates has the same sentences and buttons, and the menus name the version and lead there. The line takes its place when nobody has typed, dictated, scrolled or moved the pointer for 5 seconds, and gives it back after 1 second of rest, so the note never changes its height under somebody who writes. The caret stays in sight. × puts a sentence away until the next start; the next sentence is new news. A press with the pointer leaves the caret in the note. The first stop of the Tab key is the line and not a button, and a letter that is typed there goes to the note. **Download** never turns into **Restart** under the focus or under a press. Where macOS needs a password to change the app, it asks after the press on **Restart** and never before. "Show save and sync status" does not hide the line, because an update is neither.
+"CoreLive 0.38.0 Alpha is available" has **Download**, and "CoreLive 0.38.0 Alpha is ready" has **Restart**, each with a × beside it. Settings ▸ Updates has the same sentences and buttons, and the menus name the version and lead there. The line takes its place when nobody has typed, dictated, scrolled or moved the pointer for 5 seconds, and gives it back after 1 second of rest, so the note never changes its height under somebody who writes. The caret stays in sight. × puts a sentence away until the next start; the next sentence is new news. A press with the pointer leaves the caret in the note. The first stop of the Tab key is the line and not a button, and a letter that is typed there goes to the note. **Download** never turns into **Restart** under the focus or under a press. Where macOS needs a password to change the app, it asks after the press on **Restart** and never before. "Show save and sync status" does not hide the line, because an update is neither.
 
 ### The window of the DMG
 

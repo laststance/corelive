@@ -8,6 +8,10 @@
  */
 
 import { DOCUMENTATION_URL } from '@corelive/desktop-contract/constants'
+import {
+  RELEASE_STAGE_NOTE,
+  withStage,
+} from '@corelive/desktop-contract/release-stage'
 import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
 import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
 
@@ -123,7 +127,7 @@ export class MenuManager {
   }
 
   /** Names a newer version in the app menu, for a person without an open LiveEditor. Main calls it when one was found.
-   * @example menuManager.showUpdate('0.38.0') // => "Update to CoreLive 0.38.0..."
+   * @example menuManager.showUpdate('0.38.0') // => "Update to CoreLive 0.38.0 Alpha..."
    */
   showUpdate(version: string | null): void {
     if (version === this.updateVersion) return
@@ -175,7 +179,7 @@ export class MenuManager {
               click: async (): Promise<void> => this.checkForUpdates(),
             }
           : {
-              label: `Update to CoreLive ${this.updateVersion}...`,
+              label: `Update to CoreLive ${withStage(this.updateVersion)}...`,
               click: (): void => this.openUpdates(),
             },
         { type: 'separator' },
@@ -485,23 +489,19 @@ export class MenuManager {
   }
 
   showAboutDialog(hostWindow?: BrowserWindow): void {
-    const version = app.getVersion()
-    const electronVersion = process.versions.electron
-    const nodeVersion = process.versions.node
-
     this.showMenuMessageBox(
       {
         type: 'info',
         title: `About ${app.getName()}`,
-        message: `${app.getName()} ${version}`,
-        detail: `Write tasks in LiveEditor, check them off, and see every finished line on your Activity Heatmap.
-
-Built with:
-• Electron ${electronVersion}
-• Node.js ${nodeVersion}
-• Next.js & React
-
-Copyright © 2025 CoreLive`,
+        message: `${app.getName()} ${withStage(app.getVersion())}`,
+        detail: [
+          'Write tasks in LiveEditor, check them off, and see every finished line on your Activity Heatmap.',
+          RELEASE_STAGE_NOTE,
+          `Built with:\n• Electron ${process.versions.electron}\n• Node.js ${process.versions.node}\n• Next.js & React`,
+          'Copyright © 2025 CoreLive',
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
         buttons: ['OK'],
         defaultId: 0,
       },

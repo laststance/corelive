@@ -25,19 +25,19 @@ const downloadingHalfway: UpdaterDownloadProgress = {
 const AVAILABLE: AppUpdate = {
   version: '1.3.0',
   step: 'available',
-  message: 'CoreLive 1.3.0 is available',
+  message: 'CoreLive 1.3.0 Alpha is available',
   installsAtQuit: true,
 }
 const DOWNLOADING: AppUpdate = {
   version: '1.3.0',
   step: 'downloading',
-  message: 'Downloading CoreLive 1.3.0…',
+  message: 'Downloading CoreLive 1.3.0 Alpha…',
   installsAtQuit: true,
 }
 const READY: AppUpdate = {
   version: '1.3.0',
   step: 'ready',
-  message: 'CoreLive 1.3.0 is ready',
+  message: 'CoreLive 1.3.0 Alpha is ready',
   installsAtQuit: true,
 }
 
@@ -98,7 +98,9 @@ describe('AppUpdateSettings', () => {
     render(<AppUpdateSettings />)
 
     // Assert
-    expect(await screen.findByText('Downloading CoreLive 1.3.0…')).toBeVisible()
+    expect(
+      await screen.findByText('Downloading CoreLive 1.3.0 Alpha…'),
+    ).toBeVisible()
     expect(screen.getByText('Download progress')).toBeVisible()
     expect(
       screen.getByRole('progressbar', { name: 'Update download progress' }),
@@ -121,7 +123,7 @@ describe('AppUpdateSettings', () => {
 
     // Assert
     expect(
-      await screen.findByText("You're running CoreLive 1.2.3."),
+      await screen.findByText("You're running CoreLive 1.2.3 Alpha."),
     ).toBeVisible()
   })
 
@@ -138,7 +140,7 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByText("You're running CoreLive 1.2.3.")
+    await screen.findByText("You're running CoreLive 1.2.3 Alpha.")
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Check for updates' }))
@@ -178,7 +180,7 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByText("You're running CoreLive 1.2.3.")
+    await screen.findByText("You're running CoreLive 1.2.3 Alpha.")
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Check for updates' }))
@@ -282,7 +284,7 @@ describe('AppUpdateSettings', () => {
     })
 
     // Assert
-    expect(screen.getByText('Downloading CoreLive 1.3.0…')).toBeVisible()
+    expect(screen.getByText('Downloading CoreLive 1.3.0 Alpha…')).toBeVisible()
 
     // Act
     await act(async () => {
@@ -414,7 +416,7 @@ describe('AppUpdateSettings', () => {
     expect(await screen.findByRole('button', { name: 'Restart' })).toBeVisible()
     expect(
       screen.getByText(
-        'CoreLive 1.3.0 is ready. It also installs when you quit CoreLive.',
+        'CoreLive 1.3.0 Alpha is ready. It also installs when you quit CoreLive.',
       ),
     ).toBeVisible()
   })
@@ -482,12 +484,12 @@ describe('AppUpdateSettings', () => {
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
     expect(
-      await screen.findByText('CoreLive 1.3.0 is available.'),
+      await screen.findByText('CoreLive 1.3.0 Alpha is available.'),
     ).toBeVisible()
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Download' }))
-    await screen.findByText('Downloading CoreLive 1.3.0…')
+    await screen.findByText('Downloading CoreLive 1.3.0 Alpha…')
     await user.click(screen.getByRole('button', { name: 'Download' }))
 
     // Assert
@@ -560,7 +562,7 @@ describe('AppUpdateSettings', () => {
     // Assert
     expect(
       await screen.findByText(
-        'CoreLive 1.3.0 is ready. macOS asks for a password when you click Restart.',
+        'CoreLive 1.3.0 Alpha is ready. macOS asks for a password when you click Restart.',
       ),
     ).toBeVisible()
   })
@@ -579,7 +581,7 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByText("You're running CoreLive 1.2.3.")
+    await screen.findByText("You're running CoreLive 1.2.3 Alpha.")
     await user.click(screen.getByRole('button', { name: 'Check for updates' }))
     await screen.findByRole('alert')
 
@@ -596,7 +598,7 @@ describe('AppUpdateSettings', () => {
     // Assert
     expect(
       await screen.findByText(
-        'CoreLive 1.3.0 is available.',
+        'CoreLive 1.3.0 Alpha is available.',
         {},
         { timeout: 2500 },
       ),
@@ -611,7 +613,10 @@ describe('AppUpdateSettings', () => {
       downloadProgress: null,
       isChecking: false,
       message: 'Failed to download update',
-      update: { ...AVAILABLE, message: 'CoreLive 1.3.0 was not downloaded' },
+      update: {
+        ...AVAILABLE,
+        message: 'CoreLive 1.3.0 Alpha was not downloaded',
+      },
     })
     installElectronAPI({
       app: { getVersion: getVersionMock },
@@ -627,7 +632,7 @@ describe('AppUpdateSettings', () => {
 
     // Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'CoreLive 1.3.0 was not downloaded. Try again in a moment.',
+      'CoreLive 1.3.0 Alpha was not downloaded. Try again in a moment.',
     )
     expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled()
   })
@@ -645,7 +650,7 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByText("You're running CoreLive 1.2.3.")
+    await screen.findByText("You're running CoreLive 1.2.3 Alpha.")
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Check for updates' }))
@@ -744,7 +749,7 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByText("You're running CoreLive 1.2.3.")
+    await screen.findByText("You're running CoreLive 1.2.3 Alpha.")
     await user.click(screen.getByRole('button', { name: 'Check for updates' }))
     await screen.findByText(
       'Could not check for updates. Try again in a moment.',
@@ -763,7 +768,7 @@ describe('AppUpdateSettings', () => {
     // Assert
     expect(
       await screen.findByText(
-        'Downloading CoreLive 1.3.0…',
+        'Downloading CoreLive 1.3.0 Alpha…',
         {},
         { timeout: 2500 },
       ),

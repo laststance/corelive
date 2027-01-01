@@ -90,7 +90,7 @@ export const EDITOR_FIXTURES: readonly EditorFixtureSpec[] = [
     name: 'update',
     description:
       'A newer version was found; the line above the save line offers it after 5 quiet seconds, and Download makes it ready',
-    readyText: 'CoreLive 0.38.0 is available',
+    readyText: 'CoreLive 0.38.0 Alpha is available',
   },
   {
     name: 'recovery',

@@ -19,19 +19,19 @@ afterEach(() => {
 const AVAILABLE: AppUpdate = {
   version: '0.38.0',
   step: 'available',
-  message: 'CoreLive 0.38.0 is available',
+  message: 'CoreLive 0.38.0 Alpha is available',
   installsAtQuit: true,
 }
 const DOWNLOADING: AppUpdate = {
   version: '0.38.0',
   step: 'downloading',
-  message: 'Downloading CoreLive 0.38.0…',
+  message: 'Downloading CoreLive 0.38.0 Alpha…',
   installsAtQuit: true,
 }
 const READY: AppUpdate = {
   version: '0.38.0',
   step: 'ready',
-  message: 'CoreLive 0.38.0 is ready',
+  message: 'CoreLive 0.38.0 Alpha is ready',
   installsAtQuit: true,
 }
 
@@ -115,7 +115,7 @@ test('all letters stay in the note while an update is found, downloaded and read
   await user.keyboard('Buy milk{Enter}')
   await send(AVAILABLE)
   await rest(5000)
-  expect(screen.getByText('CoreLive 0.38.0 is available')).toBeVisible()
+  expect(screen.getByText('CoreLive 0.38.0 Alpha is available')).toBeVisible()
   await user.keyboard('and two breads{Enter}')
   await send(DOWNLOADING)
   await user.keyboard('Call Ada ')
@@ -146,9 +146,9 @@ test.each([
   await rest(4900)
 
   // Assert
-  expect(screen.queryByText('CoreLive 0.38.0 is available')).toBeNull()
+  expect(screen.queryByText('CoreLive 0.38.0 Alpha is available')).toBeNull()
   await rest(100)
-  expect(screen.getByText('CoreLive 0.38.0 is available')).toBeVisible()
+  expect(screen.getByText('CoreLive 0.38.0 Alpha is available')).toBeVisible()
 })
 
 test('the line waits for the end of a Japanese word, also when its writer thinks for a minute', async () => {
@@ -161,10 +161,10 @@ test('the line waits for the end of a Japanese word, also when its writer thinks
   await rest(60_000)
 
   // Assert
-  expect(screen.queryByText('CoreLive 0.38.0 is available')).toBeNull()
+  expect(screen.queryByText('CoreLive 0.38.0 Alpha is available')).toBeNull()
   fireEvent.compositionEnd(note())
   await rest(5000)
-  expect(screen.getByText('CoreLive 0.38.0 is available')).toBeVisible()
+  expect(screen.getByText('CoreLive 0.38.0 Alpha is available')).toBeVisible()
 })
 
 test('a press on Download downloads once and leaves the caret in the note', async () => {
@@ -199,7 +199,7 @@ test('the place of the line stays for a moment after ×, and for as long as some
 
   // Assert
   expect(api.dismiss).toHaveBeenCalledExactlyOnceWith(
-    'CoreLive 0.38.0 is available',
+    'CoreLive 0.38.0 Alpha is available',
   )
   expect(line).toHaveClass('*:invisible', 'min-h-10')
   await user.keyboard('on and on')
@@ -221,7 +221,7 @@ test('a press on × that began before the next sentence puts only the old one aw
 
   // Assert
   expect(api.dismiss).toHaveBeenCalledExactlyOnceWith(
-    'Downloading CoreLive 0.38.0…',
+    'Downloading CoreLive 0.38.0 Alpha…',
   )
 })
 
@@ -297,7 +297,10 @@ test('a held key presses once, and does nothing in the note afterwards', async (
   fireEvent.keyDown(button('Download'), { key: 'Enter', code: 'Enter' })
   fireEvent.click(button('Download'), { detail: 0 })
   await send(DOWNLOADING)
-  await send({ ...AVAILABLE, message: 'CoreLive 0.38.0 was not downloaded' })
+  await send({
+    ...AVAILABLE,
+    message: 'CoreLive 0.38.0 Alpha was not downloaded',
+  })
   const isRepeated = fireEvent.keyDown(button('Download'), {
     key: 'Enter',
     code: 'Enter',
@@ -370,7 +373,7 @@ test('writing that is not saved puts the update away until it is saved', async (
 
   // Assert
   expect(
-    screen.getByText('CoreLive 0.38.0 is ready').parentElement,
+    screen.getByText('CoreLive 0.38.0 Alpha is ready').parentElement,
   ).toHaveClass('*:invisible')
   expect(note()).toHaveFocus()
 
@@ -379,7 +382,7 @@ test('writing that is not saved puts the update away until it is saved', async (
 
   // Assert
   expect(
-    screen.getByText('CoreLive 0.38.0 is ready').parentElement,
+    screen.getByText('CoreLive 0.38.0 Alpha is ready').parentElement,
   ).not.toHaveClass('*:invisible')
 })
 
@@ -413,14 +416,14 @@ test('the × puts the line away with the keyboard too, and the next step brings 
   // Assert
   expect(api.dismiss).toHaveBeenCalledTimes(1)
   expect(note()).toHaveFocus()
-  expect(screen.queryByText('CoreLive 0.38.0 is available')).toBeNull()
+  expect(screen.queryByText('CoreLive 0.38.0 Alpha is available')).toBeNull()
 
   // Act
   await send(READY)
   await rest(5000)
 
   // Assert
-  expect(screen.getByText('CoreLive 0.38.0 is ready')).toBeVisible()
+  expect(screen.getByText('CoreLive 0.38.0 Alpha is ready')).toBeVisible()
 })
 
 test('the update waits while CoreLive says something about the Applications folder', async () => {
@@ -434,7 +437,7 @@ test('the update waits while CoreLive says something about the Applications fold
   await rest(60_000)
 
   // Assert
-  expect(screen.queryByText('CoreLive 0.38.0 is available')).toBeNull()
+  expect(screen.queryByText('CoreLive 0.38.0 Alpha is available')).toBeNull()
 })
 
 // Value: protects=VoiceOver reading each sentence once; fails_when=the live region comes together with its words, which stays silent, or is mounted again at the next step.
@@ -450,5 +453,5 @@ test('a screen reader hears the sentence arrive in one region that stays', async
 
   // Assert
   expect(screen.getByRole('status')).toBe(region)
-  expect(region).toHaveTextContent(/^CoreLive 0\.38\.0 is ready$/)
+  expect(region).toHaveTextContent(/^CoreLive 0\.38\.0 Alpha is ready$/)
 })

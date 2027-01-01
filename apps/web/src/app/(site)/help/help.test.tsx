@@ -107,7 +107,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(54)
+  expect(pages).toHaveLength(55)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -702,14 +702,14 @@ test('the menu page shows the keys beside the items', async () => {
   ).toEqual(['⌘command', 'S'])
 })
 
-test('the tool page has an example request for each tool that works, and says which ones only read', () => {
+test('the tool page has an example request for each tool, and says which ones only read', () => {
   // Act
   show('/help/reference/agent-tools', AgentToolsPage())
 
   // Assert
   expect(
     screen.getByText(
-      / 18 of them only read\. CoreLive does not ask before an agent uses one\.$/,
+      / 17 of them only read\. CoreLive does not ask before an agent uses one\.$/,
     ),
   ).toBeVisible()
   const read = document.getElementById('read_draft')!
@@ -722,19 +722,7 @@ test('the tool page has an example request for each tool that works, and says wh
     'Careful: CoreLive keeps no copy of the old text.',
   )
   expect(screen.getAllByText('Example:')).toHaveLength(98)
-  expect(
-    [
-      'read_skill_tree',
-      'list_unassigned_skill_tasks',
-      'assign_task_to_skill',
-      'remove_skill_assignment',
-    ].map((name) => document.getElementById(name)?.textContent),
-  ).toEqual([
-    expect.stringContaining('No longer works'),
-    expect.stringContaining('No longer works'),
-    expect.stringContaining('No longer works'),
-    expect.stringContaining('No longer works'),
-  ])
+  expect(screen.queryByText('“”')).not.toBeInTheDocument()
 })
 
 test('the page of keys starts with the key that finishes a line', () => {
@@ -835,7 +823,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(48)
+  expect(listArticles()).toHaveLength(49)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -855,8 +843,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 48 questions, 6 lists, 268 names of screens and menus, 102 tools and 28 keys.
-  expect(entries).toHaveLength(452)
+  // 49 questions, 6 lists, 268 names of screens and menus, 98 tools and 28 keys.
+  expect(entries).toHaveLength(449)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -902,19 +890,19 @@ test('a link to a page or a row that is gone is found before a visitor finds it'
   )
 })
 
-// Value: protects=finding one of 102 rows; fails_when=the filter hides a row that fits, leaves an empty part, or does
+// Value: protects=finding one of 98 rows; fails_when=the filter hides a row that fits, leaves an empty part, or does
 // not say that nothing fits; no_claim=nothing beyond protects.
 test('the filter of a long page leaves the rows with the word, and Show all brings the rest back', async () => {
   // Arrange
   const user = userEvent.setup()
   show('/help/reference/agent-tools', AgentToolsPage())
-  const field = screen.getByRole('searchbox', { name: 'Filter 102 tools' })
+  const field = screen.getByRole('searchbox', { name: 'Filter 98 tools' })
 
   // Act
-  await user.type(field, 'skill tree')
+  await user.type(field, 'exp+')
 
   // Assert
-  expect(document.getElementById('open_skill_tree')).toBeVisible()
+  expect(document.getElementById('open_exp')).toBeVisible()
   expect(document.getElementById('read_draft')).not.toBeVisible()
   expect(
     screen.queryByRole('heading', { level: 2, name: 'Write in a note' }),
@@ -982,7 +970,9 @@ test('both articles about agents name every state that Settings can show', async
       '“CoreLive cannot read”',
     ])
       expect(text).toContain(state)
-    expect(text).toContain('These pages are for CoreLive 0.37.0 and later.')
+    expect(text).toContain(
+      'These pages are for CoreLive 0.37.0 Alpha and later.',
+    )
     cleanup()
   }
 })
