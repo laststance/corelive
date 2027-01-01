@@ -84,24 +84,24 @@ test('a visitor learns what the Chrome extension reads, and where the folder is'
 })
 
 // Value: protects=the place of the extension in the Chrome Web Store, which asks for this sentence; fails_when=the sentence is gone, says something else, or its link leads elsewhere; no_claim=that CoreLive keeps to the rules, which a person has to check.
-test('a visitor reads that the Chrome extension keeps to the Limited Use requirements, and can open them', () => {
+test('the answer about the Chrome extension says that it keeps to the Limited Use requirements, and leads to them', () => {
   // Arrange / Act
   render(<PrivacyPage />)
 
   // Assert
-  const policy = screen.getByRole('link', {
-    name: 'Chrome Web Store User Data Policy, including the Limited Use requirements',
+  const answer = screen.getByRole('heading', {
+    name: 'What does the Chrome extension take?',
+  }).nextElementSibling as HTMLElement
+  const policy = within(answer).getByRole('link', {
+    name: 'Limited Use requirements of the Chrome Web Store',
   })
+  expect(policy).toBeVisible()
   expect(policy).toHaveAttribute(
     'href',
     'https://developer.chrome.com/docs/webstore/program-policies/limited-use',
   )
-  expect(policy.parentElement).toBeVisible()
   expect(policy.parentElement?.textContent).toBe(
-    'The use of the data that the extension takes follows the Chrome Web Store User Data Policy, including the Limited Use requirements.',
-  )
-  expect(policy.parentElement?.parentElement).toHaveTextContent(
-    /^Nothing, until you open it with its button/,
+    'The use of the data that the extension takes follows the Limited Use requirements of the Chrome Web Store.',
   )
 })
 

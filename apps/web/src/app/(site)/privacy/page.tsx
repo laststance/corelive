@@ -93,8 +93,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
             <p className="mt-1.5">
               The use of the data that the extension takes follows the{' '}
               <a href={STORE_POLICY_URL} className={TEXT_LINK_CLASS}>
-                Chrome Web Store User Data Policy, including the Limited Use
-                requirements
+                Limited Use requirements of the Chrome Web Store
               </a>
               .
             </p>
