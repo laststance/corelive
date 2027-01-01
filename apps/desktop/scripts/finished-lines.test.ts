@@ -38,11 +38,6 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
   /** The record that each row belongs to. */
   const readRecordIds = async (): Promise<(string | undefined)[]> =>
     (await editor.rows()).map(({ completionId }) => completionId)
-  /** Selects from inside the finished line with these words to the end of the note. */
-  const selectFrom = async (words: string): Promise<void> => {
-    const text = await editor.text()
-    await editor.select(text.indexOf(words) + 1, text.length)
-  }
   /** Presses Undo in Details for the line that stands there at this place, and goes back to the note. */
   const undoInDetails = async (place: number): Promise<void> => {
     const { page } = editor
@@ -231,77 +226,92 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       expect(await editor.text()).toBe(`${same}\n- [x] ${same}\nBx`)
     })
 
-    // Value: protects=finished lines that somebody only selected; fails_when=Undo or Redo of a letter elsewhere counts every selected line as rewritten, so that Undo in Details cannot open it any more; no_claim=the Edit menu.
+    // Value: protects=finished lines that somebody only selected; fails_when=Undo or Redo of a letter elsewhere counts every selected line as rewritten, so that Undo in Details cannot open it any more; no_claim=the Edit menu, and two selected lines with the same words.
     test.each<
-      [what: string, select: (tea: string) => Promise<void>, redo: boolean]
+      [
+        what: string,
+        key: string,
+        choose: () => Promise<void>,
+        before: string,
+        after: string,
+      ]
     >([
       [
         'Command+Z with the whole note selected',
+        'Meta+z',
         async (): Promise<void> => editor.press('Meta+a'),
-        false,
+        'First\n- [x] Tea\n- [x] Milk\nB',
+        'First\n- [x] Tea\n- [x] Milk\nBx',
       ],
       [
         'Shift+Command+Z with the whole note selected',
+        'Meta+Shift+z',
         async (): Promise<void> => editor.press('Meta+a'),
-        true,
+        'First\n- [x] Tea\n- [x] Milk\nBx',
+        'First\n- [x] Tea\n- [x] Milk\nB',
       ],
       [
         'Command+Z with two finished lines selected',
-        async (tea): Promise<void> => selectFrom(tea),
-        false,
+        'Meta+z',
+        // From between the letters of "Tea" to the end
+        async (): Promise<void> => editor.select(13, 28),
+        'First\n- [x] Tea\n- [x] Milk\nB',
+        'First\n- [x] Tea\n- [x] Milk\nBx',
       ],
       [
         'Shift+Command+Z with two finished lines selected',
-        async (tea): Promise<void> => selectFrom(tea),
-        true,
+        'Meta+Shift+z',
+        async (): Promise<void> => editor.select(13, 29),
+        'First\n- [x] Tea\n- [x] Milk\nBx',
+        'First\n- [x] Tea\n- [x] Milk\nB',
       ],
-    ])('after %s, which changes another line', async (_what, choose, redo) => {
-      // Arrange
-      const tea = nextWords('Tea')
-      const milk = nextWords('Milk')
-      await editor.write(`First\n${tea}\n${milk}\nBx`)
-      await editor.finish(tea)
-      await editor.finish(milk)
-      await waitForSave()
-      const records = await readRecords()
-      const recordIds = await readRecordIds()
-      const end = (await editor.text()).length
-      await editor.select(end - 1, end)
-      await editor.press('Meta+x')
-      if (redo) await editor.press('Meta+z')
-      await waitForSave()
+    ])(
+      'after %s, which changes another line',
+      async (_what, key, choose, before, after) => {
+        // Arrange
+        await editor.write('First\nTea\nMilk\nBx')
+        await editor.finish('Tea')
+        await editor.finish('Milk')
+        await waitForSave()
+        const records = await readRecords()
+        const recordIds = await readRecordIds()
+        await editor.select(28, 29)
+        await editor.press('Meta+x')
+        if (key === 'Meta+Shift+z') await editor.press('Meta+z')
+        await waitForSave()
+        expect(await editor.text()).toBe(before)
 
-      // Act
-      await choose(tea)
-      await editor.press(redo ? 'Meta+Shift+z' : 'Meta+z')
-      await waitForSave()
+        // Act
+        await choose()
+        await editor.press(key)
+        await waitForSave()
 
-      // Assert
-      expect(await editor.text()).toBe(
-        `First\n- [x] ${tea}\n- [x] ${milk}\n${redo ? 'B' : 'Bx'}`,
-      )
-      expect(await tiedRows()).toEqual([false, true, true, false])
-      expect(await readRecordIds()).toEqual(recordIds)
-      expect(await readRecords()).toEqual(records)
-    })
+        // Assert
+        expect(await editor.text()).toBe(after)
+        expect(await tiedRows()).toEqual([false, true, true, false])
+        expect(await readRecordIds()).toEqual(recordIds)
+        expect(await readRecords()).toEqual(records)
+      },
+    )
 
     // Value: protects=two equal finished lines beside the change; fails_when=Shift+Command+Z comes without its place, which alone tells equal lines apart; no_claim=equal lines that are selected.
     test('after two rows below were cut, brought back with Command+Z and cut again with Shift+Command+Z', async () => {
       // Arrange
-      const same = nextWords('A')
-      await editor.write(`${same}\n${same}\nB\nCC\nDD`)
-      await editor.finish(same)
-      await editor.finish(same)
-      const end = (await editor.text()).length
-      await editor.select(end - 5, end)
+      await editor.write('Run\nRun\nB\nCC\nDD')
+      await editor.finish('Run')
+      await editor.finish('Run')
+      await waitForSave()
+      const recordIds = await readRecordIds()
+      await editor.select(22, 27)
 
       // Act
       await editor.press('Meta+x', 'Meta+z', 'Meta+Shift+z')
       await waitForSave()
 
       // Assert
-      expect(await editor.text()).toBe(`- [x] ${same}\n- [x] ${same}\nB\n`)
+      expect(await editor.text()).toBe('- [x] Run\n- [x] Run\nB\n')
       expect(await tiedRows()).toEqual([true, true, false, false])
+      expect((await readRecordIds()).slice(0, 2)).toEqual(recordIds.slice(0, 2))
     })
 
     test.each<[what: string, note: string, act: () => Promise<void>]>([

@@ -8,7 +8,7 @@
 
 ### Fixed
 
-- ⌘Z and ⇧⌘Z leave finished lines alone that are only selected. Before, **Undo** in Details could not open such a line any more.
+- ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. Two selected lines with the same words can still have this.
 
 ## [0.37.0] - 2027-01-01
 
