@@ -464,6 +464,96 @@ describeIfDb('category.syncApply', () => {
     expect((await readRow(a))?.name).toBe('A')
   })
 
+  // CoreLive 0.37.0 and older send a new category before the deletion of the old one (#370).
+  test('makes a new category of its own when the same request deletes the one with its name later', async () => {
+    // Arrange
+    const account = await createAccount()
+    const old = await webCreate(account, 'Work')
+    const create = {
+      operationId: randomUUID(),
+      type: 'create' as const,
+      name: 'Work',
+      color: 'green' as const,
+      parentId: null,
+    }
+    const remove = {
+      operationId: randomUUID(),
+      type: 'delete' as const,
+      serverId: old,
+      destinationId: account.defaultId,
+    }
+
+    // Act
+    const { receipts } = await call(
+      syncCategoryApply,
+      { operations: [create, remove] },
+      account.context,
+    )
+    const replay = await call(
+      syncCategoryApply,
+      { operations: [create, remove] },
+      account.context,
+    )
+
+    // Assert
+    const made = receipts.find(
+      ({ operationId }) => operationId === create.operationId,
+    )
+    expect(made).toMatchObject({ result: 'applied' })
+    expect(made).not.toMatchObject({ serverId: old })
+    expect(await readRow(old)).toBeUndefined()
+    expect(replay.receipts).toHaveLength(2)
+    expect(replay.receipts).toEqual(expect.arrayContaining(receipts))
+  })
+
+  test('a new category joins the one with its name when the server refuses the deletion in the same request', async () => {
+    // Arrange: Books would become a main category, and there is one with this name.
+    const account = await createAccount()
+    const old = await webCreate(account, 'Work')
+    await call(
+      createCategory,
+      { name: 'Books', parentId: old },
+      account.context,
+    )
+    await webCreate(account, 'Books')
+    const create = {
+      operationId: randomUUID(),
+      type: 'create' as const,
+      name: 'Work',
+      color: 'green' as const,
+      parentId: null,
+    }
+    const remove = {
+      operationId: randomUUID(),
+      type: 'delete' as const,
+      serverId: old,
+      destinationId: account.defaultId,
+    }
+
+    // Act
+    const { receipts } = await call(
+      syncCategoryApply,
+      { operations: [create, remove] },
+      account.context,
+    )
+
+    // Assert
+    expect(receipts).toHaveLength(2)
+    expect(receipts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          operationId: create.operationId,
+          result: 'adopted',
+          serverId: old,
+        }),
+        expect.objectContaining({
+          operationId: remove.operationId,
+          result: 'delete-blocked',
+        }),
+      ]),
+    )
+  })
+
   test('keeps the first receipt replayable when a later operation in the batch fails with a server error', async () => {
     // Arrange
     const account = await createAccount()

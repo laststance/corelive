@@ -243,7 +243,13 @@ export function useEditorInput(options: {
       onChange: (event: ChangeEvent<HTMLTextAreaElement>): void => {
         const editRange = pendingEdit.current ?? undefined
         pendingEdit.current = null
-        options.onChange(event.currentTarget.value, editRange)
+        const { inputType } = event.nativeEvent as globalThis.InputEvent
+        const isHistory =
+          inputType === 'historyUndo' || inputType === 'historyRedo'
+        options.onChange(
+          event.currentTarget.value,
+          editRange && isHistory ? { ...editRange, isHistory } : editRange,
+        )
         selection(event)
       },
       onSelect: selection,

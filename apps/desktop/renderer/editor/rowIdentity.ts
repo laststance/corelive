@@ -3,6 +3,8 @@ export type TextEditRange = Readonly<{
   start: number
   /** Exclusive character offset before the textarea edit. */
   end: number
+  /** Undo or Redo came while this was selected. Both change a place of their own, so a selected line can be untouched. */
+  isHistory?: boolean
 }>
 
 type ExactSplice = {

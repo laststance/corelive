@@ -13,6 +13,7 @@ test('a category with a new name keeps its lines, and Undo gives the old name ba
     time: '08:00',
   })
   const dashboard = await person.open('/home')
+  await dashboard.stopRefreshing()
 
   // Act
   await dashboard.editCategory('Home')
@@ -54,6 +55,7 @@ test('a category that moves into another one keeps its lines, and Undo brings it
     time: '08:00',
   })
   const dashboard = await person.open('/home')
+  await dashboard.stopRefreshing()
 
   // Act
   await dashboard.editCategory('Kitchen')
@@ -108,19 +110,10 @@ test('no line is lost when a category is deleted, and Undo brings it back with i
     time: '08:00',
   })
   const dashboard = await person.open('/home')
+  await dashboard.stopRefreshing()
 
   // Act
-  await dashboard.editCategory('Home')
-  await dashboard.page
-    .getByRole('button', { name: 'Delete Home', exact: true })
-    .click()
-  await dashboard.choose('Move finished lines to', 'Garden')
-  await dashboard.page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Delete' })
-    .click()
-  await dashboard.page.getByRole('alertdialog').waitFor({ state: 'hidden' })
-  await dashboard.page.keyboard.press('Escape')
+  await dashboard.deleteCategory('Home', 'Garden')
 
   // Assert
   await expect

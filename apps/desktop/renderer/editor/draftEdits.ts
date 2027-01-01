@@ -48,6 +48,22 @@ export function diffDraftRows(
   return edits
 }
 
+/** Finds finished lines that were only selected while Undo or Redo changed another place.
+ * It compares both ways, because a line must not get the record of another one with the same words.
+ * @example const find = createSelectedFinder('- [x] Tea\nB', '- [x] Tea\nBx'); find(0) // => 0
+ */
+function createSelectedFinder(
+  oldText: string,
+  text: string,
+): (index: number) => number | null {
+  const compare = createLineRemapper(oldText, text)
+  const compareBack = createLineRemapper(text, oldText)
+  return (index) => {
+    const next = compare(index)
+    return next !== null && compareBack(next) === index ? next : null
+  }
+}
+
 /** Gives unchanged occurrences their existing identities and ambiguous edited rows fresh identities.
  * Uses the same exact browser-splice remapping as the web completion controller.
  * @example const change = editDraftRows(rows, nextText, selection, version)
@@ -63,8 +79,14 @@ export function editDraftRows(
   const lines = text.split('\n')
   const kept = new Map<number, DraftRow>()
   const remap = createLineRemapper(oldText, text, range)
+  const findSelected = range?.isHistory
+    ? createSelectedFinder(oldText, text)
+    : null
   for (const [index, row] of previous.entries()) {
-    const next = remap(index)
+    let next = remap(index)
+    // An open line gets a new id as before, so a finish that is still under way does not go on in it.
+    if (next === null && findSelected && row.completionId)
+      next = findSelected(index)
     if (next !== null && lines[next] === row.text && !kept.has(next))
       kept.set(next, row)
   }
