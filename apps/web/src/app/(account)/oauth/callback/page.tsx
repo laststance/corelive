@@ -5,9 +5,11 @@ import { useSearchParams } from 'next/navigation'
 import { Suspense, useRef, useState } from 'react'
 import { match } from 'ts-pattern'
 
+import { AuthNotice } from '@/components/auth/AuthNotice'
+import { isStoppedByChoice } from '@/components/auth/describeSignInError'
 import { OAuthError } from '@/components/auth/OAuthError'
+import { SignInHelp } from '@/components/auth/SignInHelp'
 import { SignInProgress } from '@/components/auth/SignInProgress'
-import { MessageCard } from '@/components/MessageCard'
 import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { log } from '@/lib/logger'
@@ -150,7 +152,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         errorDescription,
       })
       setErrorMessage(
-        'The sign-in was stopped or refused. Go back to CoreLive and open the browser from there again.',
+        'The sign-in was stopped or refused. You can try it here once more, or go back to CoreLive.',
       )
       return
     }
@@ -266,15 +268,22 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
           </SignInProgress>
         ))
         .with('success', () => (
-          <MessageCard
+          <AuthNotice
             title="You are signed in"
-            product="CoreLive"
+            note={<SignInHelp topic="browser" />}
             actions={
               <Button type="button" onClick={reopenDesktopApp}>
                 Open CoreLive
               </Button>
             }
           >
+            <p className="text-foreground">
+              Is this Mac new for your account? Then one step is left: in
+              CoreLive, open Settings ▸ Account, and press{' '}
+              <span className="font-medium">Connect this Mac</span>. Nothing is
+              sent before that. A Mac that was connected before goes on by
+              itself.
+            </p>
             {email ? (
               <p className="wrap-anywhere">
                 CoreLive for Mac uses the account{' '}
@@ -287,23 +296,27 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
                 ? 'It is ready again. Press Open CoreLive.'
                 : 'CoreLive should be open now, and you can close this tab. If it did not open, press the button.'}
             </p>
-          </MessageCard>
+          </AuthNotice>
         ))
         .with('error', 'return-error', (failure) => (
           <OAuthError
             title={
               failure === 'return-error'
                 ? 'Could not return to CoreLive'
-                : 'Sign-in did not work'
+                : // The window of the Mac app calls it the same.
+                  error && isStoppedByChoice(error)
+                  ? 'Sign-in stopped'
+                  : 'Sign-in did not work'
             }
             errorMessage={errorMessage}
             onRetry={failure === 'return-error' ? reopenDesktopApp : undefined}
-            // An expired browser sign-in can be renewed right here; it comes back to this page.
+            // A sign-in that is missing, over or refused can begin again right here; it comes back to this page.
             signInHref={
-              failure === 'error' && state && !error
+              failure === 'error' && state
                 ? `/login?redirect_url=${encodeURIComponent(`/oauth/callback?state=${encodeURIComponent(state)}`)}`
                 : undefined
             }
+            state={failure === 'error' && state ? state : undefined}
           />
         ))
         .exhaustive()}

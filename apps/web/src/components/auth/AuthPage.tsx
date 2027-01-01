@@ -1,115 +1,69 @@
 'use client'
 
-import { SignIn, SignUp, useUser } from '@clerk/nextjs'
-import { useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { match, P } from 'ts-pattern'
-import { z } from 'zod'
+import { useUser } from '@clerk/nextjs'
+import { usePathname, useRouter } from 'next/navigation'
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 
-import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
-import { useInitialEffect } from '@/hooks/use-initial-effect'
-import { useFormCare, type FormTrouble } from '@/hooks/useFormCare'
+import { useMounted } from '@/hooks/use-mounted'
 import { resolvePostLoginPath } from '@/lib/resolvePostLoginPath'
-import { cn } from '@/lib/utils'
 
 import type { AuthFlow } from './authFlow'
 import { AuthFrame } from './AuthFrame'
 import { AuthLoading } from './AuthLoading'
+import { ClerkSteps } from './ClerkSteps'
 import { ElectronLoginForm, useIsElectron } from './ElectronLoginForm'
 import { ElectronSignUpForm } from './ElectronSignUpForm'
+import { GoogleReturn } from './GoogleReturn'
+import { readMacState } from './macSignIn'
 import { NeedsStorage } from './NeedsStorage'
+import { readAuthQuery } from './readAuthQuery'
+import { SignInForm } from './SignInForm'
+import { SignInProgress } from './SignInProgress'
+import { SignUpForm } from './SignUpForm'
+import { takeNames } from './typedNames'
 
-const TypedNamesSchema = z.object({
-  emailAddress: z.string().optional(),
-  username: z.string().optional(),
-})
-type TypedNames = z.infer<typeof TypedNamesSchema>
-const KeptNamesSchema = z.object({
-  names: TypedNamesSchema,
-  until: z.number(),
-})
+/** The way back: with `false`, Clerk's own form stands on every step again, also for the Mac app. */
+const USES_OUR_FORMS: boolean = true
 
-/**
- * What the link from one form to the other takes along. The next form empties it at once, and so do
- * typing and a few seconds, because the link can also be opened in another tab or not at all. A name
- * must never wait here for the next person at a shared computer.
- */
-let handedOver: { names: TypedNames; until: number } = { names: {}, until: 0 }
-/** What stood in each form when somebody left it by its link, for the way back. Typing in the other form ends it. */
-let leftBehind: Partial<Record<AuthFlow, typeof handedOver>> = {}
-
-/** Where the names wait while this page loads again. The page empties it as soon as it is back. */
-const RELOAD_KEY = 'corelive.typed-names'
-/** Longer than the change from one form to the other takes. */
-const HANDED_OVER_FOR_MS = 5_000
-/** Longer than a page takes on a slow connection. After that it may be somebody else. */
-const KEPT_FOR_MS = 60_000
-
-/** Reads the address or the username that is typed right now. A password is never read.
- * @example readTypedNames(form) // => { emailAddress: 'hana@example.com' }
- */
-function readTypedNames(form: HTMLElement): TypedNames {
-  const read = (name: string): string =>
-    form.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value ?? ''
-  // The sign-in form has one field for both.
-  const either = read('identifier')
-  const names = {
-    emailAddress: read('emailAddress') || (either.includes('@') ? either : ''),
-    username: read('username') || (either.includes('@') ? '' : either),
-  }
-  return Object.fromEntries(Object.entries(names).filter(([, name]) => name))
+/** The steps that our own forms know. Everything else below `/login` and `/sign-up` belongs to Clerk's form. */
+const OUR_STEPS: Readonly<Record<AuthFlow, readonly string[]>> = {
+  'sign-in': ['/login'],
+  'sign-up': ['/sign-up', '/sign-up/continue'],
 }
 
-/**
- * Loads the page again after a request that got stuck, and keeps the typed names for the new form.
- * @param form - The form that is on screen; its password is left out.
- * @example reloadWithNames(form)
- */
-function reloadWithNames(form: HTMLElement | null): void {
-  try {
-    if (form)
-      window.sessionStorage.setItem(
-        RELOAD_KEY,
-        JSON.stringify({
-          names: readTypedNames(form),
-          until: Date.now() + KEPT_FOR_MS,
-        }),
-      )
-  } catch {
-    // Without storage the names have to be typed again.
-  }
-  window.location.reload()
-}
+/** Where Google sends people back to, below the address of each form. */
+const GOOGLE_RETURN = '/sso-callback'
 
-/** Takes the names that {@link reloadWithNames} has kept, so that they wait for nobody else.
- * @example takeKeptNames() // => { names: { username: 'hana_k' }, until: 1798765200000 }
- */
-function takeKeptNames(): typeof handedOver | null {
-  try {
-    const kept: unknown = JSON.parse(
-      window.sessionStorage.getItem(RELOAD_KEY) ?? 'null',
-    )
-    window.sessionStorage.removeItem(RELOAD_KEY)
-    return KeptNamesSchema.parse(kept)
-  } catch {
-    return null
-  }
-}
+/** The address never changes while a form stands there, apart from what comes behind the `#`. */
+const neverChanges = (): (() => void) => () => undefined
 
 /**
  * The whole `/login` or `/sign-up` page.
  *
- * Without cookies and storage Clerk never finishes loading, so that is said first. A browser gets Clerk's
- * form. An old window of the Mac app gets our own form, because Google refuses to sign in inside of it.
+ * Without cookies and storage Clerk never finishes loading, so that is said first. A browser gets our own
+ * form, and Clerk's for the steps that ours does not know. An old window of the Mac app gets another one,
+ * because Google refuses to sign in inside of it.
  * @param flow - Which of the two pages this is.
  * @example <AuthPage flow="sign-in" />
  */
 export function AuthPage({ flow }: { flow: AuthFlow }) {
+  const query = useSyncExternalStore(neverChanges, readAuthQuery, () => '')
+  const nextPath = useSyncExternalStore(
+    neverChanges,
+    () => resolvePostLoginPath(readAuthQuery(), window.location.origin),
+    () => resolvePostLoginPath('', ''),
+  )
+  const isBackFromGoogle = (usePathname() ?? '').endsWith(GOOGLE_RETURN)
+  const isMounted = useMounted()
+  // It is a page of its own, with the look of the other steps that go on by themselves. Clerk goes on with what it
+  // gets first, and the prepared page does not know yet where somebody wants to go.
+  if (isBackFromGoogle && USES_OUR_FORMS)
+    return isMounted ? <GoogleReturn nextPath={nextPath} /> : <SignInProgress />
   return (
-    <AuthFrame flow={flow}>
+    <AuthFrame>
       <NeedsStorage>
-        <AuthForm flow={flow} />
+        <AuthForm flow={flow} nextPath={nextPath} query={query} />
       </NeedsStorage>
     </AuthFrame>
   )
@@ -118,247 +72,115 @@ export function AuthPage({ flow }: { flow: AuthFlow }) {
 /**
  * Shows the form, or takes a person who is signed in to the page they came for.
  *
- * It loads a new document and does not route softly, because only a full request runs Clerk's middleware
- * with the new cookies. A soft change can come back to this page after a failed handshake.
- * @example <AuthForm flow="sign-up" />
+ * Somebody who was signed in before gets a new document, because only a full request runs Clerk's middleware
+ * with the new cookies. A soft change can come back to this page after a failed handshake. After our form it is
+ * a soft change, as Clerk documents it: Clerk reads this page again at that moment, and Safari takes that
+ * for a reason to stop a new document and to load this page in its place.
+ * `/oauth/start` renders it too, with the end of the Mac app's sign-in as the next page.
+ * @param nextPath - Where somebody goes after the form.
+ * @param query - The query of this page, for the links to the other form.
+ * @param googleReturn - Where Google sends people back to when something is missing; Clerk's form, without it.
+ * @param onSignedIn - Hears that this very form has signed somebody in.
+ * @example <AuthForm flow="sign-up" nextPath="/home" query="" />
  */
-function AuthForm({ flow }: { flow: AuthFlow }): ReactNode {
+export function AuthForm({
+  flow,
+  nextPath,
+  query,
+  googleReturn,
+  onSignedIn,
+}: {
+  flow: AuthFlow
+  nextPath: string
+  query: string
+  googleReturn?: string
+  onSignedIn?: () => void
+}): ReactNode {
   const isElectron = useIsElectron()
+  const isMounted = useMounted()
   const { user, isLoaded } = useUser()
-  const [report, setReport] = useState<{
-    trouble: FormTrouble
-    place: Element | null
-  } | null>(null)
-  const [hint, setHint] = useState('')
-  const formRef = useFormCare(
-    (trouble, place) => setReport(trouble === null ? null : { trouble, place }),
-    setHint,
-  )
-  // Clerk's form comes later, after its script. Without a form, for a person who is signed in, nothing stays.
-  useInitialEffect(() => {
-    handedOver = takeKeptNames() ?? handedOver
-  })
-
+  // Without a page there is no address either, for example in a test.
+  const opened = usePathname() ?? ''
+  /** Clerk's form changes the address without telling Next.js, when it goes back to the beginning. */
+  const [returned, setReturned] = useState<string | null>(null)
+  const pathname = returned ?? opened
+  const [names] = useState(() => (isBrowser() ? takeNames(flow) : {}))
+  const router = useRouter()
+  /** An account with a task is not in yet: Clerk's form asks for the task first. */
+  const isIn = isLoaded && Boolean(user) && !/\/tasks(\/|$)/.test(pathname)
+  /** The form and the news that somebody is signed in both lead on, and the first one wins. */
+  const isLeaving = useRef(false)
   useCycleEffect(() => {
-    if (isLoaded && user) {
-      window.location.replace(
-        resolvePostLoginPath(readAuthQuery(), window.location.origin),
-      )
-    }
+    if (!isIn || isLeaving.current) return
+    const macState = USES_OUR_FORMS ? readMacState(nextPath) : null
+    // An account that this form has not signed in is no choice for the Mac, so that page asks first.
+    window.location.replace(
+      macState === null
+        ? nextPath
+        : `/oauth/start?${new URLSearchParams({ provider: 'google', state: macState }).toString()}`,
+    )
   }, [user, isLoaded])
 
-  const reload = (): void => reloadWithNames(formRef.current)
-
-  return (
-    // A form that cannot load needs no room; its help would stand below the screen.
-    <div
-      className={cn(
-        FORM_HEIGHT[flow],
-        // The steps after the first one are shorter, and so is the help when no form comes.
-        'has-[.cl-card:not(.cl-signIn-start,.cl-signUp-start)]:min-h-0 has-[[data-auth-unavailable]]:min-h-0',
-      )}
-    >
-      <div
-        ref={formRef}
-        onInput={() => {
-          handedOver = { names: {}, until: 0 }
-          leftBehind = {}
+  if (isIn) return <AuthLoading flow={flow} isLeaving />
+  if (isElectron) return <ElectronForm flow={flow} />
+  const isOurs =
+    USES_OUR_FORMS &&
+    (googleReturn !== undefined ||
+      (OUR_STEPS[flow].includes(pathname) && !query.includes('form=service')))
+  // Clerk's form goes on with the address that it gets first, and the prepared page does not know it yet.
+  if (!isOurs && !isMounted)
+    return <AuthLoading flow={flow} isLeaving={false} />
+  if (!isOurs)
+    return (
+      <ClerkSteps
+        flow={flow}
+        nextPath={nextPath}
+        names={names}
+        onMove={(path) => {
+          if (USES_OUR_FORMS && OUR_STEPS[flow].includes(path))
+            setReturned(path)
         }}
-        onClickCapture={({ target, currentTarget }) => {
-          // Clerk's link to the other form.
-          if (
-            target instanceof Element &&
-            target.closest('.cl-footerActionLink')
-          ) {
-            const names = readTypedNames(currentTarget)
-            handedOver = { names, until: Date.now() + HANDED_OVER_FOR_MS }
-            leftBehind[flow] = { names, until: Date.now() + KEPT_FOR_MS }
-          }
-        }}
-      >
-        {match({ isElectron, isWaiting: !isLoaded || Boolean(user) })
-          .with({ isWaiting: true }, () => (
-            <AuthLoading flow={flow} isLeaving={Boolean(user)} />
-          ))
-          .with({ isElectron: true }, () => <ElectronForm flow={flow} />)
-          .otherwise(() => (
-            <ClerkForm flow={flow} />
-          ))}
-      </div>
-      {/* The red sentence below a field is drawn by a style, so this one is read out. */}
-      <p aria-live="polite" className="sr-only">
-        {hint}
-      </p>
-      {match(report)
-        .with(null, () => null)
-        .with({ place: P.nonNullable }, ({ trouble, place }) =>
-          createPortal(
-            <FormTroubleText
-              trouble={trouble}
-              button={
-                place.closest('form')?.querySelector('.cl-formButtonPrimary')
-                  ?.textContent
-              }
-              onReload={reload}
-            />,
-            place,
-          ),
-        )
-        .otherwise(({ trouble }) => (
-          <FormTroubleText trouble={trouble} onReload={reload} />
-        ))}
-    </div>
-  )
-}
+        // Clerk's form only works below its own address, and `/oauth/start` is another one.
+        isElsewhere={googleReturn !== undefined}
+      />
+    )
 
-/**
- * Says right below the pressed button that no answer came, and which button to press again.
- * {@link AuthForm} shows it after {@link useFormCare} has waited long enough.
- * @param button - What the button of the form says, when it is not "Continue".
- * @param onReload - Loads the page again, for a form that is locked.
- * @example <FormTroubleText trouble="google" onReload={reload} />
- */
-function FormTroubleText({
-  trouble,
-  button,
-  onReload,
-}: {
-  trouble: FormTrouble
-  button?: string | null
-  onReload: () => void
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  // On a phone the keyboard leaves little room, and the text can stand below it.
-  useInitialEffect(() => {
-    // New browsers answer with a promise, which must not become the clean-up of this effect.
-    void ref.current?.scrollIntoView({ block: 'nearest' })
-  })
-  return (
-    <div
-      ref={ref}
-      // Waiting is no failure yet, so it does not interrupt what a screen reader says.
-      role={trouble === 'slow' ? 'status' : 'alert'}
-      className={cn(
-        // Clerk's form has a wide gap below its button.
-        'type-small scroll-mb-4 space-y-2 text-pretty text-left [form_&]:-mt-5',
-        trouble === 'slow' ? 'text-muted-foreground' : 'text-destructive',
-      )}
-    >
-      <p>
-        {match(trouble)
-          .with(
-            'slow',
-            () =>
-              'This takes longer than usual. You can wait, or reload the page. Names stay in the form, a password does not.',
-          )
-          .with(
-            'stuck',
-            () => 'There was no answer. Reload the page, then try again.',
-          )
-          .with(
-            'refused',
-            () =>
-              'That did not work, and no reason came. It is not your connection. Press the button again, or reload the page.',
-          )
-          .with(
-            'code',
-            () =>
-              'No code was sent yet. Check your connection, then send a new one.',
-          )
-          .with(
-            'google',
-            () =>
-              'There was no answer. Check your connection, then press “Continue with Google” again.',
-          )
-          .with(
-            'form',
-            () =>
-              `There was no answer. Check your connection, then press ${button && button !== 'Continue' ? `“${button}”` : 'Continue'} again. What you typed is still there.`,
-          )
-          .exhaustive()}
-      </p>
-      {trouble === 'slow' || trouble === 'stuck' ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="text-foreground"
-          onClick={onReload}
-        >
-          Reload the page
-        </Button>
-      ) : null}
-    </div>
-  )
-}
-
-/** Room of each form, so that nothing below it moves when the form arrives. */
-const FORM_HEIGHT: Record<AuthFlow, string> = {
-  'sign-in': 'min-h-[27.5rem] pointer-coarse:min-h-[30.5rem]',
-  'sign-up': 'min-h-[43.5rem] pointer-coarse:min-h-[49.75rem]',
-}
-
-/** Finds the query with `redirect_url`. Clerk's link from one form to the other puts it behind the `#`.
- * @example readAuthQuery() // => '?redirect_url=%2Fskill-tree' for /sign-up#/?redirect_url=%2Fskill-tree
- */
-function readAuthQuery(): string {
-  const { search, hash } = window.location
-  if (new URLSearchParams(search).has('redirect_url')) return search
-  const start = hash.indexOf('?')
-  return start === -1 ? '' : hash.slice(start)
-}
-
-/**
- * Clerk's form for a browser. `forceRedirectUrl` (not fallback) makes `?redirect_url=/skill-tree` beat
- * the env-level NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL (/home) deterministically.
- * @example <ClerkForm flow="sign-in" />
- */
-function ClerkForm({ flow }: { flow: AuthFlow }) {
-  // It renders only in a browser, after Clerk loaded. Clerk changes the address at every step, so both are read once.
-  const [nextPath] = useState(() =>
-    resolvePostLoginPath(readAuthQuery(), window.location.origin),
-  )
-  const [names, setNames] = useState(() => {
-    const now = Date.now()
-    const left = leftBehind[flow]
-    const typed = {
-      ...(now < handedOver.until ? handedOver.names : {}),
-      ...(left && now < left.until ? left.names : {}),
-    }
-    return Object.keys(typed).length > 0 ? { initialValues: typed } : {}
-  })
-  useInitialEffect(() => {
-    handedOver = { names: {}, until: 0 }
-    delete leftBehind[flow]
-  })
-  /** What stood in the first step when it was sent. "Change" on a later step would open it empty. */
-  const sentRef = useRef<TypedNames>({})
-  // Clerk loads the form itself after its script, and draws nothing until it is there.
-  const props = {
-    forceRedirectUrl: nextPath,
-    fallback: <AuthLoading flow={flow} isLeaving={false} />,
-    ...names,
+  const next = new URLSearchParams({ redirect_url: nextPath }).toString()
+  const shared = {
+    nextPath,
+    names,
+    macState: readMacState(nextPath),
+    onDone: (url: string): void => {
+      isLeaving.current = true
+      onSignedIn?.()
+      // Safari forgets a sign-in early, unless the way leads over the server of Clerk, which has another address.
+      if (url.startsWith('http')) window.location.assign(url)
+      else router.push(url)
+    },
+    // A new document, because Clerk's form reads the next page once, and a soft change still shows it the old address.
+    onLeave: (path: string): void =>
+      window.location.assign(`${path}${path.includes('?') ? '&' : '?'}${next}`),
   }
-  if (flow === 'sign-up') return <SignUp path="/sign-up" {...props} />
-  return (
-    <div
-      className="contents"
-      onSubmitCapture={({ currentTarget }) => {
-        const sent = readTypedNames(currentTarget)
-        if (Object.keys(sent).length > 0) sentRef.current = sent
-      }}
-      onClickCapture={({ target }) => {
-        if (
-          target instanceof Element &&
-          target.closest('.cl-identityPreviewEditButton')
-        )
-          setNames({ initialValues: sentRef.current })
-      }}
-    >
-      <SignIn {...props} />
-    </div>
+  return flow === 'sign-in' ? (
+    <SignInForm
+      {...shared}
+      googleReturn={googleReturn ?? `/login${GOOGLE_RETURN}?${next}`}
+      signUpHref={`/sign-up${query}`}
+    />
+  ) : (
+    <SignUpForm
+      {...shared}
+      isAfterGoogle={pathname === '/sign-up/continue'}
+      googleReturn={googleReturn ?? `/sign-up${GOOGLE_RETURN}?${next}`}
+      signInHref={`/login${query}`}
+    />
   )
 }
+
+/** Tells the browser from the server, which prepares the same page for everybody.
+ * @example isBrowser() // => false while the page is prepared
+ */
+const isBrowser = (): boolean => typeof window !== 'undefined'
 
 /** Our own form for a window of the Mac app, with the same words as Clerk's.
  * @example <ElectronForm flow="sign-in" />
