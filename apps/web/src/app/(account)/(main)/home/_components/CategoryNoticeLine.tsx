@@ -1,6 +1,5 @@
 import { ORPCError } from '@orpc/client'
 import { useQueryClient } from '@tanstack/react-query'
-import { X } from 'lucide-react'
 import { useRef } from 'react'
 import { match } from 'ts-pattern'
 
@@ -9,7 +8,6 @@ import { useCategoryMutations } from '@/hooks/useCategoryMutations'
 import {
   beginCategoryUndo,
   finishCategoryUndo,
-  putNewsAway,
   refuseCategoryUndo,
   useCategoryNews,
   type CategoryUndo,
@@ -30,8 +28,7 @@ import { leaveCategory, returnToCategory } from './journalLink'
  * there with its own, so a person can go back step by step.
  *
  * "Manage categories" has it above its list. The sidebar has it at its end, outside of what scrolls, so it is
- * always in view, and EXP+ below its circles. An undo that is refused says why, and can be pressed again. Who has read
- * it can put it away.
+ * always in view, and EXP+ below its circles. An undo that is refused says why, and can be pressed again.
  * @example <CategoryNoticeLine />
  */
 export function CategoryNoticeLine({ className }: { className?: string }) {
@@ -128,25 +125,6 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
           onClick={() => void undoLast()}
         >
           {isUndoing ? 'Undoing…' : 'Undo'}
-        </Button>
-      ) : null}
-      {text !== null || step ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          title="Put this message away"
-          aria-label="Put this message away"
-          aria-disabled={isUndoing}
-          className="-ml-2 size-8 text-muted-foreground pointer-coarse:size-11"
-          onClick={() => {
-            if (isUndoing) return
-            putNewsAway(queryClient)
-            // The button goes away with the message.
-            textRef.current?.focus()
-          }}
-        >
-          <X aria-hidden="true" />
         </Button>
       ) : null}
     </div>

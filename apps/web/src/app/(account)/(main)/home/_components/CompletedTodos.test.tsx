@@ -1274,7 +1274,10 @@ test('a search without a hit in a category names the category and searches every
   expect(window.location.search).toBe('?search=zebra')
 })
 
-test('a search field that stays empty shows every line again', async () => {
+test.each([
+  ['stays empty', '{Backspace>7/}'],
+  ['holds only a space', '{Backspace>7/} '],
+])('a search field that %s shows every line again', async (_, keys) => {
   // Arrange
   window.history.replaceState(null, '', '/home?search=Release')
   journal.mockResolvedValue({ entries: [], total: 0, nextOffset: null })
@@ -1289,7 +1292,7 @@ test('a search field that stays empty shows every line again', async () => {
   )
   const field = screen.getByRole('searchbox', { name: 'Search finished lines' })
   await user.click(field)
-  await user.keyboard('{Backspace>7/}')
+  await user.keyboard(keys)
   expect(window.location.search).toBe('?search=Release')
 
   // Act / Assert: nobody has to press anything.

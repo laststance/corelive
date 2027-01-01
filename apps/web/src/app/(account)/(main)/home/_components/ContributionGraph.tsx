@@ -33,8 +33,13 @@ import { ActivityTitle } from './ActivityTitle'
 import type { CompletedFilterCategory } from './CompletedTodosFilters'
 import { DayDetailDialog } from './DayDetailDialog'
 import { describeDayCount } from './describeDayCount'
-import { HeatmapGrid, MONTH_PEAK_STROKE_PX } from './HeatmapGrid'
+import {
+  findMonthPeaks,
+  HeatmapGrid,
+  MONTH_PEAK_STROKE_PX,
+} from './HeatmapGrid'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
+import { readJournalLink, readJournalPeriod } from './journalLink'
 import { closeDay, openDay } from './openDay'
 import { narrowDays, readShownCategory } from './shownCategory'
 
@@ -290,7 +295,7 @@ export const ContributionGraph = function ContributionGraph({
             description={
               <ActivityDescription
                 isNewAccount={isNewAccount}
-                isOld={isPaused && hasData}
+                isOld={isPaused && total > 0}
                 isPast={isPast}
                 hasDays={showsGrid || isLoading}
                 firstDay={firstDay}
@@ -369,8 +374,8 @@ export const ContributionGraph = function ContributionGraph({
               </div>
               <HeatmapLegend
                 isOneCategory={shownCategory !== null}
-                hasPeaks={total > 0}
-                startDay={activity.firstDay}
+                hasPeaks={findMonthPeaks(dataByDate).size > 0}
+                startDay={startDay}
                 firstDay={firstDay}
               />
             </div>
@@ -399,10 +404,11 @@ export const ContributionGraph = function ContributionGraph({
  */
 function describeYearCount(
   count: number,
-  searchParams: Pick<URLSearchParams, 'has'>,
+  searchParams: Pick<URLSearchParams, 'get'>,
 ): string {
   const isJournalNarrower =
-    searchParams.has('search') || searchParams.has('period')
+    readJournalLink(searchParams, []).search !== '' ||
+    readJournalPeriod(searchParams).period !== 'all'
   return `${describeDayCount(count)}${isJournalNarrower ? ', found or not' : ''}`
 }
 
@@ -430,15 +436,18 @@ function ActivityDescription({
   firstDay: string
   lastDay: string
 }) {
-  if (isNewAccount) return 'A day gets its color when you finish a line.'
+  const interval = `${formatCalendarDay(firstDay)} – ${formatCalendarDay(lastDay)}`
   if (isOld)
     return (
       <span role="status">
-        You are offline. This is your year as it last loaded.
+        {/* Only its dates tell an earlier year from this one. */}
+        {isPast
+          ? `${interval}. You are offline.`
+          : 'You are offline. This is your year as it last loaded.'}
       </span>
     )
-  if (isPast)
-    return `${formatCalendarDay(firstDay)} – ${formatCalendarDay(lastDay)}`
+  if (isNewAccount) return 'A day gets its color when you finish a line.'
+  if (isPast) return interval
   return hasDays
     ? `From ${formatCalendarDay(firstDay)} until today. Choose a day.`
     : 'The last 365 days'
@@ -461,11 +470,15 @@ function ActivityStatus({
   isRetriedAbove: boolean
   onRetry: (button: HTMLButtonElement) => void
 }) {
+  // A year with lines says it below its heading.
+  if (isPaused && total > 0) return null
   if (isPaused)
-    // A year that is there already says it below the heading.
-    return hasData ? null : (
+    return (
       <p role="status" className="text-sm text-muted-foreground">
-        Activity will load when you’re back online.
+        {/* In the place of the sentence about an empty year, which can be wrong by now. */}
+        {hasData
+          ? 'You are offline. This is your year as it last loaded.'
+          : 'Activity will load when you’re back online.'}
       </p>
     )
   if (isError && isRetriedAbove)
@@ -577,7 +590,7 @@ function YearSteps({
  * Names the numbers behind the five colors and the ring of the best day.
  * {@link ContributionGraph} shows it below the grid.
  * @param isOneCategory - The names are for whole days, so beside one category only the numbers stand there.
- * @param hasPeaks - An empty year has no fullest day, and the legend explains only what stands there.
+ * @param hasPeaks - Whether a day has the ring, because the legend explains only what stands there.
  * @param startDay - The day of the first line, when it is known. The days before it are paler, because nobody rested
  * then, and the legend names them when the year has some.
  * @param firstDay - Where the year begins.

@@ -52,6 +52,45 @@ test('without a connection the line below the heading says how old the year is',
   expect(screen.getAllByText(/as it last loaded/)).toHaveLength(1)
 })
 
+// Value: protects=nobody takes another year for this one; fails_when=an earlier year loses its dates when the connection goes; no_claim=the measures, which browser QA covers.
+test('without a connection an earlier year keeps its dates', () => {
+  // Arrange
+  const years = { back: 1, hasEarlier: false, onChange: vi.fn() }
+
+  // Act
+  render(
+    <ContributionGraph
+      activity={{ ...ACTIVITY, isPaused: true }}
+      years={years}
+    />,
+  )
+
+  // Assert
+  expect(
+    screen.getByText(/^December 31, 2025 – .*\. You are offline\.$/),
+  ).toBeVisible()
+})
+
+test('without a connection a new account reads that its empty year is the last one that loaded', () => {
+  // Act
+  render(
+    <ContributionGraph
+      activity={{
+        ...ACTIVITY,
+        dataByDate: new Map(),
+        total: 0,
+        isPaused: true,
+      }}
+      isNewAccount
+    />,
+  )
+
+  // Assert
+  expect(
+    screen.getByText('You are offline. This is your year as it last loaded.'),
+  ).toBeVisible()
+})
+
 // Value: protects=two numbers on one page do not contradict each other; fails_when=the Journal shows 34 found lines and Activity counts 829 without a word; no_claim=the number of the Journal.
 test.each([['?search=bank'], ['?period=week']])(
   'beside a Journal that is narrowed by %s, Activity says that it counts every line',
@@ -64,6 +103,20 @@ test.each([['?search=bank'], ['?period=week']])(
 
     // Assert
     expect(screen.getByText('2 finished lines, found or not')).toBeVisible()
+  },
+)
+
+test.each([['?period=all'], ['?search=%20']])(
+  'an address with %s narrows nothing, and Activity says nothing about it',
+  (query) => {
+    // Arrange
+    window.history.replaceState(null, '', `/home${query}`)
+
+    // Act
+    render(<ContributionGraph activity={ACTIVITY} />)
+
+    // Assert
+    expect(screen.getByText('2 finished lines')).toBeVisible()
   },
 )
 
@@ -84,8 +137,33 @@ test('the legend names the days before the first line only when the year has som
   expect(screen.getByText('Before your first line')).toBeVisible()
 })
 
-// Value: protects=a new account reads only what it sees; fails_when=the legend explains the fullest day of a year without a line; no_claim=the steps of a new account.
-test('the legend of an empty year explains no fullest day', () => {
+// Value: protects=the legend explains only what stands there; fails_when=it names a fullest day, and no day has the ring; no_claim=which day is the fullest.
+test('the legend names the fullest day only when a day has the ring', () => {
+  // Act: a month with one day of lines has no fullest one.
+  const { rerender } = render(<ContributionGraph activity={ACTIVITY} />)
+
+  // Assert
+  expect(screen.queryByText('Fullest day of the month')).toBeNull()
+
+  // Act
+  rerender(
+    <ContributionGraph
+      activity={{
+        ...ACTIVITY,
+        dataByDate: new Map([
+          ...ACTIVITY.dataByDate,
+          ['2026-12-29', { date: '2026-12-29', count: 1, categories: [] }],
+        ]),
+      }}
+    />,
+  )
+
+  // Assert
+  expect(screen.getByText('Fullest day of the month')).toBeVisible()
+})
+
+// Value: protects=a new account reads what it sees; fails_when=the legend explains a fullest day, or leaves out the pale days that are all of its year; no_claim=the steps of a new account.
+test('the legend of an empty year explains its pale days and no fullest day', () => {
   // Act
   render(
     <ContributionGraph
@@ -95,6 +173,6 @@ test('the legend of an empty year explains no fullest day', () => {
   )
 
   // Assert
-  expect(screen.getByText('full day')).toBeVisible()
+  expect(screen.getByText('Before your first line')).toBeVisible()
   expect(screen.queryByText('Fullest day of the month')).toBeNull()
 })

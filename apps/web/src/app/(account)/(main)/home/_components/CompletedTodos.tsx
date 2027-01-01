@@ -161,7 +161,7 @@ function JournalSearch({
 }) {
   useCycleEffect(() => {
     // An empty field that still hides lines would lie. Who types another word does it before the time is up.
-    if (value !== '' || applied === '') return
+    if (value.trim() !== '' || applied === '') return
     const timer = setTimeout(onClear, EMPTY_SHOWS_ALL_AFTER_MS)
     return (): void => clearTimeout(timer)
   }, [value, applied, onClear])
