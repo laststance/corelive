@@ -16,6 +16,11 @@ const owners = [
     directory: 'apps/desktop',
     config: 'vitest.config.electron.ts',
   },
+  {
+    prefix: 'apps/web/e2e/',
+    directory: 'apps/web',
+    config: 'vitest.config.e2e.ts',
+  },
   { prefix: 'apps/web/', directory: 'apps/web', config: 'vitest.config.ts' },
   {
     prefix: 'packages/desktop-contract/',

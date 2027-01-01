@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      e2e-runs:
+        description: How many times in a row the E2E tests run
+        type: choice
+        options: ['1', '20']
 
 permissions:
   contents: read
@@ -35,3 +41,26 @@ jobs:
           } > apps/web/.env
       - name: Build
         run: pnpm build
+
+      - name: Install the browsers
+        run: pnpm exec playwright-core install --with-deps --only-shell chromium webkit
+      - name: Look for public pages that are wider than their window
+        run: |
+          pnpm start &
+          trap 'kill %1' EXIT
+          timeout 30 bash -c 'until curl -sf -o /dev/null http://localhost:4991; do sleep 1; done'
+          pnpm qa:widths http://localhost:4991
+
+      - name: Start PostgreSQL
+        run: docker compose up -d postgres --wait
+      - name: Use the website as a person does
+        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:web; done
+        env:
+          RUNS: ${{ inputs.e2e-runs || '1' }}
+      - name: Keep the pages and the log of a failed test
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-web-failures
+          path: apps/web/e2e/failures
+          if-no-files-found: ignore

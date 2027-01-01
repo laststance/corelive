@@ -75,6 +75,23 @@ The start page of the website shows pictures of the real app. After a change of 
 
 `pnpm dmg:picture` draws the picture in the window of the DMG. Run it after a change of the places of the icons in `apps/desktop/electron-builder.json`.
 
+### Use the website as a person does
+
+`pnpm test:e2e:web` builds the website, starts it with an empty database, and uses its pages in Chromium and in WebKit, the engine of Safari. Nothing appears on the screen. CI runs it on every pull request. Before the first run:
+
+```sh
+docker compose up -d
+pnpm exec playwright-core install chromium webkit
+```
+
+To run one test, name a part of its title: `pnpm test:e2e:web -t "after midnight"`. To run one engine, add `--project chromium`.
+
+Each test has an account of its own. No other service gets a request: `apps/web/e2e/server/internet.ts` plays Clerk, which signs people in, and GitHub, which has the releases. Each run makes a database for itself and deletes it afterwards. The tests refuse to start on any other one.
+
+A failure prints what the test expected and what it saw. `apps/web/e2e/failures` then has the log of the website and a picture of each page, in a folder with the title of the test. In CI, they are in the artifact `e2e-web-failures` of the run.
+
+To see whether a test fails by chance, start the workflow `Build` by hand with `e2e-runs` set to 20.
+
 ### Release the Mac app
 
 1. Set the version in `apps/desktop/package.json`, and add the changes to `CHANGELOG.md`.
