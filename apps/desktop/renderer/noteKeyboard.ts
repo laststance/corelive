@@ -42,19 +42,22 @@ export function focusHeading(heading: HTMLElement | null): void {
  * - A press of the pointer leaves the focus in the note. So only the Tab key leads to a button, where Space and
  *   Return press it. While a word is not confirmed, such as a Japanese one, the press ends it by taking the focus.
  * - Escape leaves a view, also when the focus is on a button above it.
+ * - While another note is being opened, nothing has the focus, and what is typed is kept for that note.
  *
  * {@link NativeEditor} uses it. Main only gives the window the keyboard, and never decides about a part of it.
  * @param note - The field of the note. It keeps its caret while it is hidden.
  * @param view.title - The id of the heading of the view over the note, or null while the note stands there.
  * @param view.onLeave - Closes that view.
  * @param isLeavingNote - Whether another note is being opened. The next letters would go into the one before.
+ * @param onEarlyKey - Gets each letter, Return and Backspace that is typed meanwhile.
  * @returns Puts the focus back to the caret of the note, or to the view over it.
- * @example const goBack = useNoteKeyboard(textarea, { title: null, onLeave: showNote }, isLeavingNote)
+ * @example const goBack = useNoteKeyboard(textarea, { title: null, onLeave: showNote }, isLeavingNote, onEarlyKey)
  */
 export function useNoteKeyboard(
   note: RefObject<HTMLTextAreaElement | null>,
   { title, onLeave }: { title: string | null; onLeave: () => void },
   isLeavingNote: () => boolean,
+  onEarlyKey: (key: string) => void,
 ): () => void {
   const standing = useRef(title)
   useLayoutEffect(() => {
@@ -62,7 +65,12 @@ export function useNoteKeyboard(
   }, [title])
   // The heading is read from the ref, because a view can have closed in this very moment.
   const [goBack] = useState(() => (): void => {
-    if (isLeavingNote()) return
+    if (isLeavingNote()) {
+      // The field of a menu that fades out would take the next letters with it.
+      if (document.activeElement instanceof HTMLElement)
+        document.activeElement.blur()
+      return
+    }
     if (standing.current)
       focusHeading(document.getElementById(standing.current))
     else note.current?.focus({ preventScroll: true })
@@ -72,19 +80,26 @@ export function useNoteKeyboard(
     const { key, target } = event
     if (event.defaultPrevented || event.metaKey || event.ctrlKey) return
     if (isIn(target, POPUP)) return
-    if (title) {
+    const isLeaving = isLeavingNote()
+    if (title && !isLeaving) {
       if (key !== 'Escape' || event.isComposing) return
       event.preventDefault()
       onLeave()
       return
     }
     if (isIn(target, FIELD)) return
-    // Without any focus, each key that writes is meant for the note.
+    // Without any focus, each key that writes is meant for the note. A button that leads to another one is pressed already.
     const isMeant =
-      target === document.body
+      target === document.body || isLeaving
         ? /^(.|Enter|Backspace)$/u.test(key)
         : /^\S$/u.test(key)
-    if (!isMeant || isLeavingNote()) return
+    if (!isMeant) return
+    if (isLeaving) {
+      event.preventDefault()
+      // The key that chose the note can still be down.
+      if (!event.repeat) onEarlyKey(key)
+      return
+    }
     const field = note.current
     field?.setSelectionRange(field.selectionEnd, field.selectionEnd)
     // The field has the focus before the browser writes the letter.

@@ -190,8 +190,24 @@ export function useEditorInput(options: {
     options.onKeep(textarea, lineAtCaret(value, selectionStart))
     textarea.focus()
   }
+  /** Writes what was typed before this note was open, as if its keys came now. */
+  const writeEarlyLetters = (text: string): void => {
+    const field = options.ref.current
+    if (!field) return
+    // Nobody has seen yet what is selected in this note.
+    const caret = field.selectionEnd
+    field.setSelectionRange(caret, caret)
+    if (
+      !text.startsWith('\n') &&
+      leaveFinishedLine(field, text.length, text) !== 'same-line'
+    )
+      return
+    pendingEdit.current = { start: caret, end: caret }
+    document.execCommand('insertText', false, text)
+  }
   return {
     handleKeepLineClick,
+    writeEarlyLetters,
     textareaProps: {
       ref: options.ref,
       value: options.value,
