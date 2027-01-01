@@ -35,7 +35,7 @@
 
 ### Known faults
 
-- Letters that you type in the tenth of a second in which another note opens are lost ([#453](https://github.com/laststance/corelive/issues/453)).
+- Letters that you type while another note opens are lost. That takes about a tenth of a second, and longer on a busy Mac ([#453](https://github.com/laststance/corelive/issues/453)).
 - **Edit ▸ Undo** does nothing right after ⌘Return; ⌘Z works ([#341](https://github.com/laststance/corelive/issues/341)).
 - When you correct a finished line and then press **Undo** in Details, the old words come back in a line of their own ([#399](https://github.com/laststance/corelive/issues/399)).
 - When you type into a line in the same moment in which Undo opens it, the line can stay struck without its record. Its words stay ([#407](https://github.com/laststance/corelive/issues/407)).
