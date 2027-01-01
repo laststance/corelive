@@ -473,6 +473,71 @@ test('the words of an open search are there again after the page was loaded anew
   expect(screen.getByRole('combobox')).toHaveValue('font')
 })
 
+// Value: protects=a word that somebody types before the data is there; fails_when=the words of a wrong address take its
+// place when the data arrives, or when the search opens again; no_claim=which words an address has.
+test('a word that is typed while the data loads stays, also beside the words of a wrong address', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const data = Promise.withResolvers<Response>()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => data.promise),
+  )
+  render(<HelpSearch words={['export', 'notes']} />)
+  await user.click(screen.getByRole('button', { name: 'Search the help' }))
+  await user.keyboard('und')
+
+  // Act
+  await act(async () => data.resolve(Response.json(listSearchEntries())))
+  await user.keyboard('o')
+
+  // Assert
+  expect(screen.getByRole('combobox')).toHaveValue('undo')
+  expect(screen.getAllByRole('option')[0]).toHaveTextContent(/undo/i)
+
+  // Act
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: 'Search the help' }))
+
+  // Assert
+  expect(screen.getByRole('combobox')).toHaveValue('undo')
+})
+
+// Value: protects=the words of a wrong address for somebody who opens the search before its data is there; fails_when=the
+// words come only after closing and opening again, or the next letter stands behind them in place of replacing them;
+// no_claim=which words an address has.
+test('the words of a wrong address come into an open search with the data, and the next letter replaces them', async () => {
+  // Arrange: the search is open, with the word of an earlier one
+  const user = userEvent.setup()
+  sessionStorage.setItem('corelive-help-search', 'font')
+  const data = Promise.withResolvers<Response>()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => data.promise),
+  )
+  render(<HelpSearch words={['export', 'notes']} />)
+  await user.click(screen.getByRole('button', { name: 'Search the help' }))
+  const field = screen.getByRole('combobox')
+  expect(field).toHaveValue('font')
+
+  // Act
+  await act(async () => data.resolve(Response.json(listSearchEntries())))
+
+  // Assert
+  expect(field).toHaveValue('export notes')
+  expect(
+    screen.getByRole('option', {
+      name: /^How do I open and save text files\?/,
+    }),
+  ).toBeVisible()
+
+  // Act
+  await user.keyboard('undo')
+
+  // Assert
+  expect(field).toHaveValue('undo')
+})
+
 // Value: protects=people who use the keyboard on the links below the field; fails_when=Enter there opens a result or
 // does nothing; no_claim=nothing beyond protects.
 test('Enter on a button of the search presses that button and opens no result', async () => {

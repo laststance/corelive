@@ -11,7 +11,7 @@ export const LINK_WAIT_ROOM = 'relative px-6'
  *
  * It stands inside the `Link` of a button with {@link LINK_WAIT_ROOM}. A page that is there at once shows nothing, and the
  * words stay where they are. Without a connection it turns until the page opens or the press is given up; what it
- * waits for is said by {@link OfflineNotice}. {@link WrongAddress} and `WrongHelpAddress` use it.
+ * waits for is said by {@link OfflineNotice}. {@link WrongAddress} uses it.
  * @example <Button asChild className={LINK_WAIT_ROOM}><Link href="/help"><LinkWait />Help</Link></Button>
  */
 export function LinkWait() {

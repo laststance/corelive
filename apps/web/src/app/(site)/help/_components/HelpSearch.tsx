@@ -2,7 +2,14 @@
 
 import { Search } from 'lucide-react'
 import { usePathname } from 'next/navigation'
-import { Fragment, useMemo, useRef, useState, type MouseEvent } from 'react'
+import {
+  Fragment,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -121,12 +128,23 @@ function Marked({ text, words }: { text: string; words: string[] }) {
  * The start page and the frame of all other help pages show it once. ⌘K opens it from everywhere on
  * the page. No single letter does, because people who speak to their computer would open it by
  * accident (WCAG 2.1.4). The data loads when the search opens for the first time.
+ * Before the scripts run, and without them, a press leads to the list of all questions.
  * @param className - Size of the button that looks like a field.
+ * @param words - What the person is probably looking for, from a wrong address. The field takes these words as soon as
+ * it is sure that the help has all of them. It never moves, and nothing says so when the data does not arrive.
  * @example <HelpSearch className="h-12 max-w-xl" />
+ * @example <HelpSearch words={['export', 'notes']} />
  */
-export function HelpSearch({ className }: { className?: string }) {
+export function HelpSearch({
+  className,
+  words: wanted = [],
+}: {
+  className?: string
+  words?: readonly string[]
+}) {
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [hasTyped, setHasTyped] = useState(false)
   const [index, setIndex] = useState<Index>({ state: 'none' })
   /** The result that Enter opens; a new query starts at the first one again. */
   const [chosen, setChosen] = useState('')
@@ -170,7 +188,19 @@ export function HelpSearch({ className }: { className?: string }) {
     window.addEventListener('online', loadAgain)
     return (): void => window.removeEventListener('online', loadAgain)
   }, [index.state])
-  const open = (word = readLastWord()): void => {
+  const wantedQuery = wanted.join(' ')
+  useCycleEffect(() => {
+    if (wantedQuery !== '') void load()
+  }, [wantedQuery])
+  /** The wanted words, when the search has an answer to all of them. */
+  const answered = useMemo((): string => {
+    if (index.state !== 'ready' || wantedQuery === '') return ''
+    const { total, isClose } = findHelp(index.entries, wantedQuery)
+    return total > 0 && !isClose ? wantedQuery : ''
+  }, [index, wantedQuery])
+  /** What the field offers, until somebody has typed something better. */
+  const offered = hasTyped ? '' : answered
+  const open = (word = offered || readLastWord()): void => {
     const { activeElement } = document
     // A search that still fades out has the focus itself, and gives it back to what had it before.
     if (!panel.current)
@@ -195,6 +225,13 @@ export function HelpSearch({ className }: { className?: string }) {
   useCycleEffect(() => {
     if (isOpen) startTyping()
   }, [isOpen])
+
+  // The data can come when the search is open already. Nobody has typed yet, so the words of the address come in with
+  // it, selected and before the next key: a letter that somebody types always replaces them.
+  if (isOpen && offered !== '' && query !== offered) setQuery(offered)
+  useLayoutEffect(() => {
+    if (offered !== '') panel.current?.querySelector('input')?.select()
+  }, [offered, query])
 
   /** The next search starts with the same word. */
   const close = (): void => {
@@ -276,32 +313,45 @@ export function HelpSearch({ className }: { className?: string }) {
 
   return (
     <>
-      <Button
-        ref={button}
-        variant="outline"
-        aria-keyshortcuts="Meta+K Control+K"
-        onClick={({ currentTarget }) => {
-          // Safari does not do it, and the closed search returns to where the keyboard was.
-          currentTarget.focus()
-          open()
-        }}
-        // A moment before the press, so that the first letter already finds something.
-        onPointerEnter={() => void load()}
-        onFocus={() => void load()}
-        className={cn(
-          'h-10 w-full justify-start gap-2 px-3 font-normal text-muted-foreground noscript:hidden',
-          className,
-        )}
-      >
-        <Search aria-hidden="true" />
-        Search the help
-        <span
-          aria-hidden="true"
-          className="ml-auto max-sm:hidden pointer-coarse:hidden"
+      {/* A form, because the browser sends it without any script. */}
+      <form action={QUESTIONS_URL} className="contents">
+        <Button
+          ref={button}
+          type="submit"
+          variant="outline"
+          aria-keyshortcuts="Meta+K Control+K"
+          onClick={(event) => {
+            event.preventDefault()
+            // Safari focuses the part of the page around it, and the closed search returns to where the keyboard was.
+            event.currentTarget.focus()
+            open()
+          }}
+          // A moment before the press, so that the first letter already finds something.
+          onPointerEnter={() => void load()}
+          onFocus={() => void load()}
+          className={cn(
+            'h-10 w-full justify-start gap-2 px-3 font-normal text-muted-foreground',
+            className,
+          )}
         >
-          ⌘K
-        </span>
-      </Button>
+          <Search aria-hidden="true" />
+          <span className="truncate">
+            Search the help
+            {offered ? (
+              <>
+                {' for '}
+                <span className="text-foreground">“{offered}”</span>
+              </>
+            ) : null}
+          </span>
+          <span
+            aria-hidden="true"
+            className="ml-auto max-sm:hidden pointer-coarse:hidden"
+          >
+            ⌘K
+          </span>
+        </Button>
+      </form>
       <Dialog open={isOpen} onOpenChange={(next) => (next ? open() : close())}>
         <DialogContent
           ref={panel}
@@ -365,6 +415,7 @@ export function HelpSearch({ className }: { className?: string }) {
                   setQuery(next)
                   // Not only when it closes, because a page can also load itself again.
                   keepLastWord(next)
+                  setHasTyped(true)
                   setChosen('')
                 }}
                 placeholder="What are you looking for?"
