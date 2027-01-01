@@ -1406,23 +1406,45 @@ test.each(['synced', 'syncing', 'waiting'] as const)(
   },
 )
 
-// Value: protects=knowing that lines are not on CoreLive Dashboard yet; fails_when=the count is missing, or the words say "Offline" with a connection; no_claim=why they wait, which Details says.
+// Value: protects=knowing that lines are not on CoreLive Dashboard yet; fails_when=the count is missing, the words say "Offline" with a connection, or a line that is sent at once moves the words below the note; no_claim=why they wait, which Details says.
 test.each(['synced', 'syncing'] as const)(
-  'with a connection, lines that wait are counted and nothing says offline (%s)',
+  'with a connection, lines are counted when they wait for long, and nothing says offline (%s)',
   async (state) => {
-    // Arrange / Act
-    mountEditor('ready', false, false, true, 'light', {
-      state,
-      waitingCount: 2,
-      lastSyncedAt: null,
-      boundEmail: 'owner@example.com',
-    })
+    // Arrange
+    const user = { boundEmail: 'owner@example.com', lastSyncedAt: null }
+    const { host, publish } = mountEditor(
+      'ready',
+      false,
+      false,
+      true,
+      'light',
+      { ...user, state, waitingCount: 2 },
+    )
     await screen.findByRole('textbox', { name: 'Write one thing' })
+    const status = screen.getByLabelText('Writing status')
+
+    // Assert: most lines are sent within a second
+    expect(status).toHaveTextContent(/^Saved on this Mac$/)
 
     // Assert
-    const status = screen.getByLabelText('Writing status')
-    expect(status).toHaveTextContent('2 changes wait to sync')
+    await waitFor(
+      () => expect(status).toHaveTextContent('2 changes wait to sync'),
+      { timeout: 4_000 },
+    )
     expect(status).not.toHaveTextContent(/offline/i)
+
+    // Act
+    const snapshot = await host.snapshot()
+    if (snapshot.phase !== 'ready') throw new Error('Editor is not ready')
+    act(() =>
+      publish({
+        ...snapshot,
+        sync: { ...user, state: 'synced', waitingCount: 0 },
+      }),
+    )
+
+    // Assert
+    expect(status).toHaveTextContent(/^Saved on this Mac$/)
   },
 )
 

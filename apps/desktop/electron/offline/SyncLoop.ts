@@ -158,6 +158,7 @@ export class SyncLoop {
     if (!transport) return
     if (!(await this.recoverOrRefreshCategories(context, transport, signal)))
       return
+    if (this.failures) this.options.onStatus('syncing', context.generation)
     await this.drainBatches(context, transport, signal)
     if (!this.current(context)) return
     const sendable = await this.countSendable(context)
@@ -280,7 +281,8 @@ export class SyncLoop {
       if (token.status === 'unavailable') this.failures++
       return null
     }
-    this.options.onStatus('syncing', context.generation)
+    // After a failed pass only an answer of the Dashboard proves the connection, see `syncPass`.
+    if (!this.failures) this.options.onStatus('syncing', context.generation)
     return this.options.transport(token.credential.token)
   }
 

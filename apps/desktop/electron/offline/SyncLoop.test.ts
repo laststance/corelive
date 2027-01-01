@@ -247,6 +247,39 @@ test('Undo while a create is in flight preserves the original request and follow
   expect(view.today.total).toBe(0)
 })
 
+// Value: protects=steady words about the connection; fails_when=each new try says that the Mac is connected, until it fails again; no_claim=how long the tries are apart.
+test('after a pass that did not reach the Dashboard, only an answer counts as a connection', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  const answer = fixture.transport.bootstrap.getMockImplementation()!
+  fixture.transport.bootstrap.mockRejectedValue(new Error('fetch failed'))
+  const offline = fixture.nextStatus('offline')
+  fixture.loop.wake()
+  await offline
+  fixture.onStatus.mockClear()
+
+  // Act
+  const offlineAgain = fixture.nextStatus('offline')
+  fixture.loop.wake()
+  await offlineAgain
+
+  // Assert
+  expect(fixture.onStatus.mock.calls).toEqual([['offline', 1]])
+
+  // Act
+  fixture.transport.bootstrap.mockImplementation(answer)
+  const idle = fixture.nextStatus('idle')
+  fixture.loop.wake()
+  await idle
+
+  // Assert
+  expect(fixture.onStatus.mock.calls).toEqual([
+    ['offline', 1],
+    ['syncing', 1],
+    ['idle', 1],
+  ])
+})
+
 test('authentication rejection pauses synchronization while the durable local writing remains openable', async () => {
   // Arrange
   const fixture = await createFixture()
