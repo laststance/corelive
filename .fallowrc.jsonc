@@ -12,6 +12,8 @@
     // Bundled by scripts/build-chrome-extension.mjs and loaded by Chrome.
     "apps/desktop/chrome-extension/main.ts",
     "apps/desktop/scripts/build-chrome-extension.mjs",
+    // Run by .github/workflows/release-chrome-extension.yml with Node alone.
+    "apps/desktop/scripts/submit-chrome.mjs",
     // Standalone sandbox entry bundled by scripts/build-offline-preloads.mjs.
     "apps/desktop/electron/preload-offline-editor.ts",
     "apps/desktop/electron/preload-settings.ts",

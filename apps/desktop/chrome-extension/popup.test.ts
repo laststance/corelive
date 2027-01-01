@@ -209,12 +209,146 @@ test('without a connection the popup says where to turn it on', async () => {
 
   // Assert
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'Turn on “Chrome extension” in CoreLive → Settings → Chrome.',
+    'Turn on “Chrome extension” in the settings of CoreLive for Mac.',
   )
   expect(screen.getByRole('combobox', { name: 'Category' })).toHaveDisplayValue(
     'Not available',
   )
   expect(screen.getByRole('button', { name: 'Add to finished' })).toBeDisabled()
+})
+
+// Value: protects=a person whose CoreLive is older than their extension; fails_when=they are asked to open what is open, or to turn on what is on; no_claim=Chrome's exact error, which its page about native messaging names.
+test('a CoreLive that does not know this extension has to be updated', async () => {
+  // Arrange / Act
+  await openPopup([
+    new Error('Access to the specified native messaging host is forbidden.'),
+  ])
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    /^Update CoreLive for Mac, then try again\.$/,
+  )
+  expect(screen.getByRole('button', { name: 'Add to finished' })).toBeDisabled()
+})
+
+// Value: protects=changing the page after Chrome could not start the helper; fails_when=the form is locked and Help is hidden as if the page might have been added; no_claim=how the helper changes while the popup is open.
+test.each([
+  {
+    error: 'Access to the specified native messaging host is forbidden.',
+    message: 'Update CoreLive for Mac, then try again.',
+  },
+  {
+    error: 'Failed to start native messaging host.',
+    message: 'Open CoreLive and try again.',
+  },
+])(
+  'after "$error" nothing was added, so the title can be changed',
+  async ({ error, message }) => {
+    // Arrange
+    const { user } = await openPopup([CATEGORIES, new Error(error)])
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Add to finished' }))
+
+    // Assert
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByRole('link', { name: 'Help' })).toBeVisible()
+    const title = screen.getByRole('textbox', { name: 'Finished line' })
+    await user.type(title, '!')
+    expect(title).toHaveValue('How trees grow!')
+  },
+)
+
+// Value: protects=the way from a message to what helps; fails_when=the link is missing, leads elsewhere, or takes the place of the page that is read; no_claim=that the page answers, which the tests of the listing cover.
+test.each([
+  {
+    why: 'the switch is off',
+    answers: [new Error('Specified native messaging host not found.')],
+  },
+  {
+    why: 'CoreLive is too old',
+    answers: [
+      new Error('Access to the specified native messaging host is forbidden.'),
+    ],
+  },
+  {
+    why: 'CoreLive is closed',
+    answers: [{ ok: false, reason: 'app-unavailable' }],
+  },
+  {
+    why: 'the page is no web page',
+    answers: [],
+    url: 'chrome://extensions/',
+  },
+])(
+  'when $why, Help leads to the page about it in a new tab',
+  async ({ answers, url }) => {
+    // Arrange / Act
+    await openPopup(answers, { url: url ?? 'https://example.com/trees' })
+
+    // Assert
+    const help = screen.getByRole('link', { name: 'Help' })
+    expect(help).toBeVisible()
+    expect(help).toHaveAttribute(
+      'href',
+      'https://www.corelive.app/help/chrome-does-not-add',
+    )
+    expect(help).toHaveAttribute('target', '_blank')
+  },
+)
+
+// Value: protects=a window that says only what is needed; fails_when=Help stands there while nothing is wrong; no_claim=none beyond protects.
+test('Help stands only below a message about a problem', async () => {
+  // Arrange
+  const { user } = await openPopup([
+    CATEGORIES,
+    { ok: false, reason: 'refused' },
+    { ok: true, path: 'Work' },
+  ])
+  expect(screen.queryByRole('link', { name: 'Help' })).toBeNull()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Add to finished' }))
+
+  // Assert
+  expect(await screen.findByRole('link', { name: 'Help' })).toBeVisible()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Add to finished' }))
+
+  // Assert
+  expect(await screen.findByText('Added to Work.')).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Help' })).toBeNull()
+})
+
+// Value: protects=one finished line for one page; fails_when=Help is offered while the page may have been added, because its new tab closes the popup and the next one would add the page again; no_claim=that Chrome closes the popup.
+test('while nobody knows whether the page was added, no link leads away', async () => {
+  // Arrange
+  const { user } = await openPopup([
+    CATEGORIES,
+    { ok: false, reason: 'result-unknown' },
+    { ok: false, reason: 'app-unavailable' },
+  ])
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Add to finished' }))
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'CoreLive did not answer. Press again; the page is added only once.',
+  )
+  expect(screen.queryByRole('link', { name: 'Help' })).toBeNull()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Add to finished' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Open CoreLive and try again.',
+    ),
+  )
+  expect(screen.queryByRole('link', { name: 'Help' })).toBeNull()
 })
 
 // Value: protects=the way out when the switch is on; fails_when=the reader is sent to a switch that is on already; no_claim=which answer the helper gives, which chromeHost covers.

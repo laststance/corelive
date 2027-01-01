@@ -9,8 +9,10 @@
 /**
  * The word for the stage. When it is empty, no screen has it any more.
  *
- * Nothing can read it in the title of the DMG (`electron-builder.json`), in the README, in PRODUCT.md and in
- * the article `alpha` of the help, so these change by hand. `scripts/release-stage.test.ts` names them.
+ * Nothing can read it in the title of the DMG (`electron-builder.json`), in the README, in PRODUCT.md, in
+ * the article `alpha` of the help and in the listing of the Chrome Web Store (`listing.md`), so these change by
+ * hand. `scripts/release-stage.test.ts` names them. The promo pictures of that listing read it, but somebody has
+ * to draw them again with `pnpm store:pictures` and upload them.
  */
 export const RELEASE_STAGE: string = 'Alpha'
 
