@@ -185,6 +185,7 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'Rest day',
           text: 'A day without a finished line in the chart. Click it to open the day.',
+          fromData: ['DailyCompletionsChart.tsx: name'],
         },
         {
           name: 'The list of days',
@@ -280,7 +281,7 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'All categories',
           covers: ['Filter finished lines by category'],
-          text: 'Shows only the finished lines of a category.',
+          text: 'Shows only the finished lines of a category. While it does, “All categories” beside “Activity” shows all of them again.',
           choices: ['All categories'],
           starts: 'All categories',
           isOnlyPrompt: true,

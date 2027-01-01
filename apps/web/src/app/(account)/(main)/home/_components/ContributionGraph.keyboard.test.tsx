@@ -222,7 +222,7 @@ test('beside one category, a day without its lines is no rest day', () => {
 })
 
 // Value: protects=the way back from one category where its number stands; fails_when=Activity names a category and only the Journal far below can leave it; no_claim=the lines that the Journal loads then.
-test('"Show all" beside Activity goes back to all categories and keeps the focus in Activity', async () => {
+test('"All categories" beside Activity goes back to all categories and keeps the focus in Activity', async () => {
   // Arrange
   window.history.replaceState(null, '', '/home?search=milk&category=1')
   render(
@@ -233,7 +233,7 @@ test('"Show all" beside Activity goes back to all categories and keeps the focus
   )
 
   // Act
-  await userEvent.click(screen.getByRole('button', { name: 'Show all' }))
+  await userEvent.click(screen.getByRole('button', { name: 'All categories' }))
 
   // Assert
   expect(window.location.search).toBe('?search=milk')

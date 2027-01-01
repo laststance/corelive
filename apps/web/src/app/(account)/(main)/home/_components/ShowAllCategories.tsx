@@ -23,13 +23,12 @@ export function ShowAllCategories({
       type="button"
       variant="link"
       className={INLINE_BUTTON_CLASS}
-      title="Show all categories"
       onClick={() => {
         updateJournalUrl({ category: '', direct: '' })
         headingRef.current?.focus({ preventScroll: true })
       }}
     >
-      Show all
+      All categories
     </Button>
   )
 }

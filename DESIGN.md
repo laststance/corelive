@@ -390,7 +390,7 @@ Motion shows what changed and then stops. Today Ember, an optional cell above th
 CoreLive speaks like a quiet companion. It uses short, plain sentences and says what happened.
 
 - A line that is done is a **finished line**, on every screen. The app never calls it a task, a keep, a win, or an entry.
-- The heatmap says "2 finished lines, good day". A day without one is a "rest day".
+- The heatmap says "2 finished lines, good day". A day without one is a "rest day". Beside one category it gives only the number ("no finished line in Work"), because the day can have been full with other lines.
 - The first screen says "Write one thing. ⌘ return finishes it." In the app, a key has the name that is printed on it.
 - An error says what happened, what is safe, and what to press. It promises only what someone has checked.
 - The year in review gives sums ("Year-in-Review"). It never says what is missing.

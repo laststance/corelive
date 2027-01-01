@@ -57,7 +57,11 @@ function EmptyDayMarkers({ days, categoryName, onOpenDay }: DayControlsProps) {
         <g
           key={date}
           className="cursor-pointer"
-          aria-label={`${categoryName === undefined ? 'Rest day' : `No finished line in ${categoryName}`}, ${formatCalendarDay(date)}`}
+          aria-label={
+            categoryName === undefined
+              ? `Rest day, ${formatCalendarDay(date)}`
+              : `${describeActivityDay(0, { categoryName })}, ${formatCalendarDay(date)}`
+          }
           onClick={() => onOpenDay(date)}
         >
           {/* Adjacent days share an edge. Extra vertical space makes a narrow day easier to tap. */}
