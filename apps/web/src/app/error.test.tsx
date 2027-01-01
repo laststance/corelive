@@ -40,7 +40,7 @@ describe('RouteError (route-level error boundary)', () => {
       screen.getByRole('heading', { name: 'This page could not open' }),
     ).toBeVisible()
     expect(
-      screen.getByText('Something went wrong while it loaded.'),
+      screen.getByText('CoreLive had a problem on this page.'),
     ).toBeVisible()
     // A screen reader hears the text, and the keyboard starts at the title.
     expect(screen.getByRole('alert')).toBeVisible()

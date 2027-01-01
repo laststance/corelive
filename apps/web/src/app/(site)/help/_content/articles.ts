@@ -708,6 +708,44 @@ export const TOPICS: readonly Topic[] = [
         words: 'corrupt damaged broken crash restore lost text data backup',
       },
       {
+        slug: 'page-does-not-open',
+        question: 'What if a page of the website does not open?',
+        answer:
+          'Press **Try again**. A failed page does not delete finished lines. If you just changed something, check it when the page is back.',
+        ways: [
+          {
+            title: '“You are offline”',
+            text: 'Your browser sees no network. Turn Wi-Fi on, or plug the cable in. The page then opens by itself. You can go on writing in CoreLive on your Mac meanwhile.',
+          },
+          {
+            title: '“This page could not open”',
+            text: 'One page failed. Press **Try again**. If it fails again, open another page, or close the tab and open the page in a new one.',
+          },
+          {
+            title: '“This site could not open”',
+            text: 'The frame of the website failed, so nothing else can be shown. Wait a few minutes, and press **Try again**. An extension of your browser can be the cause, and a private window shows whether it is.',
+          },
+          {
+            title: '“There is no page at this address”',
+            text: 'Look for a typing mistake in the address. Press the page that CoreLive suggests, or look for it with the search of the help.',
+          },
+          {
+            title: '“This browser blocks sign-in”',
+            text: 'CoreLive Dashboard needs cookies to know who you are. Allow cookies and site data for corelive.app in the settings of your browser, and load the page again.',
+          },
+        ],
+        worked: 'You see the page that you wanted.',
+        stuck: [
+          {
+            sign: 'It fails all day?',
+            text: '[Tell us](/help/report-a-problem). The link **Report it on GitHub** on the failed page fills in what we need to find the cause.',
+          },
+        ],
+        related: ['missing-in-dashboard', 'dashboard', 'report-a-problem'],
+        words:
+          'error 404 500 website browser loading blank white offline internet connection broken corelive.app dashboard error page',
+      },
+      {
         slug: 'missing-in-dashboard',
         question: 'Why is a finished line missing in CoreLive Dashboard?',
         answer:

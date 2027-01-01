@@ -3,6 +3,7 @@ import './layout.css'
 import type * as React from 'react'
 
 import { AppSidebar } from '@/components/AppSidebar'
+import { OfflineNotice } from '@/components/OfflineNotice'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { DashboardAppearanceProvider } from '@/providers/DashboardAppearanceProvider'
 
@@ -37,9 +38,10 @@ export default function MainLayout({
         <SidebarInset
           id={MAIN_CONTENT_ID}
           tabIndex={-1}
-          className="min-w-0 outline-none"
+          className="group/page min-w-0 outline-none"
         >
           {children}
+          <OfflineNotice />
         </SidebarInset>
       </SidebarProvider>
     </DashboardAppearanceProvider>

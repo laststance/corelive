@@ -73,6 +73,8 @@ const nextConfig = {
   // Performance optimizations
   experimental: {
     optimizeCss: true,
+    // Without a connection a pressed link waits for it. Otherwise the browser puts its own error page in our place.
+    useOffline: true,
     // Most visitors of the public pages come once. The styles in the page save them a request that
     // blocks the first paint; whoever comes back downloads about 22 KB again (measured in #281).
     inlineCss: true,

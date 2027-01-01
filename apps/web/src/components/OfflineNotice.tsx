@@ -1,0 +1,98 @@
+'use client'
+
+import { usePathname } from 'next/navigation'
+import { useOffline } from 'next/offline'
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react'
+
+import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { useIsOffline } from '@/hooks/useIsOffline'
+import {
+  readWaitingPress,
+  setWaitingPress,
+  subscribeToWaitingPress,
+} from '@/lib/waitingPress'
+
+/** Finds the page of this website that a click asks for in this tab.
+ * @example findPressedPage(event) // => the link "Skill Tree", or null for a link to another website
+ */
+function findPressedPage(event: MouseEvent): HTMLAnchorElement | null {
+  const link =
+    event.target instanceof Element
+      ? event.target.closest<HTMLAnchorElement>('a[href]')
+      : null
+  const isElsewhere =
+    link?.origin !== window.location.origin ||
+    link.target === '_blank' ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey
+  return isElsewhere || link.pathname === window.location.pathname ? null : link
+}
+
+/**
+ * Says at the lower edge of the window that the connection is gone, and which pressed link waits for it.
+ *
+ * Next.js keeps such a press until the connection is back (`experimental.useOffline`), and nothing on the page
+ * would show that. Next.js also notices a network without a way to the website, which the browser calls online. The
+ * layouts of the Dashboard, of the public pages and of the two forms render it, and {@link SiteMessage}. A failed
+ * page says in its own words that there is no connection, so there only a press is worth the notice.
+ * @example <OfflineNotice />
+ */
+export function OfflineNotice() {
+  const hasNoNetwork = useIsOffline()
+  const isOffline = useOffline() || hasNoNetwork
+  const pathname = usePathname()
+  const waiting = useSyncExternalStore(
+    subscribeToWaitingPress,
+    readWaitingPress,
+    () => null,
+  )
+  /** The last pressed link. Its own request can be the first one that finds no way. */
+  const pressed = useRef<string | null>(null)
+  const notePress = useEffectEvent((event: MouseEvent): void => {
+    const link = findPressedPage(event)
+    if (!link) return
+    pressed.current = `“${link.textContent?.trim()}”`
+    if (isOffline) setWaitingPress(pressed.current)
+  })
+  useEffect(() => {
+    const listen = (event: MouseEvent): void => {
+      notePress(event)
+    }
+    document.addEventListener('click', listen, true)
+    return (): void => document.removeEventListener('click', listen, true)
+  }, [])
+  useCycleEffect(() => {
+    if (isOffline && pressed.current !== null) setWaitingPress(pressed.current)
+  }, [isOffline])
+  // The page has opened: now, or at once because the browser had it already.
+  useCycleEffect(
+    () => (): void => {
+      pressed.current = null
+      setWaitingPress(null)
+    },
+    [pathname],
+  )
+
+  return (
+    <div
+      // No `status`, because a page can have one of its own.
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4"
+    >
+      {waiting !== null ? (
+        <p className="type-small rounded-md border bg-card px-4 py-2 text-card-foreground shadow-md">
+          {isOffline
+            ? `${waiting} opens when the connection is back.`
+            : `The connection is back. ${waiting} opens now.`}
+        </p>
+      ) : isOffline ? (
+        <p className="type-small group-has-data-page-failure/page:hidden rounded-md border bg-card px-4 py-2 text-card-foreground shadow-md">
+          {hasNoNetwork
+            ? 'You are offline. Some pages open only when the connection is back.'
+            : 'This website does not answer right now. Some pages open only when it does.'}
+        </p>
+      ) : null}
+    </div>
+  )
+}

@@ -107,7 +107,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(52)
+  expect(pages).toHaveLength(53)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -401,6 +401,7 @@ test('every long article has a list that leads to each of them', async () => {
     'missing-in-dashboard': 'What fits',
     'new-mac': 'On this page',
     'older-notes': 'On this page',
+    'page-does-not-open': 'What fits',
     remove: 'On this page',
     'report-a-problem': 'On this page',
     'skill-tree': 'On this page',
@@ -755,10 +756,12 @@ test('an address without a page gives the 404 page with a search and a way back'
   )
   cleanup()
 
-  // Act / Assert: another address has nothing to do with the help
+  // Act / Assert: another address is no question, and only the search may know what was meant
   vi.mocked(usePathname).mockReturnValue('/helpful')
   render(<NotFound />)
-  expect(screen.queryByRole('button', { name: 'Search the help' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'All questions' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Search for/ })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Search the help' })).toBeVisible()
 })
 
 test('an address with a space is a search for its words', () => {
@@ -818,7 +821,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(46)
+  expect(listArticles()).toHaveLength(47)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -838,8 +841,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 46 questions, 6 lists, 279 names of screens and menus, 102 tools and 29 keys.
-  expect(entries).toHaveLength(462)
+  // 47 questions, 6 lists, 281 names of screens and menus, 102 tools and 29 keys.
+  expect(entries).toHaveLength(465)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',

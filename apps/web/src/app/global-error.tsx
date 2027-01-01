@@ -25,9 +25,20 @@ import {
   type ReactElement,
   useEffect,
   useRef,
-  useState,
   useSyncExternalStore,
 } from 'react'
+
+// It imports nothing but React and files that import nothing else, and the picture is only an address.
+import { SITE_FAILURE_TITLE } from '@/components/failureTitles'
+import {
+  describeFailure,
+  describeLastTry,
+  useRecovery,
+} from '@/hooks/useRecovery'
+import { isConnectionError } from '@/lib/isConnectionError'
+import { forgetTry, isAfterTry, noteTry } from '@/lib/lastTry'
+
+import appIcon from './(site)/_components/app-icon.png'
 
 interface GlobalErrorProps {
   /** The error React caught while rendering the root layout subtree. */
@@ -42,8 +53,9 @@ interface GlobalErrorProps {
  */
 const DARK_RULES = `
   body { background-color: #0a0a0a !important; color: #fafafa !important; }
-  .ge-card { background-color: #171717 !important; border-color: #2e2e2e !important; }
+  .ge-bar, .ge-note { border-color: #2e2e2e !important; }
   .ge-text { color: #a3a3a3 !important; }
+  .ge-ink { color: #fafafa !important; }
   .ge-first { background-color: #e5e5e5 !important; border-color: #e5e5e5 !important; color: #171717 !important; }
   .ge-second { color: #fafafa !important; border-color: #404040 !important; }
 `
@@ -54,7 +66,11 @@ const STYLES = `
   * { box-sizing: border-box; }
   body { margin: 0; }
   .ge-button { font-family: inherit; }
-  .ge-button:focus-visible, .ge-link:focus-visible { outline: 2px solid #737373; outline-offset: 2px; }
+  .ge-button:focus-visible, .ge-link:focus-visible { outline: 2px solid #737373; outline-offset: 0; }
+  .ge-plain { text-decoration: none; }
+  .ge-main { padding-top: 48px; }
+  .ge-title { font-size: 28px; }
+  @media (min-width: 640px) { .ge-main { padding-top: 14vh; } .ge-title { font-size: 36px; } }
   @media (pointer: coarse) { .ge-button { min-height: 44px !important; } .ge-link { display: inline-flex; align-items: center; min-height: 44px; } }
   @media (prefers-color-scheme: dark) { :root:not([data-mode='light']) { ${DARK_RULES} } }
   :root[data-mode='dark'] { ${DARK_RULES} }
@@ -78,74 +94,107 @@ function readSavedMode(): 'light' | 'dark' | undefined {
 // may be exactly what failed to load. Plain values keep the backstop standing.
 // The hex values are hand-matched to the shadcn Default light palette (the
 // registry's oklch tokens converted to sRGB), the applied default theme, without
-// importing a single design token.
+// importing a single design token. The measures are the ones of `SiteMessage`, so
+// that this page looks like the other error pages.
 const pageStyle = {
   minHeight: '100vh',
-  display: 'flex',
-  // The same place as on the other error pages.
-  alignItems: 'flex-start',
-  justifyContent: 'center',
-  padding: '22vh 16px 16px',
   backgroundColor: '#ffffff', // Default --background, oklch(1 0 0)
   color: '#0a0a0a', // Default --foreground, oklch(0.145 0 0)
   fontFamily:
     'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  WebkitFontSmoothing: 'antialiased' as const,
 }
 
-const cardStyle = {
-  maxWidth: '28rem',
+const barStyle = { borderBottom: '1px solid #e5e5e5' } // Default --border, oklch(0.922 0 0)
+
+const columnStyle = {
   width: '100%',
-  border: '1px solid #e5e5e5', // Default --border, oklch(0.922 0 0)
-  borderRadius: '14px',
-  backgroundColor: '#ffffff', // Default --card, oklch(1 0 0); the border lifts it
-  padding: '32px',
-  boxShadow: '0 1px 2px rgba(10, 10, 10, 0.05)',
-}
-
-const titleStyle = {
-  outline: 'none',
-  margin: '0 0 8px',
-  fontSize: '1.125rem',
-  fontWeight: 600,
-}
-
-const descriptionStyle = {
-  margin: '0 0 24px',
-  fontSize: '0.9375rem',
-  textWrap: 'pretty' as const,
-  lineHeight: 1.6,
-  color: '#737373', // Default --muted-foreground, oklch(0.556 0 0); AA on white (4.7:1)
+  maxWidth: '1212px',
+  margin: '0 auto',
+  paddingLeft: '16px',
+  paddingRight: '16px',
 }
 
 const nameStyle = {
-  margin: '0 0 16px',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '8px',
+  minHeight: '64px',
+  fontSize: '1rem',
+  fontWeight: 600,
+  color: 'inherit',
+}
+
+const iconStyle = {
+  borderRadius: '6px',
+  boxShadow: '0 0 0 1px rgba(10, 10, 10, 0.1)',
+}
+
+const messageStyle = { maxWidth: '36rem' }
+
+const titleStyle = {
+  outline: 'none',
+  margin: 0,
+  fontWeight: 600,
+  lineHeight: 1.25,
+  letterSpacing: '-0.025em',
+  textWrap: 'balance' as const,
+}
+
+const descriptionStyle = {
+  margin: '12px 0 0',
+  fontSize: '1.125rem',
+  textWrap: 'pretty' as const,
+  lineHeight: 1.55,
+  color: '#737373', // Default --muted-foreground, oklch(0.556 0 0); AA on white (4.7:1)
+}
+
+const statusStyle = {
+  margin: '8px 0 0',
+  minHeight: '20px',
+  lineHeight: 1.5,
   fontSize: '0.8125rem',
-  fontWeight: 500,
   color: '#737373',
 }
 
 const noteStyle = {
-  margin: '24px 0 0',
+  margin: '40px 0 64px',
+  borderTop: '1px solid #e5e5e5',
+  paddingTop: '16px',
   fontSize: '0.8125rem',
   lineHeight: 1.6,
   color: '#737373',
 }
 
+const lineStyle = { margin: '0 0 4px' }
+
 const linkStyle = {
-  color: 'inherit',
+  color: '#0a0a0a',
   textDecoration: 'underline',
   textUnderlineOffset: '4px',
 }
 
-// Row holding the retry + reload escape side by side.
+// Only for a screen reader.
+const unseenStyle = {
+  position: 'absolute' as const,
+  width: '1px',
+  height: '1px',
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap' as const,
+}
+
 const actionsStyle = {
   display: 'flex',
   flexWrap: 'wrap' as const,
   gap: '8px',
+  marginTop: '24px',
 }
 
 const buttonStyle = {
   appearance: 'none' as const,
+  display: 'inline-flex',
+  alignItems: 'center',
   cursor: 'pointer',
   border: '1px solid #171717',
   borderRadius: '8px',
@@ -153,6 +202,9 @@ const buttonStyle = {
   color: '#fafafa', // Default --primary-foreground, oklch(0.985 0 0)
   fontSize: '0.875rem',
   fontWeight: 500,
+  justifyContent: 'center',
+  // Both words of the first button fit, so the second one stays where it is.
+  minWidth: '96px',
   minHeight: '36px',
   padding: '0 16px',
 }
@@ -164,6 +216,37 @@ const secondaryButtonStyle = {
   color: '#171717',
   border: '1px solid #e5e5e5', // Default --border hairline, calmer than the filled retry
 }
+
+/** Writes the first half of a report, like `createReportUrl` does for the other error pages. Everybody can read a
+ * report, so of the address it gets only the first part, and only when that is one of ours.
+ * @example writeReportUrl('/home', undefined)
+ */
+function writeReportUrl(pathname: string, digest: string | undefined): string {
+  const [page] =
+    /^\/(?:$|(?:download|help|home|login|privacy|settings|sign-up|skill-tree)\b)/.exec(
+      pathname,
+    ) ?? []
+  const facts = [
+    page && `Page: ${page}`,
+    `Time: ${new Date().toISOString()}`,
+    digest && `Code: ${digest}`,
+  ].filter(Boolean)
+  return `https://github.com/laststance/corelive/issues/new?${new URLSearchParams(
+    {
+      title: 'The site could not open',
+      body: `${facts.join('\n')}\n\nWhat I did before:`,
+    },
+  ).toString()}`
+}
+
+/** Only a new document fetches a new bundle. */
+function loadAgain(): void {
+  noteTry()
+  window.location.reload()
+}
+
+/** The address never changes while this page stands there. */
+const neverChanges = (): (() => void) => () => undefined
 
 /**
  * Logs the root-level boundary error once per error to the console — the only
@@ -187,128 +270,168 @@ function useReportRootError(error: Error & { digest?: string }): void {
   }, [error])
 }
 
-/** Tells the page when the connection goes or comes back.
- * @example useSyncExternalStore(subscribeToConnection, () => !navigator.onLine, () => false)
- */
-function subscribeToConnection(onChange: () => void): () => void {
-  window.addEventListener('online', onChange)
-  window.addEventListener('offline', onChange)
-  return (): void => {
-    window.removeEventListener('online', onChange)
-    window.removeEventListener('offline', onChange)
-  }
-}
-
-/** A slow connection needs some seconds to read the data again. Until then the button says "Trying…". */
-const RETRY_TAKES_MS = 5_000
-
 /**
  * Last-resort recovery screen shown when the root layout itself throws; renders
  * its own document. Rendered
  * automatically by Next.js as the global error boundary.
  *
+ * It says and does the same as `error.tsx`. Only "Try again" always loads a new document, because a
+ * retry would draw the same root layout, and only a new document fetches a new bundle.
+ *
  * @param props - Next.js error-boundary props
  * @param props.error - The caught error (its `digest` is set for server errors)
- * @param props.retry - Reads the data again and draws the page again
- * @returns A page with "Try again" and "Reload the page"; the second one also replaces an old bundle
+ * @returns A page with "Try again" and the way to the start page
  * @example
  * // Rendered automatically by Next.js when the root layout subtree throws.
  */
 const GlobalError = function GlobalError({
   error,
-  retry,
 }: GlobalErrorProps): ReactElement {
   useReportRootError(error)
-  const [isTrying, setIsTrying] = useState(false)
-  const [hasFailedAgain, setHasFailedAgain] = useState(false)
-  const isOffline = useSyncExternalStore(
-    subscribeToConnection,
-    () => !navigator.onLine,
-    () => false,
+  const pathname = useSyncExternalStore(
+    neverChanges,
+    () => window.location.pathname,
+    () => '/',
   )
-  const titleRef = useRef<HTMLHeadingElement>(null)
+  const recovery = useRecovery({
+    open: loadAgain,
+    asksFirst: true,
+    hasFailedAgain: isAfterTry,
+    reopen: loadAgain,
+  })
+  const { state, isTrying, lastTry, tryAgain } = recovery
+  const pageRef = useRef<HTMLDivElement>(null)
+  /** Without a connection, or an answer, every link of this website leads to the error page of the browser. */
+  const hasSite = state === 'failed' && lastTry?.result !== 'silent'
+  const hasExit = hasSite && pathname !== '/'
   useEffect(() => {
-    document.title = 'This site could not open | CoreLive'
-    titleRef.current?.focus()
+    // The link can go while the keyboard stands on it.
+    if (!hasSite && document.activeElement === document.body)
+      pageRef.current?.querySelector('button')?.focus()
+  }, [hasSite])
+  useEffect(() => {
+    document.title = `${SITE_FAILURE_TITLE} | CoreLive`
+    // After a try that did not help, the button is where somebody goes on.
+    pageRef.current
+      ?.querySelector<HTMLElement>(lastTry === null ? 'h1' : 'button')
+      ?.focus()
+    forgetTry()
+    // Only the first moment counts; a later try keeps the keyboard where it is.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const name = (
+    <>
+      {/* When the picture is missing too, the name is enough. */}
+      <img src={appIcon.src} alt="" width={28} height={28} style={iconStyle} />
+      CoreLive
+    </>
+  )
   return (
     <html lang="en" data-mode={readSavedMode()} suppressHydrationWarning>
       <head>
-        <title>This site could not open | CoreLive</title>
+        <title>{`${SITE_FAILURE_TITLE} | CoreLive`}</title>
         <style>{STYLES}</style>
       </head>
       <body style={pageStyle}>
-        <div style={cardStyle} className="ge-card" role="alert">
-          <p style={nameStyle} className="ge-text">
-            CoreLive
-          </p>
-          <h1 ref={titleRef} tabIndex={-1} style={titleStyle}>
-            This site could not open
-          </h1>
-          <p style={descriptionStyle} className="ge-text">
-            Something went wrong while it loaded.
-            {isOffline ? ' You are offline. Check your connection.' : ''} Reload
-            the page. A failed page does not delete finished lines.
-          </p>
-          <div style={actionsStyle}>
-            {/* A retry draws the same root layout; only a new document fetches a new bundle. */}
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              style={buttonStyle}
-              className="ge-button ge-first"
-            >
-              Reload the page
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (isTrying) return
-                setIsTrying(true)
-                setHasFailedAgain(false)
-                // This page goes away when the retry helps. If it is still here, it did not. The clock starts
-                // first, because a retry that throws would leave the button locked.
-                setTimeout(() => {
-                  setIsTrying(false)
-                  setHasFailedAgain(true)
-                }, RETRY_TAKES_MS)
-                retry()
-              }}
-              // A disabled button would lose the keyboard.
-              aria-disabled={isTrying}
-              style={secondaryButtonStyle}
-              className="ge-button ge-second"
-            >
-              {isTrying ? 'Trying…' : 'Try again'}
-            </button>
+        <header style={barStyle} className="ge-bar">
+          <div style={columnStyle}>
+            {/* A new document, because the router of this one is broken. */}
+            {hasSite ? (
+              <a href="/" style={nameStyle} className="ge-link ge-plain">
+                {name}
+              </a>
+            ) : (
+              <span style={nameStyle}>{name}</span>
+            )}
           </div>
-          {hasFailedAgain ? (
-            <p role="status" style={noteStyle} className="ge-text">
-              Trying again did not help yet. Reload the page.
+        </header>
+        <main style={columnStyle} className="ge-main">
+          <div ref={pageRef} style={messageStyle}>
+            <h1 tabIndex={-1} style={titleStyle} className="ge-title">
+              {SITE_FAILURE_TITLE}
+            </h1>
+            <div role="alert">
+              <p style={descriptionStyle} className="ge-text">
+                {describeFailure(
+                  recovery,
+                  isConnectionError(error)
+                    ? 'connection'
+                    : error.digest === undefined
+                      ? 'unknown'
+                      : 'server',
+                )}
+              </p>
+              <p style={descriptionStyle} className="ge-text">
+                {/* Only the signed-in pages can hold changes of finished lines. */}
+                {/^\/(?:home|settings|skill-tree)\b/.test(pathname)
+                  ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'
+                  : 'If you use CoreLive on your Mac, it goes on working.'}
+              </p>
+            </div>
+            <div style={actionsStyle}>
+              <button
+                type="button"
+                onClick={tryAgain}
+                // A disabled button would lose the keyboard.
+                aria-disabled={isTrying}
+                style={buttonStyle}
+                className="ge-button ge-first"
+              >
+                {isTrying ? 'Trying…' : 'Try again'}
+              </button>
+              {hasExit ? (
+                <a
+                  href="/"
+                  style={secondaryButtonStyle}
+                  className="ge-button ge-plain ge-second"
+                >
+                  Start page
+                </a>
+              ) : null}
+            </div>
+            <p role="status" style={statusStyle} className="ge-text">
+              {describeLastTry(
+                recovery,
+                'Wait a few minutes, then try once more.',
+              )}
             </p>
-          ) : null}
-          <p style={noteStyle} className="ge-text">
-            Does it keep failing?{' '}
-            <a
-              target="_blank"
-              rel="noopener noreferrer"
-              href={`https://github.com/laststance/corelive/issues/new?title=${encodeURIComponent('The site could not open')}${error.digest ? `&body=${encodeURIComponent(`Code: ${error.digest}`)}` : ''}`}
-              style={linkStyle}
-              className="ge-link"
-            >
-              Report it on GitHub
-            </a>
-            , where everybody can read it.
-            {error.digest ? ` Code: ${error.digest}.` : ''}
-          </p>
-          <p style={noteStyle} className="ge-text">
-            {/* A new document; the router of this one is broken. */}
-            <a href="/" style={linkStyle} className="ge-link">
-              Go to the start page
-            </a>
-          </p>
-        </div>
+            {/* A lost connection is nothing to report. */}
+            {state === 'failed' ? (
+              <div style={noteStyle} className="ge-text ge-note">
+                <p style={lineStyle}>
+                  Does it keep failing? An extension of your browser can stop
+                  the site. A private window shows whether it is one.
+                </p>
+                <p style={lineStyle}>
+                  <a
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    href={writeReportUrl(pathname, error.digest)}
+                    style={linkStyle}
+                    className="ge-link ge-ink"
+                  >
+                    Report it on GitHub
+                    <span style={unseenStyle}> (opens in a new tab)</span>
+                  </a>
+                </p>
+                <p style={lineStyle}>
+                  You need an account there, and everybody can read the report.
+                </p>
+                <p style={lineStyle}>
+                  CoreLive for Mac is there too, without an account:{' '}
+                  <a
+                    href="https://github.com/laststance/corelive/releases/latest"
+                    style={linkStyle}
+                    className="ge-link ge-ink"
+                  >
+                    Download it from GitHub
+                  </a>
+                </p>
+              </div>
+            ) : null}
+          </div>
+        </main>
       </body>
     </html>
   )
