@@ -40,7 +40,6 @@ const showCurrent = (item: HTMLElement | null): void =>
  * {@link SharedCategoryPicker} chooses the note with it, and `CategoryMenu` the category of a finished line.
  * Return without a search so changes nothing.
  * @param currentLabel - What the check means, for a screen reader.
- * @param before - A word above the search field or above the list, such as what became of a deleted category.
  * @param children - What can be done besides, with the searched text; it stays in sight while the list scrolls.
  * @example <CategoryList categories={categories} currentId={id} currentLabel="Current category" onChoose={choose} />
  */
@@ -57,7 +56,8 @@ export function CategoryList({
   currentId: string | null
   currentLabel: string
   onChoose: (categoryId: string) => void
-  notice?: string | null
+  /** Stands above the search field, such as what became of a deleted category. */
+  notice?: ReactNode
   /** Stands in the place of the list while there is none. */
   status?: ReactNode
   children?: (query: string) => ReactNode
@@ -73,11 +73,7 @@ export function CategoryList({
       defaultValue={currentId === null ? '' : `category:${currentId}`}
       className="h-auto max-h-[min(24rem,var(--radix-popover-content-available-height))] min-h-0"
     >
-      {notice && (
-        <p role="status" className="px-3 pt-3 text-xs">
-          {notice}
-        </p>
-      )}
+      {notice && <div className="px-3 pt-3 text-xs">{notice}</div>}
       <CommandInput
         // Also after a form, whose button went away with it.
         ref={focusOnMount}

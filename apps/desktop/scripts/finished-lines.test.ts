@@ -47,7 +47,10 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       .getByRole('button', { name: 'Undo', exact: true })
       .nth(place)
     await button.click()
-    await page.getByText(/is open again in/).waitFor()
+    await page
+      .getByText(/^Open again in/)
+      .nth(0)
+      .waitFor()
   }
   const closeDetails = async (): Promise<void> => {
     const { page, note } = editor
@@ -523,6 +526,38 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     // Assert
     expect(await editor.text()).toBe(`- [x] ${run}`)
     expect(await countRecords(run)).toBe(1)
+  })
+
+  // Value: protects=where somebody writes on after File ▸ New Line; fails_when=the caret stays in the middle of the note, the line above loses its record, or a second choice adds a second empty line; no_claim=the menu item.
+  test('File ▸ New Line leads from Details to an empty line at the end, which Command+Z takes back', async () => {
+    // Arrange
+    const tea = nextWords('Tea')
+    await editor.write(`One\n${tea}`)
+    await editor.finish(tea)
+    await editor.select(0)
+    await editor.page
+      .getByRole('button', { name: 'Details', exact: true })
+      .click()
+
+    // Act
+    await editor.control({ line: 'new' })
+    await editor.note.waitFor()
+    await editor.control({ line: 'new' })
+
+    // Assert
+    expect(await editor.text()).toBe(`One\n- [x] ${tea}\n`)
+    expect(await editor.caret()).toEqual([
+      `One\n- [x] ${tea}\n`.length,
+      `One\n- [x] ${tea}\n`.length,
+    ])
+    await waitForSave()
+    expect(await tiedRows()).toEqual([false, true, false])
+
+    // Act
+    await editor.press('Meta+z')
+
+    // Assert
+    expect(await editor.text()).toBe(`One\n- [x] ${tea}`)
   })
 
   // Value: protects=words that are selected in the note that somebody leaves; fails_when=the focus goes back to that note before the other one is open, and the next letter replaces them; no_claim=where that letter goes.

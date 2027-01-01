@@ -656,6 +656,11 @@ async function loadSystemIntegrationStack(): Promise<void> {
     notificationManager,
     configManager,
     nativeShortcutEngine,
+    undefined,
+    () =>
+      offlineEditor
+        ? offlineEditor.ipc.newLine()
+        : windowManager.showLiveEditor(),
   )
   log.info('✅ [DEFERRED] ShortcutManager loaded')
 
@@ -882,6 +887,13 @@ async function createWindow(background = false): Promise<void> {
         () => applicationsFolder?.offerMove() ?? false,
         () => offlineEditor?.ipc.openDetails(),
         openUpdates,
+        {
+          finish: () => offlineEditor?.ipc.finishLine(),
+          add: () =>
+            offlineEditor
+              ? offlineEditor.ipc.newLine()
+              : windowManager.showLiveEditor(),
+        },
       )
 
       // The menu bar is companion chrome after main-window retirement (T18):

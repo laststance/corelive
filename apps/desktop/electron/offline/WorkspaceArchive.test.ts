@@ -553,6 +553,67 @@ describe('Undo has no time limit', () => {
     ])
   })
 
+  // Value: protects=finding all lines of a category; fails_when=the search looks at the words of a line only, or at the category that it had before a move; no_claim=the field, see NativeEditor.first-line.test.tsx.
+  test('the search also finds the lines of a category by its name, where they are now', async () => {
+    // Arrange
+    const [invoice, lamps] = [
+      completion({ title: 'Send the invoice', completedAt: now }),
+      completion({ title: 'Order lamps', completedAt: now - DAY }),
+    ]
+    const { service } = await createFixture((workspace) => {
+      workspace.categories[1]!.name = 'Kitchen'
+      workspace.completions[invoice.id] = invoice
+      workspace.completions[lamps.id] = lamps
+    })
+    await service.execute({
+      type: 'moveCompletion',
+      commandId: randomUUID(),
+      completionId: lamps.id,
+      categoryId: categoryUuid(2),
+    })
+
+    // Act
+    const found = await service.undoable({
+      offset: 0,
+      limit: 20,
+      search: 'kitch',
+    })
+
+    // Assert
+    expect(found.completions.map(({ title }) => title)).toEqual(['Order lamps'])
+  })
+
+  // Value: protects=what LiveEditor says about the finished line with the caret; fails_when=an old line has no time, one that is open again still has one, or a moved line is told in its first category; no_claim=the words below the note.
+  test('a finished line tells its time and its category, also from the archive, until it is open again', async () => {
+    // Arrange
+    const today = completion({ completedAt: now })
+    const old = completion({ completedAt: now - 30 * DAY })
+    const { service } = await createFixture((workspace) => {
+      workspace.completions[today.id] = today
+      workspace.completions[old.id] = old
+    })
+    expect(await service.archiveSettled()).toBe(1)
+    await service.execute({
+      type: 'moveCompletion',
+      commandId: randomUUID(),
+      completionId: today.id,
+      categoryId: categoryUuid(2),
+    })
+
+    // Act / Assert
+    expect(await service.finishedLine(today.id)).toEqual({
+      completedAt: now,
+      categoryId: categoryUuid(2),
+    })
+    expect(await service.finishedLine(old.id)).toEqual({
+      completedAt: now - 30 * DAY,
+      categoryId: categoryUuid(1),
+    })
+    await service.execute(undo(old.id))
+    expect(await service.finishedLine(old.id)).toBeNull()
+    expect(await service.finishedLine(randomUUID())).toBeNull()
+  })
+
   test('an archive that cannot be read leaves the completions of the workspace in the list', async () => {
     // Arrange
     const live = completion({ completedAt: now })

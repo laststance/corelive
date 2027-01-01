@@ -131,6 +131,7 @@ export function SharedEditorSurface({
         categoryPicker={categoryPicker}
         nativeHeader={nativeHeader}
         isCompact={settings.liveEditorCompactHeader}
+        isQuiet={isFirstStart && !isNotesOnly}
         windowOptions={windowOptions}
         closeWindow={closeWindow}
         closeHint={closeHint}
@@ -144,6 +145,7 @@ export function SharedEditorSurface({
         isHidden={details !== undefined}
         noteInputId={noteInputId}
         placeholder={placeholder}
+        isPlaceholderInk={isFirstStart && !isNotesOnly}
         isNoteFieldDisabled={isNoteFieldDisabled}
         noteMaxLength={noteMaxLength}
         settings={settings}
@@ -202,12 +204,14 @@ function getNotePlaceholder(
 /** The one row of controls: what is open at the left, where to go at the right.
  * Everything between the controls moves the window, so only the controls themselves are excluded.
  * @param isCompact - Whether "Compact Header" is on. The rules for it stand in `styles.css`, so no control has to know.
- * @example <EditorHeader categoryPicker={picker} nativeHeader={actions} isCompact={false} windowOptions={options} closeWindow={close} />
+ * @param isQuiet - Before the first finished line, the sentence in the note is what somebody has to read.
+ * @example <EditorHeader categoryPicker={picker} nativeHeader={actions} isCompact={false} isQuiet={false} windowOptions={options} closeWindow={close} />
  */
 function EditorHeader({
   categoryPicker,
   nativeHeader,
   isCompact,
+  isQuiet,
   windowOptions,
   closeWindow,
   closeHint = 'Close LiveEditor',
@@ -218,10 +222,14 @@ function EditorHeader({
   | 'windowOptions'
   | 'closeWindow'
   | 'closeHint'
-> & { isCompact: boolean }) {
+> & { isCompact: boolean; isQuiet: boolean }) {
   return (
     <header
-      className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1.5 pr-2 pl-3 select-none"
+      className={cn(
+        'flex shrink-0 items-center justify-between gap-2 border-b border-border py-1.5 pr-2 pl-3 select-none',
+        // The buttons take their color from here.
+        isQuiet && 'text-muted-foreground',
+      )}
       style={DRAG_REGION_STYLE}
       data-compact-header={isCompact}
     >
@@ -264,6 +272,7 @@ function EditorNoteField({
   isHidden,
   noteInputId,
   placeholder,
+  isPlaceholderInk,
   isNoteFieldDisabled,
   noteMaxLength,
   settings,
@@ -278,6 +287,8 @@ function EditorNoteField({
   isHidden: boolean
   noteInputId: string
   placeholder: string
+  /** The sentence of the first start is what somebody has to read, so it is no quiet hint. */
+  isPlaceholderInk: boolean
   noteMaxLength: number
   strikeFinishedLines: boolean
   highlightMarkdown: boolean
@@ -327,7 +338,10 @@ function EditorNoteField({
           // is the whole panel, so the caret is the focus cue. `outline-none`
           // drops the UA ring; keep it if you re-add a ring so the two never
           // stack. Deliberate WCAG 2.4.7 trade-off for this textarea.
-          'min-h-16 min-w-0 flex-1 resize-none bg-transparent outline-none placeholder:text-muted-foreground',
+          'min-h-16 min-w-0 flex-1 resize-none bg-transparent outline-none',
+          isPlaceholderInk
+            ? 'placeholder:text-foreground'
+            : 'placeholder:text-muted-foreground',
           noteFieldPaddingClass,
           // The saved face is a stock Tailwind utility (see the class map).
           noteFieldFontClass,

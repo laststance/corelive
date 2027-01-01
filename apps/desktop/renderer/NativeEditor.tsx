@@ -1,4 +1,5 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
+import type { LineCommand } from '@corelive/desktop-contract/offline-editor-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
@@ -480,9 +481,26 @@ function PreparedEditor({
       if (isRedone) setFeedback(null)
       return isRedone
     },
-    onSelection: (selection) => store.setSelection(selection),
+    onSelection: (selection) => {
+      // Its Undo belongs to the lines where the caret was.
+      if (feedback?.onUndo && store.hasCaretMoved(selection)) setFeedback(null)
+      store.setSelection(selection)
+    },
     onComposition: (composing) => store.setComposing(composing),
   })
+  const onLine = useEffectEvent((command: LineCommand) => {
+    // A form that is open would lose what was typed, and its keyboard.
+    if (document.querySelector(POPUP)) return
+    if (command === 'finish') {
+      // The caret is in the note. The menu is there in a view over it too.
+      if (view === 'note') input.handleKeepLineClick()
+      return
+    }
+    showNote()
+    if (!isLeavingNote.current && !state.exitPending) input.startNewLine()
+  })
+  // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
+  useEffect(() => store.host.onLine(onLine), [store])
   // Native commands may mark, clear, restore or switch rows; restore only the store's rebased selection.
   useLayoutEffect(() => {
     const field = textarea.current

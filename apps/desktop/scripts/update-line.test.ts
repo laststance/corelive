@@ -163,7 +163,10 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
         await editor.page.evaluate(
           () =>
             document.activeElement?.ariaLabel ??
-            document.activeElement?.firstChild?.textContent,
+            // The first words of a button; an icon before them has none.
+            [...(document.activeElement?.childNodes ?? [])].find(
+              ({ textContent }) => textContent,
+            )?.textContent,
         ),
       )
     }

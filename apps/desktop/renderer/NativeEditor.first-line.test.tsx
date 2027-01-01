@@ -90,6 +90,7 @@ async function openEditor({
   }
   const listeners = new Set<(next: OfflineEditorSnapshot) => void>()
   const openDetails = new Set<(canClose: boolean) => void>()
+  const lineCommands = new Set<(command: 'finish' | 'new') => void>()
   const command = vi.fn<OfflineEditorAPI['command']>(
     async (generation, input) => {
       try {
@@ -170,6 +171,10 @@ async function openEditor({
       openDetails.add(listener)
       return () => openDetails.delete(listener)
     },
+    onLine: (listener) => {
+      lineCommands.add(listener)
+      return () => lineCommands.delete(listener)
+    },
     replyFlush: async () => true,
   }
   const setOpacity = vi.fn(async () => undefined)
@@ -224,13 +229,26 @@ async function openEditor({
         for (const listener of listeners) listener(snapshot)
       })
     },
-    /** The line below the note, with its button. */
+    /** Main says that Edit ▸ Finish the Line or File ▸ New Line was chosen. */
+    chooseLine: (command: 'finish' | 'new'): void => {
+      for (const listener of lineCommands) listener(command)
+    },
     /** Main says that View ▸ Details was chosen, with its key in the window in front. */
     openDetails: (canClose: boolean): void => {
       for (const listener of openDetails) listener(canClose)
     },
+    /** The line below the note, with its button. */
     line: (): HTMLElement => screen.getByRole('contentinfo'),
   }
+}
+
+/** Reads the words of an element that can be seen. Parts of the save line stay in the page while they are hidden.
+ * @example seenWords(line()) // => 'Finished 17:05Undo⌘Z'
+ */
+function seenWords(element: HTMLElement): string {
+  const copy = element.cloneNode(true) as HTMLElement
+  for (const part of copy.querySelectorAll('[hidden]')) part.remove()
+  return copy.textContent.replace(/\s+/g, ' ').trim()
 }
 
 // Value: protects=a new person learns one key at a time, where it is needed; fails_when=the key is only in the empty note, a hint
@@ -242,7 +260,7 @@ test('the line below the note teaches the key for the first line, then where the
     'placeholder',
     'Write one thing, such as “Call the dentist”.\nWhen it is done, press ⌘ return. You find it in Your year.',
   )
-  expect(line()).toHaveTextContent(
+  expect(seenWords(line())).toMatch(
     /^Your writing stays on this Mac⌥ space shows and hides this window/,
   )
 
@@ -258,14 +276,14 @@ test('the line below the note teaches the key for the first line, then where the
   // Assert
   const first =
     /^Finished\. It is in Your year, under today\.⌥ space brings this window backUndo⌘Z$/
-  await waitFor(() => expect(line()).toHaveTextContent(first))
+  await waitFor(() => expect(seenWords(line())).toMatch(first))
   expect(note).toHaveValue('- [x] Water the plants')
 
   // Act: nothing leaves by itself.
   endUndoTime()
 
   // Assert
-  await waitFor(() => expect(line()).toHaveTextContent(first))
+  await waitFor(() => expect(seenWords(line())).toMatch(first))
 
   // Act
   await user.keyboard('{End}{Enter}')
@@ -278,7 +296,7 @@ test('the line below the note teaches the key for the first line, then where the
 
   // Assert
   await waitFor(() =>
-    expect(line()).toHaveTextContent(/^Finished \d\d:\d\dUndo⌘Z$/),
+    expect(seenWords(line())).toMatch(/^Finished \d\d:\d\dUndo⌘Z$/),
   )
 }, 20_000)
 
@@ -342,14 +360,14 @@ test('the line below the note says when the line with the caret was finished, al
 
   // Act and assert: the open line, the one of today, and the old one
   moveCaret(note, note.value.length)
-  expect(line()).toHaveTextContent(/Finish the line⌘ return$/)
+  expect(seenWords(line())).toMatch(/Finish the line⌘ return$/)
   moveCaret(note, 30)
   await waitFor(() =>
-    expect(line()).toHaveTextContent(/^Finished \d\d:\d\dUndo$/),
+    expect(seenWords(line())).toMatch(/^Finished \d\d:\d\dUndo$/),
   )
   moveCaret(note, 8)
   await waitFor(() =>
-    expect(line()).toHaveTextContent(
+    expect(seenWords(line())).toMatch(
       /^Finished on Tuesday, December 29, 2026Undo$/,
     ),
   )
@@ -388,7 +406,7 @@ test('with "Clear finished lines", Undo stands below the note until somebody goe
 
   // Assert
   await waitFor(() =>
-    expect(line()).toHaveTextContent(/Finish the line⌘ return$/),
+    expect(seenWords(line())).toMatch(/Finish the line⌘ return$/),
   )
 })
 
@@ -794,6 +812,35 @@ test.each(['Details', 'Your year'])(
   },
 )
 
+// Value: protects=lines that somebody cannot see; fails_when=Edit ▸ Finish the Line finishes the line with the caret while Details covers the note, or a category form is open; no_claim=the item itself.
+test('Edit ▸ Finish the Line finishes the line with the caret, and nothing behind a view or a menu', async () => {
+  // Arrange
+  const { user, note, chooseLine, host } = await openEditor({
+    notes: { 1: 'Pay the rent\nRead' },
+  })
+  act(() => note.setSelectionRange(3, 3))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  await screen.findByRole('region', { name: 'Details' })
+
+  // Act
+  act(() => chooseLine('finish'))
+  await user.click(screen.getByRole('button', { name: 'Back to note' }))
+  await user.click(screen.getByRole('button', { name: 'Options and help' }))
+  act(() => chooseLine('finish'))
+  await user.keyboard('{Escape}')
+  await act(async () => new Promise((done) => setTimeout(done, 100)))
+
+  // Assert
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(0)
+
+  // Act
+  act(() => chooseLine('finish'))
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent\nRead'))
+  expect(note).toHaveFocus()
+})
+
 // Value: protects=help for somebody who has no idea what a line is for; fails_when=the only way to it is in Settings; no_claim=the page that opens.
 test('"Help" in the window options opens the documentation', async () => {
   // Arrange
@@ -1057,6 +1104,43 @@ test('"Finish again" after Undo in Details gives a line back its old time', asyn
   expect(note).toHaveValue('- [x] Pay the rent')
   const { completions } = await host.undoHistory(0, 0, 20, '')
   expect(completions.map((line) => line.completedAt)).toEqual([completedAt])
+})
+
+// Value: protects=knowing why there are two lines after Undo; fails_when=nothing says that the note no longer had the line, or it is said of a line that opened in its place; no_claim=which line Undo takes, which finished-lines.test.ts has.
+test('Undo in Details says when it had to write the finished words in a new line', async () => {
+  // Arrange: one line as it was finished, and one that somebody wrote over.
+  const { user, note } = await openEditor({ notes: { 1: 'Tea\nRead' } })
+  act(() => note.setSelectionRange(0, 8))
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea\n- [x] Read'))
+  act(() => note.setSelectionRange(6, 9))
+  await user.keyboard('Coffee')
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const details = await screen.findByRole('region', { name: 'Details' })
+  const undo = (words: string): HTMLElement =>
+    within(details).getByRole('button', { name: 'Undo', description: words })
+  await waitFor(() => expect(undo('Tea')).toBeEnabled())
+
+  // Act
+  await user.click(undo('Tea'))
+
+  // Assert
+  expect(
+    await within(details).findByText(
+      'Open again in General, in a new line. The note no longer had it as you finished it.',
+    ),
+  ).toBeVisible()
+  expect(note).toHaveValue('Tea\n- [x] Coffee\n- [x] Read')
+
+  // Act
+  await waitFor(() => expect(undo('Read')).toBeEnabled())
+  await user.click(undo('Read'))
+
+  // Assert
+  expect(
+    await within(details).findByText('Open again in General'),
+  ).toBeVisible()
+  expect(note).toHaveValue('Tea\n- [x] Coffee\nRead')
 })
 
 // Value: protects=the same for a line of another category; fails_when=only lines of the open note can be finished again; no_claim=none beyond protects.

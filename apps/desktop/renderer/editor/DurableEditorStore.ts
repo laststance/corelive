@@ -328,6 +328,13 @@ export class DurableEditorStore {
     this.current.selection = { ...selection }
   }
 
+  /** Tells whether the writer has moved the caret since the store knew its place. The store moves it too, after a finish.
+   * @example if (store.hasCaretMoved(selection)) putAnswerAway()
+   */
+  hasCaretMoved(selection: EditorSelection): boolean {
+    return !this.sameSelection(this.getSelection(), selection)
+  }
+
   /** Returns current selection for Details close/focus restoration, including unrendered caret movement.
    * @example const selection = store.getSelection()
    */

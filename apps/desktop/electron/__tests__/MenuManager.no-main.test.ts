@@ -263,35 +263,39 @@ describe('MenuManager builds the application menu without a main window', () => 
     expect(stubWindowManager.openSettings).toHaveBeenCalledTimes(1)
   })
 
-  test('File > New Line shows the desktop LiveEditor panel once and never opens the browser', () => {
-    // Arrange
-    const menuManager = new MenuManager()
-    const stubWindowManager = createStubWindowManager()
-    menuManager.initialize(stubWindowManager, {} as unknown as ConfigManager)
-    const newTaskItem = findItemByLabel(lastBuiltTemplate(), 'New Line')
+  // Value: protects=what the two items say; fails_when=New Line only shows LiveEditor, or Finish the Line asks for something else; no_claim=what LiveEditor does with it, see OfflineEditorIPC.test.ts and finished-lines.test.ts.
+  test.each([
+    ['New Line', 'add'],
+    ['Finish the Line', 'finish'],
+  ] as const)(
+    '"%s" asks LiveEditor for it once and never opens the browser',
+    (label, command) => {
+      // Arrange
+      const lines = { add: vi.fn(), finish: vi.fn() }
+      const menuManager = new MenuManager(
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        lines,
+      )
+      const stubWindowManager = createStubWindowManager()
+      menuManager.initialize(stubWindowManager, {} as unknown as ConfigManager)
 
-    // Act: invoke the real template item's click handler.
-    ;(newTaskItem?.click as () => void)?.()
+      // Act: invoke the real template item's click handler.
+      ;(findItemByLabel(lastBuiltTemplate(), label)?.click as () => void)?.()
 
-    // Assert
-    expect(stubWindowManager.showLiveEditor).toHaveBeenCalledTimes(1)
-    expect(shell.openExternal).not.toHaveBeenCalled()
-  })
-
-  test('File > New Line with the panel already visible keeps it open instead of toggling it hidden', () => {
-    // Arrange: a visible panel must stay visible; toggle/hide would close it.
-    const menuManager = new MenuManager()
-    const stubWindowManager = createStubWindowManager()
-    menuManager.initialize(stubWindowManager, {} as unknown as ConfigManager)
-    const newTaskItem = findItemByLabel(lastBuiltTemplate(), 'New Line')
-
-    // Act
-    ;(newTaskItem?.click as () => void)?.()
-
-    // Assert
-    expect(stubWindowManager.showLiveEditor).toHaveBeenCalledTimes(1)
-    expect(stubWindowManager.toggleLiveEditor).not.toHaveBeenCalled()
-  })
+      // Assert
+      expect(lines[command]).toHaveBeenCalledOnce()
+      expect(lines.add.mock.calls.length + lines.finish.mock.calls.length).toBe(
+        1,
+      )
+      expect(stubWindowManager.toggleLiveEditor).not.toHaveBeenCalled()
+      expect(shell.openExternal).not.toHaveBeenCalled()
+    },
+  )
 
   test('About dialog first line describes writing in LiveEditor, not a TODO application', () => {
     // Arrange
@@ -341,6 +345,12 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
   const { detail } = vi.mocked(dialog.showMessageBox).mock
     .lastCall![0] as unknown as { detail: string }
   expect(detail.split('\n')).toEqual([
+    'Command + Return: Finish the line',
+    'Command + Z: Undo',
+    'Shift + Command + Z: Redo',
+    'Command + D: Details',
+    'Command + F: Search finished lines',
+    'Command + Y: Your year',
     'Shift + Option + Space: Show or Hide LiveEditor',
     'Right ⌥: Show or Hide LiveEditor',
     'Command + N: New Line',
@@ -350,8 +360,6 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
     'Command + O: Open File…',
     'Command + S: Save to File',
     'Shift + Command + S: Save to File As…',
-    'Command + Y: Your Year',
-    'Command + D: Details',
     'Command + R: Reload',
     'Command + Shift + R: Force Reload',
     'Option + Command + I: Toggle Developer Tools',

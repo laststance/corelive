@@ -527,6 +527,7 @@ test.each(['after', 'before', 'queued'] as const)(
       onRevealed: () => () => undefined,
       onOpenYear: () => () => undefined,
       onOpenDetails: () => () => undefined,
+      onLine: () => () => undefined,
       replyFlush: async () => true,
     }
     const store = new DurableEditorStore(host)

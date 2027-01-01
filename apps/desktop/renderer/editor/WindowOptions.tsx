@@ -1,3 +1,4 @@
+import { EDITOR_KEYS } from '@corelive/desktop-contract/editor-keys'
 import {
   LIVE_EDITOR_OPACITY_MAX,
   LIVE_EDITOR_OPACITY_MIN,
@@ -73,21 +74,9 @@ export function WindowOptions({
     })
   }
   const keys = [
-    ['Finish the line', finishKeys()],
-    ['Undo', '⌘Z'],
-    ['Redo', '⇧⌘Z'],
-    ['Details', '⌘D'],
-    ['Search finished lines', '⌘F'],
-    ['Your year', '⌘Y'],
-    ...(shortcut
-      ? [
-          [
-            'Show and hide LiveEditor',
-            formatAcceleratorForDisplay(shortcut, 'darwin'),
-          ] as const,
-        ]
-      : []),
-  ] as const
+    ...EDITOR_KEYS,
+    { label: 'Show or hide LiveEditor', accelerator: shortcut },
+  ].filter(({ accelerator }) => accelerator !== '')
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
@@ -144,10 +133,15 @@ export function WindowOptions({
           aria-label="Keys"
           className="grid grid-cols-[1fr_auto] gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground"
         >
-          {keys.map(([what, key]) => (
-            <Fragment key={what}>
-              <dt>{what}</dt>
-              <dd className="text-right text-foreground">{key}</dd>
+          {keys.map(({ label, accelerator }) => (
+            <Fragment key={label}>
+              <dt>{label}</dt>
+              <dd className="text-right text-foreground">
+                {/* A Mac keyboard has the word on this key, and every other hint names it so. */}
+                {accelerator.endsWith('Return')
+                  ? finishKeys()
+                  : formatAcceleratorForDisplay(accelerator, 'darwin')}
+              </dd>
             </Fragment>
           ))}
         </dl>

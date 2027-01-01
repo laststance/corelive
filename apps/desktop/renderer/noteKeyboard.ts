@@ -20,6 +20,19 @@ export const GoBackContext = createContext<(() => void) | null>(null)
 const isIn = (target: EventTarget | null, selector: string): boolean =>
   target instanceof Element && target.closest(selector) !== null
 
+/** Whether somebody pressed a key after the last press of the pointer. */
+const lastInput = { isKey: true }
+
+/** Gives the focus to the heading of a view, where the keyboard starts.
+ *
+ * Its ring is for somebody who uses the keyboard. Chromium would also draw it after a click, because the focus was in
+ * a field before.
+ * @example focusHeading(heading.current)
+ */
+export function focusHeading(heading: HTMLElement | null): void {
+  heading?.focus({ preventScroll: true, focusVisible: lastInput.isKey })
+}
+
 /**
  * The one place that decides who has the keyboard in LiveEditor: it belongs to the note, or to the view over it.
  *
@@ -49,9 +62,9 @@ export function useNoteKeyboard(
   // The heading is read from the ref, because a view can have closed in this very moment.
   const [goBack] = useState(() => (): void => {
     if (isLeavingNote.current) return
-    const view = standing.current
-    const target = view ? document.getElementById(view) : note.current
-    target?.focus({ preventScroll: true })
+    if (standing.current)
+      focusHeading(document.getElementById(standing.current))
+    else note.current?.focus({ preventScroll: true })
   })
 
   const onKey = useEffectEvent((event: KeyboardEvent): void => {
@@ -78,9 +91,16 @@ export function useNoteKeyboard(
     event.preventDefault()
   })
   useEffect(() => {
+    const onInput = ({ type }: Event): void => {
+      lastInput.isKey = type === 'keydown'
+    }
+    window.addEventListener('keydown', onInput, true)
+    window.addEventListener('pointerdown', onInput, true)
     window.addEventListener('keydown', onKey)
     window.addEventListener('mousedown', onPress)
     return (): void => {
+      window.removeEventListener('keydown', onInput, true)
+      window.removeEventListener('pointerdown', onInput, true)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('mousedown', onPress)
     }

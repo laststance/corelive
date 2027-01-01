@@ -405,6 +405,25 @@ export class OfflineEditorIPC {
     })
   }
 
+  /** Finishes the line with the caret for Edit ▸ Finish the Line. Without LiveEditor in front, no caret is meant.
+   * @example ipc.finishLine()
+   */
+  finishLine(): void {
+    if (!this.windows.getLiveEditorWindow()?.isFocused()) return
+    const page = this.liveEditorContents()
+    if (page) typedSend(page, 'offline-editor-line', 'finish')
+  }
+
+  /** Shows LiveEditor with the caret on a new line, for File ▸ New Line and its key.
+   * @example ipc.newLine()
+   */
+  newLine(): void {
+    this.windows.showLiveEditor(() => {
+      const page = this.windows.getLiveEditorWindow()?.webContents
+      if (page) typedSend(page, 'offline-editor-line', 'new')
+    })
+  }
+
   /** Tells the editor that a file was opened, so that Details does not stay over its note.
    * @example ipc.fileOpened()
    */

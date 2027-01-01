@@ -925,6 +925,35 @@ test('a start of LiveEditor that was called off does not open the year at the ne
   ])
 })
 
+// Value: protects=the line that somebody means with Edit ▸ Finish the Line, and a new line where they asked for one; fails_when=a line is finished while another window is in front, or New Line asks before LiveEditor is there; no_claim=what the page does with it.
+test('Finish the Line only reaches LiveEditor in front, and New Line shows it first', () => {
+  // Arrange
+  const { ipc, editor, windows } = createFixture()
+  const send = editor.webContents.send
+  windows.showLiveEditor.mockImplementation((onShown) => {
+    ipc.revealed()
+    onShown?.()
+  })
+
+  // Act
+  ipc.finishLine()
+
+  // Assert
+  expect(send.mock.calls).toEqual([['offline-editor-line', 'finish']])
+
+  // Act
+  send.mockClear()
+  vi.spyOn(editor, 'isFocused').mockReturnValue(false)
+  ipc.finishLine()
+  ipc.newLine()
+
+  // Assert
+  expect(send.mock.calls).toEqual([
+    ['offline-editor-revealed'],
+    ['offline-editor-line', 'new'],
+  ])
+})
+
 // Value: protects=opening Settings from the menu of LiveEditor; fails_when=nothing opens, or a page that is not the editor can open windows; no_claim=the Settings window itself.
 test('the editor page opens Settings, and no other page can', async () => {
   // Arrange

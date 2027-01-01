@@ -57,9 +57,9 @@ export default async function StartPage() {
             What is a done notepad?
           </h2>
           <p className="mt-4 max-w-[44ch] type-lead text-pretty text-muted-foreground">
-            A place to write freely. ⌘ Enter finishes a line, and the finished
-            line stays with its day. A to-do list shows what is left. A done
-            notepad shows what you did.
+            A place to write freely. ⌘ Enter finishes a line, and the year keeps
+            it under its day. A to-do list shows what is left. A done notepad
+            shows what you did.
           </p>
         </section>
         <section aria-labelledby="left-out">

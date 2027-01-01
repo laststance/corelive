@@ -133,8 +133,10 @@ export function NativeFooter(props: FooterProps) {
   const caretLine: CaretLine = isInNote ? props.caretLine : { kind: 'none' }
   const isSaving = useSavingUntilRest(props.state.save)
   const isWaitLong = useLongWait(props.main.sync)
-  const { text, yearLink, detail, isStrong, isFailure, isRoutine, actions } =
-    describeStatus({ ...props, caretLine, isSaving, isWaitLong })
+  const statusProps = { ...props, caretLine, isSaving, isWaitLong }
+  const { text, detail, isStrong, isFailure, isRoutine, actions, ...next } =
+    describeStatus(statusProps)
+  const isFirstFinish = next.isFirstFinish === true
   return (
     <footer className="flex h-10 shrink-0 items-center gap-2 border-t border-border pr-2 pl-6 type-small">
       {isFailure && (
@@ -160,15 +162,19 @@ export function NativeFooter(props: FooterProps) {
           )}
           title={text}
         >
-          {yearLink ?? <FittingWords text={text} />}
+          <FittingWords text={isFirstFinish ? NO_WORDS : text} />
+          <FirstFinish isShown={isFirstFinish} onYear={props.onYear} />
         </p>
-        {detail && (
-          <p className="truncate" title={detail}>
-            <FittingWords text={detail} />
-          </p>
-        )}
+        <p className="truncate" title={detail} hidden={!detail}>
+          <FittingWords text={detail || NO_WORDS} />
+        </p>
       </div>
       {actions}
+      <LineAction {...statusProps} isShown={next.hasLineAction === true} />
+      <WindowKey
+        shortcut={props.shortcut}
+        isShown={next.hasWindowKey === true}
+      />
     </footer>
   )
 }
@@ -216,93 +222,68 @@ type StatusProps = FooterProps & {
 /** The message below the note, a quieter second line, and what stands at the right. */
 interface Status {
   text: string
-  /** The same words as {@link text}, with a link to Your year in them. */
-  yearLink?: ReactNode
-  detail?: string
+  detail?: string | undefined
   /** In ink: something good that is worth reading. */
   isStrong?: boolean
   isFailure?: true
   /** Only the state of saving and syncing, which changes all the time. */
   isRoutine?: true
+  /** {@link FirstFinish} says {@link text}, with a link in it. */
+  isFirstFinish?: boolean
+  /** What can be done about a message. */
   actions?: ReactNode
+  /** {@link LineAction} stands at the right. */
+  hasLineAction?: boolean
+  /** {@link WindowKey} stands at the right. */
+  hasWindowKey?: boolean
 }
 
-/** Says when the line with the caret was finished, with Undo beside it, for as long as the caret is there.
+/** Says when the line with the caret was finished, for as long as the caret is there.
  *
  * The first finished line leads on to Your year, and says how to get the window back before somebody closes it.
  * @returns The status, or null when the caret is in no finished line.
- * @example describeFinish(props) // => { text: 'Finished 17:05', actions: <Button>Undo</Button> }
+ * @example describeFinish(props) // => { text: 'Finished 17:05', isStrong: true, hasLineAction: true }
  */
 function describeFinish(props: StatusProps): Status | null {
-  const { state, main, store, caretLine, shortcut, onYear } = props
+  const { main, caretLine, shortcut } = props
   if (caretLine.kind !== 'finished') return null
-  const { id, completedAt } = caretLine
+  const { completedAt } = caretLine
   // Main tells the day anew at midnight.
   const { day: today, timezone } = main.workspace.today
   const day = toLocalDayKey(new Date(completedAt), timezone)
-  /** Nothing was typed since this line was finished, so Command+Z opens it too. */
-  const isLast = store.lastFinish()?.id === id
-  const actions = (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="shrink-0 text-[13px]"
-      title="Open the line again"
-      disabled={state.busy}
-      onClick={() => void props.onUndo({ id, title: null })}
-    >
-      <Undo2 aria-hidden="true" />
-      Undo
-      {isLast && (
-        <kbd className="font-sans font-normal text-muted-foreground max-[400px]:hidden">
-          ⌘Z
-        </kbd>
-      )}
-    </Button>
-  )
   if (countFinished(main) <= 1 && day === today)
     return {
       text: 'Finished. It is in Your year, under today.',
-      yearLink: (
-        <>
-          <span className="max-[400px]:hidden">Finished. </span>It is in{' '}
-          <button
-            type="button"
-            title="Your year, ⌘Y"
-            className="rounded underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={onYear}
-          >
-            Your year
-          </button>
-          , under today.
-        </>
-      ),
+      isFirstFinish: true,
+      detail: shortcut
+        ? `${formatAcceleratorForDisplay(shortcut, 'darwin')} brings this window back`
+        : undefined,
       isStrong: true,
-      ...(shortcut
-        ? {
-            detail: `${formatAcceleratorForDisplay(shortcut, 'darwin')} brings this window back`,
-          }
-        : {}),
-      actions,
+      hasLineAction: true,
     }
-  const sync = syncCopy(main.sync, {
-    isBusy: true,
-    isWaitLong: props.isWaitLong,
-  })
   return {
     text:
       day === today
         ? `Finished ${lineClock(timezone).format(completedAt)}`
         : `Finished on ${formatCalendarDay(day, 'longWithWeekday')}`,
-    ...(sync ? { detail: sync } : {}),
+    detail: syncCopy(main.sync, {
+      isBusy: true,
+      isWaitLong: props.isWaitLong,
+    }),
+    hasLineAction: true,
     // A caret that only goes through old lines is no news for a screen reader.
-    ...(isLast ? { isStrong: true } : { isRoutine: true }),
-    actions,
+    ...(isLastFinish(props) ? { isStrong: true } : { isRoutine: true }),
   }
 }
 
+/** Tells whether nothing was typed since the line with the caret was finished, so that Command+Z opens it too.
+ * @example isLastFinish(props) // => true
+ */
+const isLastFinish = ({ store, caretLine }: StatusProps): boolean =>
+  caretLine.kind === 'finished' && store.lastFinish()?.id === caretLine.id
+
 /** Picks what the line below the note says; the first case that applies wins.
- * @example describeStatus(props) // => { text: 'Saved on this Mac', actions: <NextStep {...props} /> }
+ * @example describeStatus(props) // => { text: 'Saved on this Mac', isRoutine: true, hasLineAction: true }
  */
 function describeStatus(props: StatusProps): Status {
   const { state, main, store, view } = props
@@ -341,20 +322,21 @@ function describeStatus(props: StatusProps): Status {
     isBusy: isAtOpenLine,
     isWaitLong: props.isWaitLong,
   })
-  return {
+  const routine = {
     text: saveCopy(state, main, props.isSaving),
     isRoutine: true,
     // A device that was never attached (or deliberately signed out) shows only the save line.
     // Details says it above its lists.
-    ...(sync && view !== 'details' ? { detail: sync } : {}),
-    actions:
-      // An open line comes first. The sign on Details still leads to the login.
-      main.sync.state === 'sign-in-to-sync' && !isAtOpenLine ? (
-        view !== 'details' && <SignInButton {...props} />
-      ) : (
-        <NextStep {...props} />
-      ),
-  }
+    detail: view === 'details' ? '' : sync,
+  } as const
+  // An open line comes first. The sign on Details still leads to the login.
+  if (isAtOpenLine) return { ...routine, hasLineAction: true }
+  if (main.sync.state === 'sign-in-to-sync')
+    return {
+      ...routine,
+      actions: view !== 'details' && <SignInButton {...props} />,
+    }
+  return { ...routine, hasWindowKey: needsWindowKey(props) }
 }
 
 /** Counts the finished lines that this Mac knows about, to tell a new person from everybody else.
@@ -366,56 +348,114 @@ export function countFinished({ workspace }: FooterProps['main']): number {
   return Math.max(eligibleUndoCount, pendingCount, today.total)
 }
 
-/** Offers what comes next in the note: to finish a line, by pointer or with the key it names.
- *
- * Between the first lines it says how to get this window back, because the window has no icon of its own.
- * @example <NextStep {...props} />
+/** Tells whether somebody is new enough to be told how this window comes back. It has no icon of its own.
+ * @example needsWindowKey(props) // => true in the empty note of the first start
  */
-function NextStep({
-  state,
-  main,
-  view,
-  isNotesOnly,
-  caretLine,
-  shortcut,
-  onFinishLine,
-}: StatusProps) {
+function needsWindowKey({ state, main, view, isNotesOnly }: FooterProps) {
   const finished = countFinished(main)
-  if (view !== 'note' || isNotesOnly) return null
-  if (caretLine.kind === 'open')
-    return (
-      <Button
-        variant="ghost"
-        size="sm"
-        className="shrink-0 text-[13px]"
-        disabled={state.exitPending}
-        onClick={onFinishLine}
-      >
-        Finish the line
-        <kbd
-          className={cn(
-            'font-sans font-normal text-muted-foreground',
-            // Once the key was used, a narrow window needs the room for the words at the left.
-            finished > 0 && 'max-[400px]:hidden',
-          )}
-        >
-          {finishKeys()}
-        </kbd>
-      </Button>
-    )
-  // Someone with an account has used CoreLive before, and so has whoever finished more than a few lines.
-  if (main.sync.boundEmail !== null || finished > HINTS_UNTIL) return null
-  // Whoever closes the window before the first line has to know the way back.
-  if (finished === 0 && state.text !== '') return null
-  if (!shortcut) return null
   return (
-    <p className="shrink-0 pr-3 text-right leading-4 text-muted-foreground">
+    view === 'note' &&
+    !isNotesOnly &&
+    // Someone with an account has used CoreLive before, and so has whoever finished more than a few lines.
+    main.sync.boundEmail === null &&
+    finished <= HINTS_UNTIL &&
+    // Beside the first open line stands how to finish it. Before and after that, this.
+    (finished > 0 || state.text === '')
+  )
+}
+
+/** What stands in a part of the save line while it is hidden.
+ *
+ * When an element or a text leaves the page between two letters, Chromium ends a step of Command+Z there, and a letter
+ * would stay behind. So the parts stay, each with one text that is never empty, and only their letters change. */
+const NO_WORDS = ' '
+
+/** Whether a part of the save line can be seen. It stays in the page also while it cannot; see {@link NO_WORDS}. */
+interface Shown {
+  isShown: boolean
+}
+
+/** Says where the first finished line is, and leads there.
+ * @example <FirstFinish isShown onYear={openYear} />
+ */
+function FirstFinish({ isShown, onYear }: Shown & Pick<FooterProps, 'onYear'>) {
+  const say = (words: string): string => (isShown ? words : NO_WORDS)
+  return (
+    <span hidden={!isShown}>
+      <span className="max-[400px]:hidden">{say('Finished. ')}</span>
+      <span>{say('It is in ')}</span>
+      <button
+        type="button"
+        title="Your year, ⌘Y"
+        className="rounded underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={onYear}
+      >
+        {say('Your year')}
+      </button>
+      <span>{say(', under today.')}</span>
+    </span>
+  )
+}
+
+/** Names the key that brings the window back, while somebody is new.
+ * @example <WindowKey isShown shortcut="Alt+Space" />
+ */
+function WindowKey({ isShown, shortcut }: Shown & { shortcut: string }) {
+  const hasWords = isShown && shortcut !== ''
+  const say = (words: string): string => (hasWords ? words : NO_WORDS)
+  return (
+    <p
+      hidden={!hasWords}
+      className="shrink-0 pr-3 text-right leading-4 text-muted-foreground"
+    >
       <kbd className="font-sans font-medium text-foreground">
-        {formatAcceleratorForDisplay(shortcut, 'darwin')}
-      </kbd>{' '}
-      shows and hides <span className="max-[400px]:hidden">this window</span>
-      <span className="min-[401px]:hidden">it</span>
+        {say(formatAcceleratorForDisplay(shortcut, 'darwin'))}
+      </kbd>
+      <span>{say(' shows and hides ')}</span>
+      <span className="max-[400px]:hidden">{say('this window')}</span>
+      <span className="min-[401px]:hidden">{say('it')}</span>
     </p>
+  )
+}
+
+/** Does what can be done with the line that has the caret: finish it, or open it again.
+ *
+ * It is one button, so its second meaning comes under the pointer of whoever has just pressed it. The second half of
+ * a double-click does nothing.
+ * @example <LineAction {...props} isShown />
+ */
+function LineAction(props: StatusProps & Shown) {
+  const { isShown, state, main, caretLine, onFinishLine, onUndo } = props
+  const isFinished = caretLine.kind === 'finished'
+  const label = isFinished ? 'Undo' : 'Finish the line'
+  const hasKey = isShown && (!isFinished || isLastFinish(props))
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="shrink-0 text-[13px]"
+      hidden={!isShown}
+      title={isFinished ? 'Open the line again' : undefined}
+      disabled={state.exitPending || (isFinished && state.busy)}
+      onClick={(event) => {
+        if (event.detail > 1) return
+        if (isFinished) void onUndo({ id: caretLine.id, title: null })
+        else onFinishLine()
+      }}
+    >
+      <Undo2 aria-hidden="true" className={isFinished ? undefined : 'hidden'} />
+      <span>{isShown ? label : NO_WORDS}</span>
+      <kbd
+        hidden={!hasKey}
+        className={cn(
+          'font-sans font-normal text-muted-foreground',
+          // Once the key was used, a narrow window needs the room for the words at the left.
+          (isFinished || countFinished(main) > 0) && 'max-[400px]:hidden',
+        )}
+      >
+        {hasKey ? (isFinished ? '⌘Z' : finishKeys()) : NO_WORDS}
+      </kbd>
+    </Button>
   )
 }
 
@@ -471,11 +511,6 @@ export function NativeHeaderActions(props: FooterProps) {
   const { caretLine } = props
   const failed = state.save === 'failed'
   const attention = describeAttention(props)
-  // Both views are empty before the first line, so they wait in a quieter color, as wide as later.
-  const quiet =
-    countFinished(props.main) === 0 && !attention
-      ? 'text-muted-foreground'
-      : undefined
   const recovery = useRef<HTMLSpanElement>(null)
   const previousSave = useRef(state.save)
   useEffect(() => {
@@ -490,23 +525,29 @@ export function NativeHeaderActions(props: FooterProps) {
   }, [state.save])
   return (
     <>
-      {!props.hasStatusLine &&
-        view === 'note' &&
-        caretLine.kind === 'finished' && (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Undo"
-            title="Open the line again"
-            disabled={state.busy}
-            onClick={() => void props.onUndo({ id: caretLine.id, title: null })}
-          >
-            <Undo2 aria-hidden="true" />
-          </Button>
-        )}
+      {!props.hasStatusLine && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Undo"
+          title="Open the line again"
+          hidden={view !== 'note' || caretLine.kind !== 'finished'}
+          disabled={state.busy}
+          onClick={() => {
+            if (caretLine.kind === 'finished')
+              void props.onUndo({ id: caretLine.id, title: null })
+          }}
+        >
+          <Undo2 aria-hidden="true" />
+        </Button>
+      )}
       <Button
         ref={detailsButton}
-        className={cn('px-2.5 aria-expanded:bg-accent', quiet)}
+        // The header is quiet before the first line, and a problem is not.
+        className={cn(
+          'px-2.5 aria-expanded:bg-accent',
+          attention && 'text-foreground',
+        )}
         variant="ghost"
         aria-expanded={view === 'details'}
         aria-controls="completion-details"
@@ -529,7 +570,7 @@ export function NativeHeaderActions(props: FooterProps) {
       </Button>
       <Button
         ref={yearButton}
-        className={cn('px-2.5 aria-expanded:bg-accent', quiet)}
+        className="px-2.5 aria-expanded:bg-accent"
         variant="ghost"
         aria-expanded={view === 'year'}
         aria-controls="your-year"

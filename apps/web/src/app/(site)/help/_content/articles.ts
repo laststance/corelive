@@ -1,4 +1,3 @@
-import { DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS } from '@corelive/desktop-contract/live-editor-constants'
 import { DAILY_LINES_MAX } from '@corelive/desktop-contract/offline-workspace-v2'
 
 import { ALL_RELEASES_URL, REPOSITORY_URL } from '../../download/releasesUrl'
@@ -27,8 +26,6 @@ const NEW_REPORT_URL = `${REPOSITORY_URL}/issues/new?body=${encodeURIComponent(
 )}`
 
 const TOOL_COUNT = AGENT_TOOLS.reduce((sum, { tools }) => sum + tools.length, 0)
-
-const UNDO_SECONDS = DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS / 1000
 
 /** How to copy all writing. The article about copies and the one about the alpha both have it. */
 const COPY_STEPS: readonly Step[] = [
@@ -153,7 +150,7 @@ export const TOPICS: readonly Topic[] = [
         answer: 'Click in the line, and press [[⌘ Enter]].',
         steps: [
           'Click anywhere in the line, here in Water the plants. The arrow keys bring you there too.',
-          'Press [[⌘ Enter]], or click **Finish the line** below the note. CoreLive puts a check mark in front of the line.',
+          'Press [[⌘ Enter]], or click **Finish the line** below the note or in the **Edit** menu. CoreLive puts a check mark in front of the line.',
         ],
         worked:
           'The words are crossed out. With **Clear finished lines** on, the line leaves the note instead.',
@@ -181,11 +178,11 @@ export const TOPICS: readonly Topic[] = [
         slug: 'undo',
         question: 'How do I bring a finished line back?',
         answer:
-          'Press [[⌘Z]] right after you finish it, or **Undo** below the note. Later, **Undo** is beside the line in **Details**. There is no time limit.',
+          'Click the line in the note, and **Undo** below the note. Right after you finish it, [[⌘Z]] does the same. There is no time limit.',
         steps: [
           'Click **Details** at the top of the window.',
-          'Find the line under “Finished lines”. The newest one is at the top. If there are more than 20, you can type a word into **Search finished lines**.',
-          'Click **Undo** beside it. The line is open again in its note.',
+          'Find the line under “Finished lines”. The newest one is at the top. You can type a word of it, or its category, into **Search finished lines**.',
+          'Click **Undo** beside it. The line is open again, and its row says in which note.',
         ],
         worked: 'The line is in its note again, and it is open.',
         stuck: [
@@ -197,17 +194,19 @@ export const TOPICS: readonly Topic[] = [
             sign: 'The line has no **Undo**?',
             text: 'Its text is only on CoreLive Dashboard, and CoreLive says so beside it.',
           },
+          {
+            sign: 'It says “in a new line”?',
+            text: 'The note no longer had the line as you finished it. It was changed or deleted there. So the words that you finished came back in a line of their own.',
+          },
         ],
-        stepsTitle: 'Bring back a line from earlier',
+        stepsTitle: 'Bring back a line that you do not see in the note',
         notes: [
-          `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ Finished lines**.`,
           'If a line is only in the wrong category, click **Change category** instead. Its time stays.',
-          'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or click **Finish again** in **Details**. The line has its old time.',
+          'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or click **Finish again** in its row in **Details**. The line has its old time.',
           'If **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',
         ],
         picture: 'details',
         explains: [
-          'mac-settings#finished-lines-show-undo-for',
           'live-editor#around-your-writing-undo',
           'live-editor#around-your-writing-finish-again',
         ],
@@ -231,7 +230,7 @@ export const TOPICS: readonly Topic[] = [
             steps: [
               'Click **Details** at the top of the window.',
               'Click **Change category** beside the line.',
-              'Choose the other category, and click **Move**.',
+              'Click the other category. **Undo** beside the message takes it back.',
             ],
             picture: 'two-finished-lines',
           },
@@ -271,11 +270,11 @@ export const TOPICS: readonly Topic[] = [
         slug: 'find-a-line',
         question: 'How do I find an old line?',
         answer:
-          'Click **Details**, and look through your finished lines. If you have more than 20, you can search them for a word.',
+          'Click **Details**, and type a word of the line into **Search finished lines**, or the name of its category.',
         ways: [
           {
             title: 'You know a word',
-            text: 'The search looks through all finished lines of this Mac. It is there if you have more than 20 of them.',
+            text: 'The search looks through all finished lines of this Mac. The name of a category finds all its lines.',
             steps: [
               'Click **Details** at the top of the window.',
               'Type the word into **Search finished lines**.',

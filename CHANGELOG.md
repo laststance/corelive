@@ -6,9 +6,24 @@
 
 - When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
 
+- **Finish the Line** in the Edit menu, and **File ▸ New Line** (⌘N) puts the caret on a new line.
+- The search in **Details** also finds all lines of a category by its name, and it is always there.
+
+### Changed
+
+- The line below the note speaks about the line with the caret. In a finished line it says when you finished it, also days later, and **Undo** stays there as long as you do. A click on the check mark brings you there.
+- After **Undo** in **Details** or **Your year**, the row stays in its place. It says where the line is open again, and **Finish again** is in the place of Undo. A double-click no longer opens two lines.
+- **Change category** is a menu on the row, with the current category checked, and its answer has **Undo**.
+- The first finished line leads to **Your year**, where it is.
+- **⋯** and **Help ▸ Keyboard Shortcuts** list the same keys, with ⌘ return first.
+- The menu of categories starts on the category that is open.
+
 ### Fixed
 
 - ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
+- Letters that you type after you close ⋯ or the menu of categories go into the note again, at the same place. Before, they were lost, and a space opened the menu again.
+- **Undo** in Details says when it had to write your words in a new line, because the note no longer had the line as you finished it.
+- When the page of LiveEditor breaks down while you look at it, it comes back by itself. Before, the window stayed gray.
 
 ## [0.37.0] - 2027-01-01
 

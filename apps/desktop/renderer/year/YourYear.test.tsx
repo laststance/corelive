@@ -221,6 +221,7 @@ function mountEditor(
     onRevealed: listen(listeners.revealed),
     onOpenYear: listen(listeners.openYear),
     onOpenDetails: () => () => undefined,
+    onLine: () => () => undefined,
   } satisfies OfflineEditorAPI
   const api: LiveEditorAPI = {
     workspace: host,

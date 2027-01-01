@@ -66,7 +66,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       },
       {
         keys: ['esc'],
-        text: 'Closes **Details**, a menu or a small window, and goes back to where you were.',
+        text: 'Closes **Details**, **Your year**, a menu or a small window, and goes back to where you were.',
       },
     ],
   },
@@ -93,7 +93,6 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       },
       { keys: ['Home', 'End'], text: 'Goes to the first day or to today.' },
       { keys: ['Enter', 'Space'], text: 'Goes to the lines of the day.' },
-      { keys: ['esc'], text: 'Goes back to the note.' },
     ],
   },
   {

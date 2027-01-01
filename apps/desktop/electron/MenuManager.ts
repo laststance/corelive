@@ -8,6 +8,7 @@
  */
 
 import { DOCUMENTATION_URL } from '@corelive/desktop-contract/constants'
+import { EDITOR_KEYS } from '@corelive/desktop-contract/editor-keys'
 import {
   RELEASE_STAGE_NOTE,
   withStage,
@@ -77,6 +78,11 @@ export class MenuManager {
     private readonly openDetails: () => void = () => undefined,
     /** Opens Settings ▸ Updates, which has the answer of a check and the buttons of an update. */
     private readonly openUpdates: () => void = () => undefined,
+    /** What the menu does with a line of LiveEditor. */
+    private readonly lines: { finish: () => void; add: () => void } = {
+      finish: () => undefined,
+      add: () => undefined,
+    },
   ) {
     this.windowManager = null
     this._configManager = null
@@ -223,7 +229,7 @@ export class MenuManager {
       submenu: [
         {
           label: 'New Line',
-          click: (): void => this.createNewTask(),
+          click: (): void => this.lines.add(),
         },
         { type: 'separator' },
         {
@@ -254,6 +260,13 @@ export class MenuManager {
       submenu: [
         { label: 'Undo', accelerator: 'CmdOrCtrl+Z', role: 'undo' },
         { label: 'Redo', accelerator: 'Shift+CmdOrCtrl+Z', role: 'redo' },
+        { type: 'separator' },
+        {
+          label: 'Finish the Line',
+          // LiveEditor hears the key first and keeps it, so the menu only answers the pointer.
+          accelerator: 'CmdOrCtrl+Return',
+          click: (): void => this.lines.finish(),
+        },
         { type: 'separator' },
         { label: 'Cut', accelerator: 'CmdOrCtrl+X', role: 'cut' },
         { label: 'Copy', accelerator: 'CmdOrCtrl+C', role: 'copy' },
@@ -387,24 +400,6 @@ export class MenuManager {
 
   // Menu action handlers
 
-  /**
-   * Shows the desktop LiveEditor panel — the File ▸ New Line item. The panel
-   * is the only task-writing surface (the web LiveEditor was deleted in #215),
-   * and {@link WindowManager.showLiveEditor} creates it, reveals it when hidden
-   * or keeps it visible and focused when already open (never toggles it hidden).
-   * Signed out, the panel shows its own prepare/sign-in scene.
-   * @returns Nothing; logs and no-ops if the WindowManager is absent.
-   * @example
-   * this.createNewTask() // shows the LiveEditor panel
-   */
-  createNewTask(): void {
-    if (!this.windowManager) {
-      log.warn('[MenuManager] windowManager unavailable; cannot open New Task')
-      return
-    }
-    this.windowManager.showLiveEditor()
-  }
-
   /** Runs one File menu action on the selected note. It does nothing before the workspace exists.
    * @example this.runFileAction('save')
    */
@@ -510,10 +505,10 @@ export class MenuManager {
   }
 
   /**
-   * Lists the keys that work now: those of the menu, and the one the person chose for LiveEditor.
-   * Reading them from their source keeps this window from naming a key that does nothing.
-   * @returns One line for each key, such as `Command + S: Save to File`.
-   * @example this.listShortcuts() // => ['Option + Space: Show or Hide LiveEditor', …]
+   * Lists the keys that work now: those of LiveEditor as ⋯ shows them, then the other ones of the menu.
+   * The ones that a person can change are read from their source, so no line names a key that does nothing.
+   * @returns One line for each key, such as `Command + Return: Finish the line`.
+   * @example this.listShortcuts() // => ['Command + Return: Finish the line', …]
    */
   private listShortcuts(): string[] {
     const own = [
@@ -524,11 +519,15 @@ export class MenuManager {
       label,
       accelerator: this._configManager?.get<string>(`shortcuts.${key}`, ''),
     }))
+    const known = new Set<unknown>(
+      EDITOR_KEYS.map(({ accelerator }) => accelerator),
+    )
     const items = this.buildMenuTemplate()
       // The keys for text are the same in every app.
       .filter(({ label }) => label !== 'Edit')
       .flatMap(({ submenu }) => (Array.isArray(submenu) ? submenu : []))
-    return [...own, ...items]
+      .filter(({ accelerator }) => !known.has(accelerator))
+    return [...EDITOR_KEYS, ...own, ...items]
       .filter(({ accelerator }) => Boolean(accelerator))
       .map(
         ({ label, accelerator }) =>

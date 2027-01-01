@@ -411,6 +411,62 @@ describe('WindowManager bundled startup panel', () => {
     expect(editor.win.hide).not.toHaveBeenCalled()
   })
 
+  // Value: protects=somebody who looks at LiveEditor when its page dies; fails_when=the window stays gray until it is hidden and shown, takes the keyboard from another app, or loads again without end; no_claim=a real page that dies, which the hidden app showed.
+  test('a page that dies in a visible window loads again by itself, and not in a loop', async () => {
+    // Arrange
+    const manager = new WindowManager(SERVER_URL)
+    manager.showLiveEditor()
+    const editor = getWindow(0)
+    editor.fireWebContents('did-finish-load')
+    editor.win.isVisible.mockReturnValue(true)
+    const died = (): void =>
+      editor.fireWebContents('render-process-gone', {}, { reason: 'crashed' })
+    const loads = (): number => editor.win.loadURL.mock.calls.length
+    const before = { loads: loads(), shows: editor.win.show.mock.calls.length }
+
+    // Act
+    died()
+    await Promise.resolve()
+    editor.fireWebContents('did-finish-load')
+
+    // Assert
+    expect(loads()).toBe(before.loads + 1)
+    expect(editor.win.show).toHaveBeenCalledTimes(before.shows)
+    expect(editor.win.focus).toHaveBeenCalledTimes(before.shows)
+
+    // Act: it dies again at once.
+    died()
+    await Promise.resolve()
+
+    // Assert
+    expect(loads()).toBe(before.loads + 1)
+
+    // Act: and once more, much later.
+    manager.showLiveEditor()
+    editor.fireWebContents('did-finish-load')
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000)
+    died()
+
+    // Assert
+    expect(loads()).toBe(before.loads + 3)
+  })
+
+  test('a page that dies in a hidden window waits for the next reveal', () => {
+    // Arrange
+    const manager = new WindowManager(SERVER_URL)
+    manager.showLiveEditor()
+    const editor = getWindow(0)
+    editor.fireWebContents('did-finish-load')
+    editor.win.isVisible.mockReturnValue(false)
+    const before = editor.win.loadURL.mock.calls.length
+
+    // Act
+    editor.fireWebContents('render-process-gone', {}, { reason: 'crashed' })
+
+    // Assert
+    expect(editor.win.loadURL).toHaveBeenCalledTimes(before)
+  })
+
   test('a second toggle cancels a pending hide without letting its late save response hide the reopened editor', async () => {
     // Arrange
     const manager = new WindowManager(SERVER_URL)

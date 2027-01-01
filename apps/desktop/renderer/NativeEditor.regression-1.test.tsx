@@ -206,6 +206,7 @@ function mountEditor(
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
     onOpenDetails: () => () => undefined,
+    onLine: () => () => undefined,
   }
   const api: LiveEditorAPI = {
     workspace: host,
@@ -1398,7 +1399,7 @@ test('a local-only Mac shows only the save line and no sync line', async () => {
   // Assert
   const status = screen.getByLabelText('Writing status')
   expect(screen.getAllByText('Saved on this Mac')[0]).toBeVisible()
-  expect(status.querySelectorAll('p')).toHaveLength(1)
+  expect(status.querySelectorAll('p:not([hidden])')).toHaveLength(1)
   expect(screen.queryByText(/Sign in to sync/)).toBeNull()
   expect(screen.queryByText(/completion update/)).toBeNull()
 })
@@ -1490,7 +1491,7 @@ test.each(['synced', 'syncing', 'waiting'] as const)(
     // Assert
     const status = screen.getByLabelText('Writing status')
     expect(status).toHaveTextContent(/^Saved on this Mac$/)
-    expect(status.querySelectorAll('p')).toHaveLength(1)
+    expect(status.querySelectorAll('p:not([hidden])')).toHaveLength(1)
   },
 )
 

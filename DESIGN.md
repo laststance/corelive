@@ -276,13 +276,15 @@ Plain and quiet. One filled button per view, and everything else is outlined or 
 
 ### The note field
 
-This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it. The mark keeps its width, because in a text field each row starts at the same edge: without the width, the place before the mark and the place before the words would look the same, and letters would go to the wrong one. The mark is a picture. A click on it puts the caret before the first word, and **Undo** opens the line again.
+This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it. The mark keeps its width, because in a text field each row starts at the same edge: without the width, the place before the mark and the place before the words would look the same, and letters would go to the wrong one. The mark is a picture. A click on it puts the caret before the first word, and the save line answers: when the line was finished, with **Undo**.
 
 One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window. With **Compact Header** the row uses the small control of 32px and is 37px high in place of 49px.
 
-One line of text, the save line, stands at the lower edge of the window, 40px high and in the same place at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back. It says "Saved" when the writing rests, and not between two words.
+One line of text, the save line, stands at the lower edge of the window, 40px high and in the same place at all times. It speaks about the line with the caret, for as long as the caret is there. In an open line it offers **Finish the line** with its key. In a finished line it says when that was, such as "Finished 17:05", with **Undo**, also days later. Nothing there leaves by a clock. Only the answer to a key goes away by itself, such as "Write a line first." Without such a line it says what is saved, and how to get the window back while somebody is new. A failed save comes before all of it, with **Retry** and **Copy writing**. It says "Saved" when the writing rests, and not between two words.
 
-Details and Your year stand in the quiet color until a line is finished, because both are empty before. The empty note says until then what belongs there and why; afterwards it only names the key. An answer to what somebody just did stands in ink, and the state of saving in the quiet color. Under 400px the state loses the words that the button beside it says too.
+The first finished line leads on in one sentence: "Finished. It is in Your year, under today." Your year is a link in it. Below it stands the key that brings the window back, because somebody may close it next.
+
+Until a line is finished, the sentence in the empty note is in ink and says what belongs there and why, and the whole row above it stands in the quiet color. Afterwards it is the other way round, and the sentence only names the key. An answer to what somebody just did stands in ink, and the state of saving in the quiet color. Under 400px the state loses the words that the button beside it says too.
 
 A finished line is closed. Someone who goes on typing at its end gets a new line, and so does text that comes without a key, such as dictated words or a paste. **Finish again** after Undo gives a line its old time, because a line belongs to its day. Somebody can still change the words of a finished line in the note. Its record keeps the words that were finished.
 
@@ -290,7 +292,11 @@ Command+Z right after a finish opens the line again, and Shift+Command+Z finishe
 
 ### Details
 
-**Back to note** stands where the note has its category, because the lists have the lines of all categories. What needs a decision comes first, then recovery copies, then the finished lines as one list under the headings of their days. The next lines come by themselves. A line that CoreLive Dashboard does not have yet says so in its own row. **Undo** beside a line opens it. The result of an action names the line, and stands in the place of the line below the note. The heading "Finished lines" is only read aloud when no other list stands above it, so the newest line stands high. Times are written as the Mac writes them. A button in a dialog has the name of what it does.
+**Back to note** stands where the note has its category, because the lists have the lines of all categories. What needs a decision comes first, then recovery copies, then the finished lines as one list under the headings of their days. The next lines come by themselves. A line that CoreLive Dashboard does not have yet says so in its own row. **Undo** beside a line opens it, and the row stays where it is until the view closes: it says "Open again in General", and its button finishes the line again. So no other row comes under the pointer, and the second half of a double-click does nothing. **Change category** is a menu on the row that starts on the category of the line. The search stands above the list at all times, and the name of a category finds its lines too. The result of every other action names the line, has **Undo**, and stands in the place of the line below the note. The heading "Finished lines" is only read aloud when no other list stands above it, so the newest line stands high. Times are written as the Mac writes them. A button in a dialog has the name of what it does.
+
+### The keyboard
+
+It belongs to the note, or to the view over it, and one place in the code decides about it (`noteKeyboard.ts`). When a menu, a dialog or a view closes, or Settings opens from ⋯, the focus goes back to the note at the same caret, at the moment of closing and not after the fade. A press of the pointer on a button leaves the focus in the note. A letter that is typed while a button has the focus goes into the note, and only Space and Return press the button, which somebody reached with the Tab key. Escape leaves a view from every place in the window.
 
 ### Settings
 
@@ -405,7 +411,7 @@ What CoreLive has to say about itself stands in one line between the note and th
 When several things want to be said, this is the order:
 
 1. Writing that is not saved. The save line says it, with **Retry** and **Copy writing**. Until it is saved, the line of an update is empty. It keeps its height, so nothing moves.
-2. The save line: the result of what somebody just did, then **Undo**, then saving and sync. A result of Details or Your year stands in its place, and the news goes away until the save line is back.
+2. The save line: the result of what somebody just did, then the line with the caret, then saving and sync. A result of Details or Your year stands in its place, and the news goes away until the save line is back.
 3. The Applications folder, because CoreLive cannot update from any other place.
 4. An update.
 

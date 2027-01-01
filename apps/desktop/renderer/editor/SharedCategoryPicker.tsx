@@ -231,7 +231,7 @@ export function SharedCategoryPicker({
               categories={categories}
               currentId={activeCategoryId}
               currentLabel="Current writing category"
-              notice={notice}
+              notice={notice && <p role="status">{notice}</p>}
               status={
                 isLoading ? (
                   <p
