@@ -750,10 +750,15 @@ function CompletedTodosContent({
     availableCategories,
     categoryId,
   } = readJournalLink(searchParams, categories)
-  const [draft, setDraft] = useState({ search, value: search })
-  // Keep the input in sync with links and Back/Forward while typing stays local.
+  const [draft, setDraft] = useState<{
+    search: string
+    value: string
+    /** The search that the field itself put into the address, which changes a moment later. */
+    sent?: string
+  }>({ search, value: search })
+  // Links and Back/Forward change the field. Its own search leaves the letters alone that were typed since.
   if (draft.search !== search) {
-    setDraft({ search, value: search })
+    setDraft({ search, value: draft.sent === search ? draft.value : search })
   }
   const { period, customDateRange, dateRange } = useJournalPeriod(searchParams)
   const includeSubcategories = searchParams.get('direct') === null
@@ -792,7 +797,7 @@ function CompletedTodosContent({
     if (!parsed.success) return
 
     updateJournalUrl({ search: parsed.data })
-    setDraft({ search, value: parsed.data })
+    setDraft({ search, value: parsed.data, sent: parsed.data })
   }
 
   /** Changes a filter, and takes a word along that was typed and not sent. Else the field would show what the list does not do. */
@@ -814,7 +819,7 @@ function CompletedTodosContent({
       from: '',
       to: '',
     })
-    setDraft({ search, value: '' })
+    setDraft({ search, value: '', sent: '' })
     searchInputRef.current?.focus()
   }
 
@@ -828,7 +833,7 @@ function CompletedTodosContent({
       from: '',
       to: '',
     })
-    setDraft({ search, value: '' })
+    setDraft({ search, value: '', sent: '' })
     journalRef.current?.focus({ preventScroll: true })
   }
 
@@ -1002,7 +1007,7 @@ function CompletedTodosContent({
           }
           applied={search}
           isInvalid={invalidSearch}
-          onChange={(value) => setDraft({ search, value })}
+          onChange={(value) => setDraft((current) => ({ ...current, value }))}
           onClear={() => applySearch('')}
           onSubmit={applySearch}
         />

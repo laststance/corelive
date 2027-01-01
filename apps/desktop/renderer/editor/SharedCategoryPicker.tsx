@@ -7,6 +7,7 @@ import {
   searchCategoryHierarchy,
 } from '@corelive/live-editor/categoryHierarchy'
 import { cn } from '@corelive/live-editor/cn'
+import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { isEditorComposing } from '@corelive/live-editor/keep-line'
 import { Button } from '@corelive/live-editor/ui/button'
 import {
@@ -94,6 +95,11 @@ export function SharedCategoryPicker({
     /** `manage` lists categories to edit; the others are the inline forms. */
     panel: CategoryPanelMode | 'manage' | null
   }>({ open: false, query: '', panel: null })
+  const menu = useRef<HTMLDivElement>(null)
+  // A menu that opens again while it fades out is still the same one, so no field of it is new and takes the focus.
+  useCycleEffect(() => {
+    if (state.open) menu.current?.querySelector('input')?.focus()
+  }, [state.open])
   /** What became of a deleted category, above the list that it is missing from. */
   const [notice, setNotice] = useState<string | null>(null)
   /** The menu closes because a new category was made, so the focus is in its note and does not go back to the button. */
@@ -174,6 +180,7 @@ export function SharedCategoryPicker({
           </Button>
         </PopoverTrigger>
         <PopoverContent
+          ref={menu}
           align="start"
           collisionPadding={8}
           onCloseAutoFocus={(event) => {

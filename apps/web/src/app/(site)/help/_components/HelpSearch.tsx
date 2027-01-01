@@ -172,16 +172,30 @@ export function HelpSearch({ className }: { className?: string }) {
   }, [index.state])
   const open = (word = readLastWord()): void => {
     const { activeElement } = document
-    // Safari gives a button no focus when it is clicked.
-    opener.current =
-      activeElement === document.body ? button.current : activeElement
+    // A search that still fades out has the focus itself, and gives it back to what had it before.
+    if (!panel.current)
+      // Safari gives a button no focus when it is clicked.
+      opener.current =
+        activeElement === document.body ? button.current : activeElement
     setIsOpen(true)
     setQuery(word)
     setRead(readPages().filter((path) => path !== pathname))
     void load()
   }
 
-  /** The next search starts with the same word, already selected, so that typing replaces it. */
+  /** Typing replaces the word of the last search. Later the word is the person's own, and nothing selects it. */
+  const startTyping = (): void => {
+    const field = panel.current?.querySelector('input')
+    field?.focus()
+    field?.select()
+  }
+
+  // A search that opens again while it fades out is still the same one, so `onOpenAutoFocus` does not come.
+  useCycleEffect(() => {
+    if (isOpen) startTyping()
+  }, [isOpen])
+
+  /** The next search starts with the same word. */
   const close = (): void => {
     keepLastWord(query)
     setIsOpen(false)
@@ -289,10 +303,7 @@ export function HelpSearch({ className }: { className?: string }) {
           showCloseButton={false}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
-            const field = panel.current?.querySelector('input')
-            field?.focus()
-            // Typing replaces the word of the last search, and only now: later it is the person's own.
-            field?.select()
+            startTyping()
           }}
           onEscapeKeyDown={(event) => {
             // Escape in an open conversion, for example of Japanese, belongs to the conversion.
