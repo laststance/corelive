@@ -1904,7 +1904,7 @@ export const TOPICS: readonly Topic[] = [
             text: 'Click **Sign in**, and then **Continue in your browser** in the new window.',
             picture: 'sign-in-window',
           },
-          'Sign in with Google in your browser. Then the window of CoreLive closes by itself, or it says “You are signed in”. Click **Open LiveEditor** in that case.',
+          'Sign in in your browser, with Google or with an address and a password. If the browser knows an account already, it asks whether your Mac should use that one. Then the window of CoreLive closes by itself, or it says “You are signed in”. Click **Open LiveEditor** in that case.',
           'Open Settings again, choose **Account**, and click **Connect this Mac**.',
         ],
         worked:
@@ -1916,7 +1916,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             sign: 'The sign-in does not work?',
-            text: 'In the window of CoreLive, click **Trouble signing in?** below the buttons.',
+            text: 'Click **Trouble signing in?** below the buttons, in the window of CoreLive or on the page in your browser.',
           },
           {
             sign: 'Only one line is missing?',
@@ -1927,7 +1927,7 @@ export const TOPICS: readonly Topic[] = [
           'The text of your notes and files stays on this Mac. A file that you opened has a category with its name, and that name goes to your account.',
           'With **Not now**, nothing is sent.',
           'You can [delete the account](/help/delete-account) at any time. [This is what it keeps](/privacy).',
-          'An account with a password works too. Sign in at [corelive.app](/login) in your browser first, and then click **Continue in your browser** in CoreLive.',
+          'You forgot the password, or have none? [These are the ways in](/help/sign-in).',
           'Without a connection you can go on writing. Finished lines wait on your Mac until you are online.',
         ],
         picture: 'settings-account',
@@ -1938,7 +1938,61 @@ export const TOPICS: readonly Topic[] = [
         ],
         related: ['dashboard', 'sign-out', 'where-is-my-writing'],
         words:
-          'sign in, log in, cannot sign in, login account password register google email sync cloud privacy private',
+          'sign in, log in, cannot sign in, login account password forgot code register google email sync cloud privacy private',
+      },
+      {
+        slug: 'sign-in',
+        question: 'How do I sign in, or get back in?',
+        answer:
+          'Open [the sign-in page](/login). Type your address and your password, or press “Continue with Google”.',
+        ways: [
+          {
+            title: 'You forgot your password',
+            steps: [
+              'Type your address on [the sign-in page](/login), and press “Forgot password?” above the password.',
+              'Open the email from CoreLive, and type the code with 6 digits.',
+              'Set a new password. It signs you out everywhere else. CoreLive on your Mac keeps every line, and asks you to sign in again in **Settings ▸ Account**.',
+            ],
+          },
+          {
+            title: 'You have no password at hand',
+            text: 'Type your address, and press “Email me a code”. The code signs you in once, and your password stays as it is.',
+          },
+          {
+            title: 'You never had a password',
+            text: 'An account that you made with Google has none. Press “Continue with Google”.',
+          },
+          {
+            title: 'You forgot the address',
+            text: 'On your Mac, **Settings ▸ Account** shows it. Your username works too.',
+          },
+          {
+            title: 'A code is asked for after the password',
+            text: 'This browser is new for your account. The code goes to your address, and a browser that you used before asks for none.',
+          },
+          {
+            title: 'The account is locked',
+            text: 'There were too many wrong passwords or codes. The page says how long you have to wait.',
+          },
+        ],
+        worked:
+          'You see CoreLive Dashboard, or CoreLive on your Mac opens again.',
+        stuck: [
+          {
+            sign: 'The code does not arrive?',
+            text: 'Look into the spam folder. You can send a new code every half minute. Only the newest one works, and for ten minutes.',
+          },
+          {
+            sign: 'The sign-in does not load?',
+            text: 'Allow cookies and scripts for corelive.app in your browser, and load the page again. A blocker can stop them.',
+          },
+        ],
+        notes: [
+          'CoreLive on your Mac works without an account. [This is what the account is for](/help/account).',
+        ],
+        related: ['account', 'dashboard', 'sign-out'],
+        words:
+          'sign in, log in, cannot sign in, login password forgot forgotten reset code email username google locked new browser',
       },
       {
         slug: 'dashboard',

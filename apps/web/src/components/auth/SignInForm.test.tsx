@@ -1,0 +1,1254 @@
+import { ClerkAPIResponseError } from '@clerk/nextjs/errors'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  type RenderResult,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactElement } from 'react'
+import { renderToString } from 'react-dom/server'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { SignInForm } from './SignInForm'
+
+/** Plays the object of Clerk that holds one sign-in. Each test says what the next call answers. */
+const signIn = vi.hoisted(() => ({
+  id: 0,
+  identifier: null as string | null,
+  status: 'needs_identifier',
+  firstFactorVerification: {
+    error: null as { code: string } | null,
+    strategy: null as string | null,
+    status: null as string | null,
+  },
+  supportedFirstFactors: [
+    { strategy: 'email_code', safeIdentifier: 'h*******@e******.com' },
+  ],
+  supportedSecondFactors: [
+    { strategy: 'email_code', safeIdentifier: 'h*******@e******.com' },
+  ],
+  create: vi.fn(),
+  password: vi.fn(),
+  /** Starts Google with a new sign-in. */
+  authenticateWithRedirect: vi.fn(),
+  /** Starts Google too, but sends nothing when another sign-in is open. */
+  sso: vi.fn(),
+  finalize: vi.fn(),
+  emailCode: { sendCode: vi.fn(), verifyCode: vi.fn() },
+  mfa: { sendEmailCode: vi.fn(), verifyEmailCode: vi.fn() },
+  resetPasswordEmailCode: {
+    sendCode: vi.fn(),
+    verifyCode: vi.fn(),
+    submitPassword: vi.fn(),
+  },
+}))
+/** Whether the script of Clerk is there. */
+const service = vi.hoisted(() => ({ isLoaded: true }))
+vi.mock('@clerk/nextjs', () => ({
+  useSignIn: () => ({ signIn }),
+  useUser: () => ({ isLoaded: service.isLoaded, user: null }),
+  useClerk: () => ({ loaded: service.isLoaded, client: { signIn } }),
+  ClerkFailed: () => null,
+}))
+vi.mock('@/lib/logger', () => ({ log: { error: vi.fn(), warn: vi.fn() } }))
+
+const WORKED = { error: null }
+/** Plays an answer that says nothing new: it only puts a new object into the one of Clerk, as each answer does; see
+ * `authAnswers.ts`. */
+const answerTheSame = async (): Promise<typeof WORKED> => {
+  signIn.firstFactorVerification = { ...signIn.firstFactorVerification }
+  return Promise.resolve(WORKED)
+}
+const work = async (): Promise<typeof WORKED> => {
+  signIn.id += 1
+  signIn.firstFactorVerification = { ...signIn.firstFactorVerification }
+  return Promise.resolve(WORKED)
+}
+
+/** Makes what Clerk returns when its server says no.
+ * @example refuse('form_password_incorrect', 'password') */
+const refuse = (
+  code: string,
+  param: string,
+  meta: Record<string, unknown> = {},
+) => ({
+  error: new ClerkAPIResponseError('No', {
+    data: [
+      {
+        code,
+        message: 'Words of the server',
+        meta: { param_name: param, ...meta },
+      },
+    ],
+    status: 422,
+  }),
+})
+
+const onDone = vi.fn()
+const onLeave = vi.fn()
+
+/** The form as `/login` has it. */
+const form = (nextPath = '/home'): ReactElement => (
+  <SignInForm
+    nextPath={nextPath}
+    googleReturn="/login/sso-callback?redirect_url=%2Fhome"
+    macState={nextPath.startsWith('/oauth/callback') ? 'abc' : null}
+    names={{}}
+    signUpHref="/sign-up"
+    onDone={onDone}
+    onLeave={onLeave}
+  />
+)
+const show = (nextPath?: string): RenderResult => render(form(nextPath))
+
+/** Types an address and a password, and presses "Sign in". */
+async function enter(identifier: string, password: string): Promise<void> {
+  const user = userEvent.setup()
+  await user.type(
+    screen.getByLabelText('Email address or username'),
+    identifier,
+  )
+  if (password) await user.type(screen.getByLabelText('Password'), password)
+  await user.click(screen.getByRole('button', { name: 'Sign in' }))
+}
+
+beforeEach(() => {
+  service.isLoaded = true
+  signIn.status = 'needs_identifier'
+  signIn.firstFactorVerification = { error: null, strategy: null, status: null }
+  for (const call of [
+    signIn.create,
+    signIn.password,
+    signIn.authenticateWithRedirect,
+    signIn.emailCode.sendCode,
+    signIn.emailCode.verifyCode,
+    signIn.mfa.sendEmailCode,
+    signIn.mfa.verifyEmailCode,
+    signIn.resetPasswordEmailCode.sendCode,
+    signIn.resetPasswordEmailCode.verifyCode,
+    signIn.resetPasswordEmailCode.submitPassword,
+  ])
+    call.mockReset().mockImplementation(work)
+  signIn.sso.mockReset().mockResolvedValue(WORKED)
+  signIn.finalize
+    .mockReset()
+    .mockImplementation(
+      async ({
+        navigate,
+      }: {
+        navigate: (going: {
+          session: { currentTask?: object }
+          decorateUrl: (url: string) => string
+        }) => void
+      }) => {
+        navigate({ session: {}, decorateUrl: (url) => url })
+        return Promise.resolve(WORKED)
+      },
+    )
+  onDone.mockReset()
+  onLeave.mockReset()
+  window.history.replaceState(null, '', '/login')
+})
+afterEach(() => vi.useRealTimers())
+
+// Value: protects=a person sees that the button they pressed is the one that works; fails_when="Email me a code" makes "Sign in" turn, or says nothing itself; no_claim=how long a code takes.
+test.each([
+  ['Email me a code', 'Sending a code…'],
+  ['Forgot password?', 'Sending a code…'],
+])(
+  '"%s" itself says that it waits, and "Sign in" does not',
+  async (name, waits) => {
+    // Arrange: Clerk does not answer yet.
+    const user = userEvent.setup()
+    signIn.create.mockReturnValue(new Promise(() => undefined))
+    show()
+    await user.type(
+      screen.getByLabelText('Email address or username'),
+      'hana@example.com',
+    )
+
+    // Act
+    await user.click(screen.getByRole('button', { name }))
+
+    // Assert
+    expect(screen.getAllByRole('button', { name: waits })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveAttribute(
+      'aria-busy',
+      'false',
+    )
+  },
+)
+
+// Value: protects=a password account gets in with one press; fails_when=the two fields are not sent together, or the next page is another one; no_claim=the session itself, which QA makes with the real service.
+test('an address and a password sign in with one press, and lead to the page that was asked for', async () => {
+  // Arrange
+  signIn.password.mockImplementation(async () => {
+    signIn.status = 'complete'
+    return work()
+  })
+  show('/skill-tree')
+
+  // Act
+  await enter('  hana@example.com ', 'my secret words')
+
+  // Assert
+  expect(signIn.password).toHaveBeenCalledExactlyOnceWith({
+    identifier: 'hana@example.com',
+    password: 'my secret words',
+  })
+  expect(onDone).toHaveBeenCalledExactlyOnceWith('/skill-tree')
+})
+
+// Value: protects=each mistake stands below its field, and the keyboard is there; fails_when=a mistake is silent, in words of the server, or at the wrong place; no_claim=every code of the service.
+test.each([
+  [
+    refuse('form_password_incorrect', 'password'),
+    'Password',
+    'Wrong password. Try again, or set a new one',
+  ],
+  [
+    refuse('form_identifier_not_found', 'identifier'),
+    'Email address or username',
+    'No account has this address. Check it, or create an account',
+  ],
+])('a refusal is said at its field', async (answer, label, sentence) => {
+  // Arrange
+  signIn.password.mockResolvedValue(answer)
+  show()
+
+  // Act
+  await enter('hana@example.com', 'wrong words')
+
+  // Assert
+  const field = screen.getByLabelText(label)
+  expect(field).toHaveAccessibleDescription(sentence)
+  expect(field).toBeInvalid()
+  expect(field).toHaveFocus()
+  expect(screen.queryByText('Words of the server')).toBeNull()
+
+  // Act
+  await userEvent.type(field, 'x')
+
+  // Assert: a mistake that is being corrected is none any more.
+  expect(field).toBeValid()
+})
+
+test.each([
+  [
+    'a locked account',
+    refuse('user_locked', '', { lockout_expires_in_seconds: 3540 }),
+    'These were too many tries, so this account is locked. Try again in 59 minutes.',
+  ],
+  [
+    'an account without a password',
+    refuse('strategy_for_user_invalid', ''),
+    'This account has no password, because it was made with Google. Press “Continue with Google”, or get a code by email.',
+  ],
+  [
+    'a mistake that nobody expected',
+    refuse('something_new', ''),
+    'That did not work. Check what you typed and try again, or choose another way.',
+  ],
+  [
+    'a lost connection',
+    { error: new TypeError('Failed to fetch') },
+    'There was no answer. Check your connection, then try again.',
+  ],
+])('%s is said above the button', async (_, answer, sentence) => {
+  // Arrange
+  signIn.password.mockResolvedValue(answer)
+  show()
+
+  // Act
+  await enter('hana@example.com', 'some words')
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(sentence)
+  expect(screen.getByLabelText('Password')).toHaveValue('some words')
+  expect(onDone).not.toHaveBeenCalled()
+})
+
+test('empty fields are named, and nothing is sent', async () => {
+  // Arrange
+  show()
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+  // Assert
+  expect(screen.getByText('Type your email address or username.')).toBeVisible()
+  expect(screen.getByText('Type your password.')).toBeVisible()
+  expect(screen.getByLabelText('Email address or username')).toHaveFocus()
+  expect(signIn.password).not.toHaveBeenCalled()
+})
+
+// Value: protects=the check of a new browser cannot be passed without the code; fails_when=the password alone leads on, or the code goes to another call; no_claim=when the service calls a browser new.
+test('a new browser asks for the code from the email before it leads on', async () => {
+  // Arrange
+  signIn.password.mockImplementation(async () => {
+    signIn.status = 'needs_client_trust'
+    return work()
+  })
+  signIn.mfa.verifyEmailCode.mockImplementation(async () => {
+    signIn.status = 'complete'
+    return work()
+  })
+  show()
+
+  // Act
+  await enter('hana_k', 'my secret words')
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'Check your email' }),
+  ).toBeVisible()
+  expect(screen.getByText('h•••@e•••.com')).toBeVisible()
+  expect(signIn.mfa.sendEmailCode).toHaveBeenCalledTimes(1)
+  expect(onDone).not.toHaveBeenCalled()
+
+  // Act: the last digit is the press on the button.
+  await userEvent.type(screen.getByLabelText('Code with 6 digits'), '424242')
+
+  // Assert
+  expect(signIn.mfa.verifyEmailCode).toHaveBeenCalledExactlyOnceWith({
+    code: '424242',
+  })
+  expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
+})
+
+test('a wrong code is named, and the next one replaces it', async () => {
+  // Arrange
+  signIn.emailCode.verifyCode.mockResolvedValue(
+    refuse('form_code_incorrect', 'code'),
+  )
+  show()
+  const user = userEvent.setup()
+  await user.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+  await user.click(screen.getByRole('button', { name: 'Email me a code' }))
+  const field = await screen.findByLabelText('Code with 6 digits')
+  expect(signIn.create).toHaveBeenCalledWith({ identifier: 'hana@example.com' })
+  expect(signIn.emailCode.sendCode).toHaveBeenCalledTimes(1)
+
+  // Act
+  await user.type(field, '111111')
+
+  // Assert
+  expect(field).toHaveAccessibleDescription(
+    'This is not the code. Check it, or send a new one.',
+  )
+
+  // Act
+  await user.keyboard('2')
+
+  // Assert
+  expect(field).toHaveValue('2')
+  expect(onDone).not.toHaveBeenCalled()
+})
+
+test('a forgotten password is replaced after the code, and the rule is said before it is broken', async () => {
+  // Arrange
+  signIn.resetPasswordEmailCode.verifyCode.mockImplementation(async () => {
+    signIn.status = 'needs_new_password'
+    return work()
+  })
+  signIn.resetPasswordEmailCode.submitPassword.mockImplementation(async () => {
+    signIn.status = 'complete'
+    return work()
+  })
+  const user = userEvent.setup()
+  show()
+  await user.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Forgot password?' }))
+  await user.type(await screen.findByLabelText('Code with 6 digits'), '424242')
+
+  // Assert
+  const field = await screen.findByLabelText('New password')
+  expect(field).toHaveAccessibleDescription(
+    '8 or more characters. Known stolen ones are refused.',
+  )
+
+  // Act
+  await user.type(field, 'short')
+  await user.click(screen.getByRole('button', { name: 'Save and sign in' }))
+
+  // Assert
+  expect(field).toHaveAccessibleDescription('Use at least 8 characters.')
+  expect(signIn.resetPasswordEmailCode.submitPassword).not.toHaveBeenCalled()
+
+  // Act
+  await user.clear(field)
+  await user.type(field, 'my new secret words')
+  await user.click(screen.getByRole('button', { name: 'Save and sign in' }))
+
+  // Assert: somebody who knew the old password is out everywhere.
+  expect(
+    signIn.resetPasswordEmailCode.submitPassword,
+  ).toHaveBeenCalledExactlyOnceWith({
+    password: 'my new secret words',
+    signOutOfOtherSessions: true,
+  })
+  expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
+})
+
+test('a code without an address asks for the address first', async () => {
+  // Arrange
+  show()
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+
+  // Assert
+  expect(screen.getByLabelText('Email address or username')).toHaveFocus()
+  expect(
+    screen.getByText('Type your address here first. We send the code to it.'),
+  ).toBeVisible()
+  expect(signIn.create).not.toHaveBeenCalled()
+})
+
+// Value: protects=no step of the service is skipped; fails_when=a second factor or a task of the account leads to the next page; no_claim=Clerk's form for these steps.
+test.each([
+  ['needs_second_factor', undefined, '/login/factor-two'],
+  ['complete', { key: 'reset-password' }, '/login/tasks'],
+])(
+  '%s with the task %o goes to the form of Clerk',
+  async (status, currentTask, path) => {
+    // Arrange
+    signIn.password.mockImplementation(async () => {
+      signIn.status = status
+      return work()
+    })
+    signIn.finalize.mockImplementation(
+      async ({ navigate }: { navigate: (going: object) => void }) => {
+        navigate({
+          session: { currentTask },
+          decorateUrl: (url: string) => url,
+        })
+        return Promise.resolve(WORKED)
+      },
+    )
+    show()
+
+    // Act
+    await enter('hana@example.com', 'my secret words')
+
+    // Assert
+    expect(onLeave).toHaveBeenCalledExactlyOnceWith(path)
+    expect(onDone).not.toHaveBeenCalled()
+  },
+)
+
+test('Google gets the page to return to, and a no at Google is explained once', async () => {
+  // Arrange
+  signIn.firstFactorVerification = {
+    error: { code: 'oauth_access_denied' },
+    strategy: 'oauth_google',
+    status: 'failed',
+  }
+
+  // Act
+  show('/skill-tree')
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Google did not sign you in, because you or Google said no. Press “Continue with Google” again, or use your address.',
+  )
+  expect(signIn.create).toHaveBeenCalledExactlyOnceWith({})
+
+  // Act
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Continue with Google' }),
+  )
+
+  // Assert
+  expect(signIn.authenticateWithRedirect).toHaveBeenCalledExactlyOnceWith({
+    strategy: 'oauth_google',
+    redirectUrl: '/login/sso-callback?redirect_url=%2Fhome',
+    redirectUrlComplete: '/skill-tree',
+  })
+})
+
+// Value: protects=every press ends; fails_when=an answer that never comes leaves the button turning for good, or a second press sends a second request; no_claim=an answer that comes later.
+test('a press without an answer is called slow, and ends after half a minute', async () => {
+  // Arrange
+  signIn.password.mockReturnValue(new Promise(() => undefined))
+  show()
+  fireEvent.input(screen.getByLabelText('Email address or username'), {
+    target: { value: 'hana@example.com' },
+  })
+  fireEvent.input(screen.getByLabelText('Password'), {
+    target: { value: 'my secret words' },
+  })
+  vi.useFakeTimers()
+  const button = screen.getByRole('button', { name: 'Sign in' })
+
+  // Act
+  fireEvent.click(button)
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  fireEvent.click(button)
+
+  // Assert
+  expect(screen.getByText(/This takes longer than usual\./)).toBeVisible()
+  expect(button).toHaveAttribute('aria-busy', 'true')
+  expect(signIn.password).toHaveBeenCalledTimes(1)
+
+  // Act
+  await act(async () => vi.advanceTimersByTimeAsync(25_000))
+
+  // Assert
+  expect(button).toHaveAttribute('aria-busy', 'false')
+  expect(screen.getByRole('alert')).toHaveTextContent('There was no answer.')
+})
+
+test('the Back button of the browser returns to the address, which is still there', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show()
+  await user.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+  await user.click(screen.getByRole('button', { name: 'Email me a code' }))
+  await screen.findByRole('heading', { name: 'Check your email' })
+
+  // Act
+  window.history.replaceState(null, '', '/login')
+  act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+
+  // Assert
+  expect(screen.getByLabelText('Email address or username')).toHaveValue(
+    'hana@example.com',
+  )
+})
+
+test('a sign-in for the Mac app says that CoreLive opens again, and can be stopped', () => {
+  // Act
+  show('/oauth/callback?state=abc')
+
+  // Assert
+  expect(
+    screen.getByText(
+      'CoreLive on your Mac opens again when you are signed in.',
+    ),
+  ).toBeVisible()
+  // The window of the app hears of a no, and waits no longer.
+  expect(
+    screen.getByRole('link', { name: 'Cancel and go back to CoreLive' }),
+  ).toHaveAttribute(
+    'href',
+    'corelive://oauth/callback?state=abc&error=access_denied',
+  )
+})
+
+// Value: protects=nobody waits for a code that never left; fails_when=Clerk reports no error for a lost request, and the page says "We sent a code"; no_claim=how a request gets lost.
+test.each([
+  ['Email me a code', signIn.create],
+  ['Email me a code', signIn.emailCode.sendCode],
+  ['Forgot password?', signIn.resetPasswordEmailCode.sendCode],
+])('"%s" without any answer says so and stays', async (name, call) => {
+  // Arrange: no error, and nothing has changed either.
+  call.mockImplementation(async () => Promise.resolve(WORKED))
+  const user = userEvent.setup()
+  show()
+  await user.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name }))
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'There was no answer. Check your connection, then try again.',
+  )
+  expect(screen.getByLabelText('Email address or username')).toBeVisible()
+  expect(screen.queryByText(/We sent a code/)).toBeNull()
+})
+
+// Value: protects=a lost connection is never called a fault of the sign-in; fails_when=one of the two ways in which Clerk reports it is not known here; no_claim=the words of Clerk.
+test.each([
+  ['no error', async (): Promise<void> => Promise.resolve()],
+  [
+    'an error of its own',
+    async (): Promise<void> =>
+      Promise.reject(new Error('ClerkJS: Response: 0 not supported yet.')),
+  ],
+])(
+  'Google without any answer is said at its own button: %s',
+  async (_, lose) => {
+    // Arrange
+    signIn.authenticateWithRedirect.mockImplementation(lose)
+    show()
+    const google = screen.getByRole('button', { name: 'Continue with Google' })
+
+    // Act
+    await userEvent.click(google)
+
+    // Assert
+    const reason = await screen.findByRole('alert')
+    expect(reason).toHaveTextContent('There was no answer.')
+    expect(google.nextElementSibling).toBe(reason)
+  },
+)
+
+test('a code for a new browser that did not leave is offered again, with the reason', async () => {
+  // Arrange
+  signIn.password.mockImplementation(async () => {
+    signIn.status = 'needs_client_trust'
+    return work()
+  })
+  signIn.mfa.sendEmailCode.mockImplementationOnce(async () =>
+    Promise.resolve(WORKED),
+  )
+  show()
+
+  // Act
+  await enter('hana@example.com', 'my secret words')
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', {
+      name: 'We cannot tell whether a code was sent',
+    }),
+  ).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('There was no answer.')
+  expect(screen.queryByText(/spam folder too/)).toBeNull()
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Send a code' }))
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'Check your email' }),
+  ).toBeVisible()
+  expect(signIn.mfa.sendEmailCode).toHaveBeenCalledTimes(2)
+})
+
+// Value: protects=no email leaves by accident; fails_when=Tab after the address stands on "Forgot password?", and Enter after the password presses it; no_claim=the order in other browsers.
+test('Tab goes from the address to the password', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show()
+  await user.click(screen.getByLabelText('Email address or username'))
+
+  // Act
+  await user.tab()
+
+  // Assert
+  expect(screen.getByLabelText('Password')).toHaveFocus()
+})
+
+// Value: protects=a password never stands in an address or in a log of the server; fails_when=the prepared page has a form that the browser itself can send with its fields behind a "?"; no_claim=how long the scripts need.
+test('the prepared page cannot send the password before the scripts run', () => {
+  // Act
+  const prepared = renderToString(
+    <SignInForm
+      nextPath="/home"
+      googleReturn="/login/sso-callback"
+      macState={null}
+      names={{}}
+      signUpHref="/sign-up"
+      onDone={onDone}
+      onLeave={onLeave}
+    />,
+  )
+
+  // Assert
+  expect(prepared).toContain('method="post"')
+  expect(prepared).not.toContain('type="submit"')
+})
+
+test('a pasted sentence gives its code', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show()
+  await user.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+  await user.click(screen.getByRole('button', { name: 'Email me a code' }))
+  await user.click(await screen.findByLabelText('Code with 6 digits'))
+
+  // Act
+  await user.paste('Your code is 424 242.')
+
+  // Assert
+  expect(signIn.emailCode.verifyCode).toHaveBeenCalledExactlyOnceWith({
+    code: '424242',
+  })
+})
+
+// Value: protects=somebody whose phone has loaded the page again after a look into the mail; fails_when=the code from the email has no field any more; no_claim=how long Clerk keeps the sign-in.
+test('a reload in the step of the code comes back to that step', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/login#next')
+  signIn.status = 'needs_first_factor'
+  signIn.identifier = 'hana@example.com'
+  signIn.firstFactorVerification = {
+    error: null,
+    strategy: 'reset_password_email_code',
+    status: 'unverified',
+  }
+
+  // Act
+  show()
+
+  // Assert
+  expect(
+    screen.getByRole('heading', { name: 'Check your email' }),
+  ).toBeVisible()
+  expect(screen.getByText('hana@example.com')).toBeVisible()
+  expect(screen.getByText(/After it you set a new password\./)).toBeVisible()
+  signIn.identifier = null
+})
+
+test('a long wait can be stopped, and the form works again', async () => {
+  // Arrange
+  const first = Promise.withResolvers<unknown>()
+  const reload = vi
+    .spyOn(window.location, 'reload')
+    .mockImplementation(() => undefined)
+  signIn.password.mockReturnValue(first.promise)
+  show()
+  fireEvent.input(screen.getByLabelText('Email address or username'), {
+    target: { value: 'hana@example.com' },
+  })
+  fireEvent.input(screen.getByLabelText('Password'), {
+    target: { value: 'my secret words' },
+  })
+  vi.useFakeTimers()
+  const button = screen.getByRole('button', { name: 'Sign in' })
+  fireEvent.click(button)
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+
+  // Assert
+  expect(button).toHaveAttribute('aria-busy', 'false')
+  expect(button).toHaveFocus()
+  expect(
+    screen.getByText('Stopped. Press the button to try again.'),
+  ).toBeVisible()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByLabelText('Password')).toHaveValue('my secret words')
+
+  // Act: the next press counts, and the answer to the first one comes now.
+  signIn.password.mockImplementation(work)
+  signIn.status = 'complete'
+  fireEvent.click(button)
+  first.resolve(refuse('session_exists', ''))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+
+  // Assert
+  expect(reload).not.toHaveBeenCalled()
+  expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
+  reload.mockRestore()
+})
+
+test('an address that cannot be one is named when somebody leaves the field', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show()
+  const field = screen.getByLabelText('Email address or username')
+
+  // Act
+  await user.type(field, 'hana@')
+  await user.tab()
+
+  // Assert
+  expect(field).toHaveAccessibleDescription(
+    'The part after @ is missing. Example: name@example.com',
+  )
+})
+
+test('an answer that says the same as the one before is an answer', async () => {
+  // Arrange
+  signIn.create.mockImplementation(answerTheSame)
+  signIn.emailCode.sendCode.mockImplementation(answerTheSame)
+  show()
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'Check your email' }),
+  ).toBeVisible()
+})
+
+// Value: protects=what the service has taken once is never asked for again, and nobody types a second password over the saved one; fails_when=the last step gets lost, and the page still shows the field; no_claim=why the last step got lost.
+test('a new password that is saved leaves no field, and only the sign-in is tried again', async () => {
+  // Arrange
+  const { resetPasswordEmailCode } = signIn
+  resetPasswordEmailCode.verifyCode.mockImplementation(async () => {
+    signIn.status = 'needs_new_password'
+    return work()
+  })
+  resetPasswordEmailCode.submitPassword.mockImplementation(async () => {
+    signIn.status = 'complete'
+    return work()
+  })
+  signIn.finalize.mockImplementationOnce(async () => Promise.resolve(WORKED))
+  show()
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Forgot password?' }),
+  )
+  await userEvent.type(
+    await screen.findByLabelText('Code with 6 digits'),
+    '424242',
+  )
+  await userEvent.type(
+    await screen.findByLabelText('New password'),
+    'my new secret words',
+  )
+
+  // Act
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Save and sign in' }),
+  )
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'Your new password is saved' }),
+  ).toBeVisible()
+  expect(screen.getByText('Only the sign-in is missing.')).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('There was no answer.')
+  expect(screen.queryByLabelText('New password')).toBeNull()
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+  // Assert
+  expect(resetPasswordEmailCode.submitPassword).toHaveBeenCalledTimes(1)
+  expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
+})
+
+test('a right code is not asked for again when only the last step got lost', async () => {
+  // Arrange
+  signIn.emailCode.verifyCode.mockImplementation(async () => {
+    signIn.status = 'complete'
+    return work()
+  })
+  signIn.finalize.mockImplementationOnce(async () => Promise.resolve(WORKED))
+  show()
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+
+  // Act
+  await userEvent.type(
+    await screen.findByLabelText('Code with 6 digits'),
+    '424242',
+  )
+  expect(
+    await screen.findByRole('heading', { name: 'Your code is right' }),
+  ).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+  // Assert
+  expect(signIn.emailCode.verifyCode).toHaveBeenCalledTimes(1)
+  expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
+})
+
+// Value: protects=somebody whose account was made with Google gets in; fails_when=Google goes on with the sign-in of a wrong password or a code, for which Clerk sends nothing, so our own advice leads nowhere; no_claim=the page of Google.
+test('Google opens with a sign-in of its own after another way was tried', async () => {
+  // Arrange
+  signIn.password.mockResolvedValue(
+    refuse('strategy_for_user_invalid', 'password'),
+  )
+  show('/skill-tree')
+  await enter('hana@example.com', 'some words')
+  expect(
+    await screen.findByText(/Press “Continue with Google”, or get a code/),
+  ).toBeVisible()
+
+  // Act
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Continue with Google' }),
+  )
+
+  // Assert
+  expect(signIn.authenticateWithRedirect).toHaveBeenCalledExactlyOnceWith({
+    strategy: 'oauth_google',
+    redirectUrl: '/login/sso-callback?redirect_url=%2Fhome',
+    redirectUrlComplete: '/skill-tree',
+  })
+  expect(screen.queryByText(/There was no answer/)).toBeNull()
+})
+
+// Value: protects=the code is looked for in the right mailbox; fails_when=the sentence names what stands in the field when the answer comes; no_claim=where the service sends it.
+test('the address of the code is the one that was sent, and not a later one', async () => {
+  // Arrange
+  const answer = Promise.withResolvers<typeof WORKED>()
+  signIn.password.mockImplementation(async () => {
+    await answer.promise
+    signIn.status = 'needs_client_trust'
+    return work()
+  })
+  show()
+  await enter('hana@example.com', 'my secret words')
+
+  // Act
+  const field = screen.getByLabelText('Email address or username')
+  await userEvent.clear(field)
+  await userEvent.type(field, 'other@example.com')
+  answer.resolve(WORKED)
+
+  // Assert
+  expect(await screen.findByText('hana@example.com')).toBeVisible()
+  expect(screen.queryByText('other@example.com')).toBeNull()
+})
+
+test('a code that was sent at last stays sent after Back and Forward', async () => {
+  // Arrange
+  signIn.password.mockImplementation(async () => {
+    signIn.status = 'needs_client_trust'
+    return work()
+  })
+  signIn.mfa.sendEmailCode.mockImplementationOnce(async () =>
+    Promise.resolve(WORKED),
+  )
+  show()
+  await enter('hana@example.com', 'my secret words')
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Send a code' }),
+  )
+  await screen.findByRole('heading', { name: 'Check your email' })
+
+  // Act
+  window.history.replaceState(null, '', '/login')
+  act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+  window.history.replaceState(null, '', '/login#next')
+  act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+
+  // Assert
+  expect(
+    screen.getByRole('heading', { name: 'Check your email' }),
+  ).toBeVisible()
+})
+
+// Value: protects=the next password is typed once; fails_when=new letters are added behind the refused ones, which nobody sees; no_claim=a password that only breaks a rule.
+test('typing replaces a refused password', async () => {
+  // Arrange
+  signIn.password.mockResolvedValue(
+    refuse('form_password_incorrect', 'password'),
+  )
+  show()
+  await enter('hana@example.com', 'wrong words')
+
+  // Act
+  await userEvent.keyboard('right words')
+
+  // Assert
+  expect(screen.getByLabelText('Password')).toHaveValue('right words')
+})
+
+// Value: protects=a right password or code is never called wrong; fails_when=the answer got lost, and the refusal of the next press stands there as a mistake of the person; no_claim=what the new page shows.
+test.each(['session_exists', 'verification_not_sent'])(
+  'a press that Clerk refuses with %s, because it is further already, loads the page anew',
+  async (code) => {
+    // Arrange
+    const reload = vi
+      .spyOn(window.location, 'reload')
+      .mockImplementation(() => undefined)
+    signIn.password.mockResolvedValue(refuse(code, ''))
+    show()
+
+    // Act
+    await enter('hana@example.com', 'my secret words')
+
+    // Assert
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/That did not work/)).toBeNull()
+    reload.mockRestore()
+  },
+)
+
+// Value: protects=a lost request is never taken for an answer; fails_when=a press before the script of Clerk is there compares its stand-in with the real object, and goes on without an answer; no_claim=how the script loads.
+test('a press before the sign-in service has loaded waits for it, and still notices a lost request', async () => {
+  // Arrange: until then every look at the sign-in gets another stand-in.
+  service.isLoaded = false
+  const real = signIn.firstFactorVerification
+  const look = vi
+    .spyOn(signIn, 'firstFactorVerification', 'get')
+    .mockImplementation(() => (service.isLoaded ? real : { ...real }))
+  signIn.password.mockImplementation(async () => Promise.resolve(WORKED))
+  const page = show()
+
+  // Act
+  await enter('hana@example.com', 'my secret words')
+
+  // Assert
+  expect(signIn.password).not.toHaveBeenCalled()
+
+  // Act
+  service.isLoaded = true
+  page.rerender(form())
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'There was no answer.',
+  )
+  expect(signIn.password).toHaveBeenCalledTimes(1)
+  look.mockRestore()
+})
+
+// Value: protects=a press gets an honest answer at once; fails_when=it turns for half a minute although the browser has refused the script; no_claim=why the script was refused.
+test('a press on a service that is known to be missing is answered at once', async () => {
+  // Arrange
+  service.isLoaded = false
+  show()
+  const script = document.createElement('script')
+  script.src = 'https://clerk.example.com/npm/@clerk/clerk-js'
+  document.body.append(script)
+  act(() => void script.dispatchEvent(new Event('error')))
+
+  // Act
+  await enter('hana@example.com', 'my secret words')
+
+  // Assert
+  expect(screen.getByRole('button', { name: 'Sign in' })).toHaveAttribute(
+    'aria-busy',
+    'false',
+  )
+  expect(
+    screen.getByText(
+      'The sign-in service did not load. Press “Reload the page” first.',
+    ),
+  ).toBeVisible()
+  expect(signIn.password).not.toHaveBeenCalled()
+  script.remove()
+})
+
+/** Goes to the code from the email, without a password. */
+async function askForCode(): Promise<void> {
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+  await screen.findByRole('heading', { name: 'Check your email' })
+}
+
+// Value: protects=whoever goes back stays there; fails_when=a code that was asked for before Back arrives late and takes the person away from the address they correct; no_claim=whether the code is sent.
+test('an answer that comes after Back changes nothing any more', async () => {
+  // Arrange
+  show()
+  await askForCode()
+  await userEvent.type(screen.getByLabelText('Code with 6 digits'), '111111')
+  const late = Promise.withResolvers<typeof WORKED>()
+  signIn.emailCode.verifyCode.mockResolvedValue(
+    refuse('form_code_incorrect', 'code'),
+  )
+  signIn.emailCode.sendCode.mockImplementation(async () => {
+    await late.promise
+    return work()
+  })
+  await userEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
+
+  // Act
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Back to the sign-in' }),
+  )
+  window.history.replaceState(null, '', '/login')
+  act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+  late.resolve(WORKED)
+  await act(async () => Promise.resolve())
+
+  // Assert
+  expect(screen.getByLabelText('Email address or username')).toBeVisible()
+  expect(screen.queryByLabelText('Code with 6 digits')).toBeNull()
+})
+
+test('Forward finds the code again after a reload of the first step', async () => {
+  // Arrange: this page has never shown the code.
+  signIn.status = 'needs_first_factor'
+  signIn.identifier = 'hana@example.com'
+  signIn.firstFactorVerification = {
+    error: null,
+    strategy: 'email_code',
+    status: 'unverified',
+  }
+  show()
+  expect(screen.getByLabelText('Password')).toBeVisible()
+
+  // Act
+  window.history.replaceState(null, '', '/login#next')
+  act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'Check your email' }),
+  ).toBeVisible()
+  signIn.identifier = null
+})
+
+// Value: protects=the Mac app and a shared link get the person where they wanted; fails_when=the sign of a later step takes the place of the next page, which Clerk's links keep behind the `#`; no_claim=who makes such a link.
+test('the next page behind the # survives the later steps', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/login#/?redirect_url=%2Fskill-tree')
+  show('/skill-tree')
+
+  // Act
+  await askForCode()
+
+  // Assert
+  expect(window.location.search).toBe('?redirect_url=%2Fskill-tree')
+  expect(window.location.hash).toBe('#next')
+  window.history.replaceState(null, '', '/login')
+})
+
+test('a code that is corrected while it is checked is checked next, and not called wrong', async () => {
+  // Arrange
+  const first = Promise.withResolvers<unknown>()
+  signIn.emailCode.verifyCode
+    .mockReturnValueOnce(first.promise)
+    .mockImplementationOnce(async () => {
+      signIn.status = 'complete'
+      return work()
+    })
+  show()
+  await askForCode()
+  const field = screen.getByLabelText('Code with 6 digits')
+  await userEvent.type(field, '111111')
+
+  // Act
+  fireEvent.input(field, { target: { value: '424242' } })
+  first.resolve(refuse('form_code_incorrect', 'code'))
+
+  // Assert
+  await vi.waitFor(() => expect(onDone).toHaveBeenCalledWith('/home'))
+  expect(signIn.emailCode.verifyCode).toHaveBeenLastCalledWith({
+    code: '424242',
+  })
+})
+
+// Value: protects=nobody has another password than the one they know; fails_when=the service takes the first password after the person has given up and typed a second one; no_claim=which one the service has.
+test('a new password without an answer leaves no field, and says what to try', async () => {
+  // Arrange
+  signIn.resetPasswordEmailCode.verifyCode.mockImplementation(async () => {
+    signIn.status = 'needs_new_password'
+    return work()
+  })
+  show()
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Forgot password?' }),
+  )
+  await userEvent.type(
+    await screen.findByLabelText('Code with 6 digits'),
+    '424242',
+  )
+  const field = await screen.findByLabelText('New password')
+  signIn.resetPasswordEmailCode.submitPassword.mockReturnValue(
+    new Promise(() => undefined),
+  )
+  vi.useFakeTimers()
+  fireEvent.input(field, { target: { value: 'my new secret words' } })
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Save and sign in' }))
+  await act(async () => vi.advanceTimersByTimeAsync(6_000))
+
+  // Assert
+  expect(screen.getByText('This takes longer than usual.')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Stop waiting' })).toBeNull()
+
+  // Act
+  await act(async () => vi.advanceTimersByTimeAsync(24_000))
+
+  // Assert
+  expect(
+    screen.getByRole('heading', {
+      name: 'We cannot tell whether your new password is saved',
+    }),
+  ).toBeVisible()
+  expect(screen.queryByLabelText('New password')).toBeNull()
+  expect(
+    screen.getByRole('button', { name: 'Back to the sign-in' }),
+  ).toBeVisible()
+})
+
+// Value: protects=the code is looked for in the right mailbox; fails_when=an account has two addresses, and the page names the one that the service does not take; no_claim=how the service sorts them.
+test.each([
+  // A sign-in by code goes to the typed address, when the account has it.
+  ['Email me a code', 'email_code', 'hana@example.com', 'hana@example.com'],
+  ['Email me a code', 'email_code', 'h***@e******.com', 'a•••@work.com'],
+  // The code for a new password goes to the first one.
+  [
+    'Forgot password?',
+    'reset_password_email_code',
+    'hana@example.com',
+    'a•••@work.com',
+  ],
+])(
+  'with two addresses "%s" names the right one (%s, %s)',
+  async (button, strategy, second, named) => {
+    // Arrange
+    const only = signIn.supportedFirstFactors
+    signIn.supportedFirstFactors = [
+      { strategy, safeIdentifier: 'a****@work.com' },
+      { strategy, safeIdentifier: second },
+    ]
+    show()
+    await userEvent.type(
+      screen.getByLabelText('Email address or username'),
+      'hana@example.com',
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: button }))
+
+    // Assert
+    expect(await screen.findByText(named)).toBeVisible()
+    signIn.supportedFirstFactors = only
+  },
+)
+
+// Value: protects=whoever stops or goes back sends nothing more; fails_when=a code that was corrected meanwhile is sent after that; no_claim=the first code.
+test('a corrected code is not sent after “Stop waiting”', async () => {
+  // Arrange
+  signIn.emailCode.verifyCode.mockReturnValue(new Promise(() => undefined))
+  show()
+  await askForCode()
+  vi.useFakeTimers()
+  const field = screen.getByLabelText('Code with 6 digits')
+  fireEvent.input(field, { target: { value: '111111' } })
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  fireEvent.input(field, { target: { value: '424242' } })
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+
+  // Assert
+  expect(signIn.emailCode.verifyCode).toHaveBeenCalledExactlyOnceWith({
+    code: '111111',
+  })
+})
