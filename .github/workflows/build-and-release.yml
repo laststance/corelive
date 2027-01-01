@@ -102,9 +102,20 @@ jobs:
       - name: Build the ad-hoc Apple Silicon app for QA
         if: "!(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))"
         # The hosted Mac can cold-start an ad-hoc app without the release certificate.
-        run: pnpm electron:build:dir --config.mac.identity=- --config.mac.timestamp=none --config.mac.notarize=false
+        run: pnpm electron:build:unsigned
         env:
           CSC_FOR_PULL_REQUEST: 'true'
+
+      - name: Use the built app as a person does
+        run: pnpm test:e2e:mac
+
+      - name: Keep the windows and the log of a failed test
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-failures
+          path: apps/desktop/e2e/failures
+          if-no-files-found: ignore
 
       - name: Verify bundled MCP discovery, device writes and reconnection
         run: pnpm --filter @corelive/desktop qa:mcp-package
