@@ -6,8 +6,7 @@
  * - Reads persisted width/height from ConfigManager (clamped on bad values).
  * - Debounces resize events and calls `configManager.update` after 200 ms.
  * - Does NOT persist before the debounce fires or after window close.
- * - Skips the blur→hide when the user is dragging a resize edge (`will-resize`).
- * - Clears the debounce timer and resets the resizing flag on `closed`.
+ * - Clears the debounce timer on `closed`.
  * - `resetSettingsPopoverSize()` writes defaults to config and calls `setBounds`.
  *
  * Triggered when: `pnpm test:electron` (Vitest).
@@ -33,6 +32,7 @@ interface MockBrowserWindow {
   getSize: Spy
   setBounds: Spy
   hide: Spy
+  setAlwaysOnTop: Spy
   webContents: { on: Spy; isDestroyed: Spy; getURL: Spy; send: Spy }
 }
 
@@ -59,6 +59,7 @@ vi.mock('electron', () => ({
       show: vi.fn(),
       focus: vi.fn(),
       hide: vi.fn(),
+      setAlwaysOnTop: vi.fn(),
       getSize: vi.fn(() => [360, 380]),
       setBounds: vi.fn(),
       once: vi.fn(),
@@ -76,6 +77,7 @@ vi.mock('electron', () => ({
     capturedWindows.push({ win, options, handlers })
     return win
   }),
+  app: { isActive: () => true },
   nativeTheme: { shouldUseDarkColors: false },
   screen: {
     getPrimaryDisplay: vi.fn(() => ({
@@ -414,7 +416,6 @@ test('only hiding the native Settings window ends the current Settings visit', (
   if (!captured) throw new Error('Expected a settings window to be created')
 
   // Act
-  fireEvent(captured, 'will-resize')
   fireEvent(captured, 'blur')
 
   // Assert
@@ -430,63 +431,6 @@ test('only hiding the native Settings window ends the current Settings visit', (
   )
 })
 
-describe('createSettingsWindow — blur-during-resize guard', () => {
-  test('skips hiding the window when blur fires during a manual resize drag', () => {
-    // Arrange
-    const windowManager = new WindowManager(SERVER_URL)
-    windowManager.createSettingsWindow()
-    const captured = capturedWindows[0]
-    if (!captured) throw new Error('Expected a settings window to be created')
-
-    // Act: simulate the user beginning a resize drag (will-resize fires), then
-    // immediately blurring the window (e.g. keyboard focus moves elsewhere).
-    fireEvent(captured, 'will-resize')
-    fireEvent(captured, 'blur')
-
-    // Assert: the window should NOT hide mid-drag
-    expect(captured.win.hide).not.toHaveBeenCalled()
-  })
-
-  test('hides on blur after 500 ms when the user clicked the handle without moving', () => {
-    // Arrange
-    const windowManager = new WindowManager(SERVER_URL)
-    windowManager.createSettingsWindow()
-    const captured = capturedWindows[0]
-    if (!captured) throw new Error('Expected a settings window to be created')
-
-    // Act: user clicks the resize handle but releases without moving —
-    // will-resize fires but resize never does. The 500 ms failsafe must
-    // self-clear the guard so a later blur can still dismiss the window.
-    fireEvent(captured, 'will-resize')
-    vi.advanceTimersByTime(500) // failsafe fires → isResizing = false
-
-    // blur fires after the user clicks elsewhere
-    fireEvent(captured, 'blur')
-
-    // Assert: window hides now that the guard has cleared
-    expect(captured.win.hide).toHaveBeenCalledTimes(1)
-  })
-
-  test('hides the window on blur once the resize debounce has settled', () => {
-    // Arrange
-    const windowManager = new WindowManager(SERVER_URL)
-    windowManager.createSettingsWindow()
-    const captured = capturedWindows[0]
-    if (!captured) throw new Error('Expected a settings window to be created')
-
-    // Act: simulate resize drag, fire the last resize event, wait for debounce
-    fireEvent(captured, 'will-resize')
-    fireEvent(captured, 'resize')
-    vi.advanceTimersByTime(200) // debounce settles → isResizing = false
-
-    // Now blur fires (user clicks away after finishing resize)
-    fireEvent(captured, 'blur')
-
-    // Assert: window hides normally once resizing is done
-    expect(captured.win.hide).toHaveBeenCalledTimes(1)
-  })
-})
-
 describe('createSettingsWindow — closed event cleanup', () => {
   test('cancels pending persist when the window is closed mid-resize', () => {
     // Arrange
@@ -496,8 +440,7 @@ describe('createSettingsWindow — closed event cleanup', () => {
     const captured = capturedWindows[0]
     if (!captured) throw new Error('Expected a settings window to be created')
 
-    // Act: start a resize (will-resize), fire resize, then close before debounce fires
-    fireEvent(captured, 'will-resize')
+    // Act: fire resize, then close before debounce fires
     fireEvent(captured, 'resize')
     // Simulate window close — closed handler clears the timer
     fireEvent(captured, 'closed')
@@ -507,53 +450,6 @@ describe('createSettingsWindow — closed event cleanup', () => {
     // Assert
     expect(update).not.toHaveBeenCalled()
   })
-
-  test('closes on blur normally after the window is reopened', () => {
-    // Arrange
-    const windowManager = new WindowManager(SERVER_URL)
-
-    // First window: start resizing, then close
-    windowManager.createSettingsWindow()
-    const firstCapture = capturedWindows[0]
-    if (!firstCapture) throw new Error('Expected first settings window')
-    fireEvent(firstCapture, 'will-resize')
-    fireEvent(firstCapture, 'closed')
-
-    // Re-create (reopen after close)
-    capturedWindows.length = 0 // reset capture array
-    windowManager.createSettingsWindow()
-    const secondCapture = capturedWindows[0]
-    if (!secondCapture) throw new Error('Expected second settings window')
-
-    // Act: blur on the new window — isResizing should be false after the close reset
-    fireEvent(secondCapture, 'blur')
-
-    // Assert: second window hides normally
-    expect(secondCapture.win.hide).toHaveBeenCalledTimes(1)
-  })
-})
-
-// Value: protects=reading the steps for Chrome while doing them there; fails_when=Settings hides at the first click in another app, or never again; no_claim=what macOS does with the windows.
-test('Settings stays while the writer follows steps in another app, and hides again after they came back', () => {
-  // Arrange
-  const windowManager = new WindowManager(SERVER_URL)
-  windowManager.createSettingsWindow()
-  const captured = capturedWindows[0]
-  if (!captured) throw new Error('Expected a settings window to be created')
-
-  // Act
-  windowManager.keepSettingsOpen()
-  fireEvent(captured, 'blur')
-
-  // Assert
-  expect(captured.win.hide).not.toHaveBeenCalled()
-
-  // Act
-  fireEvent(captured, 'focus')
-  fireEvent(captured, 'blur')
-
-  // Assert
-  expect(captured.win.hide).toHaveBeenCalledTimes(1)
 })
 
 describe('resetSettingsPopoverSize', () => {
@@ -670,10 +566,9 @@ describe('Settings beside an open LiveEditor', () => {
     windowManager.createLiveEditorWindow()
     const panel = capturedWindows[0]
     if (!panel) throw new Error('Expected LiveEditor to be created')
-    const state = { hasKeyboard: false }
     Object.assign(panel.win, {
       isVisible: vi.fn(() => true),
-      isFocused: vi.fn(() => state.hasKeyboard),
+      isFocused: vi.fn(() => false),
       getBounds: vi.fn(() => editor),
     })
     windowManager.createSettingsWindow()
@@ -683,71 +578,8 @@ describe('Settings beside an open LiveEditor', () => {
       isVisible: vi.fn(() => true),
       isFocused: vi.fn(() => false),
     })
-    return { windowManager, settings, state }
+    return { windowManager, settings }
   }
-
-  // Value: protects=seeing what a setting does; fails_when=a click on LiveEditor puts Settings away; no_claim=how long macOS takes
-  // to move the keyboard, which the QA in the real app looks at.
-  test('stays when LiveEditor gets the keyboard, and goes when another app does', () => {
-    // Arrange
-    const { windowManager, settings, state } = openBoth({
-      x: 100,
-      y: 100,
-      width: 480,
-      height: 640,
-    })
-    const listeners = new Map<string, () => void>()
-    windowManager.followAppSwitches({
-      on: ((event: string, listener: () => void) =>
-        listeners.set(event, listener)) as never,
-    })
-
-    // Act
-    fireEvent(settings, 'blur')
-    state.hasKeyboard = true
-    vi.advanceTimersByTime(200)
-
-    // Assert
-    expect(settings.win.hide).not.toHaveBeenCalled()
-
-    // Act
-    state.hasKeyboard = false
-    listeners.get('did-resign-active')?.()
-
-    // Assert
-    expect(settings.win.hide).toHaveBeenCalledTimes(1)
-  })
-
-  // Value: protects=steps in another app that Settings explains; fails_when=a click outside a moment before takes the window away after all; no_claim=which steps those are.
-  test('stays when a step in another app began a moment after it lost the keyboard', () => {
-    // Arrange
-    const { windowManager, settings } = openBoth({
-      x: 100,
-      y: 100,
-      width: 480,
-      height: 640,
-    })
-
-    // Act
-    fireEvent(settings, 'blur')
-    windowManager.keepSettingsOpen()
-    vi.advanceTimersByTime(200)
-
-    // Assert
-    expect(settings.win.hide).not.toHaveBeenCalled()
-  })
-
-  test('goes when the keyboard leaves for another app and not for LiveEditor', () => {
-    // Arrange
-    const { settings } = openBoth({ x: 100, y: 100, width: 480, height: 640 })
-
-    // Act
-    fireEvent(settings, 'blur')
-    vi.advanceTimersByTime(200)
-
-    // Assert
-    expect(settings.win.hide).toHaveBeenCalledTimes(1)
-  })
 
   test.each([
     {
@@ -776,23 +608,6 @@ describe('Settings beside an open LiveEditor', () => {
 
     // Assert
     expect(settings.options).toMatchObject({ ...place, movable: true })
-  })
-
-  // Value: protects=the login page that somebody asked for in LiveEditor; fails_when=Settings, which stands above all windows, covers it; no_claim=where macOS puts the login window.
-  test('goes away when the login window opens', () => {
-    // Arrange
-    const { windowManager, settings } = openBoth({
-      x: 100,
-      y: 100,
-      width: 480,
-      height: 640,
-    })
-
-    // Act
-    windowManager.showLoginWindow()
-
-    // Assert
-    expect(settings.win.hide).toHaveBeenCalled()
   })
 
   // Value: protects=Settings where somebody moved it; fails_when=Command+Comma in LiveEditor puts it back beside the window; no_claim=the move itself.

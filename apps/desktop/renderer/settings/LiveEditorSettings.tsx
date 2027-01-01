@@ -166,8 +166,8 @@ export const LiveEditorSettings = function LiveEditorSettings({
   })
 
   // Reload native values on mount and whenever this window regains focus (the
-  // Settings popover hides on blur and persists, so another surface may have
-  // saved meanwhile). Saves from this window update the controls directly.
+  // window lives on when it is closed, so another surface may have saved
+  // meanwhile). Saves from this window update the controls directly.
   // The non-Electron branch is rendered via the early-return below, so it
   // never observes `isReady`; we only flip it after the IPC fetch resolves.
   useCycleEffect(() => {

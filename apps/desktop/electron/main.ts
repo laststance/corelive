@@ -1263,6 +1263,7 @@ function setupIPCHandlers(): void {
           false,
         next: hide,
         apply: (isHidden) => {
+          if (isHidden) windowManager?.keepKeyboardWithoutDockIcon()
           // accessory = no Dock icon / no Cmd+Tab entry; regular = normal app.
           app.setActivationPolicy(isHidden ? 'accessory' : 'regular')
           return true
@@ -1398,12 +1399,9 @@ function setupIPCHandlers(): void {
     ),
   )
   typedHandle('settings:close', () => windowManager?.hideSettings())
-  typedHandle('settings:showChromeExtensionFolder', () => {
-    const isShown = chromeExtension.showFolder()
-    // The next steps are in Chrome, and Settings has the words for them.
-    if (isShown) windowManager?.keepSettingsOpen()
-    return isShown
-  })
+  typedHandle('settings:showChromeExtensionFolder', () =>
+    chromeExtension.showFolder(),
+  )
 
   registerAgentHandlers(
     () => windowManager?.getSettingsWindow() ?? null,
