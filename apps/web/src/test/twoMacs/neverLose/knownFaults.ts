@@ -43,41 +43,6 @@ const syncMacBook: Act = { on: 'MacBook', do: 'sync' }
 
 export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
-    issue: 370,
-    what: 'a category that gets an old name again melts into the old one',
-    promised: [
-      'it opens',
-      'no word is lost',
-      'nothing moves by itself',
-      'all have the same categories',
-      'all have the same finished lines',
-    ],
-    signs: ['a name that is used again'],
-    acts: [
-      makeWork,
-      syncMacBook,
-      { on: 'MacBook', do: 'rename', category: 'Work', to: 'Books' },
-      { on: 'MacBook', do: 'make', name: 'Work', inside: 'Books' },
-      makeWork,
-      { on: 'MacBook', do: 'write', words: 'Report', in: 'Work' },
-      syncMacBook,
-    ],
-  },
-  {
-    issue: 370,
-    what: 'CoreLive does not open when two categories were deleted into each other in two places',
-    promised: ['it opens'],
-    signs: ['deletions in two places'],
-    acts: [
-      makeWork,
-      { on: 'MacBook', do: 'make', name: 'Books', inside: null },
-      syncMacBook,
-      { on: 'website', do: 'delete', category: 'Books', into: 'Work' },
-      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
-      syncMacBook,
-    ],
-  },
-  {
     issue: 364,
     what: 'a late deletion takes a category that was changed elsewhere',
     promised: ['a late deletion asks'],
@@ -220,6 +185,42 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       { on: 'website', do: 'delete', category: 'Work', into: 'General' },
       syncMacBook,
       { on: 'website', do: 'take the deletion back' },
+    ],
+  },
+  // Last, because its sign is there often. What fits another entry is rather that one.
+  {
+    issue: 370,
+    what: 'a category that gets an old name again melts into the old one',
+    promised: [
+      'it opens',
+      'no word is lost',
+      'nothing moves by itself',
+      'all have the same categories',
+      'all have the same finished lines',
+    ],
+    signs: ['a name that is used again'],
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'rename', category: 'Work', to: 'Books' },
+      { on: 'MacBook', do: 'make', name: 'Work', inside: 'Books' },
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Report', in: 'Work' },
+      syncMacBook,
+    ],
+  },
+  {
+    issue: 370,
+    what: 'two categories are deleted into each other in two places, and CoreLive does not open',
+    promised: ['it opens', 'all have the same categories'],
+    signs: ['deletions in two places'],
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'make', name: 'Books', inside: null },
+      syncMacBook,
+      { on: 'website', do: 'delete', category: 'Books', into: 'Work' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      syncMacBook,
     ],
   },
 ]
