@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+
 import { AUTH_LINK_CLASS, AuthButton, AuthMessage, AuthStep } from './AuthParts'
 import type { AuthReason } from './authReasons'
 import type { HelpTopicName } from './SignInHelp'
@@ -29,9 +31,11 @@ export function FinishStep({
   onBack: () => void
 }) {
   const { asking } = asks
+  const buttonRef = useRef<HTMLButtonElement>(null)
   return (
     <AuthStep title={title} help={help} sentence="Only the sign-in is missing.">
       <AuthButton
+        ref={buttonRef}
         type="button"
         isWaiting={asking === 'finish'}
         onClick={() => {
@@ -41,6 +45,9 @@ export function FinishStep({
         Sign in
       </AuthButton>
       <AuthMessage
+        presses={['finish']}
+        label="Sign in"
+        buttonRef={buttonRef}
         reason={asking === null ? reason?.text : undefined}
         asks={asks}
       />

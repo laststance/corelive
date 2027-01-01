@@ -94,7 +94,8 @@ async function runInOrder(
  * @returns
  * - `ask`: null when all calls worked, and the reasons when one did not. An empty list means that there is nothing
  * to say: the person stopped it, or pressed while another press was under way, so no code is sent twice
- * - `asking`: the name of the button that waits, `PROOF` while the person is asked and no button may turn, or null
+ * - `asking`: the name of the press that waits, `PROOF` while the person is asked and no button may turn, or null
+ * - `pressed`: the name of the newest press, also after its end, because news about it stand at its button
  * - `isSlow`: the answer takes longer than usual
  * - `hasStopped`: the last press was stopped, and nothing else has happened since
  * - `stop`: gives up waiting. An answer that comes later changes nothing any more
@@ -106,6 +107,7 @@ async function runInOrder(
 export function useAsk(): {
   ask: (button: string, ...calls: ClerkCall[]) => Promise<AuthReason[] | null>
   asking: string | null
+  pressed: string | null
   isSlow: boolean
   hasStopped: boolean
   stop: () => void
@@ -118,6 +120,7 @@ export function useAsk(): {
     if (isLoaded) script.arrive()
   }, [isLoaded])
   const [asking, setAsking] = useState<string | null>(null)
+  const [pressed, setPressed] = useState<string | null>(null)
   const [isSlow, setIsSlow] = useState(false)
   const [hasStopped, setHasStopped] = useState(false)
   const isBlocked = useIsScriptBlocked()
@@ -157,6 +160,7 @@ export function useAsk(): {
 
   return {
     asking,
+    pressed,
     isSlow,
     hasStopped,
     stop: (): void => {
@@ -166,6 +170,7 @@ export function useAsk(): {
     leave: (): void => giveUp.current([]),
     ask: async (button, ...calls): Promise<AuthReason[] | null> => {
       if (clock.current !== null) return []
+      setPressed(button)
       setHasStopped(false)
       // The page says so already, and a press that turns for half a minute would promise something.
       if (!isLoaded && (isBlocked || clerk.status === 'error'))

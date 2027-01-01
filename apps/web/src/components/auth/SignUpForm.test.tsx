@@ -446,14 +446,15 @@ function pressAndWait(name: string) {
     target: { value: 'my secret words' },
   })
   vi.useFakeTimers()
+  const button = screen.getByRole('button', { name })
+  fireEvent.click(button)
+  // Clerk looks for the place after the press, and it is at the pressed button.
   const place = document.getElementById('clerk-captcha')!
   vi.spyOn(place, 'offsetHeight', 'get').mockImplementation(() =>
     place.firstChild ? 68 : 0,
   )
   const remove = vi.fn(() => place.replaceChildren())
   vi.stubGlobal('turnstile', { remove })
-  const button = screen.getByRole('button', { name })
-  fireEvent.click(button)
   return {
     button,
     place,
@@ -466,9 +467,12 @@ function pressAndWait(name: string) {
 }
 
 // Value: protects=nobody leaves because the page waits for them in silence; fails_when=the check for a person stands there while the button turns, nothing says whose turn it is, or there is no way to stop; no_claim=the check itself.
-test.each(['Continue', 'Continue with Google'])(
-  'while the person is asked whether they are one, "%s" does not turn, the page says whose turn it is, and "Stop" keeps what was typed',
-  async (name) => {
+test.each([
+  ['Continue', 'form'],
+  ['Continue with Google', 'line for Google'],
+])(
+  'while the person is asked whether they are one, "%s" does not turn, the %s says whose turn it is, and "Stop" keeps what was typed',
+  async (name, where) => {
     // Arrange
     signUp.create.mockReturnValue(new Promise(() => undefined))
     signUp.authenticateWithRedirect.mockReturnValue(
@@ -482,9 +486,13 @@ test.each(['Continue', 'Continue with Google'])(
     await act(async () => vi.advanceTimersByTimeAsync(60_000))
 
     // Assert
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tick the box above, and it goes on by itself. Stop',
+    const news = screen.getByText(
+      /^Tick the box above, and it goes on by itself\./,
     )
+    expect(news).toHaveTextContent(/Stop$/)
+    expect(place.closest('form') === null).toBe(where === 'line for Google')
+    expect(news.closest('form') === null).toBe(where === 'line for Google')
+    expect(document.querySelectorAll('#clerk-captcha')).toHaveLength(1)
     expect(button).toHaveAttribute('aria-busy', 'false')
     expect(button).toHaveAttribute('aria-disabled', 'true')
 
@@ -493,12 +501,12 @@ test.each(['Continue', 'Continue with Google'])(
     await act(async () => vi.advanceTimersByTimeAsync(0))
 
     // Assert: the question is gone with the room that Clerk has made for it.
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Stopped. Press the button to try again.',
-    )
+    expect(
+      screen.getByText(`Stopped. Press “${name}” to try again.`),
+    ).toBeVisible()
     expect(remove).toHaveBeenCalledExactlyOnceWith('#clerk-captcha')
     expect(place).not.toHaveAttribute('style')
-    expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus()
+    expect(button).toHaveFocus()
     expect(button).toHaveAttribute('aria-disabled', 'false')
     expect(screen.getByLabelText('Email address')).toHaveValue(
       'hana.k@example.com',

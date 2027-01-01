@@ -56,6 +56,9 @@ const SENDS = {
   'new-password': 'send-reset-code',
 } as const
 
+/** What belongs to a press on "Sign in": the password, the code for a new browser, and the way in. */
+const SIGN_IN: readonly string[] = ['sign-in', 'send', 'finish']
+
 /** The words of the code step: what the code proves, and what the button does. */
 const CODES = {
   'sign-in': {
@@ -172,6 +175,7 @@ export function SignInForm({
   )
   const formRef = useRef<HTMLFormElement>(null)
   const googleRef = useRef<HTMLButtonElement>(null)
+  const signInRef = useRef<HTMLButtonElement>(null)
   const codeRef = useRef<HTMLButtonElement>(null)
   const forgotRef = useRef<HTMLButtonElement>(null)
   const lastWay = useLastWay()
@@ -446,9 +450,16 @@ export function SignInForm({
       />
     )
 
-  /** Says a reason of a field, or of the whole form for `null`. */
-  const say = (field: 'password' | null): ReactNode => {
-    const reason = reasonFor(field)
+  /** Says a reason of the password, or one of the whole form at the button that was pressed.
+   * @param presses - What belongs to that button, or the name of the field.
+   */
+  const say = (presses: readonly string[] | 'password'): ReactNode => {
+    const reason =
+      presses === 'password'
+        ? reasonFor('password')
+        : presses.includes(asks.pressed ?? '')
+          ? reasonFor(null)
+          : undefined
     return reason ? (
       <Refusal
         reason={reason}
@@ -480,7 +491,7 @@ export function SignInForm({
     >
       <ServiceTrouble />
       <GoogleChoice
-        asking={asking}
+        asks={asks}
         reason={googleReason?.text}
         buttonRef={googleRef}
         onPress={() => void goToGoogle()}
@@ -525,6 +536,16 @@ export function SignInForm({
             type="password"
             autoComplete="current-password"
             reason={say('password')}
+            news={
+              <AuthMessage
+                presses={[SENDS['new-password']]}
+                label="Forgot password?"
+                buttonRef={forgotRef}
+                reason={say([SENDS['new-password']])}
+                asks={asks}
+                className=""
+              />
+            }
             action={
               <button
                 ref={forgotRef}
@@ -542,19 +563,26 @@ export function SignInForm({
         </div>
         <div className="mt-3">
           <AuthButton
+            ref={signInRef}
             // Before the scripts run, Enter would send the form as the browser does, and without an answer.
             type={isMounted ? 'submit' : 'button'}
             // A new browser needs a code first, and that is still the same press.
-            isWaiting={['sign-in', 'send', 'finish'].includes(asking ?? '')}
+            isWaiting={SIGN_IN.includes(asking ?? '')}
             isBlocked={isBlocked}
           >
             Sign in
           </AuthButton>
-          <AuthMessage reason={say(null)} asks={asks} />
+          <AuthMessage
+            presses={SIGN_IN}
+            label="Sign in"
+            buttonRef={signInRef}
+            reason={say(SIGN_IN)}
+            asks={asks}
+          />
         </div>
       </form>
       <div className="mt-3 space-y-2 type-small text-muted-foreground pointer-coarse:space-y-0">
-        <p>
+        <div>
           No password at hand?{' '}
           <button
             ref={codeRef}
@@ -568,7 +596,15 @@ export function SignInForm({
               : 'Email me a code'}
           </button>
           {lastWay === 'email_code' ? ' (last used)' : null}
-        </p>
+          <AuthMessage
+            presses={[SENDS['sign-in']]}
+            label="Email me a code"
+            buttonRef={codeRef}
+            reason={say([SENDS['sign-in']])}
+            asks={asks}
+            className=""
+          />
+        </div>
         <p>
           No account yet?{' '}
           <OtherForm href={signUpHref} formRef={formRef}>
@@ -730,6 +766,7 @@ function NewPasswordStep({
   onBack: () => void
 }) {
   const formRef = useRef<HTMLFormElement>(null)
+  const saveRef = useRef<HTMLButtonElement>(null)
   const { asking } = asks
   const { reasonFor, show, correct, checkLeft } = useReasons(['password'])
   const [isLongEnough, setIsLongEnough] = useState(false)
@@ -781,11 +818,15 @@ function NewPasswordStep({
         />
         <div className="mt-3">
           <AuthButton
+            ref={saveRef}
             isWaiting={asking === 'new-password' || asking === 'finish'}
           >
             Save and sign in
           </AuthButton>
           <AuthMessage
+            presses={['new-password', 'finish']}
+            label="Save and sign in"
+            buttonRef={saveRef}
             reason={reasonFor(null)?.text}
             // The service can take the password after somebody has given up.
             canStop={false}

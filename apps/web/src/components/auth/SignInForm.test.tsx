@@ -120,6 +120,12 @@ async function enter(identifier: string, password: string): Promise<void> {
   await user.click(screen.getByRole('button', { name: 'Sign in' }))
 }
 
+/** Whether one element stands before another on the page. */
+const isBefore = (first: Element, second: Element): boolean =>
+  Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+
 beforeEach(() => {
   service.isLoaded = true
   service.next = null
@@ -607,7 +613,10 @@ test.each([
     // Assert
     const reason = await screen.findByRole('alert')
     expect(reason).toHaveTextContent('There was no answer.')
-    expect(google.nextElementSibling).toBe(reason)
+    expect(isBefore(google, reason)).toBe(true)
+    expect(
+      isBefore(reason, screen.getByLabelText('Email address or username')),
+    ).toBe(true)
   },
 )
 
@@ -749,7 +758,7 @@ test('a long wait can be stopped, and the form works again', async () => {
   expect(button).toHaveAttribute('aria-busy', 'false')
   expect(button).toHaveFocus()
   expect(
-    screen.getByText('Stopped. Press the button to try again.'),
+    screen.getByText('Stopped. Press “Sign in” to try again.'),
   ).toBeVisible()
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByLabelText('Password')).toHaveValue('my secret words')
@@ -765,6 +774,127 @@ test('a long wait can be stopped, and the form works again', async () => {
   expect(reload).not.toHaveBeenCalled()
   expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
   reload.mockRestore()
+})
+
+// Value: protects=news about a button stand where somebody looks, and the way on is right there; fails_when=a slow press on one button is told at another one, or "Stop waiting" leads the keyboard to a button that was not pressed; no_claim=how far apart they are in pixels (looked at in a browser).
+test.each([
+  {
+    name: 'Continue with Google',
+    wait: signIn.authenticateWithRedirect,
+    after: 'Continue with Google',
+    before: 'Email address or username',
+  },
+  {
+    name: 'Forgot password?',
+    wait: signIn.create,
+    after: 'Password',
+    before: 'Sign in',
+  },
+  {
+    name: 'Sign in',
+    wait: signIn.password,
+    after: 'Sign in',
+    before: 'Email me a code',
+  },
+  {
+    name: 'Email me a code',
+    wait: signIn.create,
+    after: 'Email me a code',
+    before: 'Create account',
+  },
+])(
+  'a slow press on "$name" is told at that button, and a stop leads back to it',
+  async ({ name, wait, after, before }) => {
+    // Arrange
+    wait.mockReturnValue(new Promise(() => undefined))
+    show()
+    fireEvent.input(screen.getByLabelText('Email address or username'), {
+      target: { value: 'hana@example.com' },
+    })
+    fireEvent.input(screen.getByLabelText('Password'), {
+      target: { value: 'my secret words' },
+    })
+    const find = (label: string): Element =>
+      screen.queryByLabelText(label) ??
+      screen.getByText(label, { selector: 'button, a' })
+    const button = find(name)
+    const [above, below] = [find(after), find(before)]
+    vi.useFakeTimers()
+
+    // Act
+    fireEvent.click(button)
+    await act(async () => vi.advanceTimersByTimeAsync(5_000))
+
+    // Assert
+    const slow = screen.getByText(/This takes longer than usual\./)
+    expect(isBefore(above, slow)).toBe(true)
+    expect(isBefore(slow, below)).toBe(true)
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+
+    // Assert
+    const stopped = screen.getByText(`Stopped. Press “${name}” to try again.`)
+    expect(isBefore(above, stopped)).toBe(true)
+    expect(isBefore(stopped, below)).toBe(true)
+    expect(button).toHaveFocus()
+  },
+)
+
+// Value: protects=a refusal stands at the button that was pressed; fails_when=the reason why no code was sent stands at "Sign in", as if the password had been refused; no_claim=which refusals the service has.
+test('a code that could not be sent is explained at its button', async () => {
+  // Arrange
+  signIn.create.mockResolvedValue(refuse('too_many_requests', ''))
+  show()
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+
+  // Assert
+  const reason = screen.getByRole('alert')
+  expect(reason).toHaveTextContent('Too many tries.')
+  expect(
+    isBefore(screen.getByRole('button', { name: 'Email me a code' }), reason),
+  ).toBe(true)
+})
+
+// Value: protects=the same on the step of a code; fails_when=a slow new code is told at the button that checks the code; no_claim=the email itself.
+test('a slow new code is told at “Send a new code”', async () => {
+  // Arrange: the half minute after the first code is over.
+  show()
+  fireEvent.input(screen.getByLabelText('Email address or username'), {
+    target: { value: 'hana@example.com' },
+  })
+  vi.useFakeTimers()
+  fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+  for (let second = 0; second < 31; second += 1)
+    await act(async () => vi.advanceTimersByTimeAsync(1_000))
+  signIn.emailCode.sendCode.mockReturnValue(new Promise(() => undefined))
+  const button = screen.getByRole('button', { name: 'Send a new code' })
+
+  // Act
+  fireEvent.click(button)
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+
+  // Assert
+  expect(
+    isBefore(button, screen.getByText(/This takes longer than usual\./)),
+  ).toBe(true)
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+
+  // Assert
+  expect(
+    screen.getByText('Stopped. Press “Send a new code” to try again.'),
+  ).toBeVisible()
+  expect(button).toHaveFocus()
 })
 
 test('an address that cannot be one is named when somebody leaves the field', async () => {
