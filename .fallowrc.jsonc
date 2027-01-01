@@ -38,9 +38,8 @@
       "**/*.test.*",
       "packages/live-editor/src/themes/themeTokens.generated.ts",
     ],
-    // Without these two, fallow also leaves out what it takes for a test by itself, and links.
+    // Without this, fallow also leaves out the helpers in apps/web/src/test.
     "tests": { "ignore": false },
-    "ignoreSymlinks": false,
   },
   "health": {
     // Match the structural complexity budget used by Skills Desktop.
