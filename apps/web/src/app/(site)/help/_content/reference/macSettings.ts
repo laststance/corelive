@@ -213,35 +213,6 @@ export const MAC_SETTINGS: ReferencePage = {
       ],
     },
     {
-      title: 'Shortcuts & sound',
-      entries: [
-        {
-          name: 'Shortcut',
-          words: 'hotkey global keyboard open toggle show hide backspace',
-          text: 'The keys that show and hide LiveEditor from any app. Click, then press the keys. [[⌘]], [[⌥]], [[⌃]] or [[⇧]] alone works too, and so does F1 to F24. [[esc]] cancels, and [[delete]] turns the shortcut off. Keys that macOS needs, such as those of Spotlight, are refused, and the button waits for other ones.',
-          starts: '⌥ Space',
-        },
-        {
-          name: 'Second shortcut',
-          text: 'More keys for the same thing. They have to differ from the first ones.',
-          starts: 'Not set',
-        },
-        {
-          name: 'Sound when LiveEditor opens',
-          words: 'mute silent audio noise',
-          text: 'Plays a short sound when a shortcut shows or hides LiveEditor.',
-          starts: 'On',
-        },
-        {
-          name: 'Which sound',
-          text: 'Which sound it is. **Shuffle all** plays another one each time.',
-          choices: ['Shuffle all', ...labelsOf(SHORTCUT_OPEN_SOUND_CUES)],
-          starts: 'Shuffle all',
-        },
-        { name: 'Preview', text: 'Plays the chosen sound.' },
-      ],
-    },
-    {
       title: 'Daily lines',
       entries: [
         {
