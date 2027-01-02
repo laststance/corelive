@@ -5,6 +5,7 @@
 ### Fixed
 
 - Letters that you type right after you choose another category, press **Open note**, or make or delete a category are all in the note that opens. Before, some of them could be lost.
+- After you choose a category in the menu, a Japanese word that you begin at once is whole too. Before, its first letters could be lost.
 - ⌘S right after you choose another note saves that note to its file. Before, it saved the one that was open before.
 - You can type on while an AI agent reads or changes your notes, and while LiveEditor goes away. Before, letters that you typed at that moment could be lost.
 - A line that an AI agent writes into an empty note stays when you begin to type there at the same moment.
@@ -23,6 +24,8 @@
 - When you type into a line in the same moment in which Undo opens it, the line can stay struck without its record. Its words stay ([#407](https://github.com/laststance/corelive/issues/407)).
 - When you undo a line on one Mac, and another Mac has moved it or corrected its time meanwhile, the Undo wins without a question ([#364](https://github.com/laststance/corelive/issues/364)).
 - When you delete a category right after you finished its last line, and type at once, the new line can stand higher up in the other note. All its letters are there ([#480](https://github.com/laststance/corelive/issues/480)).
+- With an input method such as Japanese, the first letters can be lost when you begin to type at once after you press **Create** or **Open note**: within about 0.1 seconds after a click on **Create**, and within about 0.02 seconds after the others ([#481](https://github.com/laststance/corelive/issues/481)).
+- When you press the small balloon that macOS shows beside an emoji candidate, Japanese words do not arrive any more until you start CoreLive again. Chrome does the same ([#482](https://github.com/laststance/corelive/issues/482)).
 
 ## [0.40.0] - 2027-01-02
 
