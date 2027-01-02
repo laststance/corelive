@@ -1026,7 +1026,7 @@ test('both articles about agents name every state that Settings can show', async
     ])
       expect(text).toContain(state)
     expect(text).toContain(
-      'These pages are for CoreLive 0.40.0 Alpha and later.',
+      'These pages are for CoreLive 0.41.0 Alpha and later.',
     )
     cleanup()
   }
