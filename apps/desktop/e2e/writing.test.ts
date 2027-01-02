@@ -159,3 +159,53 @@ test('a word from a Japanese input method is whole in the finished line', async 
     .poll(async () => app.readFinishedLines())
     .toEqual([{ words: '請求書を送る', category: 'General' }])
 })
+
+// Value: protects=everything that is typed after a Japanese word whose end Chromium does not tell (#484); fails_when=CoreLive takes that word for open for ever, so that it saves nothing more, ⌘Return does nothing and ⌘Q does not quit; no_claim=how such a word comes to be, which only real keys of macOS can show.
+test('after a word of an input method that never ends for the page, the note is saved, ⌘Return works, and CoreLive quits', async ({
+  mac,
+}) => {
+  // Arrange: the events of a word that began while the page stood still. macOS has finished it, and no event says so.
+  const app = await mac.openCoreLive()
+  await app.type('Call Ada')
+  await app.press('Enter')
+  await app.compose(['あ', '明日'], null)
+
+  // Act
+  await app.press('Enter')
+  await app.type('Buy tea')
+
+  // Assert
+  expect(await app.note.inputValue()).toBe('Call Ada\n明日\nBuy tea')
+  await expect
+    .poll(async () => app.status.innerText())
+    .toContain('Saved on this Mac')
+
+  // Act
+  await app.press('Meta+Enter')
+
+  // Assert
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('Call Ada\n明日\n- [x] Buy tea')
+  await app.pressMenuKey('⌘Q')
+  await app.hasQuit()
+  const again = await mac.openCoreLive()
+  expect(await again.note.inputValue()).toBe('Call Ada\n明日\n- [x] Buy tea')
+})
+
+// Value: protects=a word that somebody still writes with an input method; fails_when=a key such as Shift ends it, so that its letters stand in the note twice; no_claim=the keys of a real input method, which the protocol of #484 has.
+test('a word of an input method that is still open stays one word when Shift, Control, Option and Command are pressed', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+  await app.type('Call Ada ')
+  await app.compose(['あ', '明日'], null)
+
+  // Act
+  for (const key of ['Shift', 'Control', 'Alt', 'Meta']) await app.press(key)
+  await app.compose(['明日の', '明日の朝'], '明日の朝')
+
+  // Assert
+  expect(await app.note.inputValue()).toBe('Call Ada 明日の朝')
+})
