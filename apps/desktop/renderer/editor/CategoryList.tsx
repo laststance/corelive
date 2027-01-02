@@ -107,6 +107,9 @@ export function CategoryList({
                   'min-h-9 break-words pointer-coarse:min-h-11',
                   !isSearching && category.parentId ? 'pl-6' : '',
                 )}
+                // The focus stays in the search field until the note takes it. When no field for text has it in between,
+                // macOS loses the first letters of a Japanese word that follows (#481).
+                onMouseDown={(event) => event.preventDefault()}
                 onSelect={() => onChoose(category.id)}
               >
                 <ColorDot color={category.color} />
