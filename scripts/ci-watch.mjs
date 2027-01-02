@@ -183,13 +183,24 @@ export function findProblems(state, now) {
       id: 'queue',
       text: `${waiting.length} runs wait for a runner, the oldest for ${Math.max(...waiting.map(({ minutes }) => minutes))} minutes: ${[...new Set(waiting.map(({ branch }) => branch))].join(', ')}. All repositories of ${OWNER} share 60 jobs and 5 Macs`,
     })
-  for (const run of state.runs)
-    if (run.event === 'push' && run.branch.startsWith('v') && run.isRelease)
-      if (['failure', 'cancelled', 'timed_out'].includes(run.conclusion))
-        problems.push({
-          id: `release ${run.id}`,
-          text: `The release of ${run.branch} ended with ${run.conclusion}`,
-        })
+  const releases = state.runs.filter(
+    (run) =>
+      run.event === 'push' && run.branch.startsWith('v') && run.isRelease,
+  )
+  for (const run of releases) {
+    // A tag that was made anew starts a run of its own, and only the newest one counts.
+    const isOld = releases.some(
+      ({ id, branch }) => branch === run.branch && id > run.id,
+    )
+    if (
+      !isOld &&
+      ['failure', 'cancelled', 'timed_out'].includes(run.conclusion)
+    )
+      problems.push({
+        id: `release ${run.id}`,
+        text: `The release of ${run.branch} ended with ${run.conclusion}`,
+      })
+  }
   return problems
 }
 
