@@ -22,6 +22,7 @@ const pull = (changes) => ({
   mergeable: 'MERGEABLE',
   head: 'abc',
   committedAt: at(15),
+  updatedAt: at(15),
   checks: checks(),
   ...changes,
 })
@@ -141,6 +142,17 @@ test.each([
   ],
 ])('a pull request is a problem when %s', (_, changes, text) => {
   expect(find({ pulls: [pull(changes)] })).toEqual([text])
+})
+
+test('checks have 10 minutes to come from the push on, also when the commit is older', () => {
+  // Arrange: the commit was made 28 minutes ago, and GitHub knows of no check yet
+  const pushed = { committedAt: at(28), checks: [] }
+
+  // Act / Assert
+  expect(find({ pulls: [pull({ ...pushed, updatedAt: at(0) })] })).toEqual([])
+  expect(find({ pulls: [pull({ ...pushed, updatedAt: at(11) })] })).toEqual([
+    `#7 (fix/x) waits for checks that never came: ${REQUIRED.join(', ')}`,
+  ])
 })
 
 test('a check that hangs on main is a problem, also when the commit before it is green', () => {

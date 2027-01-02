@@ -72,7 +72,11 @@ function findPullProblems(pull, required, now) {
     })
   // Vercel builds only main. What it says about another branch is no gate.
   const checks = newest(pull.checks).filter(({ name }) => name !== 'Vercel')
-  const age = (now - Date.parse(pull.committedAt)) / MINUTE
+  // A commit can be much older than its push, and its checks begin with the push. That moves `updatedAt`.
+  const since = Math.max(
+    Date.parse(pull.committedAt),
+    Date.parse(pull.updatedAt),
+  )
   const needed = required.map(
     (name) => checks.find((check) => check.name === name) ?? { name },
   )
@@ -85,7 +89,7 @@ function findPullProblems(pull, required, now) {
       `needs these again, they were cancelled: ${names(cancelled)}`,
     )
   const missing = needed.filter(({ status }) => !status)
-  if (missing.length > 0 && age > 10)
+  if (missing.length > 0 && now - since > 10 * MINUTE)
     add('missing', `waits for checks that never came: ${names(missing)}`)
   const stuck = needed.filter((check) => isStuck(check, now))
   if (stuck.length > 0) add('stuck', `${STUCK}: ${names(stuck)}`)
@@ -195,7 +199,7 @@ const CONTEXTS = `statusCheckRollup { contexts(first: 100) { nodes {
 const QUERY = `{ repository(owner: "${OWNER}", name: "${NAME}") {
   ref(qualifiedName: "main") { target { ... on Commit { history(first: 15) { nodes {
     oid committedDate messageHeadline ${CONTEXTS} } } } } }
-  pullRequests(states: OPEN, first: 50) { nodes { number headRefName isDraft mergeable
+  pullRequests(states: OPEN, first: 50) { nodes { number headRefName isDraft mergeable updatedAt
     commits(last: 1) { nodes { commit { oid committedDate ${CONTEXTS} } } } } } } }`
 
 const say = (text) => process.stdout.write(`${text}\n`)
@@ -253,6 +257,7 @@ function readState() {
         mergeable: pull.mergeable,
         head: commit.oid,
         committedAt: commit.committedDate,
+        updatedAt: pull.updatedAt,
         checks: readChecks(commit),
       }
     }),
