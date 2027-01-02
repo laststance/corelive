@@ -182,12 +182,13 @@ async function openEditor({
       categoryId: snapshot.workspace.categories[number - 1]?.id ?? '',
       notesOnly: true,
     })
+  // The worker cannot answer while the test stands still, so a new category goes the usual way.
+  const commandNow = vi.fn<OfflineEditorAPI['commandNow']>(() => null)
   const host: OfflineEditorAPI = {
     version: 1,
     snapshot: async () => snapshot,
     command,
-    // The worker cannot answer while the test stands still, so a new category goes the usual way.
-    commandNow: () => null,
+    commandNow,
     draft: async (_generation, categoryId) =>
       worker.call('draft', { categoryId }),
     draftNow: (_generation, categoryId) => known.get(categoryId) ?? null,
@@ -277,6 +278,7 @@ async function openEditor({
     note,
     host,
     command,
+    commandNow,
     setOpacity,
     user: userEvent.setup(),
     /** Main tells the window that the time of the Undo button is over. */
@@ -1003,6 +1005,58 @@ test('right after a choice, a paste and the last letters that fit are in the cho
   await waitFor(() => expect(line()).toHaveTextContent('Saved on this Mac'))
   expect(note.value.slice(50_990)).toBe('abpastedcd')
 })
+
+// Value: protects=a word that somebody begins with an input method while the page waits for main (#484); fails_when=the name has the focus in that time, because Chromium then never says that the word has ended, or a refusal closes the form or leaves the focus in the note, where the next letters do not belong; no_claim=the input method, which only real keys can show.
+test.each([
+  {
+    answer: 'refuses the name',
+    result: { ok: false, reason: 'name-taken-local' } as const,
+    message: /There is a category called Garden/,
+  },
+  { answer: 'does not answer in time', result: null, message: null },
+])(
+  'the note has the focus while the page waits for a new category, and the name has it again when main $answer',
+  async ({ result, message }) => {
+    // Arrange
+    const { user, note, command, commandNow } = await openEditor({
+      notes: { 1: 'Keep this' },
+    })
+    note.setSelectionRange(4, 4)
+    fireEvent.select(note)
+    let focusMeanwhile: Element | null = null
+    commandNow.mockImplementation(() => {
+      focusMeanwhile = document.activeElement
+      return result
+    })
+    holdAnswers(command)
+    await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+    await user.click(
+      await screen.findByRole('option', { name: 'New category…' }),
+    )
+    const name = await screen.findByRole<HTMLInputElement>('textbox', {
+      name: 'Name',
+    })
+    await user.type(name, 'Garden')
+
+    // Act
+    await user.keyboard('{Enter}')
+
+    // Assert
+    expect(focusMeanwhile).toBe(note)
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBe(name)
+    if (message) expect(await screen.findByText(message)).toBeVisible()
+    expect(name).toHaveFocus()
+    expect(name.selectionStart).toBe(6)
+
+    // Act
+    await user.keyboard('s')
+
+    // Assert
+    expect(name).toHaveValue('Gardens')
+    expect(note).toHaveValue('Keep this')
+    expect(note.selectionStart).toBe(4)
+  },
+)
 
 // Value: protects=letters that come while the open category is being deleted; fails_when=they go nowhere, or stay in a note that is gone; no_claim=where the writing of the deleted note goes.
 test('letters that come while the open category is being deleted go with its writing', async () => {

@@ -292,9 +292,10 @@ export class CoreLive {
 
   /** Writes a word with an input method, as for Japanese: letters that change, then the word.
    * @param letters - What stands in the note after each key, before the word is chosen.
+   * @param word - The word that is chosen, or null when it stays open.
    * @example await app.compose(['に', 'にほん', '日本'], '日本')
    */
-  async compose(letters: string[], word: string): Promise<void> {
+  async compose(letters: string[], word: string | null): Promise<void> {
     const input = await this.liveEditor.context().newCDPSession(this.liveEditor)
     for (const text of letters) {
       // The input method takes the key, and the window only learns that there was one.
@@ -308,7 +309,7 @@ export class CoreLive {
         selectionEnd: text.length,
       })
     }
-    await input.send('Input.insertText', { text: word })
+    if (word !== null) await input.send('Input.insertText', { text: word })
     await input.detach()
   }
 

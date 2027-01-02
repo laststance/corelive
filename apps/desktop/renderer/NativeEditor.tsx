@@ -1,5 +1,8 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
-import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
+import type {
+  OfflineEditorSnapshot,
+  WorkspaceCommand,
+} from '@corelive/desktop-contract/offline-workspace-v2'
 import { rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
@@ -19,6 +22,7 @@ import {
 import { flushSync } from 'react-dom'
 
 import { useCaretLine } from './caretLine'
+import type { CategoryCommandOutcome } from './editor/categoryCopy'
 import { getDraftInputLimit } from './editor/draftInputLimit'
 import type {
   DurableEditorStore,
@@ -48,7 +52,12 @@ import {
   type NextAfterResult,
 } from './NativeFooter'
 import { NativeStateScene } from './NativeStateScene'
-import { GoBackContext, POPUP, useNoteKeyboard } from './noteKeyboard'
+import {
+  GoBackContext,
+  POPUP,
+  useNoteKeyboard,
+  waitInNote,
+} from './noteKeyboard'
 import type { OpenedLine } from './openedRows'
 import { nameCategory } from './RepairDialog'
 import { UpdateLine } from './UpdateLine'
@@ -525,6 +534,24 @@ function PreparedEditor({
     [store, onView],
   )
 
+  /** Changes the categories from their menu. The page stands still until a new one is made and its note is open. */
+  const changeCategory = async (
+    command: WorkspaceCommand,
+  ): Promise<CategoryCommandOutcome> => {
+    if (command.type !== 'categoryCreate') return store.categoryCommand(command)
+    return waitInNote(
+      goBack,
+      async () => store.categoryCommand(command),
+      () => {
+        const { main: now } = store.getSnapshot()
+        return (
+          now.phase === 'ready' &&
+          now.workspace.selectedCategoryId === command.categoryId
+        )
+      },
+    )
+  }
+
   /** Takes back the lines that were finished together, from the last to the first. */
   const undoTogether = async (finished: string[]): Promise<void> => {
     setFeedback(null)
@@ -736,9 +763,7 @@ function PreparedEditor({
               activeCategoryId={workspace.selectedCategoryId}
               unlistedActiveCategoryName={selectedPlaceholderName}
               onCategoryValueChange={(value) => void select(value)}
-              onCategoryCommand={async (command) =>
-                store.categoryCommand(command)
-              }
+              onCategoryCommand={changeCategory}
               onCreated={showNote}
             />
           ) : (
