@@ -274,6 +274,19 @@ export class CoreLive {
     )
   }
 
+  /** Reads the text of the field that has the keyboard, or null when no field for text has it.
+   * @example await app.readText() // => 'Work', while that stands in the name of a new category
+   */
+  async readText(): Promise<string | null> {
+    return this.liveEditor.evaluate(() => {
+      const field = document.activeElement
+      return field instanceof HTMLInputElement ||
+        field instanceof HTMLTextAreaElement
+        ? field.value
+        : null
+    })
+  }
+
   /** Opens the menu of the categories, and finds one in it.
    * @example await app.pressAndType(await app.findCategory('Work'), 'Pay the rent', 20)
    */

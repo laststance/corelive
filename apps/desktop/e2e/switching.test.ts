@@ -71,6 +71,23 @@ test('a press on a category leaves the focus in the search field, and letting go
   expect(await app.category.innerText()).toBe('Work')
 })
 
+// Value: protects=the first letters of a Japanese word after a click on "Create" (#481); fails_when=the press takes the focus out of the name, so that for a moment no field for text has it, and macOS loses the letters of the next 0.1 s; no_claim=the input method itself, which only a check with real keys in a virtual machine can show.
+test('a press on "Create" leaves the focus in the name, and letting go gives it to the new note', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+  const form = await app.openNewCategory('Work')
+  const create = form.getByRole('button', { name: 'Create' })
+
+  // Act / Assert
+  const letGo = await app.holdMouse(create)
+  expect(await app.readText()).toBe('Work')
+  await letGo()
+  await expect.poll(async () => app.category.innerText()).toBe('Work')
+  expect(await app.readFocus()).toBe('Write one thing')
+})
+
 // Value: protects=the letters for a new category; fails_when=they go into its name, into the note before or nowhere; no_claim=a name that is taken.
 test.for(['a click', 'Return'] as const)(
   'after %s on "Create", all letters are in the note of the new category',
