@@ -519,7 +519,15 @@ export function CategoryManagementPanel({
         </p>
       )}
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={busy || isNameTooLong}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={busy || isNameTooLong}
+          // The focus stays in the name until the note of the new category takes it, like in `CategoryList` (#481).
+          onMouseDown={(event) => {
+            if (targetId === null) event.preventDefault()
+          }}
+        >
           {targetId === null ? 'Create' : 'Save'}
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={onDone}>
