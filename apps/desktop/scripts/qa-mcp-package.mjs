@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
+import { deviceOnly, nobodyTypes } from './packagedFixture.mjs'
+
 const script = fileURLToPath(import.meta.url)
 
 /** Runs the packaged workspace, storage worker, history and connection owner with an isolated profile.
@@ -30,30 +32,14 @@ async function serveFixture(profile) {
   const { createCompletionHistory } = fromBundle('./mcp/history.cjs')
   const { mcpSuccess } = fromBundle('./mcp/result.cjs')
   const { parseMcpCall } = fromBundle('./mcp/tools.cjs')
-  const controller = new OfflineEditorController({
-    directory: join(profile, 'offline'),
-    workerScript: fromBundle.resolve('./workspace-worker.cjs'),
-    legacyNotes: () => ({}),
-    requestFlush: async () => true,
-    onSnapshot: () => {},
-    // A device-only fixture must never connect to an account or send workspace data.
-    broker: {
-      acquire: async () => null,
-      reset: () => {},
-      revoke: async () => {},
-    },
-    transport: () => {
-      throw new Error('Unexpected account access')
-    },
-    endLocalSession: async () => {
-      throw new Error('Unexpected account operation')
-    },
-  })
+  const controller = new OfflineEditorController(
+    deviceOnly(
+      join(profile, 'offline'),
+      fromBundle.resolve('./workspace-worker.cjs'),
+    ),
+  )
   await controller.initialize()
-  const editor = createEditorDispatcher(controller, {
-    flush: async () => true,
-    shown: () => {},
-  })
+  const editor = createEditorDispatcher(controller, nobodyTypes)
   const history = createCompletionHistory({ controller })
   const stop = await startMcpOwner(profile, {
     call: async (session, name, args) => {
