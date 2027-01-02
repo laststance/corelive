@@ -57,7 +57,7 @@ import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
 import { WorkspaceWorkerClient } from './WorkspaceWorkerClient'
 
 vi.mock('electron', () => ({
-  ipcMain: { handle: vi.fn() },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
   clipboard: { writeText: vi.fn() },
   dialog: { showSaveDialog: vi.fn() },
 }))
@@ -486,8 +486,12 @@ test.each(['after', 'before', 'queued'] as const)(
       snapshot: async () =>
         (await readSnapshot(event)) as OfflineEditorSnapshot,
       command,
+      commandNow: () => null,
       draft: async (generation, categoryId) =>
         controller.draft(generation, categoryId),
+      draftNow: () => null,
+      keepUnsaved: async (generation, drafts) =>
+        controller.keepUnsaved(generation, drafts),
       retry: async () => undefined,
       details: async (generation, offset, limit) =>
         controller.details(generation, offset, limit),
@@ -588,7 +592,7 @@ test.each(['after', 'before', 'queued'] as const)(
 
     // Assert: a baseline ACK also removes the retained failed text in main.
     expect(command).toHaveBeenCalledTimes(2)
-    expect(controller.getSnapshot()).not.toHaveProperty('unsavedDraft')
+    expect(controller.getSnapshot()).not.toHaveProperty('unsavedDrafts')
     expect(fresh.getSnapshot()).toMatchObject({
       text: 'Writing survives offline startup',
       save: 'saved',
@@ -642,7 +646,7 @@ test.each(['crashed', 'loading', 'destroyed', 'contents-destroyed', 'missing'])(
     expect(editor.webContents.send).not.toHaveBeenCalled()
     controller.retrySync()
     await waitForState(() =>
-      expect(controller.getSnapshot()).toMatchObject({ unsavedDraft: save }),
+      expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: [save] }),
     )
 
     // A successful recovery ACK removes the rescue and permits a later exit.
@@ -656,6 +660,84 @@ test.each(['crashed', 'loading', 'destroyed', 'contents-destroyed', 'missing'])(
     await expect(controller.shutdown()).resolves.toBe(true)
   },
 )
+
+// Value: protects=refused writing of several notes until it is saved; fails_when=a second refusal or a save in another note throws the first one away; no_claim=how the page shows it, see DurableEditorStore.choice.test.ts.
+test('main keeps what could not be saved for each note, until that note or a whole exit is saved', async () => {
+  // Arrange
+  const { controller, requestFlush } = await createFixture({
+    categoryNames: ['Work', 'Personal'],
+  })
+  await controller.initialize()
+  const refused = (category: number) => ({
+    type: 'save' as const,
+    commandId: randomUUID(),
+    categoryId: categoryUuid(category),
+    baseRevision: 0,
+    rows: [{ id: randomUUID(), text: 'x'.repeat(51001) }],
+  })
+  const first = refused(1)
+  const second = refused(2)
+
+  // Act
+  await controller.command(0, first)
+  await controller.command(0, second)
+
+  // Assert
+  expect(controller.getSnapshot()).toMatchObject({
+    unsavedDrafts: [first, second],
+  })
+
+  // Act: the second note is saved
+  await controller.command(0, {
+    ...second,
+    commandId: randomUUID(),
+    rows: [{ id: randomUUID(), text: 'Short' }],
+  })
+
+  // Assert: the first one still holds back an exit without a page
+  expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: [first] })
+  expect(controller.canLeaveWithoutRenderer(0)).toBe(false)
+
+  // Act / Assert: a page that has saved everything, perhaps under another category, ends it
+  requestFlush.mockResolvedValue(true)
+  await expect(controller.shutdown()).resolves.toBe(true)
+})
+
+// Value: protects=the letters of a page that dies, and nothing that is saved by then; fails_when=main shows the next page an older save beside or instead of what the page has told it last, or holds back an exit for saved letters; no_claim=when the page tells it, see DurableEditorStore.choice.test.ts.
+test('the last list of the page is what main keeps, and an empty one lets CoreLive quit without a page', async () => {
+  // Arrange: a refused save, whose category has gone into another one since
+  const { controller } = await createFixture({
+    categoryNames: ['Work', 'Personal'],
+  })
+  await controller.initialize()
+  const draft = (category: number, text: string) => ({
+    type: 'save' as const,
+    commandId: randomUUID(),
+    categoryId: categoryUuid(category),
+    baseRevision: 0,
+    rows: [{ id: randomUUID(), text }],
+  })
+  await controller.command(0, draft(1, 'x'.repeat(51001)))
+  // The note of a merged category can still be one of its own there, beside the one that took over.
+  const listed = [
+    { ...draft(2, 'Tea'), removedIds: [randomUUID()] },
+    draft(2, 'Milk'),
+  ]
+
+  // Act / Assert
+  controller.keepUnsaved(0, listed)
+  expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: listed })
+  expect(controller.canLeaveWithoutRenderer(0)).toBe(false)
+
+  // Act / Assert: a page of another session says nothing about this one
+  controller.keepUnsaved(1, [])
+  expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: listed })
+
+  // Act / Assert
+  controller.keepUnsaved(0, [])
+  expect(controller.getSnapshot()).not.toHaveProperty('unsavedDrafts')
+  expect(controller.canLeaveWithoutRenderer(0)).toBe(true)
+})
 
 test('normal exit waits for a main-process writing command even when the renderer is unavailable', async () => {
   // Arrange
@@ -2573,8 +2655,7 @@ describe('MCP operations in the device workspace', () => {
       throw new Error('Expected an editable workspace')
     const categoryId = snapshot.workspace.selectedCategoryId
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
-      shown: () => {},
+      saveTyped: async () => ({ saved: true, openNoteId: null }),
     })
     const rowId = snapshot.workspace.draft.rows[0]!.id
     await dispatch(
@@ -2612,8 +2693,7 @@ describe('MCP operations in the device workspace', () => {
     const { controller } = await createFixture()
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
-      shown: () => {},
+      saveTyped: async () => ({ saved: true, openNoteId: null }),
     })
 
     // Act
@@ -2643,8 +2723,7 @@ describe('MCP operations in the device workspace', () => {
     })
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
-      shown: () => {},
+      saveTyped: async () => ({ saved: true, openNoteId: null }),
     })
     const record = async () =>
       dispatch(
@@ -2677,8 +2756,7 @@ describe('MCP operations in the device workspace', () => {
     await controller.initialize()
     const categoryId = categoryUuid(1)
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
-      shown: () => {},
+      saveTyped: async () => ({ saved: true, openNoteId: null }),
     })
     const id = '00000000-0000-4000-8000-000000000118'
     const change = async (text: string) =>
@@ -2814,8 +2892,7 @@ describe('MCP operations in the device workspace', () => {
     })
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
-      shown: () => {},
+      saveTyped: async () => ({ saved: true, openNoteId: null }),
     })
     const work = categoryUuid(1)
     const rows = [
@@ -2863,8 +2940,7 @@ describe('MCP operations in the device workspace', () => {
     })
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
-      shown: () => {},
+      saveTyped: async () => ({ saved: true, openNoteId: null }),
     })
 
     // Act
@@ -2890,8 +2966,7 @@ describe('MCP operations in the device workspace', () => {
     })
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
-      shown: () => {},
+      saveTyped: async () => ({ saved: true, openNoteId: null }),
     })
     const categoryId = categoryUuid(1)
     const rowId = '00000000-0000-4000-8000-000000000118'
@@ -2939,8 +3014,7 @@ describe('MCP operations in the device workspace', () => {
     })
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
-      shown: () => {},
+      saveTyped: async () => ({ saved: true, openNoteId: null }),
     })
     const removed = categoryUuid(2)
     await dispatch(
@@ -3335,7 +3409,6 @@ describe('MCP additions in the device workspace', () => {
     const work = categoryUuid(1),
       personal = categoryUuid(2)
     const operationId = '00000000-0000-4000-8000-000000000101'
-    const shown = vi.fn()
     let pending = true
     const flush = vi.fn(async (generation: number) => {
       if (pending) {
@@ -3349,9 +3422,11 @@ describe('MCP additions in the device workspace', () => {
           rows: [{ id: draft.rows[0]!.id, text: 'Typing still in the editor' }],
         })
       }
-      return true
+      return { saved: true, openNoteId: null }
     })
-    const dispatch = createEditorDispatcher(controller, { flush, shown })
+    const dispatch = createEditorDispatcher(controller, {
+      saveTyped: flush,
+    })
     // Act
     const before = await dispatch(parseMcpCall('read_draft', {}))
     await dispatch(parseMcpCall('select_category', { categoryId: personal }))
@@ -3381,7 +3456,6 @@ describe('MCP additions in the device workspace', () => {
     )
     expect(elsewhere.categoryId).toBe(personal)
     expect(elsewhere.text).not.toContain('Send the invoice')
-    expect(shown).toHaveBeenCalledTimes(5)
   })
 
   test('two real worker writes preserve both intentions; reconnection returns the original category name and row', async () => {
@@ -3392,8 +3466,7 @@ describe('MCP additions in the device workspace', () => {
     await controller.initialize()
     const makeClient = () =>
       createEditorDispatcher(controller, {
-        flush: async () => true,
-        shown: () => undefined,
+        saveTyped: async () => ({ saved: true, openNoteId: null }),
       })
     const first = makeClient(),
       second = makeClient(),
@@ -3435,10 +3508,9 @@ describe('MCP additions in the device workspace', () => {
     const { generation } = controller.getSnapshot()
     const categoryId = categoryUuid(1)
     const before = await controller.draft(generation, categoryId)
-    const flush = vi.fn(async () => false)
+    const flush = vi.fn(async () => ({ saved: false, openNoteId: null }))
     const dispatch = createEditorDispatcher(controller, {
-      flush,
-      shown: () => undefined,
+      saveTyped: flush,
     })
     const operationId = '00000000-0000-4000-8000-000000000104'
     // Act / Assert
@@ -3463,8 +3535,7 @@ describe('MCP additions in the device workspace', () => {
     const { controller } = await createFixture()
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {
-      flush: async () => true,
-      shown: () => undefined,
+      saveTyped: async () => ({ saved: true, openNoteId: null }),
     })
     const before = await dispatch(parseMcpCall('read_draft', {}))
     // Act

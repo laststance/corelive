@@ -20,7 +20,7 @@ import {
   type OfflineCommandResult,
   type OfflineEditorSnapshot,
   type OfflineSyncStatus,
-  type WorkspaceCommand,
+  type UnsavedDraft,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
 import {
@@ -93,10 +93,10 @@ const NOT_DELETED_MS = 60 * 60 * 1000
 export class OfflineEditorController {
   private readonly registry: OfflineAccountRegistry
   private actorInstance: Actor | null = null
-  private readonly failedDrafts = new Map<
-    string,
-    Extract<WorkspaceCommand, { type: 'save' }>
-  >()
+  /** What could not be saved last, by category, until that note is saved or the page lists all of it. */
+  private readonly failedDrafts = new Map<string, UnsavedDraft>()
+  /** What the page has listed as unsaved. Only the next list ends it, or an exit with everything saved. */
+  private listedDrafts: UnsavedDraft[] = []
   private readonly loop: SyncLoop
   private registryState: DeviceRegistry | null = null
   private context: AccountContext | null = null
@@ -1087,7 +1087,7 @@ export class OfflineEditorController {
         'command',
         command,
       )
-      if (command.type === 'save') this.failedDrafts.delete(context.ownerId)
+      if (command.type === 'save') this.failedDrafts.delete(command.categoryId)
       const current = this.context === context && generation === this.generation
       if (current) {
         this.publishView(view, generation)
@@ -1111,7 +1111,7 @@ export class OfflineEditorController {
         !command.requireActiveCategory &&
         reason !== 'revision-conflict'
       ) {
-        this.failedDrafts.set(context.ownerId, command)
+        this.failedDrafts.set(command.categoryId, command)
         // A replacement renderer must receive rescued writing before any later refresh.
         if (this.snapshot.phase === 'ready')
           this.publishView(this.snapshot.workspace, generation)
@@ -1120,6 +1120,24 @@ export class OfflineEditorController {
     } finally {
       this.finishCommand()
     }
+  }
+
+  /** All writing that only main has, for a page that starts anew.
+   * @example const unsavedDrafts = this.unsavedDrafts()
+   */
+  private unsavedDrafts(): UnsavedDraft[] {
+    return [...this.listedDrafts, ...this.failedDrafts.values()]
+  }
+
+  /** Keeps what the disk has not taken, as the page lists it, for a page that starts anew. An empty list ends it.
+   * @example controller.keepUnsaved(generation, drafts)
+   */
+  keepUnsaved(generation: number, drafts: UnsavedDraft[]): void {
+    if (this.context?.generation !== generation) return
+    this.failedDrafts.clear()
+    this.listedDrafts = drafts
+    if (this.snapshot.phase === 'ready')
+      this.publishView(this.snapshot.workspace, generation)
   }
 
   /**
@@ -1146,7 +1164,7 @@ export class OfflineEditorController {
     return (
       generation === this.generation &&
       this.pendingCommands === 0 &&
-      this.failedDrafts.size === 0
+      this.unsavedDrafts().length === 0
     )
   }
 
@@ -1174,6 +1192,15 @@ export class OfflineEditorController {
    */
   async draft(generation: number, categoryId: string) {
     return this.requireContext(generation).worker.call('draft', { categoryId })
+  }
+
+  /** Reads a note for LiveEditor, which stands still until it has the answer and then opens the note.
+   * @example await controller.draftNow(generation, categoryId)
+   */
+  async draftNow(generation: number, categoryId: string) {
+    return this.requireContext(generation).worker.call('draftNow', {
+      categoryId,
+    })
   }
 
   /** Reads one revision-bound draft page without transferring the rest of its writing to main.
@@ -1322,11 +1349,11 @@ export class OfflineEditorController {
     await this.clearRun?.catch(() => undefined)
     await this.reopenRun
     const generation = this.generation
-    if (
-      !(await this.options.requestFlush(generation)) ||
-      !this.canLeaveWithoutRenderer(generation)
-    )
-      return false
+    if (!(await this.options.requestFlush(generation))) return false
+    // The page has saved everything, also under another category when somebody merged the one of a refused save.
+    this.failedDrafts.clear()
+    this.listedDrafts = []
+    if (!this.canLeaveWithoutRenderer(generation)) return false
     this.invalidateMcpAccount()
     this.generation++
     this.context = null
@@ -1381,14 +1408,13 @@ export class OfflineEditorController {
       this.snapshot.workspace.revision > view.revision
     )
       return
+    const unsavedDrafts = this.unsavedDrafts()
     this.publish({
       phase: 'ready',
       generation,
       workspace: view,
       sync: this.syncStatus(view),
-      ...(this.failedDrafts.has(view.ownerId)
-        ? { unsavedDraft: this.failedDrafts.get(view.ownerId)! }
-        : {}),
+      ...(unsavedDrafts.length > 0 ? { unsavedDrafts } : {}),
     })
     if (this.clearTimer) clearTimeout(this.clearTimer)
     this.clearTimer = null

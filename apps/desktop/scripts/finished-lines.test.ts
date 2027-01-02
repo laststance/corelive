@@ -585,8 +585,8 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await waitForText('Keep!')
   })
 
-  // Value: protects=words that are selected in a note, when another one does not open; fails_when=the next letters, which are meant for the other note, replace them; no_claim=letters that come before the answer.
-  test('letters that come after another note did not open stand behind what was selected', async () => {
+  // Value: protects=the letters after a choice that the disk refuses, and words that are selected in the note before; fails_when=the letters replace those words, as they would in the note before, or Retry forgets the letters or the choice; no_claim=none beyond protects.
+  test('letters that come while the disk refuses a choice stand in the chosen note, and Retry saves both', async () => {
     // Arrange
     const { page } = editor
     await editor.write('Keep')
@@ -598,12 +598,15 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     // Act
     await page.getByRole('option', { name: 'Home' }).click()
     await page.getByRole('button', { name: 'Retry' }).waitFor()
-    await page.keyboard.type(' it')
+    await page.keyboard.type('Sweep')
 
     // Assert
-    await waitForText('Keep it')
+    const home = page.getByRole('combobox', { name: 'Writing category: Home' })
+    await home.waitFor()
+    await expect.poll(editor.text).toMatch(/Sweep$/)
+    const text = await editor.text()
 
-    // Act: the disk works again, and CoreLive opens the note that was chosen.
+    // Act: the disk works again
     await editor.control({ fail: false })
     await page.getByRole('button', { name: 'Retry' }).click()
     // Retry ends with the caret in the note, which closes a menu that is open by then. Until its end, the button at the
@@ -612,19 +615,33 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       .getByRole('button')
       .filter({ hasText: /^Details$/ })
       .waitFor()
-    await page.getByRole('combobox', { name: 'Writing category: Home' }).click()
+    await home.click()
     await page.getByRole('option', { name: 'General' }).click()
 
     // Assert
-    await waitForText('Keep it')
+    await waitForText('Keep')
+
+    // Act: the page starts anew, so that only the disk tells
+    await page.getByRole('combobox', { name: /Writing category/ }).click()
+    await page.getByRole('option', { name: 'Home' }).click()
+    await waitForSave()
+    await page.reload()
+
+    // Assert
+    await home.waitFor()
+    await waitForText(text)
+    await home.click()
+    await page.getByRole('option', { name: 'General' }).click()
+    await waitForText('Keep')
   })
 
-  // Value: protects=words that are selected in a note, while the note of another line is being opened; fails_when=the press leaves the focus in the old note, and the next letter replaces them; no_claim=where that letter goes.
+  // Value: protects=words that are selected in a note, while the note of another line is being opened; fails_when=the press leaves the focus in the old note, and the next letter replaces them, or the letter goes nowhere; no_claim=none beyond protects.
   test.each(['below the note', 'in Details'])(
-    'letters that come right after "Open note" %s change nothing in the old note',
+    'letters that come right after "Open note" %s are in that note and change nothing in the old one',
     async (place) => {
       // Arrange: a line that an agent moved to Home after it had left the note.
       const tea = nextWords('Tea')
+      const letters = nextWords('Sweep')
       const { page } = editor
       await editor.control({
         settings: {
@@ -651,10 +668,11 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
 
       // Act
       await openNote.click()
-      await page.keyboard.type('X')
+      await page.keyboard.type(letters)
       await page
         .getByRole('combobox', { name: 'Writing category: Home' })
         .waitFor()
+      await expect.poll(editor.text).toContain(letters)
       await editor.control({
         delay: 0,
         settings: {

@@ -13,7 +13,7 @@ import type { OfflineEditorController } from './OfflineEditorController'
 import { isTrustedAuthSender, OfflineEditorIPC } from './OfflineEditorIPC'
 
 vi.mock('electron', () => ({
-  ipcMain: { handle: vi.fn() },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
   clipboard: { writeText: vi.fn() },
   dialog: { showSaveDialog: vi.fn() },
   shell: {
@@ -144,6 +144,11 @@ function createFixture() {
       revision: 1,
       workspace: null,
     })),
+    keepUnsaved: vi.fn(),
+    draftNow: vi.fn(async (_generation: number, categoryId: string) => ({
+      categoryId,
+      draft: { revision: 3, rows: [{ id: categoryUuid(9), text: 'PRIVATE' }] },
+    })),
     accountStatus: vi.fn(() => ({ state: 'never-attached' })),
     connect: vi.fn(async () => true),
     signOut: vi.fn(async () => ({ status: 'signed-out' })),
@@ -178,6 +183,29 @@ function createFixture() {
     if (!registration) throw new Error('Missing test handler')
     return registration[1] as Handler
   }
+  /** Asks as a page that stands still, and waits for what would let it go on. */
+  const askNow = async (
+    from: IpcMainInvokeEvent,
+    channel: string,
+    ...input: unknown[]
+  ): Promise<unknown> => {
+    const registration = vi
+      .mocked(ipcMain.on)
+      .mock.calls.find(([name]) => name === channel)
+    if (!registration) throw new Error('Missing test handler')
+    return new Promise((resolve) => {
+      const listener = registration[1] as (...sent: unknown[]) => void
+      listener(
+        {
+          ...from,
+          set returnValue(value: unknown) {
+            resolve(value)
+          },
+        },
+        ...input,
+      )
+    })
+  }
   return {
     ipc,
     event,
@@ -193,6 +221,7 @@ function createFixture() {
     },
     preferences,
     handler,
+    askNow,
     updateSnapshot: (next: OfflineEditorSnapshot): void => {
       snapshot = next
     },
@@ -253,6 +282,79 @@ test.each([
   // Assert
   expect(result).toEqual({ ok: false, reason: 'invalid-command' })
   expect(controller.command).not.toHaveBeenCalled()
+})
+
+// Value: protects=private notes, and an editor that can always go on; fails_when=another page gets a note or changes one through the two channels for which a page stands still, or a refused page stands still for good; no_claim=how long a page stands still in use.
+test('the two channels for which a page stands still serve only the editor, and answer everybody', async () => {
+  // Arrange
+  const { askNow, event, settingsEvent, frame, controller } = createFixture()
+  const create = {
+    type: 'categoryCreate',
+    commandId: randomUUID(),
+    categoryId: categoryUuid(3),
+    name: 'Ideas',
+    color: 'rose',
+    parentId: null,
+  }
+  const note = 'offline-editor-draft-now'
+  const command = 'offline-editor-command-now'
+
+  // Act / Assert
+  expect(await askNow(event, note, 1, categoryUuid(2))).toMatchObject({
+    categoryId: categoryUuid(2),
+  })
+  expect(await askNow(event, command, 1, create)).toMatchObject({ ok: true })
+  controller.draftNow.mockClear()
+  controller.command.mockClear()
+  const childFrame = { ...event, senderFrame: { ...frame } }
+  for (const stranger of [settingsEvent, childFrame as IpcMainInvokeEvent]) {
+    expect(await askNow(stranger, note, 1, categoryUuid(2))).toBeNull()
+    expect(await askNow(stranger, command, 1, create)).toBeNull()
+  }
+  // Another session, a note without a valid id, and a command without a valid form
+  expect(await askNow(event, note, 2, categoryUuid(2))).toBeNull()
+  expect(await askNow(event, note, 1, '../device')).toBeNull()
+  expect(await askNow(event, command, 1, { type: 'drop' })).toBeNull()
+  expect(controller.draftNow).not.toHaveBeenCalled()
+  expect(controller.command).not.toHaveBeenCalled()
+})
+
+// Value: protects=unsaved letters that only main still has; fails_when=Settings or a page of an earlier session replaces them; no_claim=what main does with the list, see OfflineEditorController.test.ts.
+test('only the editor of the current session lists what the disk has not taken', async () => {
+  // Arrange
+  const { handler, event, settingsEvent, controller } = createFixture()
+  const keep = handler('offline-editor-keep-unsaved')
+
+  // Act
+  await keep(event, 1, [])
+
+  // Assert
+  expect(controller.keepUnsaved).toHaveBeenCalledExactlyOnceWith(1, [])
+  await expect(keep(settingsEvent, 1, [])).rejects.toThrow()
+  await expect(keep(event, 0, [])).rejects.toThrow()
+  await expect(keep(event, 1, [{ type: 'select' }])).rejects.toThrow()
+  expect(controller.keepUnsaved).toHaveBeenCalledOnce()
+})
+
+// Value: protects=an editor that can be used while the storage gives no answer; fails_when=the page stands still for good; no_claim=what the page does then, see DurableEditorStore.choice.test.ts.
+test('a page that stands still goes on after five seconds without an answer', async () => {
+  // Arrange
+  vi.useFakeTimers()
+  const { askNow, event, controller } = createFixture()
+  controller.draftNow.mockReturnValueOnce(new Promise(() => undefined))
+  const answer = vi.fn()
+
+  // Act
+  void askNow(event, 'offline-editor-draft-now', 1, categoryUuid(2)).then(
+    answer,
+  )
+  await vi.advanceTimersByTimeAsync(4_999)
+  const before = answer.mock.calls.length
+  await vi.advanceTimersByTimeAsync(1)
+
+  // Assert
+  expect(before).toBe(0)
+  expect(answer).toHaveBeenCalledExactlyOnceWith(null)
 })
 
 // Value: protects=Details with more than a hundred finished lines; fails_when=the bridge refuses the list that Details reads as one; no_claim=how long a list of that size takes.
@@ -631,17 +733,18 @@ test('hide and quit share one flush challenge and reject stale or foreign acknow
   // Assert
   expect(editor.webContents.send).toHaveBeenCalledOnce()
   await expect(
-    handler('offline-editor-flush-result')(settingsEvent, request, true),
+    handler('offline-editor-flush-result')(settingsEvent, request, true, null),
   ).rejects.toThrow('Unauthorized editor')
   await expect(
     handler('offline-editor-flush-result')(
       event,
       { requestId: randomUUID(), generation: 1 },
       true,
+      null,
     ),
   ).resolves.toBe(false)
   await expect(
-    handler('offline-editor-flush-result')(event, request, false),
+    handler('offline-editor-flush-result')(event, request, false, null),
   ).resolves.toBe(true)
   await expect(first).resolves.toBe(false)
   await expect(second).resolves.toBe(false)
@@ -686,7 +789,7 @@ test('a timed-out reload sends the release ID of the expired challenge even when
   expect(expiredRequest).toMatchObject({ requestId: releasedId })
   expect(currentRequest).not.toMatchObject({ requestId: releasedId })
   await expect(
-    handler('offline-editor-flush-result')(event, currentRequest, true),
+    handler('offline-editor-flush-result')(event, currentRequest, true, null),
   ).resolves.toBe(true)
   await expect(saving).resolves.toBe(true)
 })
@@ -697,7 +800,7 @@ test('a reload refused after a shared save leaves an ordinary native hide barrie
   const reloading = ipc.flushForReload(1)
   const hiding = ipc.flush(1)
   const request: unknown = editor.webContents.send.mock.calls[0]?.[1]
-  await handler('offline-editor-flush-result')(event, request, true)
+  await handler('offline-editor-flush-result')(event, request, true, null)
 
   // Act
   const { saved, release } = await reloading
@@ -717,7 +820,7 @@ test('hiding during a file save stops input at once with a request of its own, a
   // Arrange
   const { ipc, event, editor, handler } = createFixture()
   const send = editor.webContents.send
-  const saving = ipc.flushForFile(1)
+  const saving = ipc.saveTyped(1, 'file')
 
   // Act
   const hiding = ipc.flush(1)
@@ -730,29 +833,50 @@ test('hiding during a file save stops input at once with a request of its own, a
     requestId: expect.any(String),
     generation: 1,
     keepsWriting: true,
+    waitsForWord: true,
   })
   expect(hideRequest).toEqual({ requestId: expect.any(String), generation: 1 })
 
   // Act
-  await handler('offline-editor-flush-result')(event, hideRequest, true)
-  await handler('offline-editor-flush-result')(event, fileRequest, false)
+  await handler('offline-editor-flush-result')(event, hideRequest, true, null)
+  await handler('offline-editor-flush-result')(event, fileRequest, false, null)
 
   // Assert
   expect(await hiding).toBe(true)
-  expect(await saving).toBe(false)
+  expect(await saving).toEqual({ saved: false, openNoteId: null })
+})
+
+// Value: protects=the file of each Command+S; fails_when=a second one shares the answer of the first, although another note is open by then; no_claim=what the page names.
+test('each file save gets the note that was open at its own request', async () => {
+  // Arrange
+  const { ipc, event, editor, handler } = createFixture()
+  const first = ipc.saveTyped(1, 'file')
+  const second = ipc.saveTyped(1, 'file')
+  const [firstRequest, secondRequest] = editor.webContents.send.mock.calls.map(
+    ([, request]: unknown[]) => request,
+  )
+  const answer = handler('offline-editor-flush-result')
+
+  // Act
+  await answer(event, secondRequest, true, categoryUuid(2))
+  await answer(event, firstRequest, true, categoryUuid(1))
+
+  // Assert
+  expect(await first).toEqual({ saved: true, openNoteId: categoryUuid(1) })
+  expect(await second).toEqual({ saved: true, openNoteId: categoryUuid(2) })
 })
 
 // Value: protects=the next Command+S after the editor was loaded again; fails_when=the save of the old page is waited for; no_claim=none beyond protects.
 test('a file save ends when the editor page starts anew', async () => {
   // Arrange
   const { ipc, event, handler } = createFixture()
-  const saving = ipc.flushForFile(1)
+  const saving = ipc.saveTyped(1, 'file')
 
   // Act
   await handler('offline-editor-snapshot')(event)
 
   // Assert
-  expect(await saving).toBe(false)
+  expect(await saving).toEqual({ saved: false, openNoteId: null })
 })
 
 test('a crashed editor permits quitting or updating without waiting for an unreachable flush reply', async () => {

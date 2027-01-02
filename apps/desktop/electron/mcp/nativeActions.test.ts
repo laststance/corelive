@@ -12,6 +12,7 @@ import {
   buildDeviceWorkspace,
   categoryUuid,
 } from '../offline/deviceWorkspaceFixture'
+import type { FlushAnswer } from '../offline/OfflineEditorIPC'
 import { workspaceView } from '../offline/workspace-worker-protocol'
 
 import { createAppActions } from './appActions'
@@ -248,21 +249,20 @@ test('an MCP reload waits until another session finishes its task addition save 
     workspace: workspaceView(buildDeviceWorkspace()),
   } as const
   let acknowledge = (): void => {}
-  const retrySaving = new Promise<boolean>((resolve) => {
-    acknowledge = (): void => resolve(true)
+  const retrySaving = new Promise<FlushAnswer>((resolve) => {
+    acknowledge = (): void => resolve({ saved: true, openNoteId: null })
   })
   const flush = vi
-    .fn<() => Promise<boolean>>()
-    .mockResolvedValueOnce(false)
+    .fn<() => Promise<FlushAnswer>>()
+    .mockResolvedValueOnce({ saved: false, openNoteId: null })
     .mockReturnValueOnce(retrySaving)
-  const shown = vi.fn()
   const releaseReload = vi.fn()
   const flushForReload = vi.fn(async () => ({
     saved: false,
     release: releaseReload,
   }))
   const runtime = {
-    ipc: { flush, flushForReload, shown },
+    ipc: { saveTyped: flush, flushForReload },
     controller: {
       mcpAccountBinding: () => null,
       getSnapshot: () => ready,
@@ -294,7 +294,6 @@ test('an MCP reload waits until another session finishes its task addition save 
 
   // Assert
   expect(flushForReload).not.toHaveBeenCalled()
-  expect(shown).not.toHaveBeenCalled()
   expect(releaseReload).not.toHaveBeenCalled()
   acknowledge()
   await expect(adding).resolves.toMatchObject({
@@ -305,7 +304,6 @@ test('an MCP reload waits until another session finishes its task addition save 
     isError: true,
     structuredContent: { code: 'flush-failed', effect: 'none' },
   })
-  expect(shown).toHaveBeenCalledOnce()
   expect(flushForReload).toHaveBeenCalledOnce()
   expect(releaseReload).toHaveBeenCalledOnce()
 })

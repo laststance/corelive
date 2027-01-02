@@ -17,6 +17,7 @@ import type {
 } from './offline-account'
 import type { OfflinePreferences } from './offline-workspace'
 import {
+  UnsavedDraftSchema,
   WorkspaceCommandSchema,
   type OfflineCommandResult,
   type OfflineCompletion,
@@ -27,6 +28,7 @@ import {
   type OfflineWorkspaceView,
   type OutboxEntry,
   type SyncHistoryItem,
+  type UnsavedDraft,
   type WorkspaceCommand,
 } from './offline-workspace-v2'
 
@@ -121,8 +123,11 @@ export type OfflineSettingsResult =
 export interface OfflineFlushRequest {
   requestId: string
   generation: number
-  /** A file save: the field stays enabled. Every other request stops input until the window is gone. */
+  /** For a file, an AI agent or a window that hides: the field stays on. Every other request stops input until the page
+   * is gone. */
   keepsWriting?: boolean
+  /** For a file: a word that is still being composed belongs to it, so the save waits for its end. */
+  waitsForWord?: boolean
 }
 
 /** What LiveEditor asks about a finished line in the note. */
@@ -135,10 +140,28 @@ export interface OfflineEditorAPI {
   version: 1
   snapshot: () => Promise<OfflineEditorSnapshot>
   draft: (generation: number, categoryId: string) => Promise<OfflineDraftRecord>
+  /** Reads a note as main has it now, while the page stands still. Keys that are pressed meanwhile wait, and go
+   * into the note that the page opens with it. Null when main does not know it in time.
+   */
+  draftNow: (
+    generation: number,
+    categoryId: string,
+  ) => OfflineDraftRecord | null
   command: (
     generation: number,
     command: WorkspaceCommand,
   ) => Promise<OfflineCommandResult>
+  /** Runs a command while the page stands still, as {@link draftNow} does. Null when the answer did not come in time:
+   * main can still do it, so the same command, with its id, has to go through {@link command} then.
+   */
+  commandNow: (
+    generation: number,
+    command: WorkspaceCommand,
+  ) => OfflineCommandResult | null
+  /** Tells main all writing that the disk has not taken, and an empty list once it has. Nothing is written by this:
+   * main only keeps it for a page that starts anew.
+   */
+  keepUnsaved: (generation: number, drafts: UnsavedDraft[]) => Promise<void>
   retry: () => Promise<void>
   details: (
     generation: number,
@@ -185,7 +208,7 @@ export interface OfflineEditorAPI {
   onShown: (listener: (requestId?: string) => void) => () => void
   /** The writer opened a file, and its note is selected now. */
   onFileOpened: (listener: () => void) => () => void
-  /** Someone asked for LiveEditor: its key, the Dock or the menu bar. {@link onShown} also fires after each action of an agent. */
+  /** Someone asked for LiveEditor: its key, the Dock or the menu bar. {@link onShown} also fires after a sign-out. */
   onRevealed: (listener: () => void) => () => void
   /** The writer chose View ▸ Your Year. `canClose` is true when LiveEditor is in front, so the key also closes the year. */
   onOpenYear: (listener: (canClose: boolean) => void) => () => void
@@ -193,7 +216,14 @@ export interface OfflineEditorAPI {
   onOpenDetails: (listener: (canClose: boolean) => void) => () => void
   /** The writer chose Edit ▸ Finish the Line. */
   onFinishLine: (listener: () => void) => () => void
-  replyFlush: (request: OfflineFlushRequest, saved: boolean) => Promise<boolean>
+  /** @param openNoteId - The note that was open when the request came, or null without one. Main knows it only
+   * after the next save, and Command+S means the note on the screen.
+   */
+  replyFlush: (
+    request: OfflineFlushRequest,
+    saved: boolean,
+    openNoteId: string | null,
+  ) => Promise<boolean>
 }
 
 /** What the bundled Settings window renders; the draft text never crosses this boundary. */
@@ -282,10 +312,22 @@ export interface OfflineIPCChannels {
     request: [number, string]
     response: OfflineDraftRecord
   }
+  'offline-editor-draft-now': {
+    request: [number, string]
+    response: OfflineDraftRecord | null
+  }
   'offline-editor-snapshot': { request: void; response: OfflineEditorSnapshot }
   'offline-editor-command': {
     request: [number, WorkspaceCommand]
     response: OfflineCommandResult
+  }
+  'offline-editor-command-now': {
+    request: [number, WorkspaceCommand]
+    response: OfflineCommandResult | null
+  }
+  'offline-editor-keep-unsaved': {
+    request: [number, UnsavedDraft[]]
+    response: void
   }
   'offline-editor-retry': { request: void; response: void }
   'offline-editor-details': {
@@ -331,7 +373,7 @@ export interface OfflineIPCChannels {
   }
   'offline-editor-recover': { request: number; response: boolean }
   'offline-editor-flush-result': {
-    request: [OfflineFlushRequest, boolean]
+    request: [OfflineFlushRequest, boolean, string | null]
     response: boolean
   }
   'auth-session-unavailable': { request: void; response: void }
@@ -410,8 +452,14 @@ export const FinishedDayQuerySchema = z.strictObject({
 /** Validates every offline invoke tuple before the exact window/frame authorization check. */
 export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-draft': z.tuple([generation, z.uuid()]),
+  'offline-editor-draft-now': z.tuple([generation, z.uuid()]),
   'offline-editor-snapshot': z.tuple([]),
   'offline-editor-command': z.tuple([generation, WorkspaceCommandSchema]),
+  'offline-editor-command-now': z.tuple([generation, WorkspaceCommandSchema]),
+  'offline-editor-keep-unsaved': z.tuple([
+    generation,
+    z.array(UnsavedDraftSchema),
+  ]),
   'offline-editor-retry': z.tuple([]),
   'offline-editor-details': pagination,
   'offline-editor-undo-history': z.tuple([
@@ -436,6 +484,7 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-flush-result': z.tuple([
     z.object({ requestId: z.uuid(), generation }),
     z.boolean(),
+    z.uuid().nullable(),
   ]),
   'auth-session-unavailable': z.tuple([]),
   'settings-window-snapshot': z.tuple([]),

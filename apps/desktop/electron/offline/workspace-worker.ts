@@ -32,6 +32,7 @@ import {
 import { draftTextPage } from './draftTextPage'
 import { finishedDay, finishedYear } from './finishedLines'
 import { mendReferences } from './mendReferences'
+import { draftOf, readDraftNow } from './readDraftNow'
 import { separateRows } from './separateRows'
 import { openRecoveryCopyCount } from './syncDetails'
 import {
@@ -172,6 +173,7 @@ type CategorySyncType =
   | 'parkCategory'
 type ReadType =
   | 'draft'
+  | 'draftNow'
   | 'draftPage'
   | 'pendingTotal'
   | 'syncDetails'
@@ -312,7 +314,9 @@ async function dispatchRead(
 ): Promise<unknown> {
   switch (request.type) {
     case 'draft':
-      return readDraft(request.input.categoryId)
+      return file.readProjection(draftOf(request.input.categoryId))
+    case 'draftNow':
+      return readDraftNow(file, request.input.categoryId)
     case 'draftPage': {
       const { categoryId, page } = request.input
       return file.readProjection<WorkspaceWorkerCalls['draftPage']['output']>(
@@ -569,22 +573,6 @@ async function exportArchive() {
       throw new WorkspaceFileError('recovery-missing')
   }
   return {}
-}
-
-/** Reads the owned effective category draft without changing the selection.
- * @example await readDraft(categoryId)
- */
-async function readDraft(
-  requestedCategoryId: string,
-): Promise<WorkspaceWorkerCalls['draft']['output']> {
-  const state = await file.read()
-  const categoryId = effectiveCategory(
-    state,
-    z.uuid().parse(requestedCategoryId),
-  )
-  const draft = state.drafts[categoryId]
-  if (!draft) throw new WorkspaceCommandError('category-unavailable')
-  return { categoryId, draft }
 }
 
 /** Publishes a bounded view and the specifically affected draft after a durable command.

@@ -439,12 +439,11 @@ export class WorkspaceService {
         this.requireActiveCategory(current, categoryId)
         const state = forkWorkspace(current)
         const draft = this.draft(state, categoryId)
-        const blank =
-          draft.rows.length === 1 && draft.rows[0]?.text === ''
-            ? draft.rows[0]
-            : undefined
-        const row = { id: blank?.id ?? this.nextId(), text: '- [ ] ' + title }
-        const rows = blank ? [row] : [...draft.rows, row]
+        // An empty note is one empty row, and the line takes its place. It gets an id of its own: whoever types into
+        // the empty row at this moment replaces that one, and would take the line away with it.
+        const isEmpty = draft.rows.length === 1 && draft.rows[0]?.text === ''
+        const row = { id: this.nextId(), text: '- [ ] ' + title }
+        const rows = isEmpty ? [row] : [...draft.rows, row]
         this.saveDraft(state, {
           type: 'save',
           commandId: operationId,

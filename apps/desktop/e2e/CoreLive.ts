@@ -189,6 +189,82 @@ export class CoreLive {
     await this.liveEditor.keyboard.press(key)
   }
 
+  /**
+   * Clicks, or presses Return, and types on without looking whether CoreLive is ready, as a person does.
+   *
+   * Playwright waits for the page after each key, so a page that is busy would get the letters later than a person
+   * sends them. These keys come from the main process, each at its time.
+   * @param at - What is clicked, or null for Return where the focus is.
+   * @param letters - What is typed. `\n` is Return, `\b` is Backspace, `\u001B` is Escape, and `←` and `→` move the caret.
+   * @param milliseconds - How long after the press the first letter comes.
+   * @param between - How long each letter after that waits for the one before.
+   * @example await app.pressAndType(app.findCategory('Work'), 'Pay the rent', 20)
+   */
+  async pressAndType(
+    at: Locator | null,
+    letters: string,
+    milliseconds: number,
+    between = 0,
+  ): Promise<void> {
+    await at?.scrollIntoViewIfNeeded()
+    const box = at && (await at.boundingBox())
+    const place = box && {
+      x: Math.round(box.x + box.width / 2),
+      y: Math.round(box.y + box.height / 2),
+    }
+    const window = await this.electron.browserWindow(this.liveEditor)
+    await window.evaluate(
+      async ({ webContents }, { place, letters, milliseconds, between }) => {
+        const pressKey = (letter: string): void => {
+          const named = new Map([
+            [' ', 'Space'],
+            ['\n', 'Return'],
+            ['\b', 'Backspace'],
+            ['\u001B', 'Escape'],
+            ['←', 'Left'],
+            ['→', 'Right'],
+          ])
+          const keyCode = named.get(letter) ?? letter
+          webContents.sendInputEvent({ type: 'keyDown', keyCode })
+          if (/^(?:.|Space|Return)$/.test(keyCode))
+            webContents.sendInputEvent({ type: 'char', keyCode })
+          webContents.sendInputEvent({ type: 'keyUp', keyCode })
+        }
+        if (place)
+          for (const type of ['mouseDown', 'mouseUp'] as const)
+            webContents.sendInputEvent({
+              type,
+              ...place,
+              button: 'left',
+              clickCount: 1,
+            })
+        else pressKey('\n')
+        await new Promise((done) => setTimeout(done, milliseconds))
+        for (const letter of letters) {
+          pressKey(letter)
+          if (between) await new Promise((done) => setTimeout(done, between))
+        }
+      },
+      { place, letters, milliseconds, between },
+    )
+  }
+
+  /** Opens the menu of the categories, and finds one in it.
+   * @example await app.pressAndType(await app.findCategory('Work'), 'Pay the rent', 20)
+   */
+  async findCategory(name: string): Promise<Locator> {
+    const search = this.liveEditor.getByRole('combobox', {
+      name: 'Search categories',
+    })
+    // The menu of the choice before can still fade out.
+    await search.waitFor({ state: 'detached' })
+    await this.category.click()
+    await search.fill(name)
+    const option = this.liveEditor.getByRole('option', { name, exact: true })
+    await option.and(this.liveEditor.locator('[aria-selected=true]')).waitFor()
+    return option
+  }
+
   /** Writes a word with an input method, as for Japanese: letters that change, then the word.
    * @param letters - What stands in the note after each key, before the word is chosen.
    * @example await app.compose(['に', 'にほん', '日本'], '日本')
@@ -248,7 +324,10 @@ export class CoreLive {
   /** Lets an AI agent on this Mac use one tool, and reads what CoreLive answers it.
    * @example await app.askAgent('open_settings') // => { status: 'opening', place: 'behind', … }
    */
-  async askAgent(tool: string): Promise<unknown> {
+  async askAgent(
+    tool: string,
+    input: Record<string, unknown> = {},
+  ): Promise<unknown> {
     const agent = new Client({ name: 'e2e', version: '1' })
     await agent.connect(
       new StdioClientTransport({
@@ -258,7 +337,7 @@ export class CoreLive {
       }),
     )
     try {
-      return (await agent.callTool({ name: tool, arguments: {} }))
+      return (await agent.callTool({ name: tool, arguments: input }))
         .structuredContent
     } finally {
       await agent.close()
@@ -365,6 +444,26 @@ export class CoreLive {
       .getByRole('button', { name: 'Undo' })
       .click()
     await this.closeDetails()
+  }
+
+  /** Presses Undo beside a finished line in Details or in Your year, and stays there.
+   * @returns The button that leads to the note of the line.
+   * @example const openNote = await app.openAgain('Water the plants', 'Details')
+   */
+  async openAgain(
+    words: string,
+    view: 'Details' | 'Your year',
+  ): Promise<Locator> {
+    if (view === 'Your year') await this.readYear()
+    else await this.openDetails()
+    const line = this.liveEditor
+      .getByRole('region', { name: view })
+      .getByRole('listitem')
+      .filter({ hasText: words })
+    await line.getByRole('button', { name: 'Undo' }).click()
+    const openNote = line.getByRole('button', { name: 'Open note' })
+    await openNote.and(this.liveEditor.locator(':enabled')).waitFor()
+    return openNote
   }
 
   /** Tells whether LiveEditor shows the year in place of the note.
@@ -488,14 +587,22 @@ export class CoreLive {
    * @example await app.createCategory('Work')
    */
   async createCategory(name: string): Promise<void> {
+    const form = await this.openNewCategory(name)
+    await form.getByRole('button', { name: 'Create' }).click()
+    await form.waitFor({ state: 'hidden' })
+  }
+
+  /** Opens the form of a new category, with this name in it and the caret behind the name.
+   * @example const form = await app.openNewCategory('Work')
+   */
+  async openNewCategory(name: string): Promise<Locator> {
     // 0.33.0 and older say "Create category".
     await this.chooseInCategories(/^(?:New|Create) category…$/)
     const form = this.liveEditor.getByRole('form', {
       name: /^(?:New|Create) category$/,
     })
     await form.getByRole('textbox', { name: 'Name' }).fill(name)
-    await form.getByRole('button', { name: 'Create' }).click()
-    await form.waitFor({ state: 'hidden' })
+    return form
   }
 
   /** Gives a category another name.
@@ -513,13 +620,21 @@ export class CoreLive {
    * @example await app.deleteCategory('Office', 'General')
    */
   async deleteCategory(name: string, destination: string): Promise<void> {
+    const form = await this.openToDelete(name, destination)
+    await form.getByRole('button', { name: 'Delete category' }).click()
+    await form.waitFor({ state: 'hidden' })
+    await this.press('Escape')
+  }
+
+  /** Opens the form of a category, with the place for its writing chosen.
+   * @example const form = await app.openToDelete('Office', 'General')
+   */
+  async openToDelete(name: string, destination: string): Promise<Locator> {
     const form = await this.editCategory(name)
     await form
       .getByRole('combobox', { name: 'Move its writing to, then delete' })
       .selectOption(destination)
-    await form.getByRole('button', { name: 'Delete category' }).click()
-    await form.waitFor({ state: 'hidden' })
-    await this.press('Escape')
+    return form
   }
 
   private async editCategory(name: string): Promise<Locator> {

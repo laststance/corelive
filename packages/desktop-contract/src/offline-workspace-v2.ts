@@ -499,12 +499,20 @@ const categoryCommand = commandIdentity.extend({
   categoryId: identity,
   requireActiveCategory: z.literal(true).optional(),
 })
+const SaveCommandSchema = categoryCommand.extend({
+  type: z.literal('save'),
+  baseRevision: revision,
+  rows: z.array(DraftRowSchema),
+})
+/** A save that the disk has not taken. The removed rows stood in the note before it. When somebody changes the note
+ * since, they tell a line that the writer has changed from a new one, so that it does not come back beside its new words.
+ */
+export const UnsavedDraftSchema = SaveCommandSchema.extend({
+  removedIds: z.array(identity).optional(),
+})
+export type UnsavedDraft = z.infer<typeof UnsavedDraftSchema>
 export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
-  categoryCommand.extend({
-    type: z.literal('save'),
-    baseRevision: revision,
-    rows: z.array(DraftRowSchema),
-  }),
+  SaveCommandSchema,
   categoryCommand.extend({
     type: z.literal('complete'),
     baseRevision: revision,
@@ -696,7 +704,8 @@ export type OfflineEditorSnapshot = {
       workspace: OfflineWorkspaceView
       sync: OfflineSyncStatus
       storageError?: boolean
-      unsavedDraft?: Extract<WorkspaceCommand, { type: 'save' }>
+      /** What could not be saved last, one for each note. A page that starts anew shows it again. */
+      unsavedDrafts?: UnsavedDraft[]
     }
   | {
       phase: 'opening' | 'recovery'

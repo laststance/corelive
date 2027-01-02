@@ -684,3 +684,37 @@ test('a category that was made can be corrected before the list shows it', async
   expect(sent).toMatchObject([{ type: 'categoryRename', name: 'Year' }])
   expect(done).toHaveBeenCalledOnce()
 })
+
+// Value: protects=letters typed after Return while the answer is on its way; fails_when=the form closes over them, so that nobody sees them again; no_claim=LiveEditor, whose note of a new category is open before the next letter.
+test('letters typed into the name while it is being saved keep the form open', async () => {
+  // Arrange: main needs its time
+  const sent: WorkspaceCommand[] = []
+  let answer = (): void => undefined
+  const done = vi.fn()
+  render(
+    <CategoryManagementPanel
+      mode={{ kind: 'create', initialName: '' }}
+      categories={LIST}
+      onCommand={async (command) => {
+        sent.push(command)
+        await new Promise<void>((resolve) => {
+          answer = resolve
+        })
+        return { ok: true }
+      }}
+      onDone={done}
+    />,
+  )
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('Name'), 'Ideas{Enter}')
+
+  // Act
+  await user.keyboard(' Pay')
+  await act(async () => answer())
+
+  // Assert
+  expect(sent).toMatchObject([{ type: 'categoryCreate', name: 'Ideas' }])
+  expect(done).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('Name')).toHaveValue('Ideas Pay')
+  expect(screen.getByRole('button', { name: 'Save' })).toBeVisible()
+})

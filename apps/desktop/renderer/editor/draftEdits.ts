@@ -132,6 +132,7 @@ export function applyDraftEdits(
   let rows = base.slice()
   for (const edit of edits) {
     const removed = new Set(edit.removedIds)
+    const until = new Map(rows.map((row) => [row.id, row]))
     const first = rows.findIndex((row) => removed.has(row.id))
     const firstRetainedIndex =
       first < 0
@@ -152,7 +153,12 @@ export function applyDraftEdits(
     rows.splice(
       position,
       0,
-      ...edit.inserted.filter((row) => !present.has(row.id)),
+      ...edit.inserted.flatMap((row) => {
+        if (present.has(row.id)) return []
+        // The edit only spans this row and did not change it. So it stays as it is by now: finished, or gone.
+        if (removed.has(row.id)) return until.get(row.id) ?? []
+        return row
+      }),
     )
   }
   return rows
