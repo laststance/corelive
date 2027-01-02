@@ -547,10 +547,14 @@ export class DurableEditorStore {
   }
 
   /** Captures a keep intent now; mark/clear/count/Undo feedback follows only a durable ACK.
+   * @param buffer - The note with the line, when another one can be open by now.
    * @example await store.completeAt(textarea.selectionStart)
    */
-  async completeAt(caret: number, time?: FinishTime): Promise<boolean> {
-    const buffer = this.current
+  async completeAt(
+    caret: number,
+    time?: FinishTime,
+    buffer: Buffer | null = this.current,
+  ): Promise<boolean> {
     if (!buffer || buffer.composing || this.main.phase !== 'ready') return false
     const intent = getKeepLineIntent(rowsText(buffer.rows), caret)
     if (!intent) return false
@@ -619,7 +623,6 @@ export class DurableEditorStore {
         })
         if (
           result &&
-          this.current === buffer &&
           version === buffer.version &&
           capturedSelectionVersion === buffer.selectionInputVersion &&
           this.main.phase === 'ready' &&
@@ -637,7 +640,8 @@ export class DurableEditorStore {
             end: position,
             direction: 'none',
           }
-          this.selectionRevision++
+          // Somebody can have gone to another note since, and finds the caret here later.
+          if (this.current === buffer) this.selectionRevision++
           this.publish()
         }
         return result
@@ -671,7 +675,7 @@ export class DurableEditorStore {
     for (const { id } of open) {
       // An earlier line can clear itself away meanwhile, which moves the ones below it.
       const index = buffer.rows.findIndex((row) => row.id === id)
-      if (this.current !== buffer || index < 0) continue
+      if (index < 0) continue
       const caret = lineStartOffset(rowsText(buffer.rows), index)
       const completionId = crypto.randomUUID()
       const time = {
@@ -679,7 +683,8 @@ export class DurableEditorStore {
         completedAt: Date.now(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }
-      if (await this.completeAt(caret, time)) finished.push(completionId)
+      if (await this.completeAt(caret, time, buffer))
+        finished.push(completionId)
     }
     return { hasOpenLine: open.length > 0, finished }
   }

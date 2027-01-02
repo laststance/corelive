@@ -1141,6 +1141,68 @@ test('a choice that comes too late for a merged category leaves the open note an
   expect(await fixture.saved(CATEGORY_TWO)).toBe('Destination writing Pay')
 })
 
+// Value: protects=the next line of somebody who comes back; fails_when=the caret stands before the line above the finished one, so that the letters are glued to its words; no_claim=a line that stays in its note when it is finished.
+test('whoever finishes the last line and leaves at once comes back to the caret behind the line above it', async () => {
+  // Arrange: finished lines leave their note
+  const fixture = await createFixture('Bread\nTea', true)
+  const { store } = fixture
+  const delivery = fixture.hold('complete')
+  const finishing = store.completeAt(store.getSelection().start)
+  await delivery.ready()
+
+  // Act: the answer comes while another note is open
+  const choosing = choose(store, CATEGORY_TWO)
+  delivery.release()
+  await finishing
+  await choosing
+  await choose(store, CATEGORY_ONE)
+  type(store, '!')
+
+  // Assert
+  expect(seen(store)).toEqual([CATEGORY_ONE, 'Bread!'])
+})
+
+// Value: protects=the place that the writer has chosen; fails_when=the late answer to a finish puts the caret elsewhere, and the letters go into another line; no_claim=none beyond protects.
+test('whoever is back before the finish is answered keeps the caret where they have put it', async () => {
+  // Arrange
+  const fixture = await createFixture('Bread\nTea', true)
+  const { store } = fixture
+  const delivery = fixture.hold('complete')
+  const finishing = store.completeAt(store.getSelection().start)
+  await delivery.ready()
+
+  // Act
+  void choose(store, CATEGORY_TWO)
+  const choosing = choose(store, CATEGORY_ONE)
+  store.setSelection({ start: 1, end: 1, direction: 'none' })
+  delivery.release()
+  await finishing
+  await choosing
+  type(store, '!')
+
+  // Assert
+  expect(seen(store)).toEqual([CATEGORY_ONE, 'B!read'])
+})
+
+// Value: protects=a finish of several lines; fails_when=the lines that main has not answered yet stay open because another note is open by then; no_claim=none beyond protects.
+test('selected lines are all finished, also when somebody chooses another note at once', async () => {
+  // Arrange
+  const fixture = await createFixture('Bread\nTea\nMilk')
+  const { store } = fixture
+
+  // Act
+  const finishing = store.completeLines(0, 'Bread\nTea\nMilk'.length)
+  const choosing = choose(store, CATEGORY_TWO)
+
+  // Assert
+  expect((await finishing).finished).toHaveLength(3)
+  await choosing
+  expect(await fixture.saved(CATEGORY_ONE)).toBe(
+    '- [x] Bread\n- [x] Tea\n- [x] Milk',
+  )
+  expect(seen(store)).toEqual([CATEGORY_TWO, 'Destination writing'])
+})
+
 // Value: protects=letters for a chosen note into which another one has just gone; fails_when=the older list of main, which still shows the other category, takes the chosen note back there; no_claim=none beyond protects.
 test('a chosen note stays open when main still shows the category that has gone into it', async () => {
   // Arrange: the first note is empty, and an agent merges the third one into it while the page waits for an answer
