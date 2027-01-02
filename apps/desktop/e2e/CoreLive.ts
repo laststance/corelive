@@ -249,6 +249,31 @@ export class CoreLive {
     )
   }
 
+  /** Holds the button of the mouse down on something.
+   * @returns Lets the button go, there or on something else.
+   * @example const letGo = await app.holdMouse(await app.findCategory('Work')); await letGo()
+   */
+  async holdMouse(
+    at: Locator,
+  ): Promise<(elsewhere?: Locator) => Promise<void>> {
+    const { mouse } = this.liveEditor
+    await at.hover()
+    await mouse.down()
+    return async (elsewhere): Promise<void> => {
+      await elsewhere?.hover({ force: true })
+      await mouse.up()
+    }
+  }
+
+  /** Reads the name of what has the keyboard in LiveEditor.
+   * @example await app.readFocus() // => 'Write one thing'
+   */
+  async readFocus(): Promise<string | null> {
+    return this.liveEditor.evaluate(
+      () => document.activeElement?.getAttribute('aria-label') ?? null,
+    )
+  }
+
   /** Opens the menu of the categories, and finds one in it.
    * @example await app.pressAndType(await app.findCategory('Work'), 'Pay the rent', 20)
    */
