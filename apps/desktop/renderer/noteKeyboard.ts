@@ -47,14 +47,12 @@ export function focusStart(start: HTMLElement | null): void {
  * @param note - The field of the note. It keeps its caret while it is hidden.
  * @param view.title - The id of the heading of the view over the note, or null while the note stands there.
  * @param view.onLeave - Closes that view.
- * @param isLeavingNote - Whether another note is being opened. The next letters would go into the one before.
  * @returns Puts the focus back to the caret of the note, or to the view over it.
- * @example const goBack = useNoteKeyboard(textarea, { title: null, onLeave: showNote }, isLeavingNote)
+ * @example const goBack = useNoteKeyboard(textarea, { title: null, onLeave: showNote })
  */
 export function useNoteKeyboard(
   note: RefObject<HTMLTextAreaElement | null>,
   { title, onLeave }: { title: string | null; onLeave: () => void },
-  isLeavingNote: () => boolean,
 ): () => void {
   const standing = useRef(title)
   useLayoutEffect(() => {
@@ -62,7 +60,6 @@ export function useNoteKeyboard(
   }, [title])
   // The heading is read from the ref, because a view can have closed in this very moment.
   const [goBack] = useState(() => (): void => {
-    if (isLeavingNote()) return
     if (standing.current) focusStart(document.getElementById(standing.current))
     else note.current?.focus({ preventScroll: true })
   })
@@ -83,7 +80,7 @@ export function useNoteKeyboard(
       target === document.body
         ? /^(.|Enter|Backspace)$/u.test(key)
         : /^\S$/u.test(key)
-    if (!isMeant || isLeavingNote()) return
+    if (!isMeant) return
     const field = note.current
     field?.setSelectionRange(field.selectionEnd, field.selectionEnd)
     // The field has the focus before the browser writes the letter.

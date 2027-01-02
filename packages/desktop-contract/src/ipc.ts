@@ -439,6 +439,10 @@ export interface IPCEventChannels {
 /** Extract all channel names */
 export type IPCChannel = keyof IPCChannels
 
+/** The channels for which a page stands still until main answers. */
+export type IPCChannelNow =
+  'offline-editor-draft-now' | 'offline-editor-command-now'
+
 /** Extract all event channel names */
 export type IPCEventChannel = keyof IPCEventChannels
 

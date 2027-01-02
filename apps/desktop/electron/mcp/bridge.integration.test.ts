@@ -720,8 +720,7 @@ await import(${JSON.stringify(workerURL)});
     )
 
     const ipc = {
-      flush: vi.fn(async () => true),
-      shown: vi.fn(),
+      saveTyped: vi.fn(async () => ({ saved: true, openNoteId: null })),
     } as unknown as EditorRuntime['ipc']
     const actions = createAppActions({
       profileDirectory: profile,

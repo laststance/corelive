@@ -1,12 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 
-import type {
-  OfflineEditorAPI,
-  OfflineFlushRequest,
-} from '@corelive/desktop-contract/offline-editor-api'
 import type {
   OfflineEditorSnapshot,
   OfflineSyncStatus,
@@ -14,219 +7,22 @@ import type {
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { DurableEditorStore } from '../../renderer/editor/DurableEditorStore'
-
+import { categoryUuid } from './deviceWorkspaceFixture'
 import {
-  categoryUuid,
-  initializeDeviceWorkspace,
-} from './deviceWorkspaceFixture'
-import {
-  WorkspaceWorkerClient,
-  WorkspaceWorkerError,
-} from './WorkspaceWorkerClient'
+  CATEGORY_ONE,
+  CATEGORY_TWO,
+  closeFixtures,
+  createFixture,
+  LOCAL_ONLY_SYNC,
+} from './durableEditorStoreTestkit'
+import type { WorkspaceWorkerClient } from './WorkspaceWorkerClient'
 
-const cleanups: (() => Promise<void>)[] = []
-const CATEGORY_ONE = categoryUuid(1)
-const CATEGORY_TWO = categoryUuid(2)
-const LOCAL_ONLY_SYNC: OfflineSyncStatus = {
-  state: 'local-only',
-  waitingCount: 0,
-  lastSyncedAt: null,
-  boundEmail: null,
-}
 const SIGN_IN_SYNC: OfflineSyncStatus = {
   ...LOCAL_ONLY_SYNC,
   state: 'sign-in-to-sync',
 }
 
-/** Runs the renderer store against the real durable worker and the native event-before-reply contract.
- * Only delivery timing is synthetic; no Electron window or real account is touched.
- * @example const fixture = await createFixture('First\nSecond')
- */
-async function createFixture(
-  text = 'First\nSecond',
-  clear = false,
-  removedCategories: number[] = [],
-  rowIds: readonly string[] = [],
-) {
-  const directory = await mkdtemp(join(tmpdir(), 'corelive-editor-store-'))
-  await initializeDeviceWorkspace(directory, {
-    categoryCount: 2,
-    notes: { 1: text, 2: 'Destination writing' },
-    rowIds: { 1: rowIds },
-    removedCategories,
-    settings: { liveEditorClearOnComplete: clear, liveEditorClearDelayMs: 0 },
-  })
-  const worker = new WorkspaceWorkerClient({
-    directory,
-    ownerId: 'device',
-    script: new URL('./workspace-worker.ts', import.meta.url),
-    execArgv: ['--import', 'tsx'],
-  })
-  const workspace = await worker.call('open', null)
-  let snapshot: OfflineEditorSnapshot = {
-    phase: 'ready',
-    generation: 0,
-    sync: LOCAL_ONLY_SYNC,
-    workspace,
-  }
-  const listeners = new Set<(snapshot: OfflineEditorSnapshot) => void>()
-  const flushListeners = new Set<(request: OfflineFlushRequest) => void>()
-  const shownListeners = new Set<(requestId?: string) => void>()
-  const publish = (next: OfflineEditorSnapshot): void => {
-    snapshot = next
-    for (const listener of listeners) listener(next)
-  }
-  const apply: OfflineEditorAPI['command'] = async (generation, command) => {
-    if (generation !== snapshot.generation || snapshot.phase !== 'ready')
-      return { ok: false, reason: 'account-changed' }
-    try {
-      const { writtenDraft, ...view } = await worker.call('command', command)
-      publish({
-        phase: 'ready',
-        generation,
-        sync: LOCAL_ONLY_SYNC,
-        workspace: view,
-      })
-      return {
-        ok: true,
-        generation,
-        revision: view.revision,
-        workspace: view,
-        writtenDraft,
-      }
-    } catch (error) {
-      return {
-        ok: false,
-        reason:
-          error instanceof WorkspaceWorkerError
-            ? error.reason
-            : 'storage-failed',
-        ...(error instanceof WorkspaceWorkerError && error.detail
-          ? { detail: error.detail }
-          : {}),
-      }
-    }
-  }
-  const command = vi.fn(apply)
-  const replyFlush = vi.fn<OfflineEditorAPI['replyFlush']>(async () => true)
-  const copyWriting = vi.fn<OfflineEditorAPI['copyWriting']>(async () => true)
-  const host: OfflineEditorAPI = {
-    version: 1,
-    snapshot: async () => snapshot,
-    command,
-    draft: async (_generation, categoryId) =>
-      worker.call('draft', { categoryId }),
-    retry: async () => {
-      publish({
-        phase: 'ready',
-        generation: snapshot.generation,
-        sync: LOCAL_ONLY_SYNC,
-        workspace: await worker.call('open', null),
-      })
-    },
-    details: async (_generation, offset, limit) =>
-      worker.call('details', { offset, limit }),
-    undoHistory: async (_generation, offset, limit) =>
-      worker.call('undoHistory', { offset, limit }),
-    finishedLine: async (_generation, completionId) =>
-      worker.call('finishedLine', { completionId }),
-    recoveryCopies: async (_generation, offset, limit) =>
-      worker.call('recoveryCopies', { offset, limit }),
-    year: async (_generation, query) => worker.call('finishedYear', query),
-    yearDay: async (_generation, query) => worker.call('finishedDay', query),
-    signIn: async () => undefined,
-    openSettings: async () => undefined,
-    openDocumentation: async () => undefined,
-    showFiles: async () => undefined,
-    syncDetails: async () => ({
-      rows: [],
-      history: [],
-      migrationSummary: null,
-      preservedBackups: [],
-      dashboardOnlyCount: 0,
-      recoveryCopyCount: 0,
-    }),
-    copyWriting,
-    export: async () => true,
-    previewRecovery: async () => worker.call('previewRecovery', null),
-    recover: async () => false,
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    onFlush: (listener) => {
-      flushListeners.add(listener)
-      return () => flushListeners.delete(listener)
-    },
-    onFileOpened: () => () => undefined,
-    onRevealed: () => () => undefined,
-    onOpenYear: () => () => undefined,
-    onOpenDetails: () => () => undefined,
-    onFinishLine: () => () => undefined,
-    onShown: (listener) => {
-      shownListeners.add(listener)
-      return () => shownListeners.delete(listener)
-    },
-    replyFlush,
-  }
-  const store = new DurableEditorStore(host)
-  await store.connect()
-  cleanups.push(async () => {
-    store.disconnect()
-    await worker.close()
-    await rm(directory, { recursive: true })
-  })
-  const hold = (kind: WorkspaceCommand['type']) => {
-    let tellHeld = (): void => undefined
-    let release = (): void => undefined
-    const held = new Promise<void>((resolve) => (tellHeld = resolve))
-    const released = new Promise<void>((resolve) => (release = resolve))
-    command.mockImplementationOnce(async (generation, input) => {
-      const result = await apply(generation, input)
-      if (input.type === kind) {
-        tellHeld()
-        await released
-      }
-      return result
-    })
-    return {
-      /** Ends when the worker has answered, and the answer is held back. */
-      ready: async (): Promise<void> => held,
-      release: (): void => release(),
-    }
-  }
-  return {
-    store,
-    worker,
-    host,
-    command,
-    apply,
-    hold,
-    publish,
-    replyFlush,
-    copyWriting,
-    requestFlush: (requestId = randomUUID()): void => {
-      for (const listener of flushListeners)
-        listener({ requestId, generation: snapshot.generation })
-    },
-    requestFileFlush: (): void => {
-      for (const listener of flushListeners)
-        listener({
-          requestId: randomUUID(),
-          generation: snapshot.generation,
-          keepsWriting: true,
-        })
-    },
-    shown: (requestId?: string): void => {
-      for (const listener of shownListeners) listener(requestId)
-    },
-  }
-}
-
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0)) await cleanup()
-})
+afterEach(closeFixtures)
 
 test.each(['older', 'status', 'revision', 'recovery', 'opening'] as const)(
   'initial reading preserves the latest %s publication without allowing premature writing',
@@ -741,8 +537,9 @@ test('a late acknowledgement from a previous workspace owner cannot restore its 
 })
 
 test('selecting another category never transplants late source edits into the destination', async () => {
-  // Arrange
+  // Arrange: main does not tell the other rows in time, so the source stays open until the answer
   const fixture = await createFixture()
+  fixture.draftNow.mockReturnValueOnce(null)
   const delivery = fixture.hold('select')
   const selecting = fixture.store.command({
     type: 'select',
@@ -1066,6 +863,7 @@ test('a file save has what was typed before it, although typing never stops', as
     expect(fixture.replyFlush).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ keepsWriting: true }),
       true,
+      CATEGORY_ONE,
     ),
   )
 })
@@ -1089,6 +887,7 @@ test('a file save waits for the word that is being composed', async () => {
     expect(fixture.replyFlush).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ keepsWriting: true }),
       true,
+      CATEGORY_ONE,
     ),
   )
   const { draft } = await fixture.worker.call('draft', {
@@ -1288,11 +1087,13 @@ test('a file save has both lines that Shift+Command+Z finished before it', async
 // Value: protects=a line that somebody finishes again on the way to another category; fails_when=the other note is open before the line is looked for, and nothing can finish it any more; no_claim=none beyond protects.
 test('Shift+Command+Z just before another category opens finishes the line in its note', async () => {
   // Arrange
+  // The other note opens only with the answer, because main does not tell its rows in time.
   const fixture = await createFixture('Tea')
   const { store, worker } = fixture
   await store.completeAt(0)
   const [before] = await readRecords(worker)
   await store.undo(store.lastFinish()!.id)
+  fixture.draftNow.mockReturnValueOnce(null)
   const answer = fixture.hold('select')
   const selecting = store.command({
     type: 'select',

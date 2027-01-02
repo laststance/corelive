@@ -22,6 +22,7 @@ import type { BrowserWindow, Dialog, MessageBoxOptions } from 'electron'
 import { getDraftInputLimit } from '../../renderer/editor/draftInputLimit'
 
 import type { OfflineEditorController } from './OfflineEditorController'
+import type { FlushAnswer } from './OfflineEditorIPC'
 import { replaceFile } from './replaceFile'
 
 const TEXT_FILTERS = [
@@ -53,8 +54,8 @@ interface SavedNote {
 /** What {@link NoteFiles} needs from the app; tests replace the dialogs and keep real files. */
 interface NoteFilesDeps {
   controller: Pick<OfflineEditorController, 'getSnapshot' | 'command' | 'draft'>
-  /** Saves what is still only in the window while the writer goes on typing. */
-  flush: (generation: number) => Promise<boolean>
+  /** Saves what is still only in the window while the writer goes on typing, and tells which note was open. */
+  flush: (generation: number) => Promise<FlushAnswer>
   dialogs: Pick<Dialog, 'showOpenDialog' | 'showSaveDialog' | 'showMessageBox'>
   /** The window that dialogs belong to; null before LiveEditor was ever opened. */
   getEditorWindow: () => BrowserWindow | null
@@ -185,6 +186,8 @@ export class NoteFiles {
   private isSaving = false
   /** Notes whose Command+S was pressed again during a save; their files need the newer text too. */
   private readonly repeated = new Set<string>()
+  /** Such presses whose note the window has not named yet. */
+  private readonly asked = new Set<Promise<void>>()
   /** A dialog waits for the writer, so nothing is being written. */
   private isDialogOpen = false
 
@@ -243,16 +246,24 @@ export class NoteFiles {
    * @example await noteFiles.save()
    */
   async save(): Promise<void> {
-    if (this.isSaving) {
-      const now = this.deps.controller.getSnapshot()
-      if (now.phase === 'ready')
-        this.repeated.add(now.workspace.selectedCategoryId)
-      return
-    }
-    return this.saveWith(async (note) => this.writeLinked(note))
+    if (!this.isSaving)
+      return this.saveWith(async (note) => this.writeLinked(note))
+    const now = this.deps.controller.getSnapshot()
+    if (now.phase !== 'ready') return
+    const asking = this.deps
+      .flush(now.generation)
+      .then(
+        ({ openNoteId }) =>
+          void this.repeated.add(
+            openNoteId ?? now.workspace.selectedCategoryId,
+          ),
+      )
+      .finally(() => this.asked.delete(asking))
+    this.asked.add(asking)
+    return asking
   }
 
-  /** Saves the selected note, then once more each note whose Command+S was pressed again meanwhile.
+  /** Saves a note, then once more each note whose Command+S was pressed again meanwhile.
    * @param write - Writes the first note; the later ones already know how.
    * @example return this.saveWith(async (note) => this.writeAs(note))
    */
@@ -265,11 +276,15 @@ export class NoteFiles {
         const note = await this.readNote()
         // A cancelled or failed save answers the second press too; asking again would only repeat the dialog.
         if (note && !(await write(note))) this.repeated.delete(note.category.id)
-        for (const categoryId of this.repeated) {
-          this.repeated.delete(categoryId)
-          const newer = await this.readNote(categoryId)
-          if (newer && !(await this.writeLinked(newer)))
+        while (this.repeated.size > 0 || this.asked.size > 0) {
+          // Nothing else may begin before the window has named the note, or the press would be forgotten.
+          await Promise.allSettled(this.asked)
+          for (const categoryId of this.repeated) {
             this.repeated.delete(categoryId)
+            const newer = await this.readNote(categoryId)
+            if (newer && !(await this.writeLinked(newer)))
+              this.repeated.delete(categoryId)
+          }
         }
       } finally {
         this.isSaving = false
@@ -570,16 +585,16 @@ export class NoteFiles {
   }
 
   /** Saves what is still only in the window, then reads one note.
-   * @param categoryId - The note's category; without it, the selected note.
+   * @param categoryId - The note's category; without it, the one that was open when the window got the request. The
+   * writer means the note on screen now, also when this file does not know of their last choice yet.
    * @returns Null when the workspace is not ready or the writing could not be saved; the editor shows that itself.
    * @example const note = await this.readNote()
    */
   private async readNote(categoryId?: string): Promise<SavedNote | null> {
     const before = this.deps.controller.getSnapshot()
     if (before.phase !== 'ready') return null
-    // Chosen before the wait: the writer means the note on screen now, also when a switch is under way.
-    const id = categoryId ?? before.workspace.selectedCategoryId
-    const saved = await this.deps.flush(before.generation)
+    const { saved, openNoteId } = await this.deps.flush(before.generation)
+    const id = categoryId ?? openNoteId ?? before.workspace.selectedCategoryId
     const current = this.deps.controller.getSnapshot()
     if (!saved || current.phase !== 'ready') return null
     const { workspace, generation } = current

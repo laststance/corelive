@@ -12,6 +12,7 @@ import {
 } from '@corelive/live-editor/ui/popover'
 import { ChevronDown, ChevronLeft, Plus, Settings2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { useMenuFocus } from '../noteKeyboard'
 
@@ -146,6 +147,8 @@ export function SharedCategoryPicker({
           align="start"
           collisionPadding={8}
           {...closing}
+          // An answer can still change what stands in the menu while it fades out. Nothing in it may take the focus then.
+          inert={!state.open}
           onEscapeKeyDown={(event) => {
             if (event.isComposing || event.keyCode === 229)
               event.preventDefault()
@@ -223,7 +226,10 @@ export function SharedCategoryPicker({
               onSaved={
                 state.panel.kind === 'create'
                   ? (): void => {
-                      setState((current) => ({ ...current, open: false }))
+                      // The next key belongs to the new note, so the menu gives the focus back before it comes.
+                      flushSync(() =>
+                        setState((current) => ({ ...current, open: false })),
+                      )
                       onCreated?.()
                     }
                   : (message): void => {
