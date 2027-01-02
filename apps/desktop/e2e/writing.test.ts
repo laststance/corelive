@@ -194,7 +194,7 @@ test('after a word of an input method that never ends for the page, the note is 
 })
 
 // Value: protects=a word that somebody still writes with an input method; fails_when=a key such as Shift ends it, so that its letters stand in the note twice; no_claim=the keys of a real input method, which the protocol of #484 has.
-test('a word of an input method that is still open stays one word when Shift, Control, Option and Command are pressed', async ({
+test('a word of an input method that is still open stays one word when Shift, Control, Option and Command are pressed, or a text is pasted', async ({
   mac,
 }) => {
   // Arrange
@@ -204,6 +204,8 @@ test('a word of an input method that is still open stays one word when Shift, Co
 
   // Act
   for (const key of ['Shift', 'Control', 'Alt', 'Meta']) await app.press(key)
+  // What Chromium tells of a paste. A real one would read the pasteboard of whoever runs this test.
+  await app.note.dispatchEvent('beforeinput', { inputType: 'insertFromPaste' })
   await app.compose(['明日の', '明日の朝'], '明日の朝')
 
   // Assert
