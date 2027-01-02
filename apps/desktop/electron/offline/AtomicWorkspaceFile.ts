@@ -141,15 +141,24 @@ export class AtomicWorkspaceFile<T> {
    * up. That change is in the answer already. When the disk refuses it in the end, the revision of the answer does
    * not exist, and the next save with it gets a conflict, which reads the note again.
    * @param project - A pure projection that treats the entire state as immutable.
+   * @param isSafe - Whether nothing goes wrong when the disk refuses the change that is being written. Without that, the
+   * state before this change answers.
    * @throws {@link WorkspaceFileError} when the file has to be read first and cannot be.
    * @example const note = await file.readNewest((state) => state.drafts[categoryId])
    */
-  async readNewest<R>(project: (current: Readonly<T>) => R): Promise<R> {
-    const newest = this.writingState ?? this.committedState
+  async readNewest<R>(
+    project: (current: Readonly<T>) => R,
+    isSafe: (newest: R) => boolean = () => true,
+  ): Promise<R> {
+    const { writingState, committedState } = this
+    if (writingState !== undefined) {
+      const newest = project(writingState)
+      if (isSafe(newest)) return structuredClone(newest)
+    }
     // Before the first read and after a failed write, only the file itself tells the state.
-    return newest === undefined
+    return committedState === undefined
       ? this.readProjection(project)
-      : structuredClone(project(newest))
+      : structuredClone(project(committedState))
   }
 
   /**

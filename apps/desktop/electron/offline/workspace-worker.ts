@@ -315,7 +315,11 @@ async function dispatchRead(
     case 'draft':
       return file.readProjection(draftOf(request.input.categoryId))
     case 'draftNow':
-      return file.readNewest(draftOf(request.input.categoryId))
+      // A merge that the disk refuses in the end leaves the category where it is, and so the letters for it.
+      return file.readNewest(
+        draftOf(request.input.categoryId),
+        ({ categoryId }) => categoryId === request.input.categoryId,
+      )
     case 'draftPage': {
       const { categoryId, page } = request.input
       return file.readProjection<WorkspaceWorkerCalls['draftPage']['output']>(

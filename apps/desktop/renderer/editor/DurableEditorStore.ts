@@ -476,12 +476,16 @@ export class DurableEditorStore {
     captures: { buffer: Buffer; version: number }[],
     generation: number,
   ): Promise<boolean> {
+    const isTaken = await this.takeInUnsaved()
     let isSaved = true
     for (const { buffer, version } of captures)
       isSaved &&= await this.saveThrough(buffer, generation, version)
-    isSaved &&= await this.takeInUnsaved()
-    this.tellUnsaved(generation, isSaved)
-    return isSaved
+    // What was just taken in is no part of the versions.
+    for (const buffer of [...this.buffers])
+      if (buffer.generation === generation && buffer.saveFailed)
+        isSaved &&= await this.saveThrough(buffer, generation, buffer.version)
+    this.tellUnsaved(generation)
+    return isSaved && isTaken
   }
 
   /** What a page that starts anew needs, to bring the letters of a note back.
@@ -498,22 +502,19 @@ export class DurableEditorStore {
   }
 
   /** Lists for main what the disk has not taken, or that nothing is left. When this page dies, the next one shows it.
-   * @example this.tellUnsaved(generation, false)
+   * @example this.tellUnsaved(generation)
    */
-  private tellUnsaved(generation: number, isSaved: boolean): void {
-    if (isSaved && !this.isKeptByMain) return
+  private tellUnsaved(generation: number): void {
+    const own = [...this.buffers].filter(
+      (buffer) => buffer.generation === generation && buffer.edits.length > 0,
+    )
     // Letters that only wait for the next save are no news for main.
-    const drafts = isSaved
-      ? []
-      : [
-          ...[...this.buffers]
-            .filter(
-              (buffer) =>
-                buffer.generation === generation && buffer.edits.length > 0,
-            )
-            .map((buffer) => this.unsavedOf(buffer)),
-          ...this.untaken,
-        ]
+    const isRefused =
+      this.untaken.length > 0 || own.some(({ saveFailed }) => saveFailed)
+    if (!isRefused && !this.isKeptByMain) return
+    const drafts = isRefused
+      ? [...own.map((buffer) => this.unsavedOf(buffer)), ...this.untaken]
+      : []
     this.isKeptByMain = drafts.length > 0
     void this.host.keepUnsaved(generation, drafts).catch(() => undefined)
   }
@@ -1247,6 +1248,8 @@ export class DurableEditorStore {
       this.acceptFinish(pending)
       buffer.error = null
       buffer.saveFailed = false
+      // Not every save belongs to a flush, and main must not show an older one beside it.
+      if (this.isKeptByMain) this.tellUnsaved(generation)
       return true
     } catch (error) {
       // Main read the command and refused its form, so nothing was saved and sending it again cannot help.

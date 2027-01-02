@@ -1260,6 +1260,68 @@ test('of two kept notes of one category, the second one does not bring back the 
   page.disconnect()
 })
 
+// Value: protects=letters that are saved by now; fails_when=main still has an older save of that line when the page dies, and the next page shows both; no_claim=none beyond protects.
+test('a choice that saves the letters which the disk refused before ends what main has kept', async () => {
+  // Arrange
+  const fixture = await createFixture('First')
+  const { store } = fixture
+  refuse(fixture, 10)
+  type(store, '!')
+  await store.flush()
+  expect(keptByMain(fixture)).toEqual([[CATEGORY_ONE, 'First!']])
+  fixture.command.mockReset()
+
+  // Act: the disk works again, and no flush comes after the choice
+  type(store, '?')
+  await choose(store, CATEGORY_TWO)
+
+  // Assert
+  expect(await fixture.saved(CATEGORY_ONE)).toBe('First!?')
+  expect(keptByMain(fixture)).toEqual([])
+})
+
+// Value: protects=the letters of a page that died, which only main still has; fails_when=main hears that everything is saved and lets go of them while they only stand in the new page; no_claim=a page that never gets to read the note.
+test('a file save says that all is saved only when the letters of the page before are on the disk too', async () => {
+  // Arrange: the new page could not read the other note at its start
+  const fixture = await createFixture('First')
+  const before = await fixture.host.snapshot()
+  if (before.phase !== 'ready') throw new Error('Workspace not prepared')
+  fixture.publish({
+    ...before,
+    unsavedDrafts: [
+      {
+        type: 'save',
+        commandId: randomUUID(),
+        categoryId: CATEGORY_TWO,
+        baseRevision: 0,
+        rows: [{ id: randomUUID(), text: 'Destination writing Pay' }],
+      },
+    ],
+  })
+  const { draft } = fixture.host
+  fixture.host.draft = async () => {
+    throw new Error('The disk refuses to read')
+  }
+  const page = new DurableEditorStore(fixture.host)
+  await page.connect()
+  fixture.host.draft = draft
+  fixture.store.disconnect()
+  const whatIsSaved = new Promise<string>((done) => {
+    fixture.replyFlush.mockImplementation(async (_request, saved) => {
+      if (saved) done(await fixture.saved(CATEGORY_TWO))
+      return true
+    })
+  })
+
+  // Act
+  fixture.requestFileFlush()
+
+  // Assert
+  expect(await whatIsSaved).toBe('Destination writing Pay')
+  expect(keptByMain(fixture)).toEqual([])
+  page.disconnect()
+})
+
 // Value: protects=letters that main refused because the note had changed, while the disk cannot be read either; fails_when=main does not have them when the page dies; no_claim=none beyond protects.
 test('after a conflict that the page cannot solve, main has the letters of that note too', async () => {
   // Arrange: an agent has changed the note, and the disk does not read it
