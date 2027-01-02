@@ -24,6 +24,39 @@ const isIn = (target: EventTarget | null, selector: string): boolean =>
 /** Whether somebody pressed a key after the last press of the pointer. */
 const lastInput = { isKey: true }
 
+/** Whether the note has the focus only until the page goes on, see {@link waitInNote}. */
+const isWaiting = { current: false }
+
+/**
+ * Lets the page stand still for main, with the focus in the note already.
+ *
+ * macOS takes the keys also while the page stands still, and an input method begins its word in the field that has the
+ * focus then. When the focus goes to the note only afterwards, Chromium never says that this word has ended (#484).
+ *
+ * @param goBack - Gives the note the focus.
+ * @param wait - Stands still until main has answered.
+ * @param isOpen - Whether the note that was asked for is open then. Without it, the focus goes back in the same moment,
+ * so that the keys that came meanwhile go where the writer meant them.
+ * @returns What `wait` returns.
+ * @example const outcome = waitInNote(goBack, () => store.categoryCommand(command), () => isOpen(command.categoryId))
+ */
+export function waitInNote<T>(
+  goBack: () => void,
+  wait: () => T,
+  isOpen: () => boolean,
+): T {
+  const before = document.activeElement
+  isWaiting.current = true
+  try {
+    goBack()
+    return wait()
+  } finally {
+    isWaiting.current = false
+    if (!isOpen() && before instanceof HTMLElement)
+      before.focus({ preventScroll: true })
+  }
+}
+
 /** Gives the focus to where the keyboard starts: the heading of a view, or the first control of ⋯.
  *
  * Its ring is for somebody who uses the keyboard. Chromium would also draw it after a click, because the focus was in
@@ -42,6 +75,7 @@ export function focusStart(start: HTMLElement | null): void {
  * - A press of the pointer leaves the focus in the note. So only the Tab key leads to a button, where Space and
  *   Return press it. While a word is not confirmed, such as a Japanese one, the press ends it by taking the focus.
  * - Escape leaves a view, also when the focus is on a button above it.
+ * - A word of an input method ends when macOS has finished it, also when Chromium does not say so.
  *
  * {@link NativeEditor} uses it. Main only gives the window the keyboard, and never decides about a part of it.
  * @param note - The field of the note. It keeps its caret while it is hidden.
@@ -87,6 +121,17 @@ export function useNoteKeyboard(
     goBack()
   })
   const isWordOpen = useRef(false)
+  const onInsert = useEffectEvent((event: InputEvent): void => {
+    const field = note.current
+    // While a word is open, every input belongs to it, also for an arrow, Escape or a chosen candidate. Another one
+    // shows that macOS has finished the word. Chromium forgets to say that when the word began while the page stood
+    // still, and CoreLive would save nothing more (#484).
+    if (!field || !isWordOpen.current || event.isComposing) return
+    if (event.target !== field) return
+    // Losing the focus ends the word in Chromium, and the caret stays where it is.
+    field.blur()
+    field.focus({ preventScroll: true })
+  })
   const onPress = useEffectEvent((event: MouseEvent): void => {
     if (isWordOpen.current) return
     if (title || isIn(event.target, `${POPUP}, ${FIELD}, label`)) return
@@ -105,6 +150,7 @@ export function useNoteKeyboard(
     window.addEventListener('pointerdown', onInput, true)
     window.addEventListener('keydown', onKey)
     window.addEventListener('mousedown', onPress)
+    window.addEventListener('beforeinput', onInsert, true)
     return (): void => {
       window.removeEventListener('compositionstart', onWord)
       window.removeEventListener('compositionend', onWord)
@@ -112,6 +158,7 @@ export function useNoteKeyboard(
       window.removeEventListener('pointerdown', onInput, true)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('mousedown', onPress)
+      window.removeEventListener('beforeinput', onInsert, true)
     }
   }, [])
   return goBack
@@ -131,6 +178,7 @@ export function useMenuFocus(
   goBackTo?: () => void,
 ): {
   onCloseAutoFocus?: (event: Event) => void
+  onFocusOutside?: (event: Event) => void
 } {
   const goBackToNote = useContext(GoBackContext)
   const goBack = goBackTo ?? goBackToNote
@@ -145,6 +193,12 @@ export function useMenuFocus(
     if (isClosing && !isOtherOpen) goBack?.()
   }, [isOpen, goBack])
   return goBack
-    ? { onCloseAutoFocus: (event): void => event.preventDefault() }
+    ? {
+        onCloseAutoFocus: (event): void => event.preventDefault(),
+        // The form of a new category has to be there still when main refuses its name.
+        onFocusOutside: (event): void => {
+          if (isWaiting.current) event.preventDefault()
+        },
+      }
     : {}
 }
