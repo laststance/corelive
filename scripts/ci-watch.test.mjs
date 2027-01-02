@@ -267,3 +267,20 @@ test('a release that failed is a problem', () => {
     }),
   ).toEqual(['The release of v1.0.0 ended with failure'])
 })
+
+test('a release that failed before its tag was made anew is no problem any more', () => {
+  const release = {
+    isRelease: true,
+    event: 'push',
+    branch: 'v1.0.0',
+    status: 'completed',
+    updatedAt: at(3),
+  }
+  const failed = { ...release, id: 1, conclusion: 'failure' }
+  expect(
+    find({ runs: [{ ...release, id: 2, conclusion: 'success' }, failed] }),
+  ).toEqual([])
+  expect(
+    find({ runs: [{ ...release, id: 2, branch: 'v1.0.1' }, failed] }),
+  ).toEqual(['The release of v1.0.0 ended with failure'])
+})
