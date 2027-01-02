@@ -123,10 +123,11 @@ export function useNoteKeyboard(
   const isWordOpen = useRef(false)
   const onInsert = useEffectEvent((event: InputEvent): void => {
     const field = note.current
-    // While a word is open, every input belongs to it, also for an arrow, Escape or a chosen candidate. Another one
-    // shows that macOS has finished the word. Chromium forgets to say that when the word began while the page stood
-    // still, and CoreLive would save nothing more (#484).
-    if (!field || !isWordOpen.current || event.isComposing) return
+    // While a word is open, every key belongs to it, also an arrow, Escape or a chosen candidate. A key that writes
+    // beside it shows that macOS has finished the word. Chromium forgets to say that when the word began while the page
+    // stood still, and CoreLive would save nothing more (#484). A paste can come while the word is open.
+    const isTyped = /^insert(?:Text|LineBreak)$/.test(event.inputType)
+    if (!field || !isWordOpen.current || event.isComposing || !isTyped) return
     if (event.target !== field) return
     // Losing the focus ends the word in Chromium, and the caret stays where it is.
     field.blur()
