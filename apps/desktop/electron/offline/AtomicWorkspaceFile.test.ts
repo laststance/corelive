@@ -91,9 +91,9 @@ describe('durable account workspace', () => {
     await expect.poll(() => isWriting).toBe(true)
     expect(await file.readNewest(text)).toBe('Three')
     // Something that only the refused change would do, such as a merge
-    expect(await file.readNewest(text, (newest) => newest !== 'Three')).toBe(
-      'Two',
-    )
+    expect(
+      await file.readNewest(text, (writing) => writing.text !== 'Three'),
+    ).toBe('Two')
     letDiskGo()
     await expect(refused).rejects.toThrow('The disk refuses')
     expect(await file.readNewest(text)).toBe('Two')

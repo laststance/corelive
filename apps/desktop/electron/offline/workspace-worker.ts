@@ -32,6 +32,7 @@ import {
 import { draftTextPage } from './draftTextPage'
 import { finishedDay, finishedYear } from './finishedLines'
 import { mendReferences } from './mendReferences'
+import { draftOf, readDraftNow } from './readDraftNow'
 import { separateRows } from './separateRows'
 import { openRecoveryCopyCount } from './syncDetails'
 import {
@@ -315,11 +316,7 @@ async function dispatchRead(
     case 'draft':
       return file.readProjection(draftOf(request.input.categoryId))
     case 'draftNow':
-      // A merge that the disk refuses in the end leaves the category where it is, and so the letters for it.
-      return file.readNewest(
-        draftOf(request.input.categoryId),
-        ({ categoryId }) => categoryId === request.input.categoryId,
-      )
+      return readDraftNow(file, request.input.categoryId)
     case 'draftPage': {
       const { categoryId, page } = request.input
       return file.readProjection<WorkspaceWorkerCalls['draftPage']['output']>(
@@ -576,22 +573,6 @@ async function exportArchive() {
       throw new WorkspaceFileError('recovery-missing')
   }
   return {}
-}
-
-/** Finds the note of a category, or the one that took over its writing, without changing the selection.
- * @returns A projection for {@link AtomicWorkspaceFile}, so that only this one note is cloned.
- * @example await file.readProjection(draftOf(categoryId))
- */
-function draftOf(
-  requestedCategoryId: string,
-): (state: OfflineWorkspace) => WorkspaceWorkerCalls['draft']['output'] {
-  const requested = z.uuid().parse(requestedCategoryId)
-  return (state) => {
-    const categoryId = effectiveCategory(state, requested)
-    const draft = state.drafts[categoryId]
-    if (!draft) throw new WorkspaceCommandError('category-unavailable')
-    return { categoryId, draft }
-  }
 }
 
 /** Publishes a bounded view and the specifically affected draft after a durable command.
